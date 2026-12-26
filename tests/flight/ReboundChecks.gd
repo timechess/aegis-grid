@@ -119,6 +119,7 @@ func transfer() -> void:
 		lab.flow.launch(lab.campaign.voyage)
 		lab.waiting = false
 		var field := lab.sector
+		field.setup(r.voyage) # Place both rebound targets before the sweep.
 		field.intro = 0
 		var first := field.units[0]
 		var second := field.units[1]

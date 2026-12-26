@@ -422,6 +422,7 @@ func range_display() -> void:
 	lab.flow.launch(lab.campaign.voyage)
 	lab.waiting = false
 	lab.manual = true
+	lab.sector.setup(r.voyage) # Fixed target for the distance indicator.
 	lab.sector.intro = 0
 	lab.ship.pos = Vector2(-450,0)
 	lab.ship.vel = Vector2(340,0)

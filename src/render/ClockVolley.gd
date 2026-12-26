@@ -42,24 +42,31 @@ class Stage:
 	var scars: Array[Scar] = []
 	var power := 1.0
 	var reduce := false
+	# Group small facets in painter order. Keep the beam and the clock
+	# shader separate so neither collision width nor timing is affected.
+	var sparks := preload("VectorInk.gd").new()
 
 	func line(a: Vector2, b: Vector2, c: Color, w := 1.5) -> void:
-		draw_line(a, b, c, w, true)
+		if c.a > 0.0:
+			sparks.edge(a, b, c, w)
 
 	func shard(p: Vector2, d: Vector2, l: float, w: float, c: Color) -> void:
-		if l < 0.1 or w < 0.03:
+		if l < 0.1 or w < 0.03 or c.a <= 0.0:
 			return
 		var n := d.orthogonal() * w
-		draw_colored_polygon(PackedVector2Array([p + d * l, p + n, p - d * l * 0.42, p - n]), c)
+		var tip := p + d * l
+		var foot := p - d * l * 0.42
+		sparks.tri(tip, p + n, foot, c, c, c)
+		sparks.tri(tip, foot, p - n, c, c, c)
 
 	func flare(p: Vector2, d: Vector2, w: float, c: Color) -> void:
 		if w < 0.2:
 			return
 		for j in range(6, 0, -1):
-			draw_circle(p, w * (0.14 + j * .14), Color(c, 0.035))
+			sparks.disc(p, w * (0.14 + j * .14), Color(c, 0.035))
 		shard(p, d, w * 1.6, w * .054, c)
 		shard(p, d.orthogonal(), w * .62, w * .073, c)
-		draw_circle(p, w * .116, FROST)
+		sparks.disc(p, w * .116, FROST)
 
 	func iris(side: int) -> void:
 		var t := clock
@@ -89,6 +96,7 @@ class Stage:
 		var radius := (21 + 13 * ready + 8 * sin(ready * PI) - 7 * charge) * size
 		if radius < 1:
 			return
+		sparks.flush()
 		draw_circle(p, radius * .74, Color(IRON, .87))
 		for j in 6:
 			var a := spin + j * TAU / 6.
@@ -109,7 +117,7 @@ class Stage:
 				),
 				metal.darkened(.39)
 			)
-			line(q - v * reach, q + v * reach, metal, 2.0)
+			draw_line(q - v * reach, q + v * reach, metal, 2.0, true)
 			draw_arc(p, radius * .72, -a, -a + .79, 10, ICE, 2.1, true)
 		for j in 5:
 			var x := gun.orthogonal().rotated((j - 2) * .34) * side
@@ -129,6 +137,7 @@ class Stage:
 			var dir := (p - pt).normalized().rotated(-side * .55)
 			shard(pt, dir, 7 + z * 10, 1.3, Color(ICE, sin(PI * z) * flow))
 		var core := (5 + ready * 7 + charge * 6) * size
+		sparks.flush()
 		draw_circle(p, core, ICE)
 		draw_circle(p, core * .68, FROST)
 		flare(p, facing, core * (1.25 + charge * 3.1), FROST)
@@ -157,6 +166,7 @@ class Stage:
 		flare(tip, d, (36 + power * 37) * (1. - smoothstep(.074, .115, t)), FROST)
 		var hit := 1. - smoothstep(.003, .092, t)
 		flare(r.src, d, (40 + power * 53) * hit, FROST)
+		sparks.flush()
 		for j in 3:
 			var f := clampf((t - .016 * j) / .128, 0, 1)
 			if f <= 0 or f >= 1:
@@ -169,7 +179,9 @@ class Stage:
 			var age := t - j * .002
 			if age <= 0:
 				continue
-			var f := clampf(age / .157, 0, 1)
+			if age >= .157:
+				continue
+			var f := age / .157
 			var x := r.src.lerp(r.dst, minf(speed, f * (.34 + .66 * fposmod(j * .618, 1.))))
 			var side := 1 if j % 2 else -1
 			x += n * side * (10 + f * (j % 7 + 2) * 8)
@@ -201,6 +213,7 @@ class Stage:
 		var size := (.69 + power * .36) * minf(1.2, 1. + h.multiple * .055)
 		var pop := size * (.3 if reduce else (1.0 if full else .43)) * (1. - smoothstep(.005, .168, t))
 		flare(p, n, 106 * pop, FROST)
+		sparks.flush()
 		for j in 5:
 			var a := j * TAU / 5 + t
 			draw_arc(
@@ -216,12 +229,14 @@ class Stage:
 				line(pos, pos.lerp(p, fade * .46), Color(ink, fade * .63), 1.5)
 
 	func _draw() -> void:
+		sparks.c = self
 		for r in rays:
 			fire(r)
 		for h in scars:
 			scar(h)
 		iris(-1)
 		iris(1)
+		sparks.flush()
 
 
 const NORMAL := preload("res://assets/audio/sfx/clock_ray.wav")
@@ -238,17 +253,25 @@ var lab: Variant
 var released := true
 var active := false
 var freeze := false
+var spectator := false
+var charging_remote := false
 
 
 func _ready() -> void:
 	lab = get_parent()
 	add_child(stage)
 	stage.z_index = 50
-	var layer := CanvasLayer.new()
-	layer.layer = 3
-	add_child(layer)
-	layer.add_child(veil)
-	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if spectator:
+		# LiveView already lives inside the room UI layer, above the solo
+		# world. Keep the post-process inside that arena and below room UI.
+		add_child(veil)
+		veil.z_index = 51
+	else:
+		var layer := CanvasLayer.new()
+		layer.layer = 3
+		add_child(layer)
+		layer.add_child(veil)
+		veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post.shader = preload("res://assets/shaders/ClockStop.gdshader")
 	veil.material = post
@@ -283,8 +306,13 @@ func reset() -> void:
 	released = true
 	active = false
 	freeze = false
+	charging_remote = false
 	stage.full = false
+	for speaker in speakers: speaker.stop()
 
+
+func _can_hold() -> bool:
+	return not spectator and not lab.pilot and not lab.demo and lab.current_plan != null and not lab.current_plan.cooperative and not (lab.sector.boss and lab.sector.boss.field_live())
 
 func launch(info: Dictionary, index: int, total: int) -> void:
 	if index == 1 or not active:
@@ -294,16 +322,13 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 		stage.clock = 0.
 		if stage.full:
 			released = false
-			freeze = (
-				not lab.pilot
-				and not lab.demo
-				and lab.current_plan != null
-				and not lab.current_plan.cooperative
-				and not (lab.sector.boss and lab.sector.boss.field_live())
-			)
+			freeze = _can_hold()
 			lab.audio.music.hold_clock(true)
 			play(CATCH, -9)
 			veil.show()
+	if spectator:
+		stage.power = clampf((float(info.radius)-6)/18,0,1)
+		stage.stored = maxi(0,total-index)
 	var r := Gun.new()
 	r.pitch = NORMAL_PITCH[(index - 1) % NORMAL_PITCH.size()]
 	r.src = info.a
@@ -347,16 +372,16 @@ func hold_world() -> bool:
 
 
 func present(delta: float) -> void:
-	if not lab.fx or lab.menu or not lab.sector or lab.duel.finished:
+	if not lab.fx or (not spectator and lab.menu) or not lab.sector or lab.duel.finished:
 		if active or stage.visible:
 			reset()
 		return
-	if lab.halted:
+	if not spectator and lab.halted:
 		return
 	if not released and not lab.audio.music.clock_held:
 		lab.audio.music.hold_clock(true)
 	var fx: Variant = lab.fx
-	var charging: bool = fx.pulse_age > 0 and fx.r.has(52) and fx.ready(52)
+	var charging: bool = charging_remote if spectator else fx.pulse_age > 0 and fx.r.has(52) and fx.ready(52)
 	stage.visible = active or charging
 	if not stage.visible:
 		stage.clock = 0
@@ -364,8 +389,9 @@ func present(delta: float) -> void:
 	stage.center = lab.ship.pos
 	stage.gun = lab.ship.gun
 	stage.reduce = lab.steady
-	stage.power = fx.lance_power()
-	stage.stored = fx.discharge_count(fx.r, fx.pulse_age) if charging else fx.lances
+	if not spectator:
+		stage.power = fx.lance_power()
+		stage.stored = fx.discharge_count(fx.r, fx.pulse_age) if charging else fx.lances
 	stage.clock += delta
 	var t := stage.clock
 	if stage.full and not released and fx.lances > 0 and fx.lances + fx.lance_fired == 10:
@@ -387,6 +413,9 @@ func present(delta: float) -> void:
 			r.mat.set_shader_parameter("age", age)
 			r.mat.set_shader_parameter("force", stage.power)
 	if stage.full:
+		if spectator:
+			veil.size = lab.sector.arena_size
+			veil.position = -veil.size*0.5
 		var dt := maxf(0, t - stage.release)
 		if not released and t >= stage.release:
 			released = true
@@ -395,7 +424,7 @@ func present(delta: float) -> void:
 		var shock := sin(dt * 102.) * exp(-dt * 14.)
 		var punch := sin(dt * 39.) * exp(-dt * 10.)
 		var zoom := smoothstep(0, .16, t) * .036 * (1. - smoothstep(0, .28, dt))
-		post.set_shader_parameter("origin", lab.get_canvas_transform() * stage.center)
+		post.set_shader_parameter("origin", get_global_transform_with_canvas() * stage.center)
 		post.set_shader_parameter("zoom", zoom + .049 * punch)
 		post.set_shader_parameter("weak", .16 if stage.reduce else 1.)
 		post.set_shader_parameter("kick", Vector2(-13, 5) * shock)

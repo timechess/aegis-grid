@@ -317,9 +317,10 @@ func _ready() -> void:
 	ui.execute("launch")
 	check(lab.fx!=null and lab.stage_id==1,"launch")
 	for i in 240: lab.advance(Z,R,true,Z)
-	for u in lab.sector.units: lab.sector.kill(u)
-	lab.advance(Z,R,false,Z)
-	for u in lab.sector.units: lab.sector.kill(u)
+	for batch in lab.sector.waves.size():
+		preload("res://tests/fixtures/BuildFixture.gd").clear_stream(lab.sector)
+		lab.sector.intro = 0
+		lab.advance(Z,R,false,Z)
 	for i in 75: lab.advance(Z,R,false,Z)
 	check(lab.duel.finished,"clear")
 	f._choose(0)

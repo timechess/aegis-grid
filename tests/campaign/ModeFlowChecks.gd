@@ -116,6 +116,7 @@ func receipt() -> void:
 
 func group() -> void:
 	var d := lab.sector
+	preload("res://tests/fixtures/BuildFixture.gd").clear_stream(d)
 	d.intro = 0
 	if d.boss: d.boss.phase = d.boss.thresholds.size()+1
 	for u: Lab.Sector.Unit in d.units.duplicate():
@@ -213,6 +214,7 @@ func voyage() -> void:
 	check(flow.dock.visible and not lab.pilot and lab.campaign.wave==3 and lab.campaign.defense==26,"clear for no cost")
 	flow.dock.execute("launch")
 	group()
+	for frame in Lab.Sector.Light.FLIGHT: lab.sector.stream.step(lab.sector)
 	lab.sector.kill(lab.sector.units[0])
 	lab.tick = lab.campaign.clock_origin+120*60-1
 	lab.advance(Z,X,false,Z)

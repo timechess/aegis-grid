@@ -2,6 +2,7 @@ extends "Duel.gd"
 
 
 const Light := preload("res://src/enemies/LightWing.gd")
+const Relay := preload("res://src/enemies/RelayWing.gd")
 const Wing := preload("res://src/enemies/EliteWing.gd")
 const Tactics := preload("res://src/enemies/FleetTactics.gd")
 
@@ -29,6 +30,7 @@ var incoming := ""
 var incoming_at: Array[Vector2] = []
 var batch_id := 0
 var relay := false
+var relief: Relay
 var defeated: Array[int] = []
 var shared_damage := 0
 
@@ -80,6 +82,7 @@ const TRAIL_COST := {
 var units: Array[Unit] = []
 var level: int
 var stream: Light
+var formations := false
 var waves: PackedStringArray
 var wave := -1
 var left := 0
@@ -104,7 +107,12 @@ const Voyage := preload("res://src/campaign/Voyage.gd")
 var voyage: Voyage
 signal encountered(key: String)
 
-func setup(plan: Voyage) -> void:
+func wing_salvos() -> bool:
+	return stream!=null and stream.alternate_salvos
+
+func setup(plan: Voyage, campaign := false) -> void:
+	# Standalone encounters and drills supply their own starting positions.
+	formations = campaign
 	voyage = plan
 	style.scoring = not plan.cooperative
 	single_hull = false
@@ -146,7 +154,7 @@ func make(k: String, p: Vector2, hp: int, parent: Unit=null, offset:=Vector2.ZER
 	u.hp = hp
 	u.parent = parent
 	u.offset = offset
-	u.attack = voyage.damage(k) if voyage and k in Stats.ROWS else attack(parent)
+	u.attack = voyage.damage(k) if voyage and Stats.main_hull(k) else attack(parent)
 	units.append(u)
 	return u
 
@@ -156,9 +164,16 @@ func deploy(k: String, pos: Vector2, index: int) -> Unit:
 	encountered.emit(k)
 	shot = u.attack
 	u.flank = -1 if (index+wave)%2 else 1
-	u.cd = 80+index*29+(78 if k in ["L","E"] else 0)
-	if k=="N": u.cd = 218+index*9
+	# Relay ships have already entered at staggered intervals. Keep the
+	# normal first salvo spacing without delaying the rear ranks twice.
+	u.cd = 80+index*(29-Relay.GAP if relay else 29)+(78 if k in ["L","E"] else 0)
+	if k=="N": u.cd = 218+(0 if relay else index*9)
 	u.cd = voyage.interval(u.cd)
+	if relief and not relay:
+		# A personal batch retains its original opening salvo schedule.
+		# Time spent flying in after the first landing has already elapsed.
+		# Even the last bounty nautilus must still get its load cue.
+		u.cd = maxi(Shell.LOAD+1 if k=="N" else 1,u.cd-battle)
 	u.seq = index%2 if k=="S" else 0
 	if k in BOSSES:
 		boss = BOSSES[k].new()
@@ -188,7 +203,19 @@ func _next() -> void:
 	reinforcement = 116
 	half_size = arena_size/2
 	var team := waves[wave]
-	if voyage.light_wings() and team.length()==6:
+	relief = null
+	stream = null
+	if voyage.cooperative and team[0] not in BOSSES:
+		# Keep the room's batch IDs, including the bounty suffix. A guard
+		# squad comes through here too. The shared boss has its own intro.
+		relief = Relay.new()
+		for i in team.length():
+			var uid := voyage.seat*100+wave*10+i
+			var prize := voyage.bounty if wave==1 and i>=team.length()-voyage.extra else 0
+			relief.waiting.append([uid,team[i],prize,i])
+		shot = voyage.damage(team[0])
+		return
+	if formations and voyage.light_wings() and team[0] not in BOSSES:
 		stream = Light.new(team,self)
 		shot = voyage.damage(team[0])
 		sentry = stream.marker
@@ -206,10 +233,7 @@ func _next() -> void:
 			pos = Vector2((0.68 if right else -0.68)*(1 if wave%2==0 else -1),y)
 		if wave%2: pos.y *= -1
 		if k in BOSSES: pos = Vector2(0.18,0)
-		var u := deploy(k,pos*half_size,i)
-		if voyage.cooperative and k not in BOSSES:
-			u.fleet_id = voyage.seat*100+wave*10+i
-			if wave==1 and i>=team.length()-voyage.extra: u.prize = voyage.bounty
+		deploy(k,pos*half_size,i)
 	sentry = units[0].p
 	old_sentry = sentry
 	shot = units[0].attack
@@ -233,6 +257,7 @@ func next_endless() -> void:
 func outstanding() -> int:
 	var n := escorts()
 	if stream: n += stream.remaining()
+	if relief: n += relief.reserves+relief.flights.size()+relief.waiting.size()
 	for j in range(wave+1,waves.size()): n += waves[j].length()
 	return n
 
@@ -292,16 +317,23 @@ func live(k: String, owner: Unit=null) -> Array[Unit]:
 	return result
 
 func _main(u: Unit) -> bool:
-	return Stats.ROWS.has(u.k)
+	return Stats.main_hull(u.k)
 
 # The defensive pulse is neither a trail block nor a skill break.
 # Keep physical zones, pending phase changes and damage-over-time clocks.
 func blackout(origin: Vector2, ticks: int) -> void:
+	var cleared := PackedVector2Array()
 	for b in active:
-		if b.remaining>0 and b.kind!=Kind.FIELD: b.remaining = 0
+		if b.remaining>0 and b.kind!=Kind.FIELD:
+			b.remaining = 0
+			if mods and cleared.size()<40: cleared.append(b.pos)
 	if mods:
 		mods.glow(origin,origin,"88decf",arena_size.length(),27,127)
-		mods.lab.audio.notify("vent",0.81)
+		if cleared.size()>=24:
+			mods.rays.back().contacts = cleared
+			mods.rays.back().first = true
+			mods.accent("tide_recall")
+		else: mods.lab.audio.notify("vent",0.81)
 	for u: Unit in units:
 		if u.hp<=0 or u.entry_delay>0: continue
 		if not _main(u) and not u.parent and not u.owner: continue
@@ -322,10 +354,15 @@ func begin(ship: Model, tick: int, activate: bool, _center := Vector2.ZERO, _hal
 	for f in explosions: f.life -= 1
 	explosions = explosions.filter(func(f: Dictionary) -> bool: return f.life>0)
 	if stream and intro<=Light.FLIGHT: stream.step(self)
+	if relief and intro<=Light.FLIGHT:
+		# Land the leader on the last intro tick, never at the dock dissolve.
+		relief.step(self,ship)
+		if not relay and relief.waiting.is_empty() and relief.flights.is_empty():
+			relief = null
 	if intro>0:
 		entrance_step()
 		return
-	battle += 1
+	if not relief or not relief.opening: battle += 1
 	if audit: audit.step(boss)
 	reinforce(ship)
 	for victim: Unit in units.duplicate():
@@ -412,17 +449,26 @@ func flank_point(u: Unit, ship: Model, radius: float) -> Vector2:
 func interval(ticks: int) -> int:
 	return voyage.interval(ticks) if voyage else ticks
 
+# Tenders do not use the common firing cycle. Keep the defensive pair
+# on the original 25-tick offset at every difficulty.
+func tender_delay(u: Unit) -> int:
+	var period := interval(178)
+	return period-u.age%period-25
+
 func cycle(k: String) -> int:
-	return interval(Stats.ROWS[k][Stats.INTERVAL])
+	return interval(Stats.row(k)[Stats.INTERVAL])
+
+static func heading_to_pilot(k: String, origin: Vector2, ship: Model, half: Vector2) -> Vector2:
+	if k in ["S","C","V","T","L"]:
+		var lead := 0.24 if k=="C" else (0.32 if k=="L" else 0.16)
+		var prediction := ship.pos+ship.vel.limit_length(1150)*lead
+		return origin.direction_to(prediction.clamp(-half,half))
+	return origin.direction_to(ship.pos)
 
 func pilot(u: Unit, ship: Model) -> void:
 	var k := u.k
 	var t := u.age/60.0
-	var dir := u.p.direction_to(ship.pos)
-	if k in ["S","C","V","T","L"]:
-		var lead := 0.24 if k=="C" else (0.32 if k=="L" else 0.16)
-		var prediction := ship.pos+ship.vel.limit_length(1150)*lead
-		dir = u.p.direction_to(prediction.clamp(-half_size,half_size))
+	var dir := heading_to_pilot(k,u.p,ship,half_size)
 	u.cd -= 1
 	if k=="B":
 		u.face = u.face.rotated(clampf(u.face.angle_to(dir),-0.013,0.013)) if u.cd>=LOCK else u.face
@@ -476,10 +522,9 @@ func pilot(u: Unit, ship: Model) -> void:
 					if u.age%300==135: a.guard = 35
 		else:
 			move(u,ship.pos-dir*450,165)
-			var period := interval(178)
-			var until := period-u.age%period
-			if until==79: cue_at("warn",u.p)
-			if until==25:
+			var until := tender_delay(u)
+			if until==54: cue_at("warn",u.p)
+			if until==0:
 				for j: int in [-1,1]: round_at(u.p,dir.rotated(j*0.44),475,Path.ARC,-j*0.0105)
 		return
 	if k=="C":
@@ -678,7 +723,7 @@ func fire(u: Unit, ship: Model) -> void:
 			else: bullet(pos,u.face,DIRECT_SPEED)
 		"B":
 			var n := 5 if u.load>=5 else 1
-			if n==5 and stream:
+			if n==5 and wing_salvos():
 				if inside_arena(pos,0):
 					spawn(Kind.DIRECT,pos,u.face*735,18,shot*1.18,200)
 					for i: int in [-2,-1,1,2]:
@@ -688,7 +733,7 @@ func fire(u: Unit, ship: Model) -> void:
 					if n==5: round_at(pos,u.face.rotated(i*0.18),205,Path.IGNITE)
 					else: bullet(pos,u.face.rotated(i*0.145),770)
 			if n==5:
-				if not u.exposed and not voyage.light_wings(): Tactics.counter(self,u)
+				if not u.exposed and not wing_salvos(): Tactics.counter(self,u)
 				u.exposed = 124
 				style.effect.emit("sever",u.p,u.face)
 			u.load = 0
@@ -697,15 +742,11 @@ func fire(u: Unit, ship: Model) -> void:
 			for side: int in [-1,1]: round_at(pos,u.face.rotated(side*0.58),545,Path.ARC,-side*0.017)
 		"V":
 			u.ray = 34
-			if stream:
-				if inside_arena(pos,-10) and not u.face.is_zero_approx():
-					for side: int in [0,-1,1]:
-						var axis := u.face.rotated(side*0.68)
-						var missile := spawn(Kind.DIRECT,pos,axis*315,10,shot*0.72,360,false,TrailRules.SEEKER)
-						missile.seeking = true
-			else:
-				for side: int in [-1,1]:
-					round_at(pos,u.face.rotated(side*0.39),655,Path.RETURN,-side*0.028)
+			if inside_arena(pos,-10) and not u.face.is_zero_approx():
+				for side: int in [0,-1,1]:
+					var axis := u.face.rotated(side*0.68)
+					var missile := spawn(Kind.DIRECT,pos,axis*315,10,shot*0.72,360,false,TrailRules.SEEKER)
+					missile.seeking = true
 		"N": Shell.release(self,u)
 		"E":
 			for post in live("knot"):
@@ -721,7 +762,7 @@ func fire(u: Unit, ship: Model) -> void:
 			for part in pods:
 				var m := attachment("well" if u.k=="g" else "mine",part.p,u,false)
 				m.v = (ship.pos+ship.vel.limit_length(900)*0.42-part.p).limit_length(720)+part.offset*2
-			if u.k=="g" and not voyage.light_wings():
+			if u.k=="g" and not wing_salvos():
 				var ring := zone("gravity",u,Zone.Shape.RIPPLE,u.p,u.face.rotated(0.63*u.flank),10,68,105)
 				ring.reach = 1270
 				ring.breach = 1.07
@@ -779,10 +820,10 @@ func hazard(u: Unit, ship: Model) -> void:
 	var delta := u.p-ship.pos
 	if u.k=="well":
 		if delta.length()<WELL_RANGE: ship.vel += delta.normalized()*WELL_PULL
-		if stream and u.age==MINE_ARM:
+		if wing_salvos() and u.age==MINE_ARM:
 			u.lock = -delta.normalized() if not delta.is_zero_approx() else Vector2.RIGHT
 			cue_at("pin",u.p)
-		if stream and u.age==WELL_BURST:
+		if wing_salvos() and u.age==WELL_BURST:
 			for i in range(-1,2):
 				spawn(Kind.ROW,u.p,u.lock.rotated(i*SHARD_SPREAD)*465,9,shot*0.78,54)
 	if delta.length()<HIT_RADIUS+MINE_RADIUS:
@@ -852,11 +893,17 @@ func kill(u: Unit, derived := false) -> void:
 	_destroy(u,secondary_break)
 	secondary_break = previous
 
+func _break_fx(u: Unit, light: bool) -> void:
+	var blast := {"p":u.p,"r":u.radius,"life":18 if light else 31}
+	if light: blast.axis = u.face
+	if u.etch.stacks or u.etch.pulse: blast.etched = u.etch.axis
+	explosions.append(blast)
+
 func _destroy(u: Unit,derived: bool) -> void:
 	u.dead = true
 	if u.k in Light.TYPES:
 		u.hp = 0
-		explosions.append({"p":u.p,"r":u.radius,"life":18,"axis":u.face})
+		_break_fx(u,true)
 		return
 	if u.fleet_id>0: defeated.append(u.fleet_id)
 	if mods:
@@ -904,7 +951,7 @@ func _destroy(u: Unit,derived: bool) -> void:
 		sentry = u.p
 		style.effect.emit("crack",u.p,u.face)
 	if u.k=="L" and u.link: u.link.hp = 0
-	explosions.append({"p":u.p,"r":u.radius,"life":31})
+	_break_fx(u,false)
 	for part in units:
 		if part.parent==u or part.owner==u: part.hp = 0
 	if u.k=="C":
@@ -994,9 +1041,11 @@ func hit_unit(u: Unit, point: Vector2, normal: Vector2, rapid: bool, base := Pac
 	if amount<=0: return false
 	if u.k=="H" and u.link and not derived and kind!=Source.SIDE: u.load += 1
 	if (kind==Source.MAIN and pacts.active(Pacts.ETCH)) or (kind==Source.TRAIL and not derived and pacts.advanced(Pacts.ETCH)):
+		var prior_marks := u.etch.stacks
 		if mods and kind==Source.MAIN: mods.terminal.begin_etch(u,side)
 		u.etch.apply(side,pacts.etch_limit())
 		if mods:
+			if prior_marks<pacts.etch_limit() and u.etch.stacks==pacts.etch_limit(): mods.accent("cut_latch")
 			mods.growth.etched(u)
 			mods.flight.spread(u)
 	if not rapid and kind==Source.MAIN and u.k not in Light.TYPES: power(hit_charge())
@@ -1021,6 +1070,11 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 			var approach := ship.pos-start-(u.p-u.prev)
 			var rush := rushing(ship)
 			var reach := u.radius+contact_radius(rush)
+			# Entry grace may end while the pilot is still crossing a new
+			# hull. Only a new contact can ram or damage either ship.
+			if u.wait_for_gap:
+				if start.distance_squared_to(u.prev)<=reach*reach: continue
+				u.wait_for_gap = false
 			var at := contact(start-u.prev,approach,reach)
 			if at==0 and style.returning() and (start-u.prev).dot(approach)>0: continue
 			if at<=1:
@@ -1051,7 +1105,7 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 				if u.hp>0 and (_main(u) or u.parent): total += u.hp
 		health = total
 		units = units.filter(func(u: Unit) -> bool: return u.hp>0)
-		if total==left and armor>0 and not finished and not relay and (not stream or left==0):
+		if total==left and armor>0 and not finished and not relay and not relief and (not stream or stream.remaining()==0):
 			if left>0: _next()
 			elif voyage and not boss:
 				if voyage.endless and voyage.mode!=Voyage.Mode.SURVIVAL: next_endless()
