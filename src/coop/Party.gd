@@ -35,6 +35,7 @@ var emotes := {}
 var watching := 0
 var last_watch := -1
 var pending := {}
+var _frozen_inputs: Array[Array] = []
 var retry_input_at := 0
 var first_unsent := 0
 var closing := 0
@@ -99,6 +100,31 @@ func _clear_pause() -> void:
 	paused = 0
 	missing = 0
 	rejoin_left = 0
+	if not _frozen_inputs.is_empty(): _apply_frozen()
+
+# A brief outage can end before a guest receives the freeze notification.
+# Keep its in-flight commands in arrival order so a later cumulative ACK
+# cannot skip a kill. Each seat has the same bound as its sending queue.
+func _defer_input(id: int, msg: Array) -> void:
+	if not room.s.pilots.has(id) or msg[3]!=room.s.seq or msg[4]<=room.s.pilots[id].ack: return
+	var count := 0
+	for item: Array in _frozen_inputs:
+		if item[0]!=id: continue
+		if item[1][4]==msg[4]: return
+		count += 1
+	if count<MAX_PENDING: _frozen_inputs.append([id,msg])
+
+func _apply_frozen(departing := 0) -> void:
+	var kept := 0
+	for item: Array in _frozen_inputs:
+		var id: int = item[0]
+		var msg: Array = item[1]
+		if departing and departing!=id:
+			_frozen_inputs[kept] = item
+			kept += 1
+			continue
+		if msg[2]==room.s.term: _apply(id,msg[3],msg[4],msg[5],msg[6])
+	_frozen_inputs.resize(kept)
 
 func _broadcast(force := false) -> void:
 	if room.s.is_empty() or (not force and sent==room.s.rev): return
@@ -117,15 +143,21 @@ func _broadcast(force := false) -> void:
 
 func _deliver() -> void:
 	if unsent.is_empty(): return
+	retry_state_at = now+INPUT_RETRY
 	# A departing captain has already removed their own seat. Only the
 	# departing guest sends "leave"; the captain sends the new term.
 	var guest := closing and joined()
+	# Do not let leave overtake the final relay or boss update. After a
+	# handoff the first redirect can also arrive before the new term.
+	if guest and (retry_input_at or _redirected_exit):
+		_resend(0 if _redirected_exit else first_unsent)
+		if retry_input_at: return
 	var packet := Wire.pack(["leave"] if guest else ["state",room.s,room.remaining(),missing,rejoin_left])
+	if packet.is_empty(): return
 	for k: int in unsent.duplicate():
 		# On simultaneous exits this message can arrive before the
 		# preceding handoff on a different channel. Wait for its receipt.
 		if radio.send(k,packet) and not _redirected_exit: unsent.erase(k)
-	retry_state_at = now+INPUT_RETRY
 
 func ready_links() -> bool:
 	return joined() and radio.moving.is_empty() and radio.all_connected() and radio.links.size()+1==room.s.pilots.size()
@@ -208,6 +240,7 @@ func _state(k: int, msg: Array) -> void:
 		_send(k,["handoff",next.term])
 		if closing:
 			_redirected_exit = true
+			if captain() and not pending.is_empty(): _resend()
 			_depart()
 			return
 		if next.stage=="lobby" and captain(): radio.relocate(next.order,now)
@@ -266,14 +299,16 @@ func _message(k: int, msg: Array) -> void:
 			if joined() and k==room.s.host and room.s.stage=="lobby" and msg.size()==4 and msg[1]==room.s.term and msg[2] is String and msg[3] is String:
 				radio.follow(msg[2],msg[3],now)
 		"input":
-			if not captain() or msg.size()!=7 or paused: return
+			if not captain() or msg.size()!=7: return
 			if msg[1]!=room.s.id or msg[2]!=room.s.term or not msg[3] is int or not msg[4] is int or not msg[5] is String or not msg[6] is Array: return
 			if msg[5]=="start": return
-			_apply(k,msg[3],msg[4],msg[5],msg[6])
+			if paused: _defer_input(k,msg)
+			else: _apply(k,msg[3],msg[4],msg[5],msg[6])
 		"leave":
 			if captain() and room.s.pilots.has(k):
 				radio.retired[k] = true
 				_forget_viewer(k)
+				if paused: _apply_frozen(k)
 				room.leave(k)
 				_send(k,["bye"])
 		"bye":
@@ -331,6 +366,7 @@ func _connection() -> void:
 		radio.retired[lost] = true
 		radio._drop(lost)
 		_forget_viewer(lost)
+		if captain(): _apply_frozen(lost)
 		room.leave(lost)
 		_clear_pause()
 		radio.promoted = true
@@ -430,6 +466,7 @@ func _depart() -> void:
 func close() -> void:
 	unsent.clear()
 	pending.clear()
+	_frozen_inputs.clear()
 	_retry_from(0)
 	emotes.clear()
 	radio.close()

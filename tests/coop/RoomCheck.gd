@@ -811,6 +811,13 @@ class Congested extends "res://src/coop/Radio.gd":
 		return k!=blocked
 
 class TestLink extends Congested:
+	var delivered: Array[Array] = []
+
+	func send(k: int, packet: PackedByteArray, picture := false) -> bool:
+		if not super.send(k,packet,picture): return false
+		delivered.append(last)
+		return true
+
 	func poll(_now: int) -> void:
 		pass
 
@@ -892,7 +899,7 @@ func _check_departures(leaving: int) -> void:
 	guest._message(survivor.self_id,(survivor.radio as TestLink).last)
 	check(guest.unsent.is_empty(),"a confirmed exit stops retrying")
 
-func short_disconnect() -> void:
+func short_disconnect(missed_freeze: bool) -> void:
 	start(3)
 	battle(1)
 	var host := Party.new()
@@ -904,7 +911,7 @@ func short_disconnect() -> void:
 	host.last_beat = 100
 	host.now = 100
 	host.sent = room.s.rev
-	link.blocked = 3
+	link.blocked = 2 if missed_freeze else 3
 	link.links[2] = {"open":true,"heard":100}
 	var guest := Party.new()
 	var channel := Congested.new()
@@ -913,20 +920,77 @@ func short_disconnect() -> void:
 	guest.serial = room.s.pilots[2].ack
 	guest.now = host.now
 	guest.room.restore(room.s.duplicate(true),room.remaining(),guest.now)
-	check(guest.action("combat",[ids(2),false,0,0,{}]),"send the last kills before hearing about the freeze")
+	var targets := ids(2)
+	var first := targets.slice(0,1) if missed_freeze else targets
+	check(guest.action("combat",[first,false,0,0,{}]),"send kills before hearing about the freeze")
+	var input := channel.last
 	host.pump(110)
-	host._message(2,channel.last)
-	check(host.missing==3 and not ids(2).is_empty(),"captain defers input during a freeze")
+	if missed_freeze:
+		host._message(2,input)
+		host._message(2,input)
+	check(host.missing==3 and ids(2)==targets,"captain defers input during a freeze")
 	check(not link.last.is_empty() and link.last[3]==3,"announce a freeze before the next heartbeat")
 	if link.last.is_empty(): return
-	guest._state(1,link.last)
+	if not missed_freeze: guest._state(1,link.last)
 	link.links[3] = {"open":true,"heard":120}
 	link.blocked = 0
 	host.pump(120)
+	if missed_freeze:
+		check(link.last[1].pilots[2].ack==guest.serial and ids(2)==targets.slice(1),"the first thawed state includes in-flight input even when the pause was not delivered")
+		# The next command can arrive before the sender sees any snapshot.
+		check(guest.action("combat",[targets.slice(1),false,0,0,{}]),"send a higher serial without seeing the pause")
+		host._message(2,channel.last)
+		host.pump(130)
 	guest._state(1,link.last)
-	check(not guest.paused and channel.attempts==[1,1],"a short freeze still replays the pending command")
+	check(not guest.paused and channel.attempts==[1,1],"only unacknowledged input needs a retry after a freeze")
+	if missed_freeze: check(guest.pending.is_empty(),"the higher acknowledgment covers both combat reports")
 	host._message(2,channel.last)
+	host._message(2,input)
 	check(ids(2).is_empty(),"all deferred kills reach the captain")
+
+func departing_damage() -> void:
+	for leaving: int in [2,3]:
+		start(3)
+		battle(4)
+		hit(leaving,ids(leaving))
+		var host := replica(1)
+		var guest := replica(leaving)
+		var survivor := replica(5-leaving)
+		var link := guest.radio as TestLink
+		host.leave()
+		var transfer := (host.radio as TestLink).last
+		check(guest.action("combat",[[],false,room.s.core.phase,7,{}]),"report the final volley before hearing about the transfer")
+		guest.leave()
+		guest._message(1,transfer.duplicate(true))
+		# The first redirect arrives before its addressee knows the new term.
+		for message: Array in link.delivered: survivor._message(leaving,message)
+		link.delivered.clear()
+		survivor._message(1,transfer)
+		guest.pump(guest.now+Party.INPUT_RETRY)
+		for message: Array in link.delivered: survivor._message(leaving,message)
+		check(survivor.captain() and not survivor.room.s.pilots.has(leaving),"a simultaneous exit leaves one captain")
+		check(survivor.room.s.core.damage[leaving]==7,"the captain change cannot erase or duplicate a departing volley from %d"%leaving)
+
+func congested_exit() -> void:
+	start(3)
+	battle(4)
+	var guest := replica(2)
+	var link := guest.radio as TestLink
+	link.blocked = 1
+	var amount := 40
+	check(guest.action("combat",[ids(2),false,room.s.core.phase,amount,{}]),"accept a final boss contribution while the channel is busy")
+	guest.leave()
+	check(guest.closing>0 and link.delivered.is_empty(),"queued input and exit await the reliable channel")
+	link.blocked = 0
+	guest.pump(guest.now+Party.INPUT_RETRY)
+	for frozen: bool in [false,true]:
+		var host := replica(1)
+		if frozen:
+			host.paused = host.now
+			host.missing = 3
+		for packet: Array in link.delivered: host._message(2,packet)
+		check(not host.room.s.pilots.has(2) and host.room.s.core.damage[2]==amount,"the guest's final contribution arrives before departure")
+	check(link.delivered.size()==2 and guest.unsent.is_empty(),"a successful departure needs no extra control packet")
 
 func slow_peer() -> void:
 	start(3)
@@ -951,6 +1015,25 @@ func slow_peer() -> void:
 	party.pump(100+party.INPUT_RETRY)
 	check(link.last==["leave"] and party.unsent.is_empty(),"retry guest departure before close")
 	party.close()
+
+func bounded_pause() -> void:
+	start(3)
+	battle(4)
+	hit(2,ids(2))
+	var host := replica(1)
+	var guest := replica(2)
+	host.paused = host.now
+	host.missing = 3
+	var input := ["input",room.s.id,room.s.term,room.s.seq,guest.serial,"combat",[[],false,room.s.core.phase,1,{}]]
+	for i in Party.MAX_PENDING+2:
+		var msg := input.duplicate()
+		msg[4] += i
+		host._message(2,msg)
+		host._message(2,msg)
+	check(host.room.s.core.damage[2]==0,"a frozen clock does not publish the queued volley")
+	host._clear_pause()
+	check(host.room.s.core.damage[2]==Party.MAX_PENDING,"a freeze keeps one bounded window of unique inputs per pilot")
+	check(host.room.s.pilots[2].ack==guest.serial+Party.MAX_PENDING,"thaw acknowledges through the last retained input")
 
 const Front := preload("res://src/coop/Front.gd")
 const Sector := Front.Sector
@@ -1251,7 +1334,11 @@ func _initialize() -> void:
 	sealed_port()
 	temporary_parts()
 	death_report()
-	short_disconnect()
+	short_disconnect(false)
+	short_disconnect(true)
+	congested_exit()
+	departing_damage()
+	bounded_pause()
 	frozen_handoff()
 	simultaneous_departures()
 	slow_peer()
