@@ -379,6 +379,25 @@ func check_arena() -> void:
 	lab.arena_height = 1260
 	lab.restart()
 
+func guard_recovery() -> void:
+	# A trail interception can restore an empty shield. The frontal round
+	# reaches the hull half a tick in, regardless of launch order.
+	for late: bool in [false,true]:
+		for reverse: bool in [false,true]:
+			reset()
+			d.shield = 0
+			d.protected_ticks = 0
+			d.pacts.pieces[Duel.Pacts.RAM] = 3
+			d.style.ignition = d.style.now
+			ship.boost_dir = R
+			d.trail_blocked.connect(func(_point: Vector2,_cost: int) -> void: d.shield = 4)
+			d.spawn(Duel.Kind.DIRECT,R*(Duel.HIT_RADIUS+8),-R*600,3,5,40)
+			d.spawn(Duel.Kind.DIRECT,-R*200,R*120,3,5,40)
+			if reverse: d.active.reverse()
+			var block := 0.75 if late else 0.25
+			d.resolve(ship,Z,func(b: Duel.Threat) -> float: return block if b.previous.x<0 else INF)
+			check(d.style.guards==int(not late) and d.taken==int(late),"shield recovery at %.2f precedes only later guards, reverse %s"%[block,reverse])
+
 func mechanic_boundaries() -> void:
 	reset()
 	d.style.normal = R
@@ -418,6 +437,7 @@ func mechanic_boundaries() -> void:
 	check(d.style.guards==0 and d.taken==1 and d.active.is_empty(),"piercing shots still hit on the final segment")
 
 func _ready() -> void:
+	guard_recovery()
 	mechanic_boundaries()
 	boost_under_fire()
 	tap_and_pulse()

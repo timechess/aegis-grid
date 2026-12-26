@@ -595,6 +595,7 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	# grazing the edge has no body or graze zone on the far side.
 	var jump := crossing(ship)
 	var landing := ship.pos-jump
+	var guard_since := 0.0 if shield>0 else INF
 	var can_graze := mods!=null and protected_ticks==0 and style.now-style.last_graze>=22 and ship.vel.length_squared()>260.0*260
 	for b in active:
 		if b.remaining<=0:
@@ -657,10 +658,14 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		if block_time<=1 and block_time<=time:
 			b.remaining = 0
 			expired = true
+			var impact := b.previous.lerp(b.pos,block_time)
 			if mods:
 				var segment: Variant = mods.lab.trail.contact_segment
-				mods.block(b.previous.lerp(b.pos,block_time),segment.id,-b.velocity.normalized(),segment.drifted)
-			trail_blocked.emit(b.previous.lerp(b.pos,block_time),b.trail_cost)
+				mods.block(impact,segment.id,-b.velocity.normalized(),segment.drifted)
+			trail_blocked.emit(impact,b.trail_cost)
+			# Spend trail durability immediately, but a restored shield cannot
+			# guard a round that arrived earlier in the same tick.
+			if guard_since==INF and shield>0: guard_since = block_time
 			continue
 		if wall and time>1:
 			style.effect.emit("bloom",b.pos,-b.velocity.normalized())
@@ -675,7 +680,7 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		var origin := Geometry2D.get_closest_point_to_segment(b.contact_point,b.pos,b.end) \
 			if b.kind==Kind.FIELD else b.previous.lerp(b.pos,b.contact_time)
 		var toward := b.contact_point.direction_to(origin)
-		if _try_parry(ship,b,origin,toward):
+		if b.contact_time>=guard_since and _try_parry(ship,b,origin,toward):
 			expired = true
 		elif b.contact_time<first:
 			first = b.contact_time
