@@ -29,7 +29,7 @@ func distribution() -> void:
 		else:
 			check(tags.size() in [1,2,3] and tags.all(func(t: int) -> bool: return t>=0 and t<P.NAMES.size()),"valid printed badges "+str(n))
 		if d.kind=="战力":
-			check(d.role in ["生存续航","阵营强化","战力终端"],"combat design role "+str(n))
+			check(d.role in ["生存续航","协议强化","战力终端"],"combat design role "+str(n))
 		check(not d.has("part"),"no module class tied to a socket "+str(n))
 		check(not unique.has(d.name),"duplicate name "+str(n))
 		unique[d.name] = true

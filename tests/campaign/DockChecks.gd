@@ -393,7 +393,7 @@ func _ready() -> void:
 	await snap("active")
 	ui.execute("model 1")
 	ui.execute("close")
-	check(ui.focus==0 and ui.modal=="阵营羁绊","model archive returns to the same pact")
+	check(ui.focus==0 and ui.modal=="协议","model archive returns to the same pact")
 	ui.execute("close")
 	ui.execute("tag 2")
 	var old := r.p.layers[2]

@@ -20,7 +20,7 @@
 
 In **Co-op voyage**, select **Open to LAN**. Leave the port blank for automatic selection or choose one yourself. Friends can select **Join** in the **LAN games** list or paste `IP:port` into the IP field and select **Join by IP**. Rooms have no password, so use a trusted network. The captain starts once everyone is ready. In both manual and Autopilot co-op, the captain chooses Easy, Normal or Hard in the lobby. LAN listings show the selected difficulty. Keep the WebRTC library beside the executable.
 
-Fit your own ship and defend your lane. If a pilot goes down, watch the rest of the crew take over in real time. During joint defense, your faction stacks stay active but you can’t earn more. Bosses and their matching parts share health across lanes. The [standings](docs/images/coop-ranking-en.png) show each pilot’s share of the damage alongside your own stack gains. On wave 15, the crew pools its Defense. Each point buys one extra second after the three-minute countdown. See the [flight manual](docs/Play.md) for drafts, defense and co-op controls.
+Fit your own ship and defend your lane. If a pilot goes down, watch the rest of the crew take over in real time. During joint defense, your protocol stacks stay active but you can’t earn more. Bosses and their matching parts share health across lanes. The [standings](docs/images/coop-ranking-en.png) show each pilot’s share of the damage alongside your own stack gains. On wave 15, the crew pools its Defense. Each point buys one extra second after the three-minute countdown. See the [flight manual](docs/Play.md) for drafts, defense and co-op controls.
 
 <table>
   <tr>
@@ -65,7 +65,7 @@ If the Linux executable loses its permissions, run `chmod +x AegisGrid.x86_64`. 
 
 ## A run through the fleet
 
-Solo voyages default to Normal and remember your last difficulty. The first voyage offers a Flight School reminder. Press **F** in the module catalog to filter by faction and browse in tier order. A red cargo warning means you have unclaimed rewards. Free a slot before launch to collect them.
+Solo voyages default to Normal and remember your last difficulty. The first voyage offers a Flight School reminder. Press **F** in the module catalog to filter by protocol and browse in tier order. A red cargo warning means you have unclaimed rewards. Free a slot before launch to collect them.
 
 <table>
   <tr>
@@ -97,7 +97,7 @@ Solo voyages default to Normal and remember your last difficulty. The first voya
 
 **Choose a strategy before docking.** Pick one of 24 strategies in a regular voyage or Autopilot. In co-op, pilots pick in random order and each takes a different strategy. The picker shows your total clears. Your crew can see the frame on your chosen pennant. See [Strategies](docs/Play.md#strategies).
 
-**Build a ship that fits how you fly.** The catalog has 153 modules across 18 factions. The shop pool changes each run. Collect three ordinary copies of a module to merge them into an elite and pick one of three rewards. A gold outline marks elite modules on your ship and in cargo. **Comet** turns your drift trail into waves of fire that detonate on repeated hits. **Vanguard** lets you boost after each rebound to chain up to five rams.
+**Build a ship that fits how you fly.** The catalog has 153 modules across 18 protocols. The shop pool changes each run. Collect three ordinary copies of a module to merge them into an elite and pick one of three rewards. A gold outline marks elite modules on your ship and in cargo. **Comet** turns your drift trail into waves of fire that detonate on repeated hits. **Vanguard** lets you boost after each rebound to chain up to five rams.
 
 **Scout the next wave.** Hover over the ships on the right side of the dock for tactical advice. Open [Enemies](docs/images/enemies-en.jpg) to see a maneuver diagram, then press Space to compare ships of the same class. Boss entries show the health thresholds for phase changes.
 
@@ -109,7 +109,7 @@ Open **Special Routes** on the title screen. All three routes are available for 
 
 | Route | Pilot | Rules |
 | --- | --- | --- |
-| Deep Space | Solo, manual | Choose one of three supplies per wave. You may see three combat modules or three faction upgrades at once |
+| Deep Space | Solo, manual | Choose one of three supplies per wave. You may see three combat modules or three protocol upgrades at once |
 | Autopilot | Ship AI | Manage your ship in port. Your strategy sets your starting Defense. Fly solo or with a crew on a desktop LAN |
 | Ace Trials | Solo, manual | Face seven bosses without armor repairs. Save mid-run. Each round reshuffles the order |
 
@@ -125,7 +125,7 @@ Open **Special Routes** on the title screen. All three routes are available for 
 | Reroll or freeze the shop | <kbd>R</kbd> or <kbd>F</kbd> |
 | Discovery | Click to take a reward or select with <kbd>←</kbd> <kbd>→</kbd> and confirm with <kbd>Enter</kbd> |
 | Enemies | Arrows or wheel to browse, <kbd>Space</kbd> to switch tactics or boss skills |
-| Ship loadout | <kbd>Esc</kbd> for modules and factions. Pauses solo combat. In Ace Trials this only pauses the fight |
+| Ship loadout | <kbd>Esc</kbd> for modules and protocols. Pauses solo combat. In Ace Trials this only pauses the fight |
 | Co-op stickers | Tap <kbd>T</kbd> to open the tray, or hold, point and release to send |
 | Mute all audio or just the music | <kbd>M</kbd> or <kbd>B</kbd> |
 
