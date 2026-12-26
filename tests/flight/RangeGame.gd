@@ -53,8 +53,6 @@ func sample_effects() -> void:
 	if pilot.decided==tick-1 and pilot.active:
 		for n: int in loadout_goals:
 			if pilot.brain.route.view.wants(loadout_goals[n]): goals[n] = int(goals.get(n,0))+1
-	if hits>0 or laser_hits>0: triggers[166] = true
-	if (sector as Field).far>0: triggers[106] = true
 	if ship.sustaining: burst_ticks += 1
 	if fx.live_fire: burn_time += 1
 	if duel.pulse>0: active_ticks += 1
@@ -77,12 +75,10 @@ func sample_effects() -> void:
 	# Extra beams, reflected damage, side guns and damage ticks do not enter accuracy.
 	for ray: Dictionary in fx.rays:
 		if ray.end-ray.life!=tick: continue
-		if ray.kind==101 and ray.has("contacts"):
-			triggers[85 if tick<fx.guns.pierce_end else 101] = true
-			if not ray.contacts.is_empty(): laser_hits += 1
-		elif ray.kind>0:
-			if ray.kind==93 and not fx.cooldown.has(93): continue
-			triggers[ray.kind] = true
+		if ray.kind<=0 or (ray.kind==93 and not fx.cooldown.has(93)): continue
+		triggers[ray.kind] = true
+		if ray.kind in [85,101] and ray.has("contacts") and not ray.contacts.is_empty():
+			laser_hits += 1
 
 func observed(ids: Array) -> Dictionary:
 	var effects := {}

@@ -50,7 +50,11 @@ func run_cases() -> void:
 		if arg.begins_with("runs="): count = arg.get_slice("=",1).to_int()
 		if arg.begins_with("case="): filter = arg.get_slice("=",1)
 		if arg.begins_with("grade="): mode = arg.get_slice("=",1)
-		if arg.begins_with("out="): output = FileAccess.open(arg.trim_prefix("out="),FileAccess.WRITE)
+		if arg.begins_with("out="):
+			output = Bench.open_report(arg.trim_prefix("out="))
+			if not output:
+				quit(1)
+				return
 	var completed := 0
 	for off in count:
 		if campaign:
@@ -59,10 +63,9 @@ func run_cases() -> void:
 				push_error("Invalid voyage %d"%(value+off))
 				quit(1)
 				return
-			if output:
-				output.store_line(JSON.stringify(record))
-				output.flush()
-			else: print(JSON.stringify(record))
+			if not Bench.write_record(output,record):
+				quit(1)
+				return
 			completed += 1
 			continue
 		for label: String in CASES:
@@ -70,10 +73,9 @@ func run_cases() -> void:
 			for grade: String in ["ROOKIE","REGULAR","ACE","MIXED"]:
 				if mode and grade!=mode: continue
 				var result := fight(label,grade,value+off)
-				if output:
-					output.store_line(JSON.stringify(result))
-					output.flush()
-				else: print(JSON.stringify(result))
+				if not Bench.write_record(output,result):
+					quit(1)
+					return
 				completed += 1
 			await process_frame
 	if output: output.close()

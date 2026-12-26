@@ -2,10 +2,12 @@
 import argparse
 import collections
 import json
+import math
 import os
 from pathlib import Path
-import subprocess
 import shutil
+import statistics
+import subprocess
 import sys
 import tempfile
 
@@ -13,6 +15,8 @@ REFEREE = Path(__file__).resolve().parents[1]
 GRADES = ("ROOKIE", "REGULAR", "ACE", "MIXED")
 TITLES = ("新手", "普通", "王牌", "混合")
 SEED = 20261223
+RANGE_TICKS = 40 * 60
+DECISION_STEP = 6
 
 
 def collect(project, folder, engine):
@@ -30,8 +34,10 @@ def collect(project, folder, engine):
     commands = {
         "import": ["--import"],
         "range": [bench, "--", f"range-output={folder / 'range.jsonl'}",
+                  f"range-timing={folder / 'range-timing.jsonl'}",
                   f"range-seed={SEED}", "range-runs=6"],
         "holdout": [bench, "--", f"range-output={folder / 'holdout.jsonl'}",
+                    f"range-timing={folder / 'holdout-timing.jsonl'}",
                     "range-seed=43170", "range-runs=2"],
         "trials": ["--script", trials, "--", f"out={folder / 'trials.jsonl'}",
                    "seed=31001", "runs=2"],
@@ -57,8 +63,8 @@ def collect(project, folder, engine):
             if name != "import":
                 command.extend(["--quit-after", "2500"])
             subprocess.run([*command, *args], check=True, env=env)
-            if "SCRIPT ERROR:" in log.read_text(encoding="utf-8"):
-                raise ValueError(f"Godot script error in {log}")
+            if "ERROR:" in log.read_text(encoding="utf-8"):
+                raise ValueError(f"Godot error in {log}")
 
 
 def source_diff(a, b):
@@ -69,24 +75,73 @@ def source_diff(a, b):
     return sorted(p for p in left.keys() | right.keys() if left.get(p) != right.get(p))
 
 
-def read(folder, kind):
+def is_count(value):
+    # JSON booleans are integers in Python, but never valid counters.
+    return type(value) is int and value >= 0
+
+
+def rows(source):
+    for number, line in enumerate(source.read_text(encoding="utf-8-sig").splitlines(), 1):
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Invalid JSON in {source}:{number}") from error
+        if not isinstance(r, dict) or not is_count(r.get("seed")):
+            raise ValueError(f"Invalid run in {source}:{number}")
+        yield number, r
+
+
+def indexed(source, field):
     result = {}
-    field = "build" if kind != "trials" else "case"
-    source = folder / (kind + ".jsonl")
-    for line in source.read_text(encoding="utf-8-sig").splitlines():
-        r = json.loads(line)
+    for number, r in rows(source):
+        if not isinstance(r.get(field), str) or not r[field] or r.get("grade") not in GRADES:
+            raise ValueError(f"Invalid fixture key in {source}:{number}")
         key = (r["seed"], r[field], r["grade"])
         if key in result:
             raise ValueError(f"Duplicate {key} in {source}")
-        if kind != "trials":
-            if (r["control"] or r["ticks"] != 2400 or sum(r["sources"]) != r["damage"]
-                    or not 0 < r["hits"] <= r["shots"] or not r["bullets"] or not r["skills"]):
-                raise ValueError(f"Invalid range run {key} in {source}")
-        elif (not 0 < r["ticks"] <= 3600 or (not r["finished"] and r["ticks"] != 3600)
-              or (r["grade"] != "MIXED" and r["changes"] != 0)
-              or r["won"] != (r["finished"] and r["armor"] > 0)):
-            raise ValueError(f"Invalid combat run {key} in {source}")
         result[key] = r
+    return result
+
+
+def valid_range(r):
+    fields = ("ticks", "controls", "decisions", "shots", "hits", "bullets", "bullet_hits",
+              "skills", "skill_hits", "damage", "defeats", "pattern")
+    if r.get("control") is not False or not all(is_count(r.get(k)) for k in fields):
+        return False
+    effects = r.get("effects")
+    if not isinstance(effects, dict) or len(effects) != 8 or not isinstance(r.get("tags"), list):
+        return False
+    for effect in effects.values():
+        if (not isinstance(effect, dict) or not isinstance(effect.get("seen"), bool)
+                or not all(is_count(effect.get(k)) for k in ("uses", "layers", "decisions"))
+                or effect["decisions"] > r["decisions"]):
+            return False
+    return (r["ticks"] == RANGE_TICKS and r["decisions"] == math.ceil(RANGE_TICKS / DECISION_STEP)
+            and (r["controls"] & 7) == 7 and 0 < r["hits"] <= r["shots"]
+            and r["bullets"] > 0 and r["bullet_hits"] <= r["bullets"]
+            and r["skills"] > 0 and r["skill_hits"] <= r["skills"]
+            and isinstance(r.get("sources"), list) and all(map(is_count, r["sources"]))
+            and sum(r["sources"]) == r["damage"] > 0)
+
+
+def valid_trial(r):
+    fields = ("ticks", "changes", "taken", "gains", "returns", "casts", "hull", "damage", "remaining")
+    return (all(is_count(r.get(k)) for k in fields) and 0 < r["ticks"] <= 3600
+            and isinstance(r.get("finished"), bool) and (r["finished"] or r["ticks"] == 3600)
+            and (r["grade"] == "MIXED" or r["changes"] == 0)
+            and isinstance(r.get("build"), str) and isinstance(r.get("groups"), list)
+            and type(r.get("armor")) in (int, float) and math.isfinite(r["armor"]) and r["armor"] >= 0
+            and isinstance(r.get("won"), bool) and r["won"] == (r["finished"] and r["armor"] > 0))
+
+
+def read(folder, kind):
+    source = folder / (kind + ".jsonl")
+    field = "case" if kind == "trials" else "build"
+    result = indexed(source, field)
+    valid = valid_trial if kind == "trials" else valid_range
+    for key, run in result.items():
+        if not valid(run):
+            raise ValueError(f"Invalid {kind} run {key} in {source}")
     seeds, grades, count = {
         "range": (range(SEED, SEED + 6), GRADES[:3], 19),
         "holdout": (range(43170, 43172), GRADES[:3], 19),
@@ -97,6 +152,21 @@ def read(folder, kind):
         raise ValueError(f"Incomplete {kind} matrix in {source}")
     if kind == "trials" and not any(r["changes"] for r in result.values()):
         raise ValueError(f"No mixed-mode changes in {source}")
+    # Older range reports predate timing. A supplied timing report must match
+    # every fight exactly, even if the rows were written in another order.
+    timing = folder / (kind + "-timing.jsonl")
+    if kind != "trials" and timing.exists():
+        measured = indexed(timing, field)
+        if measured.keys() != result.keys():
+            raise ValueError(f"Unmatched {kind} timings in {timing}")
+        for key, r in measured.items():
+            if not is_count(r.get("ticks")) or r["ticks"] != result[key]["ticks"]:
+                raise ValueError(f"Different tick count for {key} in {timing}")
+            result[key]["us"] = r.get("us")
+    if kind == "trials" or any("us" in r for r in result.values()):
+        for key, r in result.items():
+            if not is_count(r.get("us")) or not r["us"]:
+                raise ValueError(f"Invalid timing for {key} in {folder}")
     return result
 
 
@@ -112,17 +182,28 @@ def verify(reference, other, kind):
             raise ValueError(f"Unmatched fixtures for {key}")
 
 
+def valid_wave(wave, number):
+    return (isinstance(wave, dict) and all(is_count(wave.get(k)) for k in ("wave", "ticks", "hits", "defense"))
+            and wave["wave"] == min(number, 15) and 0 < wave["ticks"] <= 60 * 240
+            and isinstance(wave.get("gear"), list) and len(wave["gear"]) == 8 and all(map(is_count, wave["gear"]))
+            and isinstance(wave.get("won"), bool) and isinstance(wave.get("timeout"), bool))
+
+
 def voyages(folder):
     index = {}
-    for line in (folder / "voyages.jsonl").read_text(encoding="utf-8-sig").splitlines():
-        run = json.loads(line)
+    for _, run in rows(folder / "voyages.jsonl"):
         seed = run["seed"]
-        waves = run["waves"]
-        if (seed in index or not waves or sum(w["ticks"] for w in waves) != run["ticks"]
-                or [w["wave"] for w in waves] != [min(n + 1, 15) for n in range(len(waves))]
+        waves = run.get("waves")
+        if (seed in index or not isinstance(waves, list) or not 1 <= len(waves) <= 20
+                or not isinstance(run.get("route"), str) or not run["route"]
+                or not isinstance(run.get("bans"), list) or not all(map(is_count, run["bans"]))
+                or not isinstance(run.get("won"), bool) or not is_count(run.get("defense"))
+                or not all(valid_wave(w, i) for i, w in enumerate(waves, 1))
+                or any(w["defense"] == 0 or (w["wave"] == 15 and w["won"]) for w in waves[:-1])
+                or not is_count(run.get("ticks")) or sum(w["ticks"] for w in waves) != run["ticks"]
                 or run["defense"] != waves[-1]["defense"]
                 or run["won"] != (waves[-1]["wave"] == 15 and waves[-1]["won"])
-                or (not run["won"] and run["defense"] != 0)):
+                or run["won"] != (run["defense"] > 0)):
             raise ValueError(f"Invalid voyage {seed} in {folder}")
         index[seed] = run
     if set(index) != set(range(51000, 51006)) or len({v["route"] for v in index.values()}) != 6:
@@ -149,7 +230,8 @@ def compare_voyages(folders):
 
 
 def summarize(folders):
-    for kind in ("range", "holdout", "trials"):
+    timings = []
+    for kind, label in (("range", "靶场"), ("holdout", "额外种子"), ("trials", "实战")):
         sets = [(f.name, read(f, kind)) for f in folders]
         for _, data in sets[1:]:
             verify(sets[0][1], data, kind)
@@ -170,6 +252,11 @@ def summarize(folders):
                 sums = collections.Counter()
                 for r in runs:
                     sums.update({k: v for k, v in r.items() if isinstance(v, (float, int))})
+                if "us" in runs[0]:
+                    costs = [r["us"] / r["ticks"] for r in runs]
+                    p95 = statistics.quantiles(costs, n=100, method="inclusive")[94]
+                    timings.append((label, title, name, len(costs), sums["us"] / sums["ticks"],
+                                    statistics.median(costs), p95))
                 if kind != "trials":
                     cells = [f"{sums[k]/len(runs):.1f}" for k in ("damage", "shots", "hits")]
                     for k, n in (("hits", "shots"), ("bullet_hits", "bullets"), ("skill_hits", "skills")):
@@ -181,6 +268,13 @@ def summarize(folders):
                 print("|" + "|".join(map(str, (title, name, *cells))) + "|")
         print()
     compare_voyages(folders)
+    if timings:
+        print()
+        print("仿真耗时（微秒/物理步） · 加权平均取总耗时除以总步数，分位数按每局均值计算")
+        print("|场景|档位|版本|场次|加权平均|中位数|P95|")
+        print("|---|---|---|---|---|---|---|")
+        for row in timings:
+            print("|{}|{}|{}|{}|{:.2f}|{:.2f}|{:.2f}|".format(*row))
 
 
 if __name__ == "__main__":

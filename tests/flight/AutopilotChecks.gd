@@ -71,7 +71,24 @@ var covered := {}
 var factions := {}
 var observed := {}
 var total := 0
-var out: FileAccess
+var elapsed_us := 0
+
+static func open_report(path: String) -> FileAccess:
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	if not file:
+		push_error("Cannot open pilot report %s: %s"%[path,error_string(FileAccess.get_open_error())])
+	return file
+
+static func write_record(file: FileAccess,row: Dictionary) -> bool:
+	var line := JSON.stringify(row)
+	if not file:
+		print(line)
+		return true
+	if file.store_line(line):
+		file.flush()
+		if file.get_error()==OK: return true
+	push_error("Cannot write pilot report %s"%file.get_path())
+	return false
 
 func verify(ok: bool,why: String) -> void:
 	checks += 1
@@ -128,6 +145,7 @@ func fight(label: String,grade: int,value: int) -> Dictionary:
 	var controls := 0
 	var pinned := true
 	var perfect := 0
+	var started := Time.get_ticks_usec()
 	for step in DURATION:
 		if field.finished or game.tick!=step: break
 		game.pilot.observe(field,game.ship,game.tick,game._short_clock())
@@ -138,18 +156,21 @@ func fight(label: String,grade: int,value: int) -> Dictionary:
 		controls |= game.pilot.held
 		if game.pilot.decided==step: decisions += 1
 		game.sample_effects()
+	elapsed_us = Time.get_ticks_usec()-started
 	var fired := game.fired
 	var landed := game.hits+game.laser_hits
 	var damage := 0
 	for amount: int in field.dealt: damage += amount
 	var key := "%s/%d/%d"%[label,grade,value]
 	verify(game.tick==DURATION and not field.finished and game.ship.pos.is_finite(),key+" full window")
-	verify(pinned and decisions>0 and (controls&7)==7,key+" grade and controls")
+	var expected := ceili(float(DURATION)/RangeGame.AutoPilot.BEAT)
+	verify(pinned and decisions==expected and (controls&7)==7,key+" grade, decision cadence and controls")
 	verify(landed>0 and landed<=fired and damage>0,key+" cannon accounting")
 	var lost := field.kills*Field.HULL
 	for target in field.units: lost += target.cap-target.hp
 	verify(lost==damage,key+" real target HP losses equal the combat breakdown")
-	verify(field.shots_sent>0 and field.skills_sent>0 and field.shot_hits<=field.shots_sent and field.skill_hits<=field.skills_sent,key+" valid attacks")
+	verify(field.shots_sent>0 and field.skills_sent>0 and field.shot_hits>=0 and field.shot_hits<=field.shots_sent
+		and field.skill_hits>=0 and field.skill_hits<=field.skills_sent,key+" valid attacks")
 	verify(field.taken==field.shot_hits+field.skill_hits+field.collisions,key+" contacts reconciled")
 	var pattern := hash(field.pattern)
 	verify(patterns.get_or_add(value,pattern)==pattern,key+" matching attack schedule")
@@ -163,23 +184,55 @@ func fight(label: String,grade: int,value: int) -> Dictionary:
 		"damage":damage,"sources":field.dealt.duplicate(),"drifts":game.ship.drift_count,"perfect":perfect,
 		"wraps":game.crossings,"pulse_ticks":game.active_ticks,"lock_ticks":game.locked_ticks,
 		"burn":game.burn_time,"dash":game.burst_ticks,"near":field.near,"far":field.far,"kills":field.kills,"effects":effects,"pattern":pattern}
+	if total==0: check_counters()
 	game.flow.title()
 	return row
+
+# Exercise the counter once, after the first row and coverage are frozen.
+func check_counters() -> void:
+	game.fx.rays.clear()
+	game.triggers.clear()
+	game.hits = 1
+	game.laser_hits = 0
+	(game.sector as Field).far = 1
+	game.sample_effects()
+	verify(not game.triggers.has(106) and not game.triggers.has(166),"ordinary hits are not optical or etching procs")
+	var cuts := PackedVector2Array([Vector2.ZERO,Vector2.RIGHT])
+	for kind: int in [85,101,106,166]:
+		game.fx.rays.append({"kind":kind,"life":12,"end":game.tick+12,"contacts":cuts})
+	game.fx.rays.append({"kind":85,"life":12,"end":game.tick+12,"contacts":PackedVector2Array()})
+	game.fx.rays.append({"kind":101,"life":12,"end":game.tick+11,"contacts":cuts})
+	game.sample_effects()
+	verify(game.laser_hits==2,"only new cannon beams count, at most once per beam")
+	verify(game.triggers.has_all([85,101,106,166]),"attribute each effect to its emitted kind")
+	game.fx.rays.clear()
 
 func _ready() -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(1920,1080)
 	add_child(view)
+	view.add_child(game)
 	var value := 20261223
 	var repeats := 1
+	var paths := {}
 	for arg in OS.get_cmdline_user_args():
 		if arg=="range-control": control = true
 		if arg.begins_with("range-seed="): value = arg.get_slice("=",1).to_int()
 		if arg.begins_with("range-runs="): repeats = maxi(1,arg.get_slice("=",1).to_int())
-		if arg.begins_with("range-output="):
-			out = FileAccess.open(arg.trim_prefix("range-output="),FileAccess.WRITE)
-			verify(out!=null,"range report writable")
-	view.add_child(game)
+		if arg.begins_with("range-output="): paths.output = arg.trim_prefix("range-output=")
+		if arg.begins_with("range-timing="): paths.timing = arg.trim_prefix("range-timing=")
+	if paths.has("output") and paths.has("timing"):
+		var a := ProjectSettings.globalize_path(paths.output).simplify_path()
+		var b := ProjectSettings.globalize_path(paths.timing).simplify_path()
+		if a==b or (OS.get_name()=="Windows" and a.nocasecmp_to(b)==0):
+			push_error("Pilot timing and range reports require different paths")
+			get_tree().quit(1)
+			return
+	var out := open_report(paths.output) if paths.has("output") else null
+	var timing := open_report(paths.timing) if paths.has("timing") else null
+	if (paths.has("output") and not out) or (paths.has("timing") and not timing):
+		get_tree().quit(1)
+		return
 	game.audio.muted = true
 	game.set_process_input(false)
 	game.set_process(false)
@@ -189,12 +242,18 @@ func _ready() -> void:
 			for grade: int in GRADES:
 				var row := fight(label,grade,value+trial)
 				record(row)
-				if out:
-					out.store_line(JSON.stringify(row))
-					out.flush()
+				if out and not write_record(out,row):
+					get_tree().quit(1)
+					return
+				# Keep non-deterministic wall time out of the replay comparison.
+				if timing and not write_record(timing,{"seed":row.seed,"build":row.build,
+						"grade":row.grade,"ticks":row.ticks,"us":elapsed_us}):
+					get_tree().quit(1)
+					return
 				total += 1
 			await get_tree().process_frame
 	if out: out.close()
+	if timing: timing.close()
 	for t: int in Run.P.COMBAT: verify(factions.has(t),"missing faction %d"%t)
 	var missing := []
 	for n: int in Run.DATA:
