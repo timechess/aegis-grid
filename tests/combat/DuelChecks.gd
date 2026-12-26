@@ -89,6 +89,14 @@ func collision() -> void:
 	d.resolve(ship,Duel.TARGET-R*(Duel.BODY+Duel.HIT_RADIUS+4))
 	check(d.shield==38 and d.health==0,"earlier contact precedes lethal shot")
 	reset()
+	# The first leg reaches x=206 before the outward separation at the
+	# rebound. A grazing shot can touch in the final hundredth of a unit.
+	ship.pos = R*214
+	ship.vel = R*960
+	d.spawn(Duel.Kind.ROW,Vector2(265.995,-7.75),Vector2.DOWN*930,8,16,10)
+	d.resolve(ship,R*198)
+	check(d.damage_kind==Duel.Kind.ROW and d.shield==34,"the rebound offset cannot hide a projectile that arrived first")
+	reset()
 	ship.pos = R*7
 	var barrier := d.spawn(Duel.Kind.FIELD,Vector2(Duel.HIT_RADIUS+5,-100),Z,4,18,100)
 	barrier.end = Vector2(Duel.HIT_RADIUS+5,100)
@@ -398,6 +406,59 @@ func guard_recovery() -> void:
 			d.resolve(ship,Z,func(b: Duel.Threat) -> float: return block if b.previous.x<0 else INF)
 			check(d.style.guards==int(not late) and d.taken==int(late),"shield recovery at %.2f precedes only later guards, reverse %s"%[block,reverse])
 
+func competing_intercepts() -> void:
+	const Trail := preload("res://src/combat/DriftTrail.gd")
+	for reverse: bool in [false,true]:
+		reset()
+		d.shield = 0
+		d.pacts.pieces[Duel.Pacts.RAM] = 3
+		d.style.ignition = d.style.now
+		ship.boost_dir = R
+		var trail := Trail.new()
+		var segment := Trail.Segment.new()
+		segment.durability = 1
+		trail.segments.append(segment)
+		var cloud := Trail.Cloud.new()
+		cloud.segment = segment
+		cloud.center = -R*200
+		cloud.previous = cloud.center
+		cloud.age = 1
+		trail.clouds.append(cloud)
+		d.trail_blocked.connect(trail.on_block)
+		d.trail_blocked.connect(func(_point: Vector2,_cost: int) -> void: d.shield = 4)
+		# The late round is emitted first. Only the t=0.25 interception
+		# can spend the last point of durability and guard the t=0.5 hit.
+		var late := d.spawn(Duel.Kind.ROW,-R*236,R*240,3,5,40)
+		d.spawn(Duel.Kind.DIRECT,R*(Duel.HIT_RADIUS+8),-R*600,3,5,40)
+		d.spawn(Duel.Kind.DIRECT,-R*234,R*240,3,5,40)
+		if reverse: d.active.reverse()
+		d.resolve(ship,Z,trail.blocker(3))
+		check(trail.blocks==1 and d.active==[late],"earliest crossing spends the last durability, reverse %s"%reverse)
+		check(d.style.guards==1 and not d.taken,"the earlier interception can restore a guard, reverse %s"%reverse)
+		trail.free()
+	reset()
+	var trail := Trail.new()
+	for x: int in [150,100]:
+		var cloud := Trail.Cloud.new()
+		cloud.center = R*x
+		cloud.previous = cloud.center
+		cloud.age = 1
+		cloud.radius = 7
+		cloud.segment = Trail.Segment.new()
+		cloud.segment.durability = 1
+		trail.segments.append(cloud.segment)
+		trail.clouds.append(cloud)
+	d.trail_blocked.connect(trail.on_block)
+	# At x=150 the order is A, B, C. Once A depletes that segment, C
+	# reaches the second one before B. Only B can now reach the ship.
+	d.spawn(Duel.Kind.DIRECT,R*170,-R*12000,3,7,10)
+	d.spawn(Duel.Kind.ROW,R*200,-R*12000,3,9,10)
+	d.spawn(Duel.Kind.DIRECT,R*210,-R*14400,3,11,10)
+	d.resolve(ship,Z,trail.blocker(3))
+	check(trail.blocks==2 and d.active.is_empty(),"reschedule the remaining rounds when their first segment expires")
+	check(d.damage_kind==Duel.Kind.ROW and d.shield==41,"a shot losing both trail contacts can still reach the ship")
+	trail.free()
+
 func mechanic_boundaries() -> void:
 	reset()
 	d.style.normal = R
@@ -438,6 +499,7 @@ func mechanic_boundaries() -> void:
 
 func _ready() -> void:
 	guard_recovery()
+	competing_intercepts()
 	mechanic_boundaries()
 	boost_under_fire()
 	tap_and_pulse()

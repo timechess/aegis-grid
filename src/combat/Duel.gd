@@ -145,12 +145,14 @@ class Threat:
 	# Written only when this round enters the current tick's contact queue.
 	var contact_time: float
 	var contact_point: Vector2
+	var block_time: float
 
 var single_hull := true
 var mirror := false
 var active: Array[Threat] = []
 var recycled: Array[Threat] = []
 var _contacts: Array[Threat] = []
+var _blocks: Array[Threat] = []
 class Strike:
 	var tone := "hit"
 	var time: float
@@ -548,6 +550,130 @@ func _try_parry(ship: Model, b: Threat, impact: Vector2, toward: Vector2) -> boo
 	style.effect.emit("parry",b.contact_point,toward)
 	return true
 
+# Interceptions precede body hits at equal times. Pop the earliest crossing
+# from the back, with the shot ID breaking ties even after rescheduling.
+func _queue_block(b: Threat, time: float) -> void:
+	b.block_time = time
+	var index := _blocks.size()
+	while index>0:
+		var other := _blocks[index-1]
+		if other.block_time>time or (other.block_time==time and other.id>b.id): break
+		index -= 1
+	_blocks.insert(index,b)
+
+func _trail_time(b: Threat, query: Callable, margin: float) -> float:
+	var time: float = query.call(b)
+	if time<=1 and arena_size!=Vector2.ZERO and not inside_arena(b.previous.lerp(b.pos,time),margin): return INF
+	return time
+
+func _intercept_until(until: float, query: Callable) -> void:
+	while not _blocks.is_empty() and _blocks.back().block_time<=until:
+		var b: Threat = _blocks.pop_back()
+		# A previous hit may have spent this entire segment. Re-query
+		# before spending durability, including on a second, later segment.
+		var margin := -b.radius if b.seeking else b.radius
+		var time := _trail_time(b,query,margin)
+		if time>1 or time>b.contact_time:
+			b.block_time = INF
+			if b.contact_time>1 and b.seeking and arena_size!=Vector2.ZERO and not inside_arena(b.pos,margin):
+				style.effect.emit("bloom",b.pos,-b.velocity.normalized())
+			continue
+		if time>b.block_time:
+			_queue_block(b,time)
+			continue
+		b.remaining = 0
+		var impact := b.previous.lerp(b.pos,time)
+		if mods:
+			var segment: Variant = mods.lab.trail.contact_segment
+			mods.block(impact,segment.id,-b.velocity.normalized(),segment.drifted)
+		trail_blocked.emit(impact,b.trail_cost)
+
+func _hull_entry(start: Vector2, motion: Vector2, reach: float) -> float:
+	var relative := motion-(sentry-old_sentry)
+	if relative.dot(start-old_sentry)>=0: return INF
+	var time := contact(start-old_sentry,relative,reach)
+	if dummy or time>1: return time
+	# A killing shot cancels only contacts at the same instant or later.
+	var surviving := health
+	for pending in strikes:
+		if pending.time>time+0.000001: break
+		surviving -= maxi(1,roundi(pending.amount))
+		if surviving<=0: return INF
+	return time
+
+func _settle_hits(ship: Model, trail_contact: Callable, first: float, normal: Vector2) -> bool:
+	var victim: Threat
+	# Limited guards must intercept the earliest incoming rounds. A round
+	# with its last point inside the arena still has a real final segment.
+	for b in _contacts:
+		if not _blocks.is_empty(): _intercept_until(b.contact_time,trail_contact)
+		if b.block_time<=b.contact_time: continue
+		var origin := Geometry2D.get_closest_point_to_segment(b.contact_point,b.pos,b.end) \
+			if b.kind==Kind.FIELD else b.previous.lerp(b.pos,b.contact_time)
+		var toward := b.contact_point.direction_to(origin)
+		if _try_parry(ship,b,origin,toward): continue
+		if b.contact_time<first:
+			first = b.contact_time
+			victim = b
+			normal = toward
+	_contacts.clear()
+	if not _blocks.is_empty(): _intercept_until(1.0,trail_contact)
+	var source := victim.kind if victim else Kind.CONTACT
+	var damage := victim.damage if victim else 12.0
+	# Protection permits at most one damage event per tick.
+	var damage_pending := first<=1
+	for strike_event in strikes:
+		if damage_pending and strike_event.time>first+0.000001:
+			_apply_contact(damage,source,normal,victim)
+			damage_pending = false
+		if health>0:
+			if strike_event.source!=Source.SIDE: impacts.append(strike_event)
+			strike_target(strike_event.point,strike_event.rapid,strike_event.amount,strike_event.source,strike_event.derived)
+	strikes.clear()
+	if damage_pending: _apply_contact(damage,source,normal,victim)
+	return first<=1
+
+func _graze(ship: Model, start: Vector2, motion: Vector2) -> void:
+	var near: Threat
+	var graze_pos := Vector2.ZERO
+	var graze_gap := 31.0
+	for b in active:
+		# Only a surviving shot can graze. Use closest approach on the
+		# actual segment, without a second graze zone at the wrap point.
+		if b.remaining<=0 or not b.trail_blockable or b.grazed: continue
+		var rel := b.previous-start
+		var delta := b.pos-b.previous-motion
+		var speed_sq := delta.length_squared()
+		var approach := -rel.dot(delta)
+		if speed_sq<=0.0001 or approach<=0 or approach>speed_sq: continue
+		var eta := approach/speed_sq
+		var gap := (rel+delta*eta).length()-HIT_RADIUS-b.radius
+		if gap>0.1 and gap<graze_gap:
+			graze_gap = gap
+			near = b
+			graze_pos = b.previous.lerp(b.pos,eta)
+	if near:
+		near.grazed = true
+		style.last_graze = style.now
+		style.grazes += 1
+		style.add(Msg.duel_graze,65)
+		style.effect.emit("graze",graze_pos,near.velocity.normalized())
+		ship.refuel(3)
+		power(2)
+		mods.flight.dodge(false,graze_pos)
+
+func _retire_rounds() -> void:
+	# Stable compaction keeps tie resolution in emission order.
+	var write := 0
+	for b in active:
+		if b.remaining<=0:
+			round_retired.emit(b.id)
+			recycled.append(b)
+		else:
+			if active[write]!=b: active[write] = b
+			write += 1
+	active.resize(write)
+
 func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	ramming = rushing(ship)
 	# Sector has already resolved fleet collisions. An empty projectile
@@ -555,23 +681,14 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	if not single_hull and active.is_empty() and strikes.is_empty() and armor>0 and health>0: return
 	var motion := ship.pos-start
 	var first := INF
-	var source := Kind.CONTACT
-	var damage := 12.0
 	var normal := Vector2.ZERO
 	var split := 1.0
 	var pivot := ship.pos
 	var tail := Vector2.ZERO
-	var relative := motion-(sentry-old_sentry)
-	if single_hull and health>0 and relative.dot(start-old_sentry)<0:
+	if single_hull and health>0:
 		var reach := BODY+contact_radius(ramming)
-		var t := contact(start-old_sentry,relative,reach)
-		# A killing shot cancels only contacts at the same instant or later.
-		var surviving := health
-		if not dummy and t<=1:
-			for pending in strikes:
-				if pending.time>t+0.000001: break
-				surviving -= maxi(1,roundi(pending.amount))
-		if t<=1 and surviving>0:
+		var t := _hull_entry(start,motion,reach)
+		if t<=1:
 			first = t
 			split = t
 			var at := old_sentry.lerp(sentry,t)
@@ -581,22 +698,19 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 			tail = ship.vel*Model.DT*(1.0-t)
 			tail -= normal*maxf(0.0,(tail-(sentry-at)).dot(normal))
 			ship.pos = pivot+tail
-	var victim: Threat
 	var before := motion*split
-	# Conservative broad phase for linear shots. Include both segments when
-	# a hull contact deflects the ship mid-step. Fields use their own capsule.
-	var lo := start.min(ship.pos).min(pivot)
-	var hi := start.max(ship.pos).max(pivot)
+	# Include the true end of the incoming leg. The rebound pivot is
+	# slightly further out from the hull to avoid a second collision.
+	var lo := start.min(ship.pos)
+	var hi := start.max(ship.pos)
+	if first<=1:
+		lo = lo.min(start+before).min(pivot)
+		hi = hi.max(start+before).max(pivot)
 	var expired := false
-	var near: Threat
-	var graze_pos := Vector2.ZERO
-	var graze_gap := 31.0
-	# A real landing is a second point at the end of this tick. A pilot
-	# grazing the edge has no body or graze zone on the far side.
 	var jump := crossing(ship)
 	var landing := ship.pos-jump
-	var guard_since := 0.0 if shield>0 else INF
-	var can_graze := mods!=null and protected_ticks==0 and style.now-style.last_graze>=22 and ship.vel.length_squared()>260.0*260
+	var slowed: bool = mods!=null and mods.flight.bubble_until>style.now
+	var blocking := trail_contact.is_valid()
 	for b in active:
 		if b.remaining<=0:
 			expired = true
@@ -606,7 +720,7 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 			b.wake.append(b.pos)
 		b.previous = b.pos
 		var scale := 1.0
-		if mods and mods.flight.bubble_until>style.now: scale = mods.flight.motion_scale(b)
+		if slowed: scale = mods.flight.motion_scale(b)
 		b.pos += b.velocity*Model.DT*scale
 		b.remaining -= 1
 		if b.remaining==0: expired = true
@@ -619,25 +733,8 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 				wall = b.seeking
 				b.remaining = 0
 				expired = true
-		# A distant projectile can reach a trail even if it misses the player.
-		var block_time := INF
-		if b.trail_blockable and trail_contact.is_valid():
-			block_time = trail_contact.call(b)
-			if block_time<=1 and arena_size!=Vector2.ZERO and not inside_arena(b.previous.lerp(b.pos,block_time),margin):
-				block_time = INF
-		# Use the closest approach on this one real segment. A co-moving shot
-		# must actually pass the ship. Never award a hit, parry or trail block.
-		if can_graze and b.trail_blockable and not b.grazed and block_time>1 and b.remaining>0:
-			var rel := b.previous-start
-			var delta := b.pos-b.previous-motion
-			if delta.length_squared()>0.0001 and rel.dot(delta)<0:
-				var eta := -rel.dot(delta)/delta.length_squared()
-				if eta<=1:
-					var gap_left := (rel+delta*eta).length()-HIT_RADIUS-b.radius
-					if gap_left>0.1 and gap_left<graze_gap:
-						graze_gap = gap_left
-						near = b
-						graze_pos = b.previous.lerp(b.pos,eta)
+		# A distant projectile can still reach a trail.
+		var block_time := _trail_time(b,trail_contact,margin) if blocking and b.trail_blockable else INF
 		var pad := HIT_RADIUS+b.radius
 		var arrives := projectile and jump!=Vector2.ZERO and b.pos.distance_squared_to(landing)<=pad*pad
 		if b.kind!=Kind.FIELD and block_time>1 and not arrives and not wall:
@@ -656,72 +753,26 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		if projectile and arena_size!=Vector2.ZERO and time<=1 and not inside_arena(b.previous.lerp(b.pos,time),margin):
 			time = INF
 		if block_time<=1 and block_time<=time:
-			b.remaining = 0
-			expired = true
-			var impact := b.previous.lerp(b.pos,block_time)
-			if mods:
-				var segment: Variant = mods.lab.trail.contact_segment
-				mods.block(impact,segment.id,-b.velocity.normalized(),segment.drifted)
-			trail_blocked.emit(impact,b.trail_cost)
-			# Spend trail durability immediately, but a restored shield cannot
-			# guard a round that arrived earlier in the same tick.
-			if guard_since==INF and shield>0: guard_since = block_time
-			continue
-		if wall and time>1:
+			b.contact_time = time
+			_queue_block(b,block_time)
+		elif wall and time>1:
 			style.effect.emit("bloom",b.pos,-b.velocity.normalized())
 			continue
+		elif time<=1: b.block_time = INF
 		if b.kind==Kind.FIELD and b.touching:
 			var closest := Geometry2D.get_closest_point_to_segment(ship.pos,b.pos,b.end)
 			if closest.distance_to(ship.pos)>HIT_RADIUS+b.radius: b.touching = false
 		if time<=1: _queue_contact(b,time,point)
-	# Limited guards must intercept the earliest incoming rounds. A round
-	# with its last point inside the arena still has a real final segment.
-	for b in _contacts:
-		var origin := Geometry2D.get_closest_point_to_segment(b.contact_point,b.pos,b.end) \
-			if b.kind==Kind.FIELD else b.previous.lerp(b.pos,b.contact_time)
-		var toward := b.contact_point.direction_to(origin)
-		if b.contact_time>=guard_since and _try_parry(ship,b,origin,toward):
-			expired = true
-		elif b.contact_time<first:
-			first = b.contact_time
-			victim = b
-			source = b.kind
-			damage = b.damage
-			normal = toward
-	_contacts.clear()
-	# Protection permits at most one damage event per tick.
-	var damage_pending := first<=1
-	for strike_event in strikes:
-		if damage_pending and strike_event.time>first+0.000001:
-			_apply_contact(damage,source,normal,victim)
-			damage_pending = false
-		if health>0:
-			if strike_event.source!=Source.SIDE: impacts.append(strike_event)
-			strike_target(strike_event.point,strike_event.rapid,strike_event.amount,strike_event.source,strike_event.derived)
-	strikes.clear()
-	if damage_pending: _apply_contact(damage,source,normal,victim)
-	if near and first>1 and protected_ticks==0 and armor>0 and health>0:
-		near.grazed = true
-		style.last_graze = style.now
-		style.grazes += 1
-		style.add(Msg.duel_graze,65)
-		style.effect.emit("graze",graze_pos,near.velocity.normalized())
-		ship.refuel(3)
-		power(2)
-		mods.flight.dodge(false,graze_pos)
-	# A shield break can clear other rounds even when the original field
-	# survives. Retire them before the next snapshot or pooled spawn.
-	if expired or first<=1:
-		# Stable compaction keeps tie resolution in emission order.
-		var write := 0
-		for b in active:
-			if b.remaining<=0:
-				round_retired.emit(b.id)
-				recycled.append(b)
-			else:
-				if active[write]!=b: active[write] = b
-				write += 1
-		active.resize(write)
+	# Contact effects can clear additional rounds. Retire them before
+	# publishing the snapshot or reusing any shot in the pool.
+	var contacts := first<=1 or not _contacts.is_empty() or not _blocks.is_empty()
+	var hit := false
+	if contacts or not strikes.is_empty():
+		hit = _settle_hits(ship,trail_contact,first,normal)
+	if not hit and mods and protected_ticks==0 and armor>0 and health>0 and not active.is_empty():
+		if style.now-style.last_graze>=22 and ship.vel.length_squared()>260.0*260:
+			_graze(ship,start,motion)
+	if expired or contacts: _retire_rounds()
 	if armor<=0 or health==0:
 		finished = true
 		cues.append("loss" if armor<=0 else "win")
