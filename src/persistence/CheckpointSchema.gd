@@ -80,6 +80,7 @@ static func _valid_item(item: Variant) -> bool:
 	if item is not Dictionary or item.get("id") is not int or not Run.DATA.has(item.id): return false
 	if item.get("elite") is not bool or item.get("added",[]) is not Array: return false
 	if item.has("paid") and item.paid is not int: return false
+	if item.has("stock") and (item.stock is not int or item.stock<0 or item.stock>(3 if item.elite else 1)): return false
 	if item.id==Run.TRANSFER and not _valid_badge(item.get("badge")): return false
 	for tag: Variant in item.get("added",[]):
 		if not _valid_badge(tag): return false
@@ -97,13 +98,34 @@ static func _valid_pool(pool: Variant) -> bool:
 		if pool.get(id) is not int or pool[id]<0: return false
 	return true
 
+# The same strategy state is read when restoring the current port, retrying
+# a battle or rolling back to the fitting screen. Only the port owns offers.
+static func _valid_orders(data: Dictionary, current := false) -> bool:
+	var events: Variant = data.get("events",{})
+	if events is not Dictionary or data.get("tactics",{}) is not Dictionary: return false
+	for key: String in ["choice","action","temporary"]:
+		if not events.has(key): continue
+		if events[key] is not Array: return false
+		for i: Variant in events[key]:
+			if i is not int or i<0 or i>=8: return false
+	if events.has("models"):
+		if events.models is not Array: return false
+		for n: Variant in events.models:
+			if n is not int or n not in Run.DATA: return false
+	var traded: Variant = data.get("tactics",{}).get("traded",{})
+	if traded is not Dictionary: return false
+	for j: Variant in traded:
+		if j is not int or j<0 or j>=6 or not _valid_item(traded[j]): return false
+		if current and (j>=data.offers.size() or data.offers[j]!=traded[j].id): return false
+	return true
+
 static func _valid_snapshot(data: Variant, berth: bool) -> bool:
 	if data is not Dictionary: return false
 	if data.is_empty(): return true
 	if not _valid_pacts(data.get("p")) or data.get("funds") is not int or data.get("pay") is not int: return false
 	for field: String in ["uses","gains","shared"]:
 		if data.get(field) is not Dictionary: return false
-	if data.get("events",{}) is not Dictionary or data.get("tactics",{}) is not Dictionary: return false
+	if not _valid_orders(data): return false
 	if not berth:
 		if not data.has("start_layers"): return true
 		return data.start_layers is PackedInt32Array and data.start_layers.size()==P.NAMES.size()
@@ -158,7 +180,6 @@ static func _valid_mode(d: Dictionary, survival: bool) -> bool:
 		if d.pilot_ticks-d.pilot_since>600: return false
 	var id: Variant = d.get("strategy",0)
 	if id is not int or (id!=0 and (survival or not Run.Strategy.valid(id))): return false
-	if d.get("tactics",{}) is not Dictionary or d.get("events",{}) is not Dictionary: return false
 	if d.has("defense"):
 		if survival or d.defense is not int or d.defense<1 or d.defense>Run.Strategy.limit(id): return false
 		if d.stop=="rescue" or d.rescues!=0: return false
@@ -176,6 +197,11 @@ static func _valid_mode(d: Dictionary, survival: bool) -> bool:
 
 static func _valid_market(d: Dictionary) -> bool:
 	if d.get("waiting") is not Array or not _valid_pool(d.pool): return false
+	if not _valid_orders(d,true): return false
+	if d.config.has(18) and (d.config[18] is not int or d.config[18] not in [0,1]): return false
+	if d.config.has(73) and not _valid_badge(d.config[73]): return false
+	# A directed module can follow its target from the ship into cargo.
+	if d.config.has(137) and (d.config[137] is not int or d.config[137]<-1 or d.config[137]>=d.slots.size()): return false
 	for item: Variant in d.waiting:
 		if item is not Dictionary or item.get("stock") is not bool or item.get("id") is not int: return false
 		if not Run.DATA.has(item.id) or Run.DATA[item.id].get("instant",false): return false
@@ -185,10 +211,6 @@ static func _valid_market(d: Dictionary) -> bool:
 		var n: Variant = d.offers[j]
 		if n==Run.TRANSFER and not _valid_badge(d.badges.get(j)): return false
 		if n is not int or (n and not Run.DATA.has(n)): return false
-	var traded: Variant = d.get("tactics",{}).get("traded",{})
-	if traded is not Dictionary: return false
-	for j: Variant in traded:
-		if j is not int or j<0 or j>=d.offers.size() or not _valid_item(traded[j]) or d.offers[j]!=traded[j].id: return false
 	for task: Variant in d.pending:
 		if task is not Dictionary: return false
 		if task.get("type") not in [0,4,59] or task.get("choices") is not Array: return false

@@ -174,6 +174,27 @@ func invalid_snapshots() -> void:
 	var bad := saved.duplicate(true)
 	bad.slots[8] = {"id":1}
 	check(not Snapshot.valid(bad),"a known module still needs a rank")
+	for assignment: Dictionary in [{73:Run.P.NAMES.size()},{137:18},{18:"1"}]:
+		bad = saved.duplicate(true)
+		bad.config = assignment
+		check(not Snapshot.valid(bad),"validate restored port targets before looking up an icon or slot")
+	for origin: Variant in [-1,2,"1"]:
+		bad = saved.duplicate(true)
+		bad.slots[8] = {"id":1,"elite":false,"stock":origin}
+		check(not Snapshot.valid(bad),"normal modules cannot return incorrect stock on sale")
+	for layer: String in ["","before","berth"]:
+		bad = saved.duplicate(true)
+		var state: Dictionary = bad if layer.is_empty() else bad[layer]
+		state.events.temporary = "0"
+		check(not Snapshot.valid(bad),"require a list of temporary promotions in "+layer)
+		state.events = {"choice":[-1],"models":[1]}
+		check(not Snapshot.valid(bad),"reject invalid strategy targets in "+layer)
+		state.events.clear()
+		state.tactics.traded = {0:{"id":1}}
+		check(not Snapshot.valid(bad),"validate traded modules on rollback in "+layer)
+	bad = saved.duplicate(true)
+	bad.config = {18:1,73:7,137:17,82:7}
+	check(Snapshot.valid(bad),"moved targets and older unused directions can still be resumed")
 	bad = saved.duplicate(true)
 	bad.slots[0] = r.card(1)
 	bad.slots[0].added = [P.NAMES.size()]
