@@ -112,17 +112,14 @@ func finish(run: Run, duel: Variant, ship: Variant) -> void:
 	if run.survival:
 		if duel.armor>0: run.survival.offer(run)
 		saved.record_attempt(run)
-		if duel.armor>0:
-			saved.remember(run,"reward")
-			return
+		if duel.armor>0: saved.remember(run,"reward")
+		elif run.rescues>0: saved.remember(run,"rescue")
+		else: saved.retire(run)
+		return
 	if duel.armor<=0:
-		if run.uses_defense():
-			run.breach(duel)
-			if run.defense>0: saved.remember(run,"breach")
-			else: saved.retire(run)
-			return
-		if run.endless or run.rescues<=0: saved.retire(run)
-		else: saved.remember(run,"rescue")
+		run.breach(duel)
+		if run.defense>0: saved.remember(run,"breach")
+		else: saved.retire(run)
 		return
 	if run.endless:
 		if not run.burden.offer_endless(run): return
@@ -238,13 +235,13 @@ func decide(index: int) -> void:
 		else: flow.begin_voyage(requested,index)
 		return
 	if prompt!="rescue": return
+	if index!=0:
+		flow.title()
+		return
 	var run := profile(requested).resume()
-	if not run: return
+	if not run or not run.redeem(): return
 	prompt = ""
-	if index==0:
-		if run.redeem(): restore(run,"battle")
-	elif run.survival: flow.title()
-	elif run.refit(): restore(run,"dock")
+	restore(run,"battle")
 
 func acknowledge_lesson() -> void:
 	if flow.lab.preferences.tutorial_seen: return

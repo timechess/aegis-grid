@@ -65,7 +65,7 @@ func receipt() -> void:
 	check(info.factions[0].id==3 and info.factions[2].total==999 and info.factions[2].amount==1,"stable sort and applied amounts")
 	check(info.modules[0].amount==10 and info.modules[0].total==1 and info.modules[1].total==3,"one trigger can earn multiple stacks")
 	sink()
-	check(not flow.can_refit() and lab.instruments.report.data.combat==11 and not lab.instruments.report.data.discarded,"breach preserves earned stacks")
+	check(r.last_loss>0 and lab.instruments.report.data.combat==11 and not lab.instruments.report.data.discarded,"breach preserves earned stacks")
 	debrief()
 	key(KEY_ENTER)
 	flow.gate.finish()
@@ -201,7 +201,7 @@ func voyage() -> void:
 	var since := lab.pilot.rhythm.start
 	lab.campaign.pilot_since = since
 	sink()
-	check(lab.campaign.defense==26 and not flow.can_refit() and not lab.campaign.redeem(),"lose the first hull plus both reserves")
+	check(lab.campaign.defense==26 and lab.campaign.last_loss==3 and not lab.campaign.redeem(),"lose the first hull plus both reserves")
 	reopen()
 	Console.solo(lab,Mode.AUTO)
 	Console.choose(lab,"resume")
@@ -288,8 +288,27 @@ func survival() -> void:
 	sink()
 	debrief()
 	check(flow.modes.visible and r.rescues==2,"no automatic rescue")
+	key(KEY_R)
+	check(r.rescues==2 and flow.modes.visible and flow.modes.page==flow.modes.RESULT,"R leaves rescue selection to the result prompt")
 	key(KEY_ENTER)
 	check(r.rescues==1 and S.wave(r)==2 and not lab.duel.finished and r.p.active(cards[0].id),"retry keeps the pick")
+	var formation := r.voyage.groups.duplicate()
+	sink()
+	debrief()
+	key(KEY_ESCAPE)
+	reopen()
+	check(Console.solo(lab,Mode.SURVIVAL) and Console.choose(lab,"resume") and flow.session.prompt=="rescue",
+		"reopen an expedition loss at the rescue prompt")
+	check(Console.choose(lab,"second") and lab.menu and flow.session.profile(Mode.SURVIVAL).progress.rescues==1,
+		"backing out does not spend the last rescue")
+	check(Console.solo(lab,Mode.SURVIVAL) and Console.choose(lab,"resume") and Console.choose(lab,"first"),
+		"accept the pending rescue from the bridge")
+	r = lab.campaign
+	if not r: return
+	check(not r.rescues and r.voyage.groups==formation and r.p.active(cards[0].id) and not flow.dock.visible,
+		"the second rescue keeps the same encounter and reward without a port visit")
+	check(flow.session.profile(Mode.SURVIVAL).progress.stop=="battle" and not flow.session.profile(Mode.SURVIVAL).progress.rescues,
+		"the consumed rescue is committed before the next fight")
 	for wave in range(2,20):
 		var sector := lab.sector
 		if wave<=10: r.stock_rng.seed = 6 # Exercise the full rack using combat modules.

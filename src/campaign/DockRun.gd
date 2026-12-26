@@ -73,7 +73,7 @@ var ledger := preload("FlightLog.gd").new()
 func locked_port() -> bool:
 	return endless or fitting or not burden.choices.is_empty()
 
-# Shared by restarting from launch and refitting. Intentionally outside both snapshots.
+# Expedition retries spend a token outside the launch snapshot.
 const RESCUES := 2
 var rescues := 0
 const Rules := preload("res://src/rules/DefenseClock.gd")
@@ -1126,24 +1126,13 @@ func leave() -> void:
 	settle()
 
 func redeem() -> bool:
-	if uses_defense() or locked_port(): return false
+	if mode!=Mode.SURVIVAL or cooperative or locked_port(): return false
 	if rescues<=0 or before.is_empty(): return false
 	rescues -= 1
 	return true
 
-func refit() -> bool:
-	if berth.is_empty() or not redeem(): return false
-	_restore_berth()
-	note = Msg.dock_run_refit_credits_shop_and_enemies_restored
-	return true
-
 func regroup() -> bool:
 	if cooperative or not uses_defense() or defense<=0 or wave!=15 or endless or berth.is_empty(): return false
-	_restore_berth()
-	note = ""
-	return true
-
-func _restore_berth() -> void:
 	p = berth.p
 	p.funds = berth.funds
 	p.free = berth.free
@@ -1159,6 +1148,8 @@ func _restore_berth() -> void:
 	berth.clear()
 	before.clear()
 	rebuild()
+	note = ""
+	return true
 
 # Called exactly once from the fifteenth victory screen. Refit is a holding
 # state with no arrival, funding, draft, extra wave awards or vendor actions.

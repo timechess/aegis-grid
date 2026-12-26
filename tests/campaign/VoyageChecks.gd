@@ -194,7 +194,7 @@ func _ready() -> void:
 		if lab.flow.bridge.departing:
 			preload("res://tests/presentation/BridgeDriver.gd").key(lab,KEY_SPACE)
 		check(not lab.flow.bridge.departing,"wave is under player control")
-		check(not r.redeem() and not r.refit() and r.clock_left(lab.tick)==(180000 if plan.boss_key else 120000)+(r.defense*1000 if id==15 else 0),"timed manual wave without rescue")
+		check(not r.redeem() and r.clock_left(lab.tick)==(180000 if plan.boss_key else 120000)+(r.defense*1000 if id==15 else 0),"timed manual wave without rescue")
 		check(lab.sector.total_hull==plan.total and lab.sector.waves==plan.battle_groups(),"deployment matches port")
 		deployment(lab.sector,plan)
 		check(r.p.layers==PackedInt32Array(r.opening),"no free stacks on an empty ship")

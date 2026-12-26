@@ -286,7 +286,7 @@ func resume_and_finish() -> void:
 	var remaining := lab.campaign.defense
 	lab.campaign.clock_origin = lab.tick-7200
 	lab.advance(Z,X,false,Z)
-	check(lab.campaign.timed_out and profile.progress.stop=="breach" and not f.can_refit(),"manual endless timeout")
+	check(lab.campaign.timed_out and profile.progress.stop=="breach" and lab.campaign.last_loss>0,"manual endless timeout")
 	var after := lab.campaign.defense
 	check(after<remaining and after>0 and profile.progress.defense==after,"penalty saved once")
 	restart_at("breach")

@@ -77,9 +77,6 @@ func finish(sector: Variant, outcome: String) -> void:
 	commit("attempt",row)
 	row = {}
 
-func rescue(kind: String, wave: int) -> void:
-	commit("rescue",{"decision":kind,"wave":wave})
-
 func commit(event: String, data: Dictionary) -> void:
 	data.session = session
 	data.attempt = serial

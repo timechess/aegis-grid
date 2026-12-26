@@ -54,7 +54,7 @@ func obtain() -> void:
 	check(r.uses.get(34)==1 and r.p.layers[P.ETCH]==2,"receiving a new model from a boss counts once")
 
 func layout() -> void:
-	var r := sample([3,33,48,103,64,52,38,99],S.RELAUNCH,2)
+	var r := sample([3,33,48,103,64,52,38,99],S.RELAUNCH,14)
 	r.leave()
 	r.enter()
 	var prior := r.p.layers[P.TIME]
@@ -65,8 +65,7 @@ func layout() -> void:
 	var saved := r.p.layers.duplicate()
 	r.reset_battle()
 	check(r.p.layers==saved,"battle retry does not repeat launch")
-	r._restore_berth()
-	check(r.berth.is_empty(),"return to port")
+	check(r.regroup() and r.berth.is_empty(),"return to the final port")
 	r.exchange(3,4)
 	r.leave()
 	check(r.p.layers[P.TIME]==saved[P.TIME]-6,"same cards, different pair")

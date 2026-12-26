@@ -121,7 +121,7 @@ func disk_checks() -> void:
 	check(is_equal_approx(migrated.voyage.hull_scale,1.0) and migrated.voyage.groups==r.voyage.groups,"restore opening strength without rerolling")
 	r.defense -= 3
 	r = roundtrip(r,"breach")
-	check(not r.refit() and r.defense==r.defense_limit()-3 and r.p.funds==cash,"breach persists without a rescue")
+	check(not r.redeem() and r.defense==r.defense_limit()-3 and r.p.funds==cash,"breach persists without a rescue")
 	r = roundtrip(r,"battle")
 	var invalid := profile.progress.duplicate(true)
 	for level: int in [3,4]:

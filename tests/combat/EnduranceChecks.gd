@@ -346,7 +346,7 @@ func endless() -> void:
 	key(KEY_R)
 	key(KEY_F)
 	check(r.p.funds==funds and r.pool==stock and r.offers==merchandise and r.frozen==frozen,"refit does not touch shop")
-	check(r.slots==cargo and not r.refit() and not r.redeem(),"no sale or rescue in refit")
+	check(r.slots==cargo and not r.regroup() and not r.redeem(),"no sale or rescue in refit")
 	r.exchange(7,8)
 	check(r.at(7)==35 and not r.at(8),"free re-equipment")
 	cargo = r.slots.duplicate(true)
@@ -460,9 +460,9 @@ func endless() -> void:
 	d.hurt(2000,S.Kind.FIELD,R)
 	d.resolve(lab.ship,lab.ship.pos)
 	r.breach(d)
-	check(d.finished and d.armor==0 and f.exhausted() and not f.can_refit(),"destruction is final")
+	check(d.finished and d.armor==0 and f.exhausted() and r.defense==0,"destruction is final")
 	check(r.ledger.extra_taken==remaining and r.ledger.taken==9.25+remaining,"only actual damage after overkill")
-	f.retry()
+	key(KEY_R)
 	check(d==lab.sector and d.finished and not r.redeem() and not r.rescues,"no rescue from a key binding")
 	f._choose(0)
 	check(lab.menu and not lab.campaign,"leave final tally")
@@ -505,12 +505,12 @@ func all_ports() -> void:
 			d.protected_ticks = 0
 			d.hurt(5000,S.Kind.FIELD,R)
 			lab.advance(Z,R,false,Z)
-			check(d.finished and not f.can_refit() and r.ledger.taken>0 and r.last_loss==10,"final defeat costs ten defense")
+			check(d.finished and r.ledger.taken>0 and r.last_loss==10,"final defeat costs ten defense")
 			check(audit.last.outcome=="lost" and audit.last.enemy_armor>0 and audit.row.is_empty(),"lost attempt logged exactly once")
 			lab.feedback.finish_delay = 0
 			var reserve := r.defense
-			f.after_breach()
-			check(r.voyage==plan and stock==r.offers and not f.dock.drafting,"same plan and stock after return")
+			key(KEY_ESCAPE)
+			check(f.dock.visible and r.voyage==plan and stock==r.offers and not f.dock.drafting,"same plan and stock after return")
 			f.dock.execute("launch")
 			d = lab.sector
 			lab.waiting = false

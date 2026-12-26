@@ -274,7 +274,7 @@ func play_through() -> void:
 	check(d.finished and lab.threat_layer.layer==0,"final damage lowers the enemy projectile layer")
 	lab.feedback.finish_delay = 0
 	await paint("result")
-	check(f.exhausted() and not f.can_refit(),"end instead of rescue")
+	check(f.exhausted() and f._right_action()==1,"end instead of rescue")
 	f.title()
 	f.records.open()
 	var records := f.records

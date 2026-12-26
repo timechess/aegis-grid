@@ -508,6 +508,8 @@ func transfers() -> void:
 	r.sell(0)
 	check(not r.tags(0).size() and r.DATA[16].tags==[3,6] and inventory(r),"transfer is instance-local and ends on sale")
 	r = port_with({0:46,1:1,2:85,3:29,4:160,5:22},6,false)
+	r.wave = 15
+	r.defense = 1
 	list_offer(r,0,Run.TRANSFER)
 	r.badges[0] = P.WAVE
 	r.p.funds = 0
@@ -524,8 +526,7 @@ func transfers() -> void:
 	r.award(43)
 	check(r.p.layers[P.WAVE]==4,"an unqualified active faction effect includes a transferred badge")
 	r.leave()
-	r._restore_berth()
-	check(r.berth.is_empty() and r.p.active(P.WAVE) and not r.offers[0] and inventory(r),"refitting cannot refund a committed transfer")
+	check(r.regroup() and r.p.active(P.WAVE) and not r.offers[0] and inventory(r),"regrouping cannot refund a committed transfer")
 
 func audit_samples() -> void:
 	equip([1,85,19,46,68,80])

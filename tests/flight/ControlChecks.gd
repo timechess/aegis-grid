@@ -365,10 +365,10 @@ func hangar() -> void:
 	run.clock_origin = lab.tick-7200
 	lab.advance(Z,Vector2.RIGHT,false,Z)
 	lab.feedback.finish_delay = 0
-	check(run.timed_out and lab.duel.finished and not lab.flow.can_refit() and run.defense==initial-3,"timeout charges all surviving ships")
-	lab.flow.retry()
+	check(run.timed_out and lab.duel.finished and run.last_loss==3 and run.defense==initial-3,"timeout charges all surviving ships")
+	key(KEY_R)
 	check(lab.duel.finished and run.defense==initial-3,"no manual rescue on breach")
-	lab.flow._choose(0)
+	key(KEY_ESCAPE)
 	check(lab.flow.dock.visible and run.wave==2 and run.defense==initial-3,"move to next port")
 	lab.flow.title()
 

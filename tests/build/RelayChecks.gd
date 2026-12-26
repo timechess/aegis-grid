@@ -51,12 +51,13 @@ func port_events(elite: bool) -> void:
 	r.rebuild()
 	check(r.p.layers[P.AIM]==16,"movement cannot retrigger pickup")
 	r = port_with({0:123,1:16,2:123,3:122},4,elite)
+	r.wave = 14
+	r.defense = 1
 	r.enter()
 	var gain := q*q*(2+r.tier)
 	check(r.p.layers[P.ETCH]==gain and not r.p.layers[P.AIM],"first active pickup relay only")
 	r.leave()
-	r._restore_berth()
-	check(r.berth.is_empty() and r.p.layers[P.ETCH]==gain,"refit is not an arrival")
+	check(r.regroup() and r.p.layers[P.ETCH]==gain,"regrouping is not an arrival")
 	r.leave()
 	r.reset_battle()
 	check(r.p.layers[P.ETCH]==gain,"retry does not replay pickup")

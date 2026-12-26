@@ -175,7 +175,7 @@ func sequence() -> void:
 	for i in 2:
 		r = restore(r,"rescue")
 		if not r: return
-		check(r.redeem() and r.voyage.groups==last and not r.refit(),"rescue without port")
+		check(r.redeem() and r.voyage.groups==last and r.berth.is_empty() and r.rescues==1-i,"rescue without port")
 	check(not r.redeem(),"two rescues per run")
 
 func rack() -> void:

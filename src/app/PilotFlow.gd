@@ -174,23 +174,10 @@ func post_battle() -> void:
 	dock.open(run,true)
 	dissolve()
 
-func retry() -> void:
-	if lab.campaign:
-		if not lab.duel.finished or lab.duel.armor>0 or not lab.campaign.redeem(): return
-		session.depart()
-		if lab.campaign.ledger.audit: lab.campaign.ledger.audit.rescue("retry",lab.campaign.wave)
-	_start(lab.lesson,false,drift_demo)
-	if lab.campaign: announce_launch(lab.campaign.voyage)
-
-func can_refit() -> bool:
-	return lab.campaign!=null and lab.duel.finished and lab.duel.armor<=0 and not lab.campaign.uses_defense() and not lab.campaign.endless and lab.campaign.rescues>0 and not lab.campaign.berth.is_empty()
-
-func refit() -> void:
-	if not can_refit() or not lab.campaign.refit(): return
-	if lab.campaign.ledger.audit: lab.campaign.ledger.audit.rescue("refit",lab.campaign.wave)
-	_start(-1,false)
-	dock.open(lab.campaign,true)
-	dissolve()
+# Campaign losses are resolved by their own result panels. R may restart
+# practice and lessons, never a settled voyage or a pending expedition.
+func _retry_practice() -> void:
+	if not lab.campaign: _start(lab.lesson,false,drift_demo)
 
 func show_ordeal(run: RefCounted) -> void:
 	if lab.campaign!=run: return
@@ -385,7 +372,7 @@ func _wave_report() -> bool:
 
 # Keep the action IDs stable for Enter, Escape, retry and save restoration.
 func _right_action() -> int:
-	return 1 if exhausted() or can_refit() else 0
+	return 1 if exhausted() else 0
 
 func _option_rect() -> Rect2:
 	return Rect2(size/2+Vector2(-330,1),Vector2(660,60))
@@ -429,7 +416,6 @@ func _choose(i: int) -> void:
 		if i==1: session.ask_sortie(false,kind)
 	elif i==1:
 		if lab.training and lab.sector and lab.duel.finished: desk.open(true)
-		elif can_refit(): refit()
 		else: title()
 	elif complete:
 		var stage: int = lab.lesson+1
@@ -437,8 +423,7 @@ func _choose(i: int) -> void:
 		else: book.open()
 	elif lab.duel.finished:
 		if lab.campaign and lab.duel.armor>0: post_battle()
-		elif lab.campaign and lab.campaign.uses_defense(): after_breach()
-		elif lab.campaign: retry()
+		elif lab.campaign: after_breach()
 		else: _start(0,false)
 	else:
 		lab.set_halt(false)
@@ -522,8 +507,7 @@ func handle(event: InputEvent) -> bool:
 	if key==KEY_ESCAPE and not lab.menu:
 		# Neither spend a rescue nor skip the receipt on the last combat tick.
 		if lab.campaign and lab.duel.finished and lab.feedback.finish_delay>0: return true
-		if can_refit(): refit()
-		elif lab.duel.finished and lab.campaign: _choose(0)
+		if lab.duel.finished and lab.campaign: _choose(0)
 		elif lab.duel.finished or complete: title()
 		elif lab.halted: _choose(0)
 		else: lab.set_halt(true)
@@ -546,7 +530,7 @@ func handle(event: InputEvent) -> bool:
 			else: selected = posmod(selected+step,2)
 			queue_redraw()
 		elif key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]: _choose(selected)
-		elif key==KEY_R and (complete or lab.duel.finished): retry()
+		elif key==KEY_R and (complete or lab.duel.finished): _retry_practice()
 		return true
 	if lab.lesson and key==KEY_V:
 		_start(lab.lesson,true,drift_demo)
@@ -561,7 +545,7 @@ func handle(event: InputEvent) -> bool:
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: _start(lab.lesson,false,drift_demo)
 		return true
 	if key==KEY_R:
-		retry()
+		_retry_practice()
 		return true
 	return false
 
@@ -688,7 +672,7 @@ func _next_lesson() -> String:
 func _button(i: int, text: String) -> void:
 	var box := _button_rect(i)
 	var lit := i==selected and option_focus<0
-	if _wave_report() and not can_refit() and not exhausted():
+	if _wave_report() and not exhausted():
 		var primary := i==_right_action()
 		if primary: button_face.release_key(box,lit)
 		else:
@@ -1035,12 +1019,8 @@ func _draw() -> void:
 				return
 			if lab.campaign and lab.campaign.uses_defense() and lab.duel.armor<=0:
 				primary = Msg.pilot_flow_continue_endless if lab.campaign.endless else Msg.pilot_flow_returning_to_port
-			if can_refit(): primary = Msg.pilot_flow_retry_3
 			_button(0,primary)
-			if can_refit():
-				_button(1,Msg.pilot_flow_refit_at_dock)
-				_center(size.y/2+(320 if _wave_report() else 218),L.msg("pilot_flow_either_costs_rescue_rescues_left")%lab.campaign.rescues,21,MUTED)
-			elif lab.training and lab.sector: _button(1,Msg.pilot_flow_change_target)
+			if lab.training and lab.sector: _button(1,Msg.pilot_flow_change_target)
 			else: _button(1,Msg.pilot_flow_save_exit_to_title if lab.campaign else Msg.pilot_flow_return)
 		return
 	if lab.halted or complete:

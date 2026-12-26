@@ -329,6 +329,8 @@ func docking() -> void:
 	r.award(46)
 	check(r.gains[1]==1 and r.gains[46]==4,"no Research gifts on direct awards")
 	r = build({8:40,6:7,0:1,1:85})
+	r.wave = 14
+	r.enter()
 	r.p.funds = 12
 	r.pay(6)
 	r.award(1)
@@ -337,8 +339,7 @@ func docking() -> void:
 	r.award(1)
 	r.reset_battle()
 	check(is_equal_approx(r.p.rng.randf(),next) and r.gains[1]==1,"rng and awards rollback")
-	r._restore_berth()
-	check(r.berth.is_empty() and r.uses[40]==1 and r.p.funds==7 and r.gains[1]==1,"refit preserves bills")
+	check(r.regroup() and r.uses[40]==1 and r.p.funds==7 and r.gains[1]==1,"regrouping preserves bills")
 
 func bridges() -> void:
 	var r := build({})
