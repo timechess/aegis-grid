@@ -1,4 +1,5 @@
 extends "res://tests/fixtures/TestSuite.gd"
+const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 
 const EffectText := preload("res://src/ui/EffectText.gd")
 const Marks := preload("res://src/ui/ModuleMarks.gd")
@@ -145,7 +146,7 @@ func _ready() -> void:
 	lab.audio.muted = true
 	lab.set_physics_process(false)
 	var f := lab.flow
-	f.rest(true)
+	Fixture.first_port(lab)
 	var ui := f.dock
 	check_pact_lines(ui)
 	check_etch_preview(ui)
@@ -336,7 +337,7 @@ func _ready() -> void:
 	for i in 240: lab.advance(Z,R,true,Z)
 	for batch in lab.sector.waves.size():
 		if lab.duel.finished: break
-		preload("res://tests/fixtures/BuildFixture.gd").clear_stream(lab.sector)
+		Fixture.clear_stream(lab.sector)
 		lab.sector.intro = 0
 		lab.advance(Z,R,false,Z)
 	check(lab.duel.finished,"clear")
@@ -453,7 +454,7 @@ func _ready() -> void:
 	lab.restart()
 	check(r.p.layers[0]==snapshot,"restart restores snapshot")
 	f.title()
-	f.rest(true)
+	Fixture.first_port(lab)
 	r = lab.campaign
 	r.slots[2] = r.card(5)
 	r.rebuild()
@@ -508,7 +509,7 @@ func _ready() -> void:
 			check(run.before.size()>0,"depart %d"%n)
 	# Module numbers are stable but sparse. Test two complete loadouts.
 	for batch: Array in [[85,86,87,88,89,90,91,92],[93,95,96,97,98,99,100,101]]:
-		f.rest(true)
+		Fixture.first_port(lab)
 		r = lab.campaign
 		for i in 8:
 			check(Run.DATA.has(batch[i]),"live module in combat fixture")

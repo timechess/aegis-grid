@@ -43,6 +43,15 @@ static func loadout(index: int, faction: int, setting := -1) -> Run:
 	run.leave()
 	return run
 
+# Tests that start directly in port skip the opening strategy screen.
+static func first_port(lab: Node) -> void:
+	var run := Run.new()
+	run.fleet_rng.seed = 613
+	run.stock_rng.seed = 937
+	run.p.rng.seed = 1561
+	lab.campaign = run
+	lab.flow.rest()
+
 static func launch(lab: Node, index: int, faction: int, stage := 3) -> void:
 	lab.campaign = loadout(index,faction,stage)
 	lab.flow.launch(lab.campaign.voyage)

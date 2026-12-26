@@ -1,4 +1,5 @@
 extends "res://tests/fixtures/TestSuite.gd"
+const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 const Lab := preload("res://src/app/Game.gd")
 const Sector := preload("res://src/combat/Sector.gd")
@@ -148,7 +149,6 @@ func final_clock_checks() -> void:
 	check(r.defense==0 and r.timed_out and field.finished and field.armor==0,"final timeout ends the voyage")
 
 func template_checks() -> void:
-	const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 	check(Voyage.HULL_CURVE.size()==16 and Voyage.HIT_CURVE.size()==16 and Voyage.HULL_CURVE!=Voyage.HIT_CURVE,"independent tuning tables")
 	var rng := RandomNumberGenerator.new()
 	for stage in range(1,16):
@@ -171,7 +171,7 @@ func _ready() -> void:
 	lab.audio.muted = true
 	lab.set_physics_process(false)
 	lab.fixed_view = true
-	lab.flow.rest(true)
+	Fixture.first_port(lab)
 	var r := lab.campaign
 	var hull := 0.0
 	var roster := []

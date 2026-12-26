@@ -604,13 +604,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_released():
 		if block_click and preferences.matches("fire",event): block_click = false
 		if block_thrust and preferences.matches("move_up",event): block_thrust = false
-	if flow.capture_input(event): return
-	if event is InputEventKey:
-		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return
-		if event.pressed and not event.echo and not flow.local_shortcut(event.keycode):
-			if _audio_shortcut(event): return
-	var consumed := flow.handle(event)
-	if pilot or not event.is_pressed() or event.is_echo(): return
+	var destination := flow.handle(event)
+	if destination==Flow.InputTarget.CAPTURED or pilot or not event.is_pressed() or event.is_echo(): return
+	var consumed := destination==Flow.InputTarget.PANEL
 	# A button used to resume may also be the pilot's held thrust control.
 	if preferences.matches("move_up",event): block_thrust = consumed and not halted
 	var fire := preferences.matches("fire",event)
@@ -623,7 +619,7 @@ func _input(event: InputEvent) -> void:
 	elif preferences.matches("dash",event): _press(PilotKey.DASH)
 	elif preferences.matches("overdrive",event) and (duel_mode or lesson==2): _press(PilotKey.PULSE)
 
-func _audio_shortcut(event: InputEventKey) -> bool:
+func audio_shortcut(event: InputEventKey) -> bool:
 	if preferences.matches("music",event):
 		audio.toggle_music()
 		preferences.music_off = not audio.music_enabled

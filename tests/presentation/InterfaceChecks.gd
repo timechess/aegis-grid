@@ -1,4 +1,5 @@
 extends "res://tests/fixtures/TestSuite.gd"
+const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
@@ -242,7 +243,7 @@ func play_through() -> void:
 	await paint("onslaught")
 	var d := lab.sector
 	for i in 3:
-		preload("res://tests/fixtures/BuildFixture.gd").land_batch(d,lab.ship)
+		Fixture.land_batch(d,lab.ship)
 		for u: S.Unit in d.units.duplicate(): d.kill(u)
 		d.intro = 0
 		lab.advance(Z,Vector2.RIGHT,false,Z)
@@ -337,7 +338,7 @@ func new_shapes() -> void:
 	var f := lab.flow
 	for key: String in ["A","R","Y"]:
 		f.title()
-		preload("res://tests/fixtures/BuildFixture.gd").launch(lab,V.Stats.BOSSES.find(key),0)
+		Fixture.launch(lab,V.Stats.BOSSES.find(key),0)
 		lab.waiting = false
 		var d := lab.sector
 		d.intro = 0
@@ -355,7 +356,7 @@ func new_shapes() -> void:
 		check(d.finished,"finish "+key)
 	for group: String in ["pcv","srS"]:
 		f.title()
-		f.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(13))
+		f.launch(Fixture.plan(13))
 		lab.waiting = false
 		var d := lab.sector
 		var plan := V.new(13,d.fleet_rng)
@@ -531,7 +532,7 @@ func passage() -> void:
 	lab.manual = true
 	lab.steady = false
 	lab.set_process(false)
-	f.rest(true)
+	Fixture.first_port(lab)
 	dock.arrival.finish()
 	var r := lab.campaign
 	r.slots[0] = r.card(1)

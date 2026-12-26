@@ -1,4 +1,5 @@
 extends "res://tests/fixtures/TestSuite.gd"
+const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Drive actual input handlers and fixed-step dispatch. Deliberately separate
 # from the ballistic fixtures which send a fully resolved aim to advance().
@@ -69,7 +70,7 @@ func enter() -> void:
 	check(lab.menu and panel.page=="enemies","silhouettes stay locked")
 	key(KEY_ESCAPE)
 	Console.settle(lab)
-	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(4))
+	lab.flow.launch(Fixture.plan(4))
 	lab.waiting = false
 	check(lab.sector and lab.stage_id==4,"flight controls")
 	check(not lab.ship.tune.hitstop and not lab.ship.tune.kick,"reduced motion persists on launch")
@@ -171,7 +172,7 @@ func cancel() -> void:
 	check(lab.menu and lab.flow.bridge.visible,"return home")
 
 func resume_controls() -> void:
-	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(1))
+	lab.flow.launch(Fixture.plan(1))
 	lab.waiting = false
 	lab.set_steady(true)
 	step(lab.sector.intro)
@@ -292,7 +293,7 @@ func battle_clock() -> void:
 		step(18)
 		check(lab.tick==before+18 and lab.duel.pulse>0,"timed co-op combat keeps every step")
 	lab.set_steady(false)
-	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(1))
+	lab.flow.launch(Fixture.plan(1))
 	lab.waiting = false
 	lab._present("pulse",Z,Vector2.RIGHT)
 	step()
@@ -337,7 +338,7 @@ func resize_battle() -> void:
 	view.queue_free()
 
 func hangar() -> void:
-	lab.flow.rest(true)
+	Fixture.first_port(lab)
 	lab.flow.dock.arrival.finish()
 	var run := lab.campaign
 	var plan := run.voyage

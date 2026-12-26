@@ -131,8 +131,7 @@ func after_challenge() -> void:
 	else:
 		modes.interval(run)
 
-func rest(start := false) -> void:
-	if start: lab.campaign = preload("res://src/campaign/DockRun.gd").new()
+func rest() -> void:
 	_start(-1,false)
 	var run: Run = lab.campaign
 	var final := run.wave==14 and run.uses_defense() and not run.cooperative
@@ -429,64 +428,65 @@ func _choose(i: int) -> void:
 		lab.set_halt(false)
 		if lab.demo: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
-# Text input, key rebinding and bridge transitions own the entire event,
-# including keys that would normally toggle sound or music.
-func capture_input(event: InputEvent) -> bool:
+# Captured events (text, rebinding, transitions and global shortcuts)
+# must not arm flight controls. A panel press may resume a held control,
+# so Game blocks that particular key until it is released.
+enum InputTarget { CAPTURED, PANEL, FLIGHT }
+
+func handle(event: InputEvent) -> InputTarget:
 	if bridge.visible and (bridge.cold or bridge.closing or bridge.departing or bridge.panel.page=="settings"):
 		bridge.handle(event)
-	elif coop.visible and not coop.party: coop.handle(event)
-	elif settings.visible: settings.handle(event)
-	else: return false
-	return true
+		return InputTarget.CAPTURED
+	if coop.visible and not coop.party:
+		coop.handle(event)
+		return InputTarget.CAPTURED
+	if settings.visible:
+		settings.handle(event)
+		return InputTarget.CAPTURED
+	if event is InputEventKey:
+		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return InputTarget.CAPTURED
+		if event.pressed and not event.echo and not _local_shortcut(event.keycode) and lab.audio_shortcut(event):
+			return InputTarget.CAPTURED
+	return InputTarget.PANEL if _panel_input(event) else InputTarget.FLIGHT
 
-func local_shortcut(key: Key) -> bool:
+func _local_shortcut(key: Key) -> bool:
 	if key==KEY_F: return bridge.visible and bridge.panel.page=="plugins"
 	if key!=KEY_P or not coop.visible or not bans.visible or not bans.team or not bans.selecting: return false
 	return not coop.hands_off() and coop.party and not coop.party.paused and coop.party.room.can_pass(coop.me)
 
-func handle(event: InputEvent) -> bool:
-	if bridge.departing or bridge.closing:
-		bridge.handle(event)
-		return true
-	if coop.visible and coop.port_locked(): return true
-	if coop.visible and comms.handle(event): return true
-	if approach.visible:
-		approach.handle(event)
-		return true
-	if settings.visible:
-		settings.handle(event)
-		return true
-	if builds.visible:
-		builds.handle(event)
-		return true
-	if coop.visible: return coop.handle(event)
-	if modes.visible:
-		modes.handle(event)
-		return true
-	if lab.campaign and (lab.campaign.survival or lab.campaign.rush) and lab.duel.finished: return true
-	if lab.campaign and lab.campaign.endless and lab.duel.finished and lab.duel.armor>0 and not dock.visible: return true
-	if records.visible:
-		records.handle(event)
-		return true
-	if bans.visible:
-		bans.handle(event)
-		return true
-	if book.visible:
-		book.handle(event)
-		return true
-	if dock.visible:
-		dock.handle(event)
-		return true
-	if desk.visible:
-		desk.handle(event)
-		return true
+# The first visible layer owns the event. During co-op only its flight
+# controller can pass an input through to the ship.
+func _panel_input(event: InputEvent) -> bool:
+	if coop.visible and (coop.port_locked() or comms.handle(event)): return true
+	if approach.visible: approach.handle(event)
+	elif builds.visible: builds.handle(event)
+	elif coop.visible: return coop.handle(event)
+	elif modes.visible: modes.handle(event)
+	elif lab.campaign and lab.duel.finished and (lab.campaign.survival or lab.campaign.rush): return true
+	elif lab.campaign and lab.campaign.endless and lab.duel.finished and lab.duel.armor>0 and not dock.visible: return true
+	elif records.visible: records.handle(event)
+	elif bans.visible: bans.handle(event)
+	elif book.visible: book.handle(event)
+	elif dock.visible: dock.handle(event)
+	elif desk.visible: desk.handle(event)
+	elif lab.menu: bridge.handle(event)
+	else: return _flight_input(event)
+	return true
+
+func _flight_input(event: InputEvent) -> bool:
 	var key := KEY_NONE
 	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
-	if lab.menu:
-		bridge.handle(event)
-		return true
-	if lab.halted and not lab.duel.finished and not complete:
-		if _options_input(event,key): return true
+	if lab.halted and not lab.duel.finished and not complete and _options_input(event,key): return true
+	if (lab.lesson or lab.training) and _practice_shortcut(key): return true
+	if key==KEY_ESCAPE: _escape()
+	elif lab.halted or complete or lab.duel.finished: _result_input(event,key)
+	elif lab.lesson and key==KEY_V: _start(lab.lesson,true,drift_demo)
+	elif lab.demo: _demo_input(event,key)
+	elif key==KEY_R: _retry_practice()
+	else: return false
+	return true
+
+func _practice_shortcut(key: Key) -> bool:
 	if lab.lesson==4 and not lab.halted and key==KEY_T:
 		_start(4,lab.demo,DriftDemo.WINGS if flame_example else DriftDemo.COMET)
 		return true
@@ -504,50 +504,44 @@ func handle(event: InputEvent) -> bool:
 		lab.duel.meter = Duel.Pacts.Meter.new()
 		lab.hits = 0
 		return true
-	if key==KEY_ESCAPE and not lab.menu:
-		# Neither spend a rescue nor skip the receipt on the last combat tick.
-		if lab.campaign and lab.duel.finished and lab.feedback.finish_delay>0: return true
-		if lab.duel.finished and lab.campaign: _choose(0)
-		elif lab.duel.finished or complete: title()
-		elif lab.halted: _choose(0)
-		else: lab.set_halt(true)
-		return true
-	if lab.halted or complete or lab.duel.finished:
-		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-		if lab.duel.finished and lab.feedback.finish_delay>0: return true
-		if _wave_report() and lab.instruments.report.switch_view(lab.instruments,event,key):
-			lab.audio.notify("ui_detent")
-			return true
-		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-			for i: int in [0,1]:
-				if _button_rect(i).has_point(event.position):
-					_choose(i)
-					return true
-		if key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
-			var step := -1 if key in [KEY_UP,KEY_LEFT] else 1
-			if _wave_report() and key in [KEY_LEFT,KEY_RIGHT]:
-				selected = _right_action() if key==KEY_RIGHT else 1-_right_action()
-			else: selected = posmod(selected+step,2)
-			queue_redraw()
-		elif key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]: _choose(selected)
-		elif key==KEY_R and (complete or lab.duel.finished): _retry_practice()
-		return true
-	if lab.lesson and key==KEY_V:
-		_start(lab.lesson,true,drift_demo)
-		return true
-	if lab.demo:
-		var chapter := key-KEY_0 if key>=KEY_1 and key<=KEY_7 else 0
-		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-			chapter = LessonPanel.chapter_at(size,event.position)
-		if chapter:
-			_start(chapter,true,drift_demo if chapter==lab.lesson else DriftDemo.BOTH)
-			lab.audio.notify("ui_page")
-		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: _start(lab.lesson,false,drift_demo)
-		return true
-	if key==KEY_R:
-		_retry_practice()
-		return true
 	return false
+
+func _escape() -> void:
+	# Keep the last combat tick and the delayed result together.
+	if lab.campaign and lab.duel.finished and lab.feedback.finish_delay>0: return
+	if lab.duel.finished and lab.campaign: _choose(0)
+	elif lab.duel.finished or complete: title()
+	elif lab.halted: _choose(0)
+	else: lab.set_halt(true)
+
+func _result_input(event: InputEvent, key: Key) -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	if lab.duel.finished and lab.feedback.finish_delay>0: return
+	if _wave_report() and lab.instruments.report.switch_view(lab.instruments,event,key):
+		lab.audio.notify("ui_detent")
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		for i in 2:
+			if _button_rect(i).has_point(event.position):
+				_choose(i)
+				return
+	if key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+		var step := -1 if key in [KEY_UP,KEY_LEFT] else 1
+		if _wave_report() and key in [KEY_LEFT,KEY_RIGHT]:
+			selected = _right_action() if key==KEY_RIGHT else 1-_right_action()
+		else: selected = posmod(selected+step,2)
+		queue_redraw()
+	elif key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]: _choose(selected)
+	elif key==KEY_R and (complete or lab.duel.finished): _retry_practice()
+
+func _demo_input(event: InputEvent, key: Key) -> void:
+	var chapter := key-KEY_0 if key>=KEY_1 and key<KEY_0+TITLES.size() else 0
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		chapter = LessonPanel.chapter_at(size,event.position)
+	if chapter:
+		_start(chapter,true,drift_demo if chapter==lab.lesson else DriftDemo.BOTH)
+		lab.audio.notify("ui_page")
+	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: _start(lab.lesson,false,drift_demo)
 
 const VOLLEY_INTERVAL := 150
 const DEMO_OVERDRIVE := 500

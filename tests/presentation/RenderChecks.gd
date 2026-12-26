@@ -216,7 +216,7 @@ func _ready() -> void:
 	lab.flow.title()
 	var levels := [4,8,11,13,14,15]
 	for id: int in levels:
-		lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(id))
+		lab.flow.launch(Fixture.plan(id))
 		var d := lab.sector
 		lab.waiting = false
 		if id==11:
@@ -249,7 +249,7 @@ func _ready() -> void:
 			check(lab.feedback.finish_delay<=0 and d.finished,"results after presentation R%d"%id)
 			check(not lab.instruments.material,"no flight mask over results R%d"%id)
 	for id: int in [14,15]:
-		lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(id))
+		lab.flow.launch(Fixture.plan(id))
 		var d := lab.sector
 		lab.waiting = false
 		d.intro = 0
@@ -327,7 +327,7 @@ func _ready() -> void:
 				await RenderingServer.frame_post_draw
 			check(not fight.boss.stun,"rendered stagger release before next move")
 	lab.flow.title()
-	lab.flow.rest(true)
+	Fixture.first_port(lab)
 	lab.flow.dock.arrival.finish()
 	await measure("dock",false)
 	var custom := Lab.Run.new()
