@@ -236,7 +236,7 @@ func use(a: Array) -> bool:
 			r.discounts.erase(j)
 			r.receipts.erase(j)
 			r.rebuild()
-			r.receive_offer(incoming,0,i,badge,original)
+			r.acquire(incoming,0,i,true,badge,original)
 			r._check_frequency()
 		S.VETERANS:
 			if not r.pay(S.CARDS[r.strategy].cost): return false

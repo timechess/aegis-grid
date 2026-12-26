@@ -228,11 +228,30 @@ func frozen_trade() -> void:
 		r.leave()
 		r.enter()
 		r = Save.restore(Save.capture(r,"dock"))
+		check(P.ETCH in r.offer_tags(0),"frozen shelf still previews the attached badge")
 		check(r.use_strategy([0,0]) and r.at(0)==1 and r.offers[0]==5,"trade back after a frozen port")
 		check(r.slots[0].elite==elite and r.belongs(0,P.ETCH),"retain rank and attached badges across both swaps")
 		check(r.slots[0].paid==0 and r.slots[0].born==r.wave,"the second exchange is a new free receipt")
 		r.sell(0)
 		check(r.pool[1]==supply,"return exactly the original copies to stock")
+
+func elite_purchase() -> void:
+	var r := dock([16,34],S.TRADE)
+	r.slots[0].elite = true
+	r.slots[0].stock = 1
+	r.slots[0].sortie = 0
+	r.slots[0].position = 0
+	r.replace_offer(0,5)
+	check(r.use_strategy([0,0]),"put an elite pickup on the shelf")
+	var before := r.p.layers[P.ETCH]
+	check(r.buy(0) and r.at(8)==16 and r.slots[8].elite,"buy an existing elite")
+	check(r.p.layers[P.ETCH]-before==2+4+2*r.tier,"new model and elite pickup each pay once")
+	check(r.stock_count(8)==1 and not r.slots[8].has("sortie"),"keep stock provenance but clear the former owner's sortie")
+	r = dock([1,1,1,136],S.TRADE)
+	r.slots[0].elite = true
+	r.replace_offer(0,5)
+	check(r.use_strategy([0,0]) and r.buy(0),"buy an elite beside a pair of normal copies")
+	check(not r.triples and r.normals(1).size()==2 and r.gains.get(136)==5,"an existing elite cannot earn a triple bonus")
 
 func revised_combat() -> void:
 	equip([117,125,86])
@@ -286,5 +305,6 @@ func _ready() -> void:
 	revised_growth()
 	revised_strategies()
 	frozen_trade()
+	elite_purchase()
 	revised_combat()
 	await finish_checks("Review")

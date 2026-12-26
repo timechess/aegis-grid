@@ -83,14 +83,15 @@ func sell(i: int) -> void:
 			award(18,r.actions.active_tags(mate,T.MINOR.filter(func(t: int) -> bool: return t in T.COMBAT)),rank(18,3,6))
 		else: r.award(18)
 
-func buy(n: int,j: int) -> void:
+func buy(n: int,j: int,elite: bool) -> void:
 	# Read equipment before replacing a pair with its third copy.
 	if D[n].get("instant",false):
 		r.award(34)
 		return
 	if r.actions.discount(n): r.events.furnace = true
 	if r.has(136) and r.normals(n).size():
-		award(136,[P.AIM],value(136)+(rank(136,2,4) if r.triple_parts(n).size()>=2 else 0))
+		var merge: bool = not elite and r.triple_parts(n).size()>=2
+		award(136,[P.AIM],value(136)+(rank(136,2,4) if merge else 0))
 	if r.has(138):
 		var tags: Array = r.partner_tags(138).filter(func(t: int) -> bool: return t>=6 and t in T.COMBAT and r.p.active(t))
 		award(138,tags,value(138))

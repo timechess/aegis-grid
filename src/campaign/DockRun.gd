@@ -214,7 +214,12 @@ func label_offer(j: int) -> void:
 func offer_tags(j: int) -> Array:
 	if j<0 or j>=offers.size() or not offers[j]: return []
 	if offers[j]==TRANSFER: return [badges[j]] if j in badges else []
+	if tactics.has("traded") and j in tactics.traded and offers[j] not in blocked:
+		return Loadout.tags(tactics.traded[j],bans)
 	return available_tags(offers[j])
+
+func offer_elite(j: int) -> bool:
+	return tactics.has("traded") and j in tactics.traded and tactics.traded[j].elite
 
 func excluded_major(t: int) -> bool:
 	return t<6 and t in bans
@@ -496,11 +501,15 @@ func refill(manual: bool, directed := -1) -> void:
 	if manual: rolls += 1
 	if fresh.size(): _reward_refresh(fresh,manual)
 
+func _take_traded(j: int) -> Dictionary:
+	if not tactics.has("traded") or j not in tactics.traded: return {}
+	var item: Dictionary = tactics.traded[j]
+	tactics.traded.erase(j)
+	return item
+
 func return_offer(j: int) -> void:
-	var traded: Dictionary = tactics.get("traded",{})
-	var item: Dictionary = traded.get(j,{})
+	var item := _take_traded(j)
 	pool[offers[j]] += int(item.get("stock",3 if item.get("elite",false) else 1))
-	traded.erase(j)
 
 func _return_stock(manual: bool) -> void:
 	for j in offers.size():
@@ -809,8 +818,9 @@ func consume(n: int) -> void:
 	uses[n] = int(uses.get(n,0))+1
 	rebuild()
 
-func take_offer(j: int, paid: int) -> void:
+func take_offer(j: int, paid: int) -> Dictionary:
 	var n := offers[j]
+	var item := _take_traded(j)
 	var saving := mini(quality(50),shelf_price(j)-1) if eligible_economy(50) else 0
 	if saving>0:
 		uses[50] = int(uses.get(50,0))+1
@@ -823,8 +833,9 @@ func take_offer(j: int, paid: int) -> void:
 	if DATA[n].get("instant",false):
 		pool[n] += 1
 		uses[n] = int(uses.get(n,0))+1
-	port.buy(n,j)
+	port.buy(n,j,item.get("elite",false))
 	note = ""
+	return item
 
 func spend_token(i: int) -> void:
 	pool[at(i)] += stock_count(i)
@@ -868,10 +879,9 @@ func buy(j: int) -> bool:
 		note = Msg.dock_run_select_an_active_faction_first
 		return false
 	var badge: int = badges.get(j,-1)
-	var traded: Dictionary = tactics.get("traded",{}).get(j,{})
 	var dest := space()
 	var instant: bool = DATA[n].get("instant",false)
-	if not instant and dest<8 and (triple_parts(n).size()<2 or traded.get("elite",false)):
+	if not instant and dest<8 and (triple_parts(n).size()<2 or offer_elite(j)):
 		note = Msg.dock_run_cargo_full_fit_or_sell_a
 		return false
 	var paid := price(j)
@@ -885,32 +895,24 @@ func buy(j: int) -> bool:
 			note = Msg.dock_run_no_eligible_models
 			return false
 	if not pay(paid): return false
-	take_offer(j,paid)
+	var item := take_offer(j,paid)
 	if instant:
 		pending.append({"type":n,"slot":j,"choices":options,"left":1})
 	else:
-		tactics.get("traded",{}).erase(j)
-		receive_offer(n,paid,dest,badge,traded)
+		acquire(n,paid,dest,true,badge,item)
 	return true
-
-# A frozen shelf can hold a previous trade. Both a purchase and a second
-# exchange must deliver the actual card, including badges and stock origin.
-func receive_offer(n: int, paid: int, dest: int, badge: int, traded: Dictionary) -> void:
-	if traded.get("elite",false):
-		slots[dest] = traded
-		slots[dest].paid = paid
-		slots[dest].born = wave
-		rebuild()
-	else:
-		acquire(n,paid,dest,traded.get("stock",1)>0,badge,traded.get("added",[]))
 
 # Shared gifts and copies made without available stock never replenish a
 # personal shop. Merged elites remember how many originals came from it.
 func stock_count(i: int) -> int:
 	return slots[i].get("stock",3 if slots[i].elite else 1)
 
-func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, retained := []) -> void:
+func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, traded := {}) -> void:
 	if not DATA.has(n) or n in blocked or DATA[n].get("instant",false): return
+	# An existing elite is a receipt, never the third normal copy. Preserve
+	# physical badges and stock, but start a new service record on delivery.
+	var elite: bool = traded.get("elite",false)
+	var copies := int(traded.get("stock",3 if elite else int(from_stock)))
 	var owned := false
 	var had_elite := false
 	for i in 18:
@@ -922,7 +924,7 @@ func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, reta
 		if dest<8 or at(dest): dest = space()
 		if dest<8: return
 		slots[dest] = card(n,false,paid)
-		slots[dest].stock = int(from_stock)
+		slots[dest].stock = copies
 		slots[dest].born = wave
 		if n==TRANSFER:
 			var tags_ := transfer_pool()
@@ -930,11 +932,10 @@ func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, reta
 		rebuild()
 		return
 	var prior := port.others(P.TIME) if n==132 else -1
-	var a := triple_parts(n)
+	var a := [] if elite else triple_parts(n)
 	var merge := a.size()>=2
 	var target := dest if dest>=0 and not at(dest) else space()
-	var added: Array = retained.duplicate()
-	var copies := int(from_stock)
+	var added: Array = traded.get("added",[]).duplicate()
 	if merge:
 		target = a[0]
 		for k: int in [a[0],a[1]]:
@@ -945,15 +946,15 @@ func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, reta
 		slots[a[1]] = {}
 	if target<0: return
 	unbind(target,merge)
-	slots[target] = card(n,merge,paid)
+	slots[target] = card(n,elite or merge,paid)
 	slots[target].born = wave
-	if copies<(3 if merge else 1): slots[target].stock = copies
+	if copies<(3 if elite or merge else 1): slots[target].stock = copies
 	if added.size(): slots[target].added = added
 	rebuild()
 	if n==145:
-		_obtain(n,false,1,false,int(owned))
+		_obtain(n,elite,1,false,int(owned))
 		if merge: _obtain(n,true,1,false,int(had_elite))
-	else: _obtain(n,merge,1,false,prior)
+	else: _obtain(n,elite or merge,1,false,prior)
 	if merge:
 		if n!=160: award(160)
 		triples += 1

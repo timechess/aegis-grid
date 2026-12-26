@@ -440,7 +440,7 @@ func shelf() -> void:
 		elif d.kind==Msg.modules_combat: part_mark(0,mark,DIM)
 		elif d.kind==Msg.modules_trade: coin(mark,DIM)
 		else: mid(x+6,y+205,w-12,shelf_label(n,shown),18,DIM)
-		var traded_elite: bool = r.tactics.get("traded",{}).get(j,{}).get("elite",false)
+		var traded_elite := r.offer_elite(j)
 		var own := 0 if traded_elite else r.triple_parts(n).size()
 		lights.market.cards.append(rect)
 		lights.market.copies.append(own)
@@ -477,7 +477,7 @@ static func slot_rect(i: int) -> Rect2:
 func delivery_slot() -> int:
 	if not armed_id or offer<0 or r.offers[offer]!=armed_id: return -1
 	if D[armed_id].get("instant",false) or r.price(offer)>r.p.funds: return -1
-	var same := [] if r.tactics.get("traded",{}).get(offer,{}).get("elite",false) else r.triple_parts(armed_id)
+	var same := [] if r.offer_elite(offer) else r.triple_parts(armed_id)
 	if same.size()>=2: return same[0]
 	var dest := r.space()
 	return dest if dest>=8 else -1
@@ -718,7 +718,7 @@ func inspector(preview := -1) -> void:
 			label(x,818,CampaignText.summary(r.burden),17,TEXT)
 		return
 	var d: Dictionary = D[n]
-	var elite: bool = slot>=0 and r.slots[slot].elite
+	var elite: bool = r.slots[slot].elite if slot>=0 else r.offer_elite(index)
 	var a: Array = r.tags(slot) if slot>=0 else r.offer_tags(index)
 	Inlay.Marks.rank(self,d.tier,Vector2(x+21,138),24)
 	label(x,198,d.name,33)
@@ -727,7 +727,7 @@ func inspector(preview := -1) -> void:
 	var side := 36 if cols==2 else (24 if cols==3 else 18)
 	for j in a.size():
 		var pos := Vector2(x+(j%cols)*(354.0/cols),224+floori(j/float(cols))*(side+4))
-		var added: bool = slot>=0 and a[j] not in d.tags
+		var added: bool = n!=Run.TRANSFER and a[j] not in d.tags
 		fleet_icon(a[j],pos.x,pos.y,side)
 		label(pos.x+side+5,pos.y+side*0.78,P.NAMES[a[j]],20 if cols==2 else (16 if cols==3 else 12),YELLOW if added else TEXT)
 	draw_line(Vector2(x,317),Vector2(1864,317),LINE)
