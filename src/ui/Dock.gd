@@ -1477,6 +1477,9 @@ func _pointer_input(event: InputEventMouse) -> void:
 	# move a keyboard selection or finish an unrelated port gesture.
 	if event is InputEventMouseButton and not event.pressed:
 		if event.button_index!=MOUSE_BUTTON_LEFT or (pressed=="" and drag_from<0): return
+		if event.is_canceled():
+			cancel_pointer()
+			return
 	keyboard_choice = -1
 	pointer = event.position-offset
 	queue_redraw()

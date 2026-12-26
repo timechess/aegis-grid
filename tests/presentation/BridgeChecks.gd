@@ -137,6 +137,14 @@ func boot() -> void:
 	press.position = bridge.position+bridge.prompt.row(1).get_center()
 	press.pressed = true
 	lab._input(press)
+	press.canceled = true
+	lab._input(press)
+	check(bridge.prompt.awaiting and bridge.prompt.pressed<0,"a canceled mouse press cannot answer the startup prompt")
+	check(not lab.block_click,"cancellation also releases the consumed fire button")
+	press.canceled = false
+	press.position = bridge.position+bridge.prompt.row(1).get_center()
+	press.pressed = true
+	lab._input(press)
 	press.pressed = false
 	lab._input(press)
 	Driver.settle(lab)
@@ -213,6 +221,17 @@ func binding_shortcuts() -> void:
 func settings_gestures() -> void:
 	var p := flow.bridge.panel
 	Driver.choose(lab,"settings")
+	var language := Rect2(1440,240,270,48)
+	p.area(language,"opt0")
+	var press := InputEventMouseButton.new()
+	press.position = flow.bridge.position+p.position+language.get_center()*p.scale
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	lab._input(press)
+	check(p.armed=="opt0","language toggle waits for confirmation")
+	press.canceled = true
+	lab._input(press)
+	check(p.armed.is_empty() and p.draft.english==lab.preferences.english,"a canceled toggle leaves the original language selected")
 	# Headless does not draw the hit areas. Register one as the last frame would.
 	var track := Rect2(1440,700,270,48)
 	p.area(track,"opt8")

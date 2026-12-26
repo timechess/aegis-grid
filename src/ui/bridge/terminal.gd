@@ -529,6 +529,9 @@ func handle(event:InputEvent) -> void:
 		if event is InputEventMouseButton:
 			if not event.pressed:
 				if event.button_index==MOUSE_BUTTON_LEFT:
+					if event.is_canceled():
+						release()
+						return
 					var release_over:=point(hovered)
 					var id:="" if armed!=release_over else armed
 					if drag_handle and (lift>.58 or hovered.distance_to(drag_start)<9.):id="window"

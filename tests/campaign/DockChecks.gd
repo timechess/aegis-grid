@@ -16,10 +16,11 @@ func paint() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 
-func mouse(ui: Dock, pos: Vector2, down: bool) -> void:
+func mouse(ui: Dock, pos: Vector2, down: bool,canceled := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = down
+	event.canceled = canceled
 	event.position = pos+ui.offset
 	ui.handle(event)
 
@@ -331,6 +332,11 @@ func check_purchase(ui: Dock,r: Run) -> void:
 	mouse(ui,ui.offer_center(0,4),false)
 	check(ui.pressed=="" and not ui.armed_id and not r.at(8) and r.p.funds==4,"an interrupted press cannot confirm a purchase")
 	ui.execute("offer 0")
+	mouse(ui,ui.offer_center(0,4),true)
+	mouse(ui,ui.offer_center(0,4),false,true)
+	mouse(ui,ui.offer_center(0,4),false)
+	check(ui.pressed.is_empty() and not ui.armed_id and not r.at(8) and r.p.funds==4,"system cancellation never buys the armed offer")
+	ui.execute("offer 0")
 	await paint()
 	mouse(ui,ui.offer_center(0,4),true)
 	mouse(ui,ui.offer_center(0,4),false)
@@ -358,6 +364,10 @@ func check_drag_drop(ui: Dock,r: Run) -> void:
 	lab._lost_focus()
 	mouse(ui,target,false)
 	check(ui.drag_from<0 and r.at(8)>0 and r.at(dest)==0,"a stale release after focus loss cannot move cargo")
+	mouse(ui,ui.slot_rect(8).get_center(),true)
+	ui.handle(movement)
+	mouse(ui,target,false,true)
+	check(ui.drag_from<0 and r.at(8)>0 and not r.at(dest),"a canceled release over a valid target does not equip cargo")
 	drag(ui,ui.slot_rect(8).get_center(),Vector2(10,10))
 	check(r.at(8)>0,"cancel drag")
 	drag(ui,ui.slot_rect(8).get_center(),target)

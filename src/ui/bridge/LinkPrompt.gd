@@ -90,6 +90,9 @@ func choose(i: int) -> void:
 func handle(e: InputEvent) -> void:
 	if e.is_echo(): return
 	var b := _button(e)
+	if b==HoldSource.POINTER and e.is_canceled():
+		leave()
+		return
 	# The control which accelerated the boot cannot also answer the question.
 	if held!=HoldSource.NONE:
 		if b==held and not e.is_pressed(): release()

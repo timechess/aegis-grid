@@ -602,7 +602,7 @@ func _input(event: InputEvent) -> void:
 	if not manual: return
 	# Handle releases even if focus, modifiers or the active panel changed
 	# after the press that resumed the flight.
-	if event.is_released():
+	if event.is_released() or event.is_canceled():
 		if block_click and preferences.matches("fire",event): block_click = false
 		if block_thrust and preferences.matches("move_up",event): block_thrust = false
 	var consumed := flow.handle(event)
