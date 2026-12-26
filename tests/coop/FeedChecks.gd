@@ -456,6 +456,51 @@ func inbound_anchor() -> void:
 	view.reset(4)
 	check(not view.sector.relief and not view.span,"handoff clears pilot-specific states")
 
+func relay_exit() -> void:
+	var ui := lab.flow.coop
+	ui.lab = lab
+	ui.party = ui.Party.new()
+	ui.party.self_id = 1
+	var room := ui.party.room
+	room.create("relay",1,"A",731)
+	room.add(2,"B")
+	room.add(3,"C")
+	var s := room.s
+	for id: int in s.order:
+		s.pilots[id].strategy = id
+		s.pilots[id].life = room.Plans.limit(id)
+	room._port()
+	room._launch()
+	# Two pilots clear their own lanes. The third runs out of time.
+	for id: int in [1,2]:
+		var kills: Array = s.ships.keys().filter(func(uid: int) -> bool: return s.ships[uid].owner==id)
+		check(room._combat(id,[kills,false,0,0,{}]),"pilot clears lane before relay")
+	room.step(room.due)
+	room.step(room.due)
+	lab.flow.launch(Voyage.new(s.wave,room.rng,"",null,0,0,s.lanes[1]))
+	var d := lab.sector
+	ui.front.enter(d,lab.ship,s)
+	for tick in range(1,Game.Sector.Light.FLIGHT+1):
+		d.begin(lab.ship,tick,false)
+		d.resolve(lab.ship,lab.ship.pos)
+	ui.front.last_update = -200
+	ui.combat_step()
+	var lead := d.units[0]
+	var hp := lead.hp
+	d.apply_damage(lead,7)
+	d.begin(lab.ship,Game.Sector.Light.FLIGHT+1,false)
+	d.resolve(lab.ship,lab.ship.pos)
+	ui.combat_step()
+	var latest := ui.Front.hulls(d)
+	var inbound := d.relief.flights[0].state()
+	check(lead.hp<hp and s.wounds[lead.fleet_id][0]==hp,"ordinary relay updates still batch nonlethal hits")
+	ui.leave()
+	check(s.host==2 and s.pilot==2 and s.wounds==latest,"voluntary relay exit preserves the last hit and inbound progress")
+	ui.front.enter(d,lab.ship,s)
+	check(d.units[0].hp==lead.hp and d.relief.flights[0].state()==inbound,"next pilot inherits both the wound and arrival clock")
+	ui.party.close()
+	ui.party = null
+
 func projectile_history() -> void:
 	const Log := Live.Frame.FlightLog
 	const Shots := Live.Frame.Ordnance
@@ -853,6 +898,7 @@ func _ready() -> void:
 	await relay_show()
 	module_anchor()
 	inbound_anchor()
+	relay_exit()
 	print("Feed frames ",frames," largest ",maximum," bytes")
 	await lab.audio.shutdown()
 	finish_suite()

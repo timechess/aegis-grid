@@ -219,8 +219,10 @@ func leave() -> void:
 	directory.close()
 	confirm_leave = false
 	if party:
-		if party.joined() and state.stage=="boss" and lab.sector and lab.sector.boss:
-			combat_step(true)
+		if party.joined() and lab.sector:
+			var d: Sector = lab.sector
+			if (state.stage=="boss" and d.boss) or (state.stage=="relay" and d.relay):
+				combat_step(true)
 		party.leave()
 		lab.waiting = true
 		if not party.closed: return
@@ -484,7 +486,8 @@ func combat_step(flush := false) -> void:
 	if not party or not party.joined() or local_done or not party.room.playing(me): return
 	var d: Sector = lab.sector
 	var at := Time.get_ticks_msec()
-	var sync_hulls := d.relay and at-front.last_update>=200
+	# The next pilot inherits this snapshot even if we leave between updates.
+	var sync_hulls := d.relay and (flush or at-front.last_update>=200)
 	var damage := d.shared_damage+(d.boss.part_total if d.boss else 0)
 	if d.defeated.is_empty() and not d.finished and not sync_hulls:
 		if not damage: return
