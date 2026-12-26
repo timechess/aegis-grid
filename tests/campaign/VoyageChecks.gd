@@ -83,7 +83,8 @@ func difficulty_checks() -> void:
 		var plan := Voyage.new(1,rng,"",null,0,0,{},level)
 		var ledger := Lab.Run.new().ledger
 		var expected: int = [64,81,100][level]
-		check(is_equal_approx(Voyage.score_multiplier(level),expected/100.0) and ledger.award(plan)==expected,"difficulty multiplier matches first wave receipt")
+		var score_scale := expected/100.0
+		check(ledger.award(plan)==expected,"difficulty multiplier matches first wave receipt")
 		plan.groups = PackedStringArray(["S"])
 		plan.total = plan.hp("S")
 		var d := Sector.new()
@@ -103,14 +104,14 @@ func difficulty_checks() -> void:
 			var sample := Voyage.new(wave,rng,"",null,0,0,{},level)
 			var factor := Voyage.wave_strength(level,wave)
 			var base: float = 100.0*Voyage.HULL_CURVE[wave]*Voyage.HIT_CURVE[wave]
-			check(Lab.Run.new().ledger.award(sample)==roundi(base*Voyage.score_multiplier(level)),"wave score independent of threat ramp")
+			check(Lab.Run.new().ledger.award(sample)==roundi(base*score_scale),"wave score independent of threat ramp")
 			var damage := Voyage.wave_damage(level,wave)
 			check(is_equal_approx(sample.hull_scale,Voyage.HULL_CURVE[wave]*factor) and is_equal_approx(sample.hit_scale,Voyage.HIT_CURVE[wave]*damage),"separate hull and damage ramps")
 		check(is_equal_approx(Voyage.wave_strength(level,8),scale) and is_equal_approx(Voyage.wave_strength(level,15),Voyage.STRENGTH[level]),"midpoint and final strength")
 		check(is_equal_approx(Voyage.wave_damage(level,8),scale),"midpoint damage")
 		finale.score_rate = 1.15
 		var standard: float = 100.0*Voyage.HULL_CURVE[15]*Voyage.HIT_CURVE[15]
-		check(ledger.award(finale)==roundi(standard*Voyage.score_multiplier(level)*1.15),"score multiplier stacks with an ordeal exactly once")
+		check(ledger.award(finale)==roundi(standard*score_scale*1.15),"score multiplier stacks with an ordeal exactly once")
 		d = Sector.new()
 		d.equip(p)
 		d.setup(finale)

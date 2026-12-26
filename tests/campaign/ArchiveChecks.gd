@@ -298,6 +298,7 @@ func score_checks() -> void:
 
 func allowance_checks() -> void:
 	var r := fresh()
+	r.burden.next_funds = 3
 	r.enter()
 	var old := Snapshot.capture(r,"dock")
 	old.ruleset = Snapshot.RULESET-1
@@ -305,10 +306,10 @@ func allowance_checks() -> void:
 	old.ruleset = Snapshot.RULESET
 	old.slots[8] = {"id":13}
 	check(Snapshot.restore(old)==null,"unknown equipment cannot enter a live build")
-	r.credit("苦难奖励",3)
-	check(r.earnings()==0 and r.temporary_balance()==3,"allowance excluded from economic profit")
-	check(r.pay(1) and r.temporary_balance()==2 and r.p.funds==6,"spend allowance first")
-	check(r.pay(4) and r.p.funds==2 and r.temporary_balance()==0,"allowance exhausted before ordinary funds")
+	check(r.p.funds==7 and r.income[Run.Msg.dock_run_ordeal]==3 and not r.burden.next_funds,
+		"the port collects an ordeal allowance exactly once")
+	check(r.pay(1) and r.spent==1 and r.p.funds==6 and not r.earnings(),"allowance is not profit")
+	check(r.pay(4) and r.spent==5 and r.p.funds==2 and not r.earnings(),"spending past the allowance preserves net earnings")
 	r.settle()
 	check(r.p.funds==0,"unused credits expire")
 	const Forecast := preload("res://src/ui/DockForecast.gd")

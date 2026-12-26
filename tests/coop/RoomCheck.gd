@@ -644,8 +644,8 @@ func rewards() -> void:
 	run.wave = 5
 	run.bounty = 4
 	run.enter()
-	check(run.p.funds==13 and run.temporary_balance()==4 and run.p.funds-run.temporary_balance()==9,"next-port bounty")
-	check(run.pay(3) and run.temporary_balance()==1 and run.p.funds-run.temporary_balance()==9,"spend bounty first")
+	check(run.p.funds==13 and run.income[Run.Msg.dock_run_bounty]==4 and run.base_pay()==9,"next-port bounty")
+	check(run.pay(3) and run.p.funds==10 and run.spent==3 and not run.earnings(),"spending bounty does not count as profit")
 	for j in 18: run.slots[j] = run.card(1,j!=9)
 	var gift: int = R.modules(3,[])[0]
 	run.reward(gift,false)

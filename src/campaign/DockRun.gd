@@ -312,9 +312,6 @@ func stack_target(n: int) -> int:
 func stack_value(n: int,t := -1) -> int:
 	return Query.stack_value(self,n,t)
 
-func subset(a: Array, big: bool) -> Array:
-	return a.filter(func(t: int) -> bool: return (t<6)==big)
-
 func group(part: int, big := false) -> Array:
 	var a := []
 	for i in range(part*2,part*2+2):
@@ -409,10 +406,6 @@ func tick(n: int, interval: float, amount := 1.0, key := "") -> bool:
 	var v := float(progress.get(k,0))+amount
 	progress[k] = fmod(v+0.0000001,interval)
 	return v+0.0000001>=interval
-
-# Purchases spend the one-port allowance first.
-func temporary_balance() -> int:
-	return maxi(0,int(income.get(Msg.dock_run_bounty if cooperative else Msg.dock_run_ordeal,0))-spent)
 
 static func launch_growth(n: int) -> bool:
 	return n in Port.Departure.ORDER

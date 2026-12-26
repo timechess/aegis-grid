@@ -26,9 +26,6 @@ static func wave_strength(level: int, _wave: int) -> float:
 static func wave_damage(level: int, wave: int) -> float:
 	return wave_strength(level,wave)
 
-static func score_multiplier(level: int) -> float:
-	return [0.64,0.81,1.0][level]
-
 # Only space out attacks. Keep projectile speed, telegraphs and the
 # duration of an active skill in sync with its original animation.
 func interval(ticks: int) -> int:

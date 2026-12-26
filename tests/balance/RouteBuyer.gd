@@ -264,7 +264,9 @@ func fit(fight: bool) -> void:
 			if n==123 and D[k].get("when","")=="obtain": benefit += 20
 			if n==124 and D[k].get("when","")=="launch": benefit += 20
 			if n==125 and D[k].has("target") and not D[k].has("when"): benefit += 12+D[k].amount
-			if n==56: benefit += 6*r.subset(tags,false).size()
+			if n==56:
+				for tag: int in tags:
+					if tag>=P.AIM: benefit += 6
 			if n in [54,117,70] and route in tags: benefit += 17
 			if n in [54,117,57,37]:
 				benefit += minor_score(tags)+r.active_minor(tags).size()*3
