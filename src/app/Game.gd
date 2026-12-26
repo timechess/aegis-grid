@@ -446,8 +446,6 @@ func _lost_focus() -> void:
 		clear_flight_input()
 		return
 	if is_node_ready() and manual and not halted and not menu and not flow.complete:
-		flow.selected = 0
-		flow.option_focus = -1
 		set_halt(true)
 
 func _hold_course(cursor: Vector2, side := Vector2.ZERO) -> void:

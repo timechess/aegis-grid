@@ -13,12 +13,16 @@ func key(code: Key, repeat := false) -> void:
 	e.echo = repeat
 	lab._input(e)
 
-func press(held: bool) -> void:
+func press(held: bool,at := Vector2(500,210)) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = held
-	e.position = Vector2(500,210)
+	e.position = at
 	lab._input(e)
+
+func click(at: Vector2) -> void:
+	press(true,at)
+	press(false,at)
 
 func step(n := 1) -> void:
 	for i in n: lab._physics_process(1.0/60)
@@ -221,6 +225,33 @@ func resume_controls() -> void:
 	lab.set_steady(false)
 	lab.flow.title()
 
+func result_focus() -> void:
+	var flow := lab.flow
+	var origin := flow.position
+	flow._start(1,false)
+	# Move the panel under the headless pointer before the buttons appear.
+	flow.position += flow.get_local_mouse_position()-flow._button_rect(1).get_center()
+	lab.crossings = 1
+	lab.gate = 4
+	for i in 180:
+		if flow.complete: break
+		flow.check_goal()
+	flow._process(0)
+	check(flow.complete and flow.selected==0,"a stationary cursor cannot replace Next Lesson with Return")
+	flow.position = origin
+	flow._start(0,false)
+	lab.duel.finished = true
+	lab.feedback.finish_delay = 0.3
+	lab._finish_combat()
+	flow._process(0)
+	flow.position += flow.get_local_mouse_position()-flow._button_rect(1).get_center()
+	flow._process(0)
+	lab.feedback.finish_delay = 0
+	flow._process(0)
+	check(flow.selected==0,"motion before practice results appear cannot preselect Return")
+	flow.position = origin
+	flow.title()
+
 func battle_clock() -> void:
 	var lane := {"seat":2,"groups":["CSBT"],"hull":1.0,"hit":1.0,"basis":0,"cap":0}
 	for reduced: bool in [false,true]:
@@ -317,12 +348,7 @@ func hangar() -> void:
 
 func settings_click(i: int,dx := 0.0) -> void:
 	var page := lab.flow.settings
-	for down: bool in [true,false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = page.origin+page.rect(i).get_center()+Vector2(dx,0)
-		event.pressed = down
-		lab._input(event)
+	click(page.origin+page.rect(i).get_center()+Vector2(dx,0))
 
 func preferences() -> void:
 	const Prefs := Lab.Preferences
@@ -398,7 +424,9 @@ func preferences() -> void:
 	lab.preferences.met_ann = true
 	lab.preferences.tutorial_seen = true
 	lab.preferences.difficulty = 2
-	page.open()
+	var builds := lab.flow.builds
+	click(builds.button(2).get_center())
+	check(page.visible,"open Settings from the pause panel")
 	settings_click(page.RESET)
 	settings_click(0)
 	settings_click(page.APPLY)
@@ -408,6 +436,10 @@ func preferences() -> void:
 	check(not lab.economy and not lab.flow.coop.live.economy,"defaults restore both views")
 	check(not lab.danger_art.signals.economy and not lab.fleet_art.contact_light.light.get_shader_parameter("economy"),"defaults restore phase lighting")
 	check(not Lab.L.english and lab.preferences.keys==Prefs.DEFAULT and lab.halted,"defaults preserve pause")
+	check(not page.visible and builds.visible and builds.choice==0,"releasing Apply does not select Exit underneath")
+	check(not builds.BUTTONS[2].has_point(builds.pointer),"Settings loses its old hover when returning to pause")
+	key(KEY_ENTER)
+	check(not lab.halted and not lab.menu,"Enter after Apply resumes the flight")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	lab.preferences.file = ""
 	lab.flow.title()
@@ -437,6 +469,7 @@ func _ready() -> void:
 	timing()
 	cancel()
 	resume_controls()
+	result_focus()
 	battle_clock()
 	resize_battle()
 	hangar()

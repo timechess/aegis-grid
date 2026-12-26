@@ -68,6 +68,7 @@ var frame := 0
 var complete := false
 var clock := 0.0
 var selected := 0
+var option_focus := -1
 var demo_stride := 1
 var last_mouse := Vector2.INF
 
@@ -272,8 +273,7 @@ func _start(stage: int, showing: bool, example := DriftDemo.BOTH) -> void:
 	victory_hold = 0
 	drift_demo = example if stage==4 else DriftDemo.BOTH
 	flame_example = drift_demo==DriftDemo.COMET or (stage==4 and not showing and drift_demo==DriftDemo.BOTH)
-	selected = 0
-	option_focus = -1
+	_focus_primary()
 	frame = 0
 	panel = LessonPanel.new()
 	demo_stride = 2 if stage==1 else (3 if stage==3 else 1)
@@ -323,6 +323,12 @@ func _example_frame() -> int:
 func _swap_hint() -> String:
 	return L.t(Msg.pilot_flow_t_switch_to_twin_trails if flame_example else Msg.pilot_flow_t_switch_to_comet_fire)
 
+func _focus_primary() -> void:
+	# Only movement after the actions appear can override the default for Enter.
+	selected = 0
+	option_focus = -1
+	last_mouse = get_local_mouse_position()
+
 func _process(dt: float) -> void:
 	if bridge.visible: bridge.advance(dt)
 	assistant.advance(dt)
@@ -335,8 +341,7 @@ func _process(dt: float) -> void:
 	if lab.menu or bridge.departing: return
 	if lab.halted or complete or lab.duel.finished:
 		var mouse := get_local_mouse_position()
-		var receipt: bool = not lab.menu and _wave_report()
-		if receipt and lab.feedback.finish_delay>0:
+		if lab.duel.finished and lab.feedback.finish_delay>0:
 			last_mouse = mouse
 			return
 		if mouse!=last_mouse:
@@ -346,7 +351,7 @@ func _process(dt: float) -> void:
 					selected = i
 					option_focus = -1
 					queue_redraw()
-		if not receipt: queue_redraw()
+		if not _wave_report(): queue_redraw()
 
 func combat_finished() -> void:
 	assistant.outcome()
@@ -358,20 +363,16 @@ func combat_finished() -> void:
 			var label := Msg.pilot_flow_boss_defeated if boss_clear else Msg.pilot_flow_wave_clear
 			if wave_cue.finale(lab.sector.voyage): label = Msg.pilot_flow_voyage_complete
 			lab.feedback.finish_delay = wave_cue.clear_field(label,boss_clear,lab.steady,lab.sector.voyage)
-	if not _wave_report(): return
-	# A cursor left over the exit during combat must not steal Enter.
-	selected = 0
-	option_focus = -1
-	last_mouse = get_local_mouse_position()
-	lab.instruments.report.data = last_report
-
-var option_focus := -1
+	_focus_primary()
+	if _wave_report(): lab.instruments.report.data = last_report
 
 func halt_changed() -> void:
-	if not lab.halted:
+	if lab.halted:
+		_focus_primary()
+		if not lab.menu and not desk.visible and not complete and not (lab.campaign and lab.campaign.rush):
+			builds.open()
+	else:
 		builds.close()
-	elif not lab.menu and not desk.visible and not complete and not (lab.campaign and lab.campaign.rush):
-		builds.open()
 	queue_redraw()
 
 func _button_rect(i: int) -> Rect2:
@@ -510,10 +511,7 @@ func handle(event: InputEvent) -> bool:
 		elif lab.duel.finished and lab.campaign: _choose(0)
 		elif lab.duel.finished or complete: title()
 		elif lab.halted: _choose(0)
-		else:
-			selected = 0
-			option_focus = -1
-			lab.set_halt(true)
+		else: lab.set_halt(true)
 		return true
 	if lab.halted or complete or lab.duel.finished:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -605,7 +603,7 @@ func _observe() -> void:
 		lab.audio.stop_engines()
 		lab._display(1.0)
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-		selected = 0
+		_focus_primary()
 	queue_redraw()
 
 # Scripted controls run on the same 60 Hz simulation as practice.

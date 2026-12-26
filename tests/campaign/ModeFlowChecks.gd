@@ -333,7 +333,24 @@ func rush() -> void:
 	Console.confirm(lab)
 	if flow.bridge.departing: key(KEY_SPACE)
 	var first := lab.campaign.rush.order.duplicate()
+	# Position the exit under the stationary pointer, even on a headless display.
+	var origin := flow.position
+	flow.position += flow.get_local_mouse_position()-flow._button_rect(1).get_center()
 	key(KEY_ESCAPE)
+	flow._process(0)
+	check(lab.halted and flow.selected==0,"pausing over Exit still defaults to Resume")
+	key(KEY_ESCAPE)
+	flow.position.x += 10
+	lab._lost_focus()
+	flow._process(0)
+	check(lab.halted and flow.selected==0,"a focus loss also defaults to Resume")
+	flow.position.x -= 10
+	flow._process(0)
+	check(flow.selected==1,"moving over Exit after the pause selects it")
+	key(KEY_LEFT)
+	flow._process(0)
+	check(flow.selected==0,"keyboard can retake focus with the pointer over Exit")
+	flow.position = origin
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
 	check(lab.menu and not lab.campaign and flow.session.profile(Mode.RUSH).records.is_empty(),"save the opener without scoring a loss")

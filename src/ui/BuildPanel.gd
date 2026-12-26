@@ -111,6 +111,7 @@ func button(i: int) -> Rect2:
 func _act(i: int) -> void:
 	if i==2:
 		choice = 0
+		pointer = Vector2.INF
 		flow.settings.open()
 		return
 	close()
@@ -156,8 +157,10 @@ func handle(event: InputEvent) -> void:
 			KEY_SPACE:
 				if not flow.coop.visible: _act(choice)
 	elif event is InputEventMouse:
+		# A press in Settings can close that panel before its release reaches us.
+		if event is InputEventMouseButton and not event.pressed: return
 		pointer = event.position-offset
-		var click: bool = event is InputEventMouseButton and event.pressed
+		var click := event is InputEventMouseButton
 		if click and event.button_index==MOUSE_BUTTON_RIGHT:
 			_act(0)
 			return
