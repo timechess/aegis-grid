@@ -32,10 +32,15 @@ func create(id: String, captain: int, callsign: String, seed_value: int,automati
 		"report":{},"paid":[],"win":false,"crew":0,"rng":rng.state}
 	add(captain,callsign)
 
+func _reset_lobby_votes() -> void:
+	# Retire votes still in transit as well as those already counted.
+	_stage("lobby")
+	for member: int in s.order: s.pilots[member].ready = false
+
 func add(id: int, callsign: String) -> bool:
 	if s.stage!="lobby" or s.pilots.has(id) or s.pilots.size()>=Rules.CAPACITY: return false
 	# A new seat changes the set of direct channels required for handoff.
-	for member: int in s.order: s.pilots[member].ready = false
+	_reset_lobby_votes()
 	s.order.append(id)
 	s.pilots[id] = {"name":callsign,"strategy":0,"frame":0,"ribbons":0,"life":0,"ready":false,"status":"port",
 		"fallen":false,"earned":0,"pay":0,"damage":0,"ack":0}
@@ -233,7 +238,7 @@ func apply(id: int, seq: int, serial: int, kind: String, data: Array = []) -> bo
 			if id!=s.host or s.stage!="lobby" or data.size()!=1 or data[0] is not int: return false
 			if data[0]<Voyage.EASY or data[0]>Voyage.HARD or data[0]==s.difficulty: return false
 			s.difficulty = data[0]
-			for member: int in s.order: s.pilots[member].ready = false
+			_reset_lobby_votes()
 		"ready":
 			if s.stage not in ["lobby","dock"] or data.is_empty() or not data[0] is bool: return false
 			if approach_left()>0 or port_locked(): return false

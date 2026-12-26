@@ -689,7 +689,8 @@ func execute(key: String) -> void:
 			DisplayServer.clipboard_set(party.radio.invite)
 			_note(Lex.line("coop_session_ip_and_port_copied",Lex.english))
 		"difficulty":
-			if party and party.captain(): party.action("difficulty",[index])
+			# A new vote leaves the captain on the same lobby controls.
+			if party and party.captain() and party.action("difficulty",[index]): serial = state.seq
 		"ready": toggle_ready()
 		"start": party.action("start")
 		"pick","inspect":

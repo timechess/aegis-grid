@@ -94,9 +94,16 @@ func holding_damage() -> bool:
 func published_hp() -> int:
 	return batch_hp if holding_damage() else room.s.core.hp
 
+func _clear_pause() -> void:
+	paused = 0
+	missing = 0
+	rejoin_left = 0
+
 func _broadcast(force := false) -> void:
 	if room.s.is_empty() or (not force and sent==room.s.rev): return
 	if not force and holding_damage(): return
+	# A withdrawal can end a frozen room, including during captain handoff.
+	if room.s.stage=="end": _clear_pause()
 	# A fresh snapshot supersedes any older failed write. A slow peer
 	# must not make everyone else receive the same snapshot every frame.
 	unsent.clear()
@@ -187,9 +194,11 @@ func _state(k: int, msg: Array) -> void:
 	if room.port_locked() and next.seq==room.s.seq: left = mini(left,room.remaining())
 	room.restore(next,left,now)
 	if room.s.stage!="lobby": radio.locked = true
-	missing = msg[3]
-	rejoin_left = msg[4]
-	paused = now if missing else 0
+	if msg[3] and next.stage!="end":
+		missing = msg[3]
+		rejoin_left = msg[4]
+		paused = now
+	else: _clear_pause()
 	if handoff:
 		radio.promoted = true
 		radio.captain = next.host
@@ -290,9 +299,7 @@ func _connection() -> void:
 	else: return # The captain's snapshot alone can lift a remote freeze.
 	if not lost:
 		if paused:
-			paused = 0
-			missing = 0
-			rejoin_left = 0
+			_clear_pause()
 			_broadcast(true)
 		return
 	if paused==0 or missing!=lost:
@@ -305,8 +312,7 @@ func _connection() -> void:
 		radio._drop(lost)
 		_forget_viewer(lost)
 		room.leave(lost)
-		paused = 0
-		missing = 0
+		_clear_pause()
 		radio.promoted = true
 		radio.captain = room.s.host
 		_resend()

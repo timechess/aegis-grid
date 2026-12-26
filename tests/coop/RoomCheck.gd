@@ -1,6 +1,7 @@
 extends SceneTree
 
-const Room := preload("res://src/coop/Room.gd")
+const Party := preload("res://src/coop/Party.gd")
+const Room := Party.Room
 const Run := preload("res://src/campaign/DockRun.gd")
 const R := Room.Rules
 var room := Room.new()
@@ -396,7 +397,7 @@ func final_loss(automatic: bool) -> void:
 	start(2,automatic)
 	room.s.pilots[2].life = 10
 	battle(15)
-	var twin := preload("res://src/coop/Party.gd").new()
+	var twin := Party.new()
 	twin.self_id = 2
 	twin.automatic = automatic
 	twin.room.restore(room.s.duplicate(true),0,0)
@@ -572,22 +573,47 @@ func abandoned() -> void:
 	# during a successful boss draft or after accepting both rewards.
 	for after_port: bool in [false,true]:
 		start()
-		room.s.pilots[1].life = 1
+		var pilot := 1 if after_port else 2
+		var spectator := 3-pilot
+		room.s.pilots[spectator].life = 1
 		battle(3)
-		hit(1,[],true)
-		hit(2,ids(2))
+		hit(spectator,[],true)
+		hit(pilot,ids(pilot))
 		timeout()
-		hit(2,[],true)
+		hit(pilot,[],true)
 		timeout()
 		battle(4)
-		hit(2,ids(2))
-		while room.s.stage=="boss": hit(2,[],false,room.s.core.cap)
+		hit(pilot,ids(pilot))
+		while room.s.stage=="boss": hit(pilot,[],false,room.s.core.cap)
 		timeout()
 		if after_port:
 			while room.s.stage in Room.PICKS: timeout()
 			check(room.s.stage=="dock" and room.s.report.is_empty(),"no results leak into the next port")
-		room.leave(2)
-		check(room.s.order==[1] and room.s.stage=="end" and not room.s.win,"spectator sees withdrawal")
+		var host := Party.new()
+		host.self_id = 1
+		host.room = room
+		host.now = room.now
+		host.paused = host.now
+		host.missing = 2
+		host.rejoin_left = Party.GRACE
+		if pilot==host.self_id:
+			var link := Congested.new()
+			link.blocked = 0
+			host.radio = link
+			var guest := Party.new()
+			guest.self_id = spectator
+			guest.now = host.now
+			guest.room.restore(room.s.duplicate(true),room.remaining(),guest.now)
+			host.leave()
+			check(link.last[3]==0 and link.last[4]==0,"terminal handoff clears reconnect timer")
+			# An older captain can still include its last reconnect timer.
+			guest._state(1,["state",link.last[1],0,2,Party.GRACE])
+			check(guest.room.s.stage=="end" and not guest.paused and not guest.missing and not guest.rejoin_left,"terminal snapshot cannot freeze spectator")
+		else:
+			host._message(pilot,["leave"])
+			host.pump(host.now+1)
+		check(not host.paused and not host.missing and not host.rejoin_left,"no reconnect overlay after withdrawal")
+		check(room.s.order==[spectator] and room.s.stage=="end" and not room.s.win,"spectator sees withdrawal")
 		check(room.s.report.result=="withdrawn","no stale boss win after last pilot leaves")
 
 func rewards() -> void:
@@ -664,7 +690,7 @@ class Congested extends "res://src/coop/Radio.gd":
 
 func slow_peer() -> void:
 	start(3)
-	var party := preload("res://src/coop/Party.gd").new()
+	var party := Party.new()
 	var link := Congested.new()
 	party.radio = link
 	party.room = room
@@ -784,7 +810,7 @@ func boss_batches() -> void:
 	start(4)
 	battle(4)
 	for id: int in room.active(): hit(id,ids(id))
-	var party := preload("res://src/coop/Party.gd").new()
+	var party := Party.new()
 	party.room = room
 	party.self_id = 1
 	party.sent = room.s.rev
@@ -940,11 +966,26 @@ func temporary_parts() -> void:
 				Front.shared(d,room.s.core)
 				check(fresh.hp==fresh.cap and fresh.part_slot!=first.part_slot,"no inherited damage on "+part)
 
+func lobby_votes() -> void:
+	room = Room.new()
+	room.create("votes",1,"North",23)
+	room.add(2,"South")
+	var previous: int = room.s.seq
+	send(1,"difficulty",[Run.Voyage.EASY])
+	check(not room.apply(2,previous,1,"ready",[true]),"in-flight vote cannot approve a different difficulty")
+	send(2,"ready",[true])
+	previous = room.s.seq
+	var next_vote: int = room.s.pilots[2].ack+1
+	room.add(3,"East")
+	check(not room.apply(2,previous,next_vote,"ready",[true]),"in-flight vote cannot approve a larger roster")
+	check(not room.s.pilots[2].ready,"new roster needs a fresh vote")
+	send(2,"ready",[true])
+
 func difficulty_checks() -> void:
 	for automatic: bool in [false,true]:
 		room.create("levels",1,"Test",23,automatic)
 		for invalid: int in [-1,3,4]:
-			check(not room.apply(1,0,1,"difficulty",[invalid]),"reject unavailable level")
+			check(not room.apply(1,room.s.seq,1,"difficulty",[invalid]),"reject unavailable level")
 		for level in Run.Voyage.LEVELS.size():
 			start(4,automatic,level)
 			var scale: float = Run.Voyage.STRENGTH[level]
@@ -965,6 +1006,7 @@ func difficulty_checks() -> void:
 					check(R.boss_hp(boss,wave,pilots,level)==solo.hp(boss)*pilots,"exact solo HP per pilot")
 
 func _initialize() -> void:
+	lobby_votes()
 	difficulty_checks()
 	sealed_port()
 	temporary_parts()

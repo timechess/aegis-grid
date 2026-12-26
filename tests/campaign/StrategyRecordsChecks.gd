@@ -58,9 +58,10 @@ func _ready() -> void:
 	var room := Room.new()
 	room.create(stamp,1,"A",9115)
 	room.add(2,"B")
-	check(not room.apply(1,0,1,"ready",[true,-1]) and not room.apply(2,0,1,"ready",[true,1<<48]),"reject invalid ribbons")
-	for id in range(1,3): check(room.apply(id,0,1,"ready",[true,packed]),"ribbon announcement")
-	check(room.apply(1,0,2,"start"),"room opens")
+	var lobby: int = room.s.seq
+	check(not room.apply(1,lobby,1,"ready",[true,-1]) and not room.apply(2,lobby,1,"ready",[true,1<<48]),"reject invalid ribbons")
+	for id in range(1,3): check(room.apply(id,lobby,1,"ready",[true,packed]),"ribbon announcement")
+	check(room.apply(1,lobby,2,"start"),"room opens")
 	var first := room.strategy_turn()
 	check(room.apply(first,room.s.seq,3,"strategy",[24]),"chosen strategy")
 	room._random_strategy()
