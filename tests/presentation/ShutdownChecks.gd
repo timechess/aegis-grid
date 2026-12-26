@@ -18,15 +18,25 @@ func _ready() -> void:
 		push_error("Desktop shutdown checks require a graphical display")
 		get_tree().quit(1)
 		return
+	# Both launchers supply an isolated profile. Let Godot resolve user://
+	# itself on each platform, and leave any pre-existing settings intact.
+	var restore := OS.get_cmdline_user_args().has("restored-window")
+	if restore and not FileAccess.file_exists("user://settings.cfg"):
+		var config := ConfigFile.new()
+		config.set_value("display","width",960)
+		config.set_value("display","language","en")
+		check_close(config.save("user://settings.cfg")==OK,"seed desktop preferences before startup")
 	super._ready()
-	if OS.get_cmdline_user_args().has("restored-window"):
+	if restore:
 		check_close(preferences.english and preferences.resolution==0 and incoming.duel==duel,"restore window before first duel sync")
-		check_close(get_window().size.x<=960 and get_window().title.begins_with("Aegis Grid"),"apply saved window size and language at startup")
 	# On a cold start the synchronized stems wait for the optical feed.
 	if flow.bridge.cold:
 		check_close(flow.bridge.silent and audio.music.current<0,"POST starts without music")
 		preload("res://tests/presentation/BridgeDriver.gd").wake(self)
 	await get_tree().create_timer(0.25).timeout
+	# X11 applies the window manager's resize acknowledgement asynchronously.
+	if restore:
+		check_close(get_window().size.x<=960 and get_window().title.begins_with("Aegis Grid"),"apply saved window size and language at startup")
 	check_close(get_tree().current_scene==self and not get_tree().auto_accept_quit,"root owns close request")
 	check_close(audio.music.current>=0 and audio.music.active.playing,"title plays synchronized stems")
 	preload("res://tests/fixtures/BuildFixture.gd").launch(self,3,4)

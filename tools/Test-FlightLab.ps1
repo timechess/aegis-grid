@@ -115,12 +115,7 @@ function Invoke-FlightCheck {
     $stdout = Join-Path $tempPath "$Label.stdout"
     $userPath = [IO.Directory]::CreateDirectory("$tempPath/profile-$Label").FullName
     foreach ($key in $paths) { Set-Item -LiteralPath "Env:$key" -Value $userPath }
-    if ($IsWindows -and $Label -eq 'Shutdown') {
-        $game = (Select-String -LiteralPath "$base/project.godot" '^config/name="([^"]+)"').Matches[0].Groups[1].Value
-        $user = [IO.Directory]::CreateDirectory("$userPath/Godot/app_userdata/$game").FullName
-        [IO.File]::WriteAllLines("$user/settings.cfg", @('[display]','width=960','language="en"'))
-        $Flags += @('--','restored-window')
-    }
+    if ($Label -eq 'Shutdown') { $Flags += @('--','restored-window') }
     $watch = [Diagnostics.Stopwatch]::StartNew()
     & $engine --path $base --log-file $log @Flags *> $stdout
     $code = $LASTEXITCODE

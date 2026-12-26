@@ -8,7 +8,6 @@
 import argparse
 from collections import Counter
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -151,11 +150,7 @@ def run_engine(args, work: Path, label: str, flags: list, finish=None) -> tuple:
     profile = work / ("profile-" + label)
     profile.mkdir()
     env = profile_env(profile)
-    if os.name == "nt" and label == "Shutdown":
-        game = re.search(r'^config/name="([^"]+)"', (ROOT / "project.godot").read_text("utf-8"), re.M)[1]
-        user = profile / "Godot/app_userdata" / game
-        user.mkdir(parents=True)
-        (user / "settings.cfg").write_text('[display]\nwidth=960\nlanguage="en"\n', "utf-8")
+    if label == "Shutdown":
         flags = [*flags, "--", "restored-window"]
 
     log = work / f"{label}.log"
