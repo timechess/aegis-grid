@@ -252,6 +252,11 @@ func _connect_pilot() -> void:
 			end(false,"title input")
 			return
 		ui.input_name.text = ["Altair","Vega","Deneb","Sirius"][index-1]
+		return
+	if visual and not shot_names.has("entry"):
+		# The first frame of the transition still displays the title.
+		# Let the connection panel draw before capturing or clicking it.
+		if lab.flow.gate.visible or ui.zones.is_empty(): return
 		snap("entry")
 		return
 	if index==1:
