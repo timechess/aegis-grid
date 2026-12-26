@@ -1031,8 +1031,10 @@ func _hit_shot(shot: PlayerShot, start: Vector2, t: float) -> void:
 		var muzzle := Vector2.INF
 		if fx and kind==Pacts.Source.MAIN: extra = shot.stamp.get("moon",0.0)
 		if t==0 and sector.battle==0 and kind==Pacts.Source.MAIN:
-			# Unstamped rounds travel at their original velocity.
-			if fx: muzzle = shot.stamp.get("start",Vector2.INF)
+			# Recover entry along the current segment only. A wrap keeps
+			# its original muzzle for the return path, across the arena.
+			if shot.stamp.has("seam"): muzzle = shot.stamp.seam[1]
+			elif fx: muzzle = shot.stamp.get("start",Vector2.INF)
 			else: muzzle = shot.pos-shot.velocity*Model.DT*(SECTOR_SHOT_TICKS-shot.remaining)
 		var damage := shot.damage
 		if fx and kind==Pacts.Source.MAIN: damage *= fx.guns.distance_bonus(victim.p)

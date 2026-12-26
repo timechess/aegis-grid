@@ -1257,6 +1257,17 @@ func entry_lance() -> void:
 		"the next fifth shot penetrates immediately on the first vulnerable tick")
 
 func entry_shield() -> void:
+	for direction: Vector2 in [R,-R]:
+		equip([100])
+		var origin := Vector2(0,300)+direction*(d.half_size.x-25)
+		var cruiser := d.deploy("B",Vector2(0,300)+direction*(70-d.half_size.x),0)
+		d.intro = 5
+		var data: Dictionary = fx.fire(origin,direction,false,true,false,10)
+		lab.emit_shot(origin,direction*1500,Lab.Round.BASIC,10,data)
+		for frame in 5: lab.advance(Z,R,false,Z,false)
+		check(data.has("seam") and data.start==origin and cruiser.load==int(direction==R)
+			and cruiser.cap-cruiser.hp==(1 if direction==R else 10),
+			"entry contact uses the last physical segment after a wrap "+str(direction))
 	for stamped: bool in [true,false]:
 		for dir: Vector2 in [R,-R]:
 			equip([])
