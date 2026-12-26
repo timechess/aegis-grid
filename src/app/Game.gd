@@ -616,6 +616,7 @@ func toggle_sound() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not manual: return
+	if flow: flow.assistant.activity(event)
 	if flow.bridge.visible and (flow.bridge.cold or flow.bridge.closing or flow.bridge.departing or flow.bridge.panel.page=="settings"):
 		flow.bridge.handle(event)
 		return
@@ -1143,6 +1144,7 @@ func _resolve_combat(pre: Vector2,fire: bool) -> void:
 		flow.session.profile(campaign.mode).battle_step()
 
 func _present_combat_cues() -> void:
+	if flow and flow.assistant.enabled: flow.assistant.in_flight(duel.cues)
 	var index := 0
 	var signal_index := 0
 	for cue in duel.cues:

@@ -44,6 +44,7 @@ const DRIFT_BRAKE := 60
 const TrailRules := preload("res://src/combat/TrailRules.gd")
 const Sector := preload("res://src/combat/Sector.gd")
 var bans := preload("res://src/ui/BanPanel.gd").new()
+var assistant := preload("res://src/audio/FlightAssistant.gd").new()
 var session := preload("CampaignSession.gd").new()
 const Run := preload("res://src/campaign/DockRun.gd")
 const Mode := Run.Mode
@@ -88,6 +89,9 @@ func _ready() -> void:
 	for overlay: Control in [wave_cue,gate]:
 		add_child(overlay)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(assistant)
+	assistant.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	assistant.attach(self)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func begin_voyage(kind: int = Mode.STANDARD,level := -1) -> void:
@@ -231,6 +235,7 @@ func route(action: String) -> void:
 func open_radio(automatic: bool) -> void:
 	bridge.cover()
 	coop.open(automatic)
+	assistant.join_crew()
 	dissolve(0.22)
 
 func title() -> void:
@@ -320,6 +325,7 @@ func _swap_hint() -> String:
 
 func _process(dt: float) -> void:
 	if bridge.visible: bridge.advance(dt)
+	assistant.advance(dt)
 	if settings.visible or coop.visible or builds.visible: return
 	if not lab.steady: clock += dt
 	if modes.visible:
@@ -343,6 +349,7 @@ func _process(dt: float) -> void:
 		if not receipt: queue_redraw()
 
 func combat_finished() -> void:
+	assistant.outcome()
 	if lab.manual: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if lab.campaign and lab.sector:
 		if not lab.sector.relay: capture_stacks()
@@ -854,6 +861,7 @@ func launch(plan: Sector.Voyage, from_port := false, inaugural := false) -> void
 	lab.current_plan = plan
 	_start(0,false)
 	var first := inaugural or (from_port and plan.id==1 and not plan.endless)
+	assistant.launch(plan,first)
 	if first and not plan.cooperative and not lab.steady and lab.manual:
 		last_report = null
 		bridge.depart(from_port)

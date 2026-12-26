@@ -106,6 +106,7 @@ var half_size: Vector2
 const Voyage := preload("res://src/campaign/Voyage.gd")
 var voyage: Voyage
 signal encountered(key: String)
+signal target_destroyed(key: String, primary: bool)
 
 func wing_salvos() -> bool:
 	return stream!=null and stream.alternate_salvos
@@ -906,6 +907,8 @@ func _destroy(u: Unit,derived: bool) -> void:
 		_break_fx(u,true)
 		return
 	if u.fleet_id>0: defeated.append(u.fleet_id)
+	if boss and u==boss.core: target_destroyed.emit(u.k,true)
+	elif u.k in Stats.ELITE: target_destroyed.emit(u.k,false)
 	if mods:
 		mods.growth.decode(u)
 		if _main(u): mods.hull.repair()

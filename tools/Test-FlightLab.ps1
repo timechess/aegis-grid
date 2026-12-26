@@ -21,7 +21,7 @@ $groups = [ordered]@{
         'CombatOrders','Pact','PortRules','RuleSource','TextConsistency','SchemaCoverage','Power','LivePower','Relay','Review','Trigger','Value',
         'Archive','Dock','Market','ModeFlow','Modes','Session','StrategyRecords','Voyage',
         'Boss','Duel','Endurance','Fleet','NewFleet','Passage','Sector','BossTrace',
-        'Control','Flight','PilotInput','Rebound','Style','Pilot','Visual','Signal','Music','Bridge','BridgeArchive','PortArrival','Interface','Render','Shutdown'
+        'Control','Flight','PilotInput','Rebound','Style','Pilot','Visual','Signal','Music','Assistant','Bridge','BridgeArchive','PortArrival','Interface','Render','Shutdown'
     )
     Coop = 'Feed','StrategyDraft','Room','RelayConsole','Peers'
     AI = @('Autopilot')
@@ -32,6 +32,7 @@ $scenes = @(Get-ChildItem -LiteralPath "$base/tests" -Recurse -Filter '*Checks.t
 $scripts = [ordered]@{
     Room = 'res://tests/coop/RoomCheck.gd'
     RelayConsole = 'res://tests/coop/RelayConsoleChecks.gd'
+    Assistant = 'res://tests/presentation/AssistantChecks.gd'
     Bridge = 'res://tests/presentation/BridgeChecks.gd'
     BridgeArchive = 'res://tests/presentation/BridgeArchiveChecks.gd'
     PortArrival = 'res://tests/presentation/PortArrivalChecks.gd'

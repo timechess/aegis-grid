@@ -1611,9 +1611,11 @@ func execute(key: String) -> void:
 	# actual winning slot after any chained discovery dialogs have closed.
 	keyboard_choice = -1
 	var before := r.triples
+	var previous: Array = flow.assistant.port_state(r) if flow and flow.dock==self else []
 	var slots := r.slots.duplicate()
 	var discovery: bool = key.begins_with("choice ") and not r.pending.is_empty() and r.pending[0].type==0
 	_action(key)
+	if not previous.is_empty(): flow.assistant.port_change(r,previous)
 	if not r.pending.is_empty() and key.get_slice(" ",0) =="choice":
 		sparkle = 0.0
 		hover_lift.clear()
