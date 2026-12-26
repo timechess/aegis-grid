@@ -166,10 +166,11 @@ func crossfire() -> void:
 	var z := d.zone("protection",buoy,S.Zone.Shape.DISK,caster.p,Vector2.ZERO,50,120,10)
 	b.interrupt(d,32,b.core.p)
 	check(z in d.zones and d.zones.size()==1,"independent warnings during stagger")
-	d.reinforcement = 1
-	d.incoming = "M"
-	d.incoming_at.assign([Vector2(-920,-288)])
-	d.reinforce(s)
+	d.reinforcement = 60
+	d.incoming.append(S.Relay.reinforcement("M",0,Vector2(-920,-288),d.half_size))
+	for part in d.incoming[0].entering:
+		check(not d.inside_arena(part.p,0),"reinforcement and pods start outside")
+	for tick in 60: d.reinforce(s)
 	var miner := d.live("M")[0]
 	var pods := d.live("pod",miner)
 	check(pods.size()==2 and miner.entry_delay==30,"delayed reinforcement")

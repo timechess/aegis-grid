@@ -151,7 +151,7 @@ func _bank(u: Sector.Unit, here: Vector2, elapsed: int) -> Vector2:
 			pen.edge(root,root.lerp(tip,0.60),Color(BONE,burn*0.82),2.1)
 	return nose
 
-func approach(entering: Array[Sector.Unit], axis: Vector2, marker: Vector2, elapsed: int, t: float) -> void:
+func approach(entering: Array[Sector.Unit], axis: Vector2, marker: Vector2, elapsed: int, t: float, banking := false) -> void:
 	if entering.is_empty(): return
 	var across := axis.orthogonal()
 	var point := marker+axis*30
@@ -168,7 +168,7 @@ func approach(entering: Array[Sector.Unit], axis: Vector2, marker: Vector2, elap
 	for u in entering:
 		var here := u.at(lab.fraction)
 		var nose := u.face
-		if u.fleet_id:
+		if banking and not u.parent:
 			nose = _bank(u,here,elapsed)
 		else:
 			var tail := here-u.face*u.radius
@@ -252,7 +252,9 @@ func paint() -> void:
 	if d.stream: approach(d.stream.entering,d.stream.direction,d.stream.marker,d.stream.elapsed,t)
 	if d.relief:
 		for flight in d.relief.flights:
-			approach(flight.entering,flight.direction,flight.marker,flight.elapsed,t)
+			approach(flight.entering,flight.direction,flight.marker,flight.elapsed,t,true)
+	for flight in d.incoming:
+		if flight.elapsed>=0: approach(flight.entering,flight.direction,flight.marker,flight.elapsed,t,true)
 	if d.boss:
 		portraits.draw(self,d,lab.fraction,lab.steady)
 		portraits.flush()
@@ -355,9 +357,10 @@ func dangers(d: Sector) -> void:
 	if d.intro or d.finished: return
 	portraits.c = self
 	portraits.t = d.time/60.0
-	if d.incoming_at.size():
-		for spot in d.incoming_at:
-			var radius := 68+float(d.reinforcement)
+	if not d.incoming.is_empty():
+		for flight in d.incoming:
+			var spot := flight.destination
+			var radius := 68+float(Sector.Light.FLIGHT-flight.elapsed)
 			ring(spot,radius,AMBER,3)
 			for i in 3:
 				var a := i*TAU/3+d.time/30.0

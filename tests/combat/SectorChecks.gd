@@ -88,7 +88,7 @@ func light_wing_checks() -> void:
 			field.setup(plan,true)
 			var enabled := not coop and mode!=Sector.Voyage.Mode.SURVIVAL
 			check((field.stream!=null)==enabled,"continuous formation scope")
-			if coop:
+			if not enabled:
 				check(field.waves.size()==2 and field.escorts()==0 and field.outstanding()==6,"both personal batches begin offscreen")
 				field.equip(P.new())
 				var ship := Sector.Model.new()
@@ -99,9 +99,6 @@ func light_wing_checks() -> void:
 					if tick==opening or tick==opening+Sector.Relay.GAP:
 						check(field.escorts()==(1 if tick==opening else 2),"stagger personal ships")
 				check(field.wave==0 and field.escorts()==3 and field.outstanding()==6 and not field.relief,"first batch complete, second still reserved")
-				continue
-			if not enabled:
-				check(field.waves.size()==2 and field.escorts()==3 and not field.relief,"unchanged solo survival batches")
 				continue
 			check(field.waves==plan.groups and field.stream.roster.length()==3 and not field.wing_salvos(),"regular two-batch voyage")
 			check(field.units.is_empty() and field.outstanding()==6,"reserve counts before contact")

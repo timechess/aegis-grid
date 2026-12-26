@@ -26,8 +26,7 @@ const WELL_PULL := 15.0
 const BEAM_LOCK := 110
 const BEAM_REACH := 4200.0
 const BEAM_RADIUS := 8.0
-var incoming := ""
-var incoming_at: Array[Vector2] = []
+var incoming: Array[Relay.Arrival] = []
 var batch_id := 0
 var relay := false
 var relief: Relay
@@ -199,28 +198,27 @@ func _next() -> void:
 	ram_unit = null
 	units.clear()
 	active.clear()
-	incoming = ""
-	incoming_at.clear()
+	incoming.clear()
 	reinforcement = 116
 	half_size = arena_size/2
 	var team := waves[wave]
 	relief = null
 	stream = null
-	if voyage.cooperative and team[0] not in BOSSES:
-		# Keep the room's batch IDs, including the bounty suffix. A guard
-		# squad comes through here too. The shared boss has its own intro.
-		relief = Relay.new()
-		for i in team.length():
-			var uid := voyage.seat*100+wave*10+i
-			var prize := voyage.bounty if wave==1 and i>=team.length()-voyage.extra else 0
-			relief.waiting.append([uid,team[i],prize,i])
-		shot = voyage.damage(team[0])
-		return
 	if formations and voyage.light_wings() and team[0] not in BOSSES:
 		stream = Light.new(team,self)
 		shot = voyage.damage(team[0])
 		sentry = stream.marker
 		old_sentry = sentry
+		return
+	# Every other campaign batch uses the same staggered approach without
+	# adding light escorts. Only co-op hulls carry a cross-field identity.
+	if (formations or voyage.cooperative) and team[0] not in BOSSES:
+		relief = Relay.new()
+		for i in team.length():
+			var uid := voyage.seat*100+wave*10+i if voyage.cooperative else 0
+			var prize := voyage.bounty if wave==1 and i>=team.length()-voyage.extra else 0
+			relief.waiting.append([uid,team[i],prize,i])
+		shot = voyage.damage(team[0])
 		return
 	left -= voyage.strength(team)
 	for i in team.length():
@@ -274,42 +272,43 @@ func reinforce(ship: Model) -> void:
 	reinforcement -= 1
 	if reinforcement==60:
 		var count := escorts()
-		incoming_at.clear()
-		incoming = ""
 		var slots := mini(2,ADD_CAP-count)
 		if slots<=0:
 			reinforcement = 180
 			return
-		incoming = voyage.formation(slots,fleet_rng)
+		var squad := voyage.formation(slots,fleet_rng)
 		for i in slots:
 			var best := -INF
 			var point := Vector2.ZERO
 			for j in 12:
 				var q := Vector2.from_angle(j*TAU/12.0)*half_size*0.79
 				var dist := minf(q.distance_to(ship.pos),q.distance_to(boss.core.p))
-				for other in incoming_at: dist = minf(dist,q.distance_to(other))
+				for flight in incoming: dist = minf(dist,q.distance_to(flight.destination))
 				for other in units:
 					if _main(other): dist = minf(dist,q.distance_to(other.p))
 				if dist>best:
 					best = dist
 					point = q
-			incoming_at.append(point)
-		cue_at("warn",incoming_at[0])
-	if reinforcement<=0:
-		for i in incoming.length():
-			var u := deploy(incoming[i],incoming_at[i],i)
-			u.entry_delay = 30
-			u.guard = 30
-			if u.k in Stats.POD_SHARE:
-				for pod in live("pod",u):
-					pod.entry_delay = u.entry_delay
-					pod.guard = u.guard
-			total_hull += voyage.hp(u.k)
-			style.effect.emit("warp",u.p,u.face)
-		incoming = ""
-		incoming_at.clear()
-		reinforcement = REINFORCE_TICKS
+			incoming.append(Relay.reinforcement(squad[i],i,point,half_size))
+		cue_at("warn",incoming[0].destination)
+		return
+	for i in range(incoming.size()-1,-1,-1):
+		var flight := incoming[i]
+		flight.elapsed += 1
+		if flight.elapsed<Light.FLIGHT:
+			if flight.elapsed>=0: flight.pose(flight.elapsed)
+			continue
+		incoming.remove_at(i)
+		var start := units.size()
+		var u := deploy(flight.entering[0].k,flight.destination,flight.slot)
+		for index in range(start,units.size()):
+			units[index].entry_delay = 30
+			units[index].guard = 30
+			units[index].face = flight.direction
+		total_hull += voyage.hp(u.k)
+		style.effect.emit("warp",u.p,u.face)
 		shot = boss.core.attack
+	if reinforcement<=0: reinforcement = REINFORCE_TICKS
 
 func live(k: String, owner: Unit=null) -> Array[Unit]:
 	var result: Array[Unit] = []
@@ -935,8 +934,7 @@ func _destroy(u: Unit,derived: bool) -> void:
 	if boss and u.owner==boss.core: boss.destroyed(self,u)
 	if boss and u==boss.core:
 		ledger.record_boss(voyage!=null and voyage.endless>0)
-		incoming = ""
-		incoming_at.clear()
+		incoming.clear()
 		mirror = false
 		zones.clear()
 		active.clear()

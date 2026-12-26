@@ -362,6 +362,7 @@ func challenge_transitions() -> void:
 		var d := lab.sector
 		for batch in 6:
 			if d.finished: break
+			Build.land_batch(d,lab.ship)
 			Build.clear_stream(d)
 			d.intro = 0
 			if d.boss: d.boss.phase = d.boss.thresholds.size()+1

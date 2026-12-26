@@ -108,6 +108,18 @@ class Arrival:
 			if not aim.is_zero_approx(): u.face = aim
 		field.left -= field.voyage.hp(u.k)
 
+# Keep the boss's chosen landing sites and first warning interval. Approach
+# from the nearest edge, with the second ship one normal launch gap behind.
+static func reinforcement(key: String, slot: int, point: Vector2, half: Vector2) -> Arrival:
+	var flight := Arrival.new(0,key,0,[slot,slot,0],half)
+	var gap := half-point.abs()
+	flight.direction = Vector2(-signf(point.x),0) if gap.x<gap.y else Vector2(0,-signf(point.y))
+	flight.destination = point
+	flight.marker = point-flight.direction*gap[flight.direction.abs().max_axis_index()]
+	flight.elapsed = Light.FLIGHT-60-slot*GAP
+	flight.pose(0)
+	return flight
+
 static func valid(state: Variant) -> bool:
 	return state is Array and state.size()==3 and state[0] is int and state[1] is int and state[2] is int \
 		and state[0]>=0 and state[0]<LIMIT and state[1]>=0 and state[1]<LANES.size() \

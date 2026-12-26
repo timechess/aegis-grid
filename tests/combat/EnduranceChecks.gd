@@ -6,6 +6,7 @@ const Lab := preload("res://src/app/Game.gd")
 const Run := Lab.Run
 const V := Run.Voyage
 const S := Lab.Sector
+const Build := preload("res://tests/fixtures/BuildFixture.gd")
 const P := Run.P
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
@@ -238,6 +239,7 @@ func endless_debt() -> void:
 	d.base_ticks = 3
 	var shield := d.shield
 	d.hurt(16,S.Kind.ROW,R)
+	Build.land_batch(d,lab.ship)
 	check(lab.fx.flight.deferred==8 and lab.fx.flight.owed==8 and d.shield==shield,"new damage is deferred in endless")
 	for u in hostiles(d): d.kill(u)
 	lab.advance(Z,R,false,Z)
@@ -350,9 +352,11 @@ func endless() -> void:
 	check(not r.tick(93,3) and not r.tick(93,3) and r.tick(93,3),"combat counters still advance without stack awards")
 	lab.fx.cooldown.clear()
 	d.intro = 0
+	Build.land_batch(d,lab.ship)
 	var first := d.units[0]
 	first.p = R*410
 	first.guard = 0
+	first.entry_delay = 0
 	first.face = R
 	var hp := first.hp
 	lab.fx.now = lab.tick
@@ -385,8 +389,10 @@ func endless() -> void:
 			check(d.boss and d.boss.core.k==v.boss_key and v.enhanced==(kills>=2),"scheduled random boss")
 			random_bosses[v.boss_key] = true
 			for frame in 56: d.reinforce(lab.ship)
-			check(d.incoming_at.size()==2 and hostiles(d).is_empty(),"safe arrival warning before adds")
+			check(d.incoming.size()==2 and hostiles(d).is_empty(),"safe arrival warning before adds")
 			for frame in 60: d.reinforce(lab.ship)
+			check(hostiles(d).size()==1 and d.incoming.size()==1 and d.incoming[0].elapsed==S.Light.FLIGHT-S.Relay.GAP,"second reinforcement is still approaching")
+			for frame in S.Relay.GAP: d.reinforce(lab.ship)
 			check(hostiles(d).size()==2 and hostiles(d)[0].guard==30,"first reinforcements")
 			for frame in d.REINFORCE_TICKS: d.reinforce(lab.ship)
 			check(hostiles(d).size()==4,"renewed reinforcements")
@@ -398,7 +404,7 @@ func endless() -> void:
 			d.kill(boss)
 			d.resolve(lab.ship,lab.ship.pos)
 			expected_score += roundi(100.0*v.hull_scale*v.hit_scale*score_rate)
-			check(d.voyage==v and d.finished and d.incoming_at.is_empty() and r.ledger.extra_bosses==kills+1,"boss counted once")
+			check(d.voyage==v and d.finished and d.incoming.is_empty() and r.ledger.extra_bosses==kills+1,"boss counted once")
 			check(d.escorts()==0 and hostiles(d).is_empty() and r.ledger.dealt==before_retreat,"escorts withdraw without credit")
 			check(r.ledger.score==expected_score and r.ledger.awards.size()==kills+1,"boss, not escorts, scores one receipt")
 			lab._present_combat_cues()
@@ -417,6 +423,9 @@ func endless() -> void:
 			check(not dock.visible and r.burden.choices.is_empty() and r.burden.history.size()==kills+1,"choice launches next wave once")
 			check(is_equal_approx(r.burden.power,damage_rate) and is_equal_approx(d.voyage.score_rate,score_rate),"new terms apply to next wave")
 		else:
+			if i>1:
+				check(d.units.is_empty() and d.relief!=null,"endless batch begins outside")
+				Build.land_batch(d,lab.ship)
 			check(d.boss==null and hostiles(d).size()>=4 and hostiles(d).size()<=6,"multiple random hulls")
 			for u in hostiles(d): d.kill(u)
 			d.resolve(lab.ship,lab.ship.pos)

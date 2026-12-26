@@ -51,8 +51,7 @@ func enter(d: Sector, ship: Model, s: Dictionary) -> void:
 	d.zones.clear()
 	d.explosions.clear()
 	d.units.clear()
-	d.incoming = ""
-	d.incoming_at.clear()
+	d.incoming.clear()
 	d.ram_unit = null
 	d.mirror = false
 	d.batch_id += 1

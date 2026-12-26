@@ -61,6 +61,15 @@ static func plan(id: int, isolated := true) -> Run.Voyage:
 
 # Routing tests skip combat but must still pass through every scheduled entry.
 const Field := preload("res://src/combat/Sector.gd")
+static func land_batch(d: Field, ship: Field.Model) -> void:
+	if not d.relief or d.relay: return
+	for tick in Field.Relay.LIMIT*Field.Relay.GAP+Field.Light.FLIGHT:
+		d.relief.step(d,ship)
+		if d.relief.waiting.is_empty() and d.relief.flights.is_empty():
+			d.relief = null
+			return
+	assert(false,"arrival queue failed to drain")
+
 static func clear_stream(d: Field) -> int:
 	var deployed := 0
 	if not d.stream: return deployed

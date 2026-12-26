@@ -117,6 +117,20 @@ func receipt() -> void:
 
 func group() -> void:
 	var d := lab.sector
+	if d.voyage.mode==Mode.SURVIVAL and not d.boss:
+		var batch := d.wave
+		var count := d.waves[batch].length()
+		check(d.units.is_empty() and d.relief!=null,"expedition opens outside the arena")
+		var opening := maxi(d.intro,Lab.Sector.Light.FLIGHT)
+		for tick in range(1,opening+(count-1)*Lab.Sector.Relay.GAP+1):
+			lab.advance(Z,X,false,Z)
+			if not d.relief and tick<opening: break
+			if tick==opening-Lab.Sector.Light.FLIGHT+1:
+				var lead := d.relief.flights[0].entering[0]
+				check(not d.inside_arena(lead.p,0),"first expedition hull starts offscreen")
+			if tick>=opening and (tick-opening)%Lab.Sector.Relay.GAP==0:
+				check(d.wave==batch and d.escorts()==1+(tick-opening)/Lab.Sector.Relay.GAP,"expedition hulls land one at a time")
+		check(not d.relief and not d.finished,"last landing precedes settlement")
 	preload("res://tests/fixtures/BuildFixture.gd").clear_stream(d)
 	d.intro = 0
 	if d.boss: d.boss.phase = d.boss.thresholds.size()+1
