@@ -1,11 +1,30 @@
 extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
-# Graphical smoke and frame diagnostics. No capture files.
+# Graphical smoke and frame diagnostics. Save only explicitly requested examples.
 const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 const Lab := preload("res://src/app/Game.gd")
 const Z := Vector2.ZERO
-var lab := Lab.new()
+var lab: Lab
 var sample := 100
+var proofs: Dictionary[String,String] = {}
+
+func _read_proofs(args: PackedStringArray) -> bool:
+	var destinations := {}
+	for i in args.size():
+		var flag := args[i]
+		if flag not in ["--port-proof","--glossary-proof","--return-proof"]: continue
+		var path := args[i+1] if i+1<args.size() else ""
+		if path.strip_edges().is_empty() or path.begins_with("--") or proofs.has(flag):
+			check(false,"expected one output file for "+flag)
+			return false
+		var key := ProjectSettings.globalize_path(path).simplify_path()
+		if OS.get_name()=="Windows": key = key.to_lower()
+		if destinations.has(key):
+			check(false,flag+" and "+str(destinations[key])+" need different output files")
+			return false
+		proofs[flag] = path
+		destinations[key] = flag
+	return true
 
 func measure(label: String, combat: bool, lock_position := false) -> void:
 	var samples: Array[float] = []
@@ -117,14 +136,14 @@ func handbook() -> void:
 			states[state] = lit
 			check(lit>180,"actual content in tutorial state %d"%state)
 			check(book.preview.render_target_update_mode==SubViewport.UPDATE_DISABLED,"port guide rendered once")
-			if full and "--port-proof" in OS.get_cmdline_user_args():
+			if full and proofs.has("--port-proof"):
 				frame.resize(960,540,Image.INTERPOLATE_LANCZOS)
-				frame.save_jpg(OS.get_cmdline_user_args()[-1],0.92)
+				check(frame.save_jpg(proofs["--port-proof"],0.92)==OK,"write "+proofs["--port-proof"])
 	check(states.has_all([book.OPEN,book.BUY,book.FIT,book.FULL,book.FROZEN,book.ORDERS]),"live examples cover all port lessons")
 	check(not lab.campaign and book.sample!=lab.flow.dock,"tutorial isolated from play")
 	# Glossary navigation and text coverage live in BridgeArchiveChecks.
 	# Exercise the actual scope here too for the optional rendered proof.
-	if "--glossary-proof" in OS.get_cmdline_user_args():
+	if proofs.has("--glossary-proof"):
 		lab.flow.title()
 		lab.manual = true
 		check(Console.path(lab,["db","plugins"]),"open module index")
@@ -136,7 +155,7 @@ func handbook() -> void:
 		await RenderingServer.frame_post_draw
 		var shot := get_viewport().get_texture().get_image()
 		shot.resize(1152,648,Image.INTERPOLATE_LANCZOS)
-		shot.save_png(OS.get_cmdline_user_args()[-1])
+		check(shot.save_png(proofs["--glossary-proof"])==OK,"write "+proofs["--glossary-proof"])
 	lab.flow.title()
 
 func rebound() -> void:
@@ -158,10 +177,10 @@ func rebound() -> void:
 		lab.flow.queue_redraw()
 		await RenderingServer.frame_post_draw
 	check(d.style.waiting_dir==Vector2.UP and lab.ship.rebound_left>0,"buffer arrow rendered during impact")
-	if "--return-proof" in OS.get_cmdline_user_args():
+	if proofs.has("--return-proof"):
 		var frame := get_viewport().get_texture().get_image()
 		frame.resize(960,540,Image.INTERPOLATE_LANCZOS)
-		frame.save_jpg(OS.get_cmdline_user_args()[-1],0.92)
+		check(frame.save_jpg(proofs["--return-proof"],0.92)==OK,"write "+proofs["--return-proof"])
 	for i in 5: lab.advance(Z,Vector2.UP,false,Z)
 	lab._display(1)
 	await RenderingServer.frame_post_draw
@@ -192,6 +211,10 @@ func _ready() -> void:
 		push_error("RenderChecks requires a graphical display")
 		get_tree().quit(1)
 		return
+	if not _read_proofs(OS.get_cmdline_user_args()):
+		finish_suite()
+		return
+	lab = Lab.new()
 	add_child(lab)
 	# This benchmark drives the panel directly. A desktop mouse event during
 	# the frame sample must not change the route under measurement.
