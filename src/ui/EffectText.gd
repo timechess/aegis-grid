@@ -6,7 +6,8 @@ const Msg: Dictionary = Lex.ZH.messages
 const L := preload("res://src/ui/FlightText.gd")
 
 # Common typography for the dock, handbook, training and archive.
-# Cache only values derived from immutable card data and font metrics.
+# Live forecasts also pass through here, so the cache must not retain a
+# different balance or layer count for every visit to the dock.
 const P := preload("res://src/build/Pacts.gd")
 const FONT := preload("res://assets/fonts/Dock.otf")
 # Six fleets, then the independent guilds, in Pacts.NAMES order.
@@ -45,8 +46,30 @@ const PHRASES := [
 	Msg.effect_text_discovery, Msg.build_panel_elite, Msg.standard, Msg.effect_text_first_2,
 	Msg.effect_text_cool,
 ]
-static var text_cache := {}
-static var token_cache := {}
+const MAX_LAYOUTS := 4096
+const MAX_TOKENS := 2048
+static var text_cache: Dictionary[String,PackedStringArray] = {}
+static var token_cache: Dictionary[String,PackedStringArray] = {}
+static var _phrases := _index_phrases()
+
+static func _index_phrases() -> Dictionary:
+	var index := {}
+	for group: Array in [P.NAMES,PHRASES]:
+		for term: String in group:
+			index.get_or_add(term[0],[]).append(term)
+	return index
+
+static func _remember(cache: Dictionary,key: String,value: PackedStringArray,limit: int) -> PackedStringArray:
+	# Dictionaries preserve insertion order. Read just the oldest key,
+	# then erase outside the loop without copying the whole key set.
+	if cache.size()>=limit:
+		var oldest := ""
+		for entry: String in cache:
+			oldest = entry
+			break
+		cache.erase(oldest)
+	cache[key] = value
+	return value
 
 static func text_width(s: String,sz: int) -> float:
 	return FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
@@ -75,12 +98,10 @@ static func words(body: String) -> PackedStringArray:
 			elif unit<body.length() and body[unit] in "次秒层枚件款发颗个艘道种倍点组段": pos = unit+1
 		else:
 			var length := 1
-			for group: Array in [P.NAMES,PHRASES]:
-				for term: String in group:
-					if body.substr(pos,term.length())==term:
-						length = term.length()
-						break
-				if length>1: break
+			for term: String in _phrases.get(body[pos],[]):
+				if body.substr(pos,term.length())==term:
+					length = term.length()
+					break
 			pos += length
 		while pos<body.length() and body[pos] in "，。、！？）；：”」": pos += 1
 		tokens.append(body.substr(begin,pos-begin))
@@ -93,13 +114,16 @@ static func effect_lines(body: String,w: float,sz: int,exact := false) -> Packed
 		for line in body.split("\n",false): paragraphs.append_array(effect_lines(line,w,sz,exact))
 		return paragraphs
 	body = body.strip_edges()
-	var key := str(sz)+"/"+str(roundi(w*10))+"/"+body
-	if text_cache.has(key): return text_cache[key]
+	if w<=0: return PackedStringArray([body])
+	var locale := "/en/" if L.english else "/zh/"
+	var key := str(sz,"/",w,locale,body)
+	var cached: Variant = text_cache.get(key)
+	if cached is PackedStringArray: return cached
 	if text_width(body,sz)<=w:
-		text_cache[key] = PackedStringArray([body])
-		return text_cache[key]
-	if not token_cache.has(body): token_cache[body] = words(body)
-	var tokens: PackedStringArray = token_cache[body]
+		return _remember(text_cache,key,PackedStringArray([body]),MAX_LAYOUTS)
+	var content := locale+body
+	if not token_cache.has(content): _remember(token_cache,content,words(body),MAX_TOKENS)
+	var tokens := token_cache[content]
 	var total := tokens.size()
 	# Shape individual terms once. Verify the actual final lines below so
 	# kerning never clips a word or causes a hidden line on a narrow card.
@@ -139,8 +163,7 @@ static func effect_lines(body: String,w: float,sz: int,exact := false) -> Packed
 		if not exact and text_width(line,sz)>w: return effect_lines(body,w,sz,true)
 		lines.append(line)
 		start = end
-	text_cache[key] = lines
-	return lines
+	return _remember(text_cache,key,lines,MAX_LAYOUTS)
 
 # Work from the measured, wrapped line. Prefix widths keep the underlying
 # layout unchanged when an amount is printed in a second colour.

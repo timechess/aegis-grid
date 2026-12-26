@@ -381,7 +381,24 @@ func language() -> void:
 	const Text := preload("res://src/ui/EffectText.gd")
 	const Effects := preload("res://src/ui/PactEffects.gd")
 	var old := L.english
+	# Untranslated captions can be identical in both languages. Wrapping is not.
+	var caption := "Average gun power"
+	var column := Text.text_width("Average",20)
+	L.english = false
+	Text.effect_lines(caption,column,20)
 	L.english = true
+	check(Text.effect_lines(caption,column,20)[0]=="Average","a language switch invalidates cached line breaks")
+	check(Text.effect_lines(caption,column+1,20)[0]=="Average","a new width uses the active language's word boundaries")
+	var full := Text.text_width(caption,20)
+	check(Text.effect_lines(caption,0,20)==PackedStringArray([caption]),"an unmeasured column keeps the original line")
+	check(Text.effect_lines(caption,full,20).size()==1 and Text.effect_lines(caption,full-0.01,20).size()>1,
+		"subpixel changes at a line boundary never reuse an overflowing line")
+	var narrow := Text.text_width("Rounds",20)
+	for i in maxi(Text.MAX_LAYOUTS,Text.MAX_TOKENS)+1:
+		Text.effect_lines("Rounds "+str(i),narrow,20)
+	check(Text.text_cache.size()<=Text.MAX_LAYOUTS and Text.token_cache.size()<=Text.MAX_TOKENS,
+		"changing counters cannot grow either layout cache indefinitely")
+	check(Text.effect_lines(caption,column,20)[0]=="Average","an evicted paragraph still wraps correctly")
 	var cjk := RegEx.create_from_string("[一-龥{}]")
 	var format := RegEx.create_from_string(r"%[\d.]*[dfs%]|\{\w+\}")
 	var errors := PackedStringArray()
