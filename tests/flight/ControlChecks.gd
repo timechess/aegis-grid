@@ -459,9 +459,9 @@ func preferences() -> void:
 	check(page.edit.captions_off and not lab.preferences.captions_off,"captions are a draft until applied")
 	settings_click(page.BIND+1)
 	key(KEY_W)
-	check(page.capture==1 and page.error!="" and page.edit.keys[1]==KEY_SHIFT,"conflict cannot steal a key")
+	check(page.capture.action==1 and page.error!="" and page.edit.keys[1]==KEY_SHIFT,"conflict cannot steal a key")
 	key(KEY_ESCAPE)
-	check(page.visible and page.capture<0,"escape cancels only key capture")
+	check(page.visible and page.capture.action<0,"escape cancels only key capture")
 	for i in 4:
 		settings_click(page.BIND+i)
 		key([KEY_E,KEY_Q,KEY_Z,KEY_X][i])

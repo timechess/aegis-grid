@@ -208,7 +208,7 @@ func change(dest:String,prev:=false) -> void:
 	item=0
 	detail=0
 	sector=1
-	capture=-1
+	capture.action=-1
 	warning=""
 	status=""
 	hot=""
@@ -233,8 +233,8 @@ func change(dest:String,prev:=false) -> void:
 func previous() -> bool:
 	if locked or requested!="":return true
 	if page in DB and archive_back():return true
-	if capture>=0:
-		capture=-1
+	if capture.action>=0:
+		capture.action=-1
 		warning=""
 		sfx.play("back")
 		return true
@@ -458,8 +458,8 @@ func _draw() -> void:
 
 func _focus_lost() -> void:
 	release()
-	if capture>=0:
-		capture=-1
+	if capture.action>=0:
+		capture.action=-1
 		warning=""
 
 func release() -> void:
@@ -477,20 +477,16 @@ func handle(event:InputEvent) -> void:
 		if event is InputEventMouseButton and not event.pressed:release()
 		return
 	if event is InputEventKey and event.keycode==KEY_ESCAPE:return
-	if Settings.ignore_shortcut(event,capture>=0):return
-	if capture>=0:
-		if event is InputEventKey or event is InputEventMouseButton:
-			if not event.is_pressed():return
-			var code:=Pref.event_code(event)
-			if not Pref.allowed(capture,code) or (code in draft.keys and draft.keys[capture]!=code):
+	if capture.action>=0:
+		match capture.handle(event,draft):
+			Settings.KeyCapture.Change.RESERVED,Settings.KeyCapture.Change.CONFLICT:
 				warning=Msg.terminal_key_unavailable_try_another
 				sfx.play("deny")
-				return
-			draft.keys[capture]=code
-			capture=-1
-			warning=""
-			sfx.play("seat",-2.)
+			Settings.KeyCapture.Change.ASSIGNED:
+				warning=""
+				sfx.play("seat",-2.)
 		return
+	if Settings.ignore_shortcut(event):return
 	if event is InputEventMouse:
 		hovered=(event.position-position)/scale
 		if event is InputEventMouseMotion:
@@ -686,7 +682,7 @@ func act(id:String,from_press:=false) -> void:
 			Settings.CAPTIONS:draft.captions_off=not draft.captions_off
 			_:
 				release()
-				capture=k-Settings.BIND
+				capture.action=k-Settings.BIND
 		if k in [5,6,7,Settings.VOICE]:preview_levels(k)
 
 func preview_levels(k:int) -> void:

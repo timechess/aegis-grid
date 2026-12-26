@@ -93,7 +93,7 @@ func equipment() -> void:
 		hull(0,c+Vector2(0,-54),2.6,1.,0,.0)
 		var name_:String=Pref.caption(d.keys[active_row],d.english)
 		var w:=minf(311.,maxf(143.,F.get_string_size(name_,0,-1,27).x+61.))
-		keycap(c.x-w*.5,c.y+104,w,Msg.settings_listening if capture>=0 else name_,"opt"+str(active_row+Settings.BIND),true,27)
+		keycap(c.x-w*.5,c.y+104,w,Msg.settings_listening if capture.action>=0 else name_,"opt"+str(active_row+Settings.BIND),true,27)
 		label(c.x-178,c.y+187,title,24,Lit,356,1)
 	for j in labels.size():
 		var id:="opt"+str(j+Settings.BIND*rail_tab)
@@ -113,7 +113,7 @@ func equipment() -> void:
 			rule(x,y+17,1745.-x,Color(Ice,.68))
 			halo(p,27,27,Color(Ice,.53))
 		if not prefs_tab:
-			label(1436,y,Msg.systems_bind_a_new_key if capture==j else Pref.caption(d.keys[j],d.english),24,Ice if adv else Dim,298,2)
+			label(1436,y,Msg.systems_bind_a_new_key if capture.action==j else Pref.caption(d.keys[j],d.english),24,Ice if adv else Dim,298,2)
 		elif j<5 or j==Settings.CAPTIONS:
 			var value:String=Settings.caption_state(d) if j==Settings.CAPTIONS else opts[j]
 			label(1440,y,"‹    "+value+"    ›",23,Ice if adv else Lit,295,2)

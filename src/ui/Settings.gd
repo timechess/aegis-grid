@@ -32,7 +32,7 @@ var shell := Port.new()
 var flow: Control
 var edit: Prefs
 var focus := 0
-var capture := -1
+var capture := KeyCapture.new()
 var dragging := -1
 var error := ""
 var limit := 2
@@ -48,16 +48,46 @@ func _ready() -> void:
 static func caption_state(d: Prefs) -> String:
 	return Lex.line("settings_subtitles_off" if d.captions_off else "settings_subtitles_on",d.english)
 
-# Bindings store one physical key or button. Shift alone is a valid binding,
-# and Shift+Tab still navigates when the editor isn't listening for a key.
-static func ignore_shortcut(event: InputEvent,capturing: bool) -> bool:
-	if event is InputEventKey:
-		if event.echo: return true
-	elif not (capturing and event is InputEventMouseButton): return false
-	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return true
-	if not capturing: return false
-	var code := Prefs.event_code(event)
-	return code in [KEY_CTRL,KEY_ALT,KEY_META] or (event.shift_pressed and code!=KEY_SHIFT)
+# Both editors listen for a single physical key. Shift is the only
+# bindable modifier, so defer it until release and discard combinations.
+class KeyCapture:
+	enum Change { IGNORED, CANCELLED, RESERVED, CONFLICT, ASSIGNED }
+	var action := -1:
+		set(value):
+			action = value
+			_shift_only = false
+	var conflict := -1
+	var _shift_only := false
+
+	func handle(event: InputEvent, draft: Prefs) -> Change:
+		if not (event is InputEventKey or event is InputEventMouseButton) or event.is_echo():
+			return Change.IGNORED
+		var code := Prefs.event_code(event)
+		var modified: bool = event.ctrl_pressed or event.alt_pressed or event.meta_pressed
+		if code==KEY_SHIFT:
+			if event.is_pressed():
+				_shift_only = not modified
+				return Change.IGNORED
+			if not _shift_only: return Change.IGNORED
+			_shift_only = false
+		elif not event.is_pressed():
+			return Change.IGNORED
+		elif _shift_only or event.shift_pressed:
+			_shift_only = false
+			return Change.IGNORED
+		if modified or code in [KEY_CTRL,KEY_ALT,KEY_META]: return Change.IGNORED
+		if code==KEY_ESCAPE:
+			action = -1
+			return Change.CANCELLED
+		if not Prefs.allowed(action,code): return Change.RESERVED
+		conflict = draft.keys.find(code)
+		if conflict>=0 and conflict!=action: return Change.CONFLICT
+		draft.keys[action] = code
+		action = -1
+		return Change.ASSIGNED
+
+static func ignore_shortcut(event: InputEvent) -> bool:
+	return event is InputEventKey and (event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed)
 
 static func snapshot(lab: Node,window: Window,defaults := false) -> Prefs:
 	var current: Prefs = lab.preferences.draft(defaults)
@@ -83,7 +113,7 @@ func open() -> void:
 	edit = snapshot(flow.lab,get_window())
 	if not web: limit = Prefs.max_index(Prefs.usable(get_window()).size)
 	focus = 0
-	capture = -1
+	capture.action = -1
 	dragging = -1
 	error = ""
 	flow.gate.finish()
@@ -162,7 +192,7 @@ func choose(i: int) -> void:
 		flow.lab.preview_mix(edit)
 	elif i>=BIND:
 		dragging = -1
-		capture = i-BIND
+		capture.action = i-BIND
 	elif i in [MASTER,MUSIC]:
 		if i==MASTER: edit.muted = not edit.muted
 		else: edit.music_off = not edit.music_off
@@ -174,24 +204,24 @@ func choose(i: int) -> void:
 	queue_redraw()
 
 func bind_event(event: InputEvent) -> void:
-	var code := Prefs.event_code(event)
+	var result := capture.handle(event,edit)
+	if result==KeyCapture.Change.IGNORED: return
 	error = ""
-	if code==KEY_ESCAPE:
-		capture = -1
-	elif not Prefs.allowed(capture,code):
-		error = Lex.line("settings_reserved_input_try_another_key",edit.english)
-	elif code in edit.keys and edit.keys[capture]!=code:
-		var other := Lex.line(ACTIONS[edit.keys.find(code)],edit.english)
-		error = Lex.line("settings_already_bound_to",edit.english)%other
-	else:
-		edit.keys[capture] = code
-		capture = -1
-		flow.lab.audio.notify("ui_clasp",1.08)
+	match result:
+		KeyCapture.Change.RESERVED:
+			error = Lex.line("settings_reserved_input_try_another_key",edit.english)
+		KeyCapture.Change.CONFLICT:
+			var other := Lex.line(ACTIONS[capture.conflict],edit.english)
+			error = Lex.line("settings_already_bound_to",edit.english)%other
+		KeyCapture.Change.ASSIGNED:
+			flow.lab.audio.notify("ui_clasp",1.08)
 	queue_redraw()
 
 func handle(event: InputEvent) -> void:
+	if capture.action>=0:
+		bind_event(event)
+		return
 	if event is InputEventMouseMotion:
-		if capture>=0: return
 		var p: Vector2 = event.position-origin
 		if dragging>=0: drag(p)
 		else:
@@ -206,10 +236,7 @@ func handle(event: InputEvent) -> void:
 			dragging = -1
 			flow.lab.audio.notify("ui_clasp")
 		return
-	if ignore_shortcut(event,capture>=0): return
-	if capture>=0:
-		bind_event(event)
-		return
+	if ignore_shortcut(event): return
 	if event is InputEventKey:
 		var key: Key = event.keycode
 		match key:
@@ -245,7 +272,7 @@ func handle(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		dragging = -1
-		capture = -1
+		capture.action = -1
 		error = ""
 		queue_redraw()
 
@@ -292,7 +319,7 @@ func _draw() -> void:
 		var b := rect(i)
 		var p := b.position
 		var lit := focus==i
-		var active := i>=BIND and capture==i-BIND
+		var active := i>=BIND and capture.action==i-BIND
 		var tone := GOLD if active else MINT
 		UI.row(self,b,tone,active,lit)
 		var disabled := i==2 and edit.fullscreen
@@ -334,7 +361,7 @@ func _draw() -> void:
 		var name: String = [Lex.line("settings_defaults",edit.english),Lex.line("relay_console_cancel",edit.english),Lex.line("settings_apply",edit.english)][i-RESET]
 		label(b.position+Vector2(0,42),name,26,Port.FROST if focus==i else accent,b.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	var hint := error
-	if hint=="" and capture>=0:
+	if hint=="" and capture.action>=0:
 		hint = Lex.line("settings_listening",edit.english)
 	if hint=="" and focus==GRAPHICS: hint = Lex.line("settings_lighter_scenery_and_effects_all_warnings",edit.english)
 	if hint=="" and focus in [VOICE,CAPTIONS]: hint = Lex.line("settings_voice_hint",edit.english)
