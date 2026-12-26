@@ -8,7 +8,9 @@ Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
 ## First flight
 
-When the rings and link prompt appear, press any key or click to lower your view to the console. Press once during startup to jump to the window. Turn the dial or use the up and down arrows. Press **Enter** to confirm and **Esc** to go back. The insignia at the top left returns to the console. Select **Log** for patch notes.
+Hold **Space**, the left mouse button or **A** on a controller to speed through startup. Release to resume normal speed. Each time you start the game, the link pauses for you to choose Ann’s personality. Release the control, then click an answer, press **1** or **2**, or use the arrow keys and **Enter**. Returning to the console during a session keeps your choice.
+
+When the rings and link prompt appear, press any key or click to lower your view to the console. Turn the dial or use the up and down arrows. Press **Enter** to confirm and **Esc** to go back. The insignia at the top left returns to the console. Select **Log** for patch notes.
 
 Choose **Launch → Solo**. The game offers a tutorial before your first manual flight. You can skip it and start it later from the **Tutorial** key on the left.
 
@@ -28,7 +30,7 @@ In lesson 2, land five overdrive shots on the moving target. In lesson 3, block 
 Choose one of 21 strategies after reviewing the pool in a regular voyage or Autopilot. In solo play you have unlimited time. Browse with the arrows, check factions with **Tab**, then press **Enter** to confirm. You can also click a pennant and confirm the selection with the button below its description.
 
 - **Active strategies** — Click the pennant at the top of the dock, pick any required targets and confirm. Check your order here before launch.
-- **Passive strategies** — These trigger automatically. Six strategies change when you first launch with six pieces of their major faction. Drop below six and the combat effect pauses until you have six again.
+- **Passive strategies** — These trigger automatically. Six strategies change when you first launch with six pieces of their core faction. Drop below six and the combat effect pauses until you have six again.
 - **Defense** — Manual voyages, Autopilot and co-op start with 23 to 32 points based on your strategy. The run ends when Defense runs out.
 - **Co-op picks** — Pilots pick in random order with 30 seconds per turn. Pass once on your first turn to go to the end of the queue. Each strategy goes to one pilot. A timeout grants an available strategy at random and skips blocked six-piece builds. Pilots can still use the same modules.
 - **Clears** — The picker counts clears with each strategy across difficulties, manual voyages, Autopilot and co-op. Pennant frames change at 1, 3 and 5 clears. Your crew sees your chosen pennant with its frame. Frames are cosmetic.
@@ -41,8 +43,8 @@ Choose **Launch → Solo** to select **Expedition**, **Autopilot**, **Ace Trial*
 
 Fly solo without docking. After each wave, take one of three supplies and fly straight into the next fight.
 
-- All three cards come from one pool. You can draw three of the same kind. The first wave offers major factions and combat modules. Each stack reward names one random active faction and shows the gain.
-- Stacks and promotions appear in separate drops. Minor promotions unlock after wave **4**, major promotions after wave **8**. Later drops grant more stacks, and bosses award higher-tier combat modules.
+- All three cards come from one pool. You can draw three of the same kind. The first wave offers core factions and combat modules. Each stack reward names one random active faction and shows the gain.
+- Stacks and promotions appear in separate drops. Allied factions can advance after wave **4** and core factions after wave **8**. Later drops grant more stacks, and bosses award higher-tier combat modules.
 - **Esc** opens your loadout. Press it again to return to the same three cards. With all eight slots full, use **1–8** to choose a replacement, **Esc** to cancel the swap, or skip the drop.
 - The **Expedition log** shows your best wave on each difficulty and the modules, factions and stacks from each run.
 - You have two rescues. After wave 15, end the expedition or stay out and face a boss every fourth wave.
@@ -79,6 +81,7 @@ Open **Settings** from the console or pause menu. On the first launch, Chinese s
 - **Graphics** defaults to **Full detail**. If heavy firefights slow the game down, try **Performance**. It simplifies backgrounds, exhaust trails and impact sparks while preserving attack warnings, hitboxes and combat timing. It also applies when spectating. You can use it with reduced motion.
 - **Defaults** keeps your language, difficulty and tutorial progress.
 - Drag the Master, Music and Effects sliders to hear the mix. Click Master or press **M** to toggle all audio. Click Music or press **B** to mute just the score and keep sound effects. Both shortcuts can be rebound.
+- **Assistant voice** controls Ann’s volume. Set it to zero to mute her. **Voice captions** follow the interface language and work independently. Ann speaks English. After each line ends or is interrupted, she stays silent for at least 8 seconds. Events during this time are dropped. In co-op, she leaves the channel to your crew.
 - The title screen, archives and dock each have their own music. The full main theme plays in the bestiary and records. The three regular battle tracks enter at waves 1, 9 and 13. Each of the seven bosses has a dedicated score that changes with its phases.
 - Select an action on the right and press a new key. **Esc** stops listening. Thrust, dash, fire and overdrive also accept the left, middle, right and two side mouse buttons. Shop and audio actions use letters. The panel flags reserved or duplicate keys. Aim, pause, menu and lesson commands stay fixed.
 - **Defaults** keeps the language you selected. Use **Apply** to save the reset. This manual uses the default bindings. Follow the in-game prompts after rebinding.
@@ -119,7 +122,7 @@ Leaving a supply drop preserves the same three cards. Ace Trials keeps a separat
 - **Run Log** records your strategy, bosses, gear, cargo, stacks, Ordeals and wave scores at your first clear of wave 15 in each run. **Tab** switches to Endless results when available. Use the arrows and Page Up / Page Down to browse.
 - Co-op clears show each pilot’s strategy, remaining Defense and damage against the final boss. Pilots still in the room share the clear. Endless does not count as a second clear.
 - **Database** includes 148 modules and 18 factions. Modules start at 001 and are ordered by tier and number. Follow a faction link to its modules, then press **Esc** to return. **Tab** opens the glossary from either index. New Colors shows 13 possible badges before the exclusions for your current run.
-- **Enemies** shows silhouettes until you meet each ship. You do not have to win. Use **1**, **2** or **3** for standard ships, elites and bosses. **Tab** advances one page. Use the arrows or wheel to browse. **Space** switches between maneuver diagrams and class comparisons, or between skill pages for a boss. Cyan arrows mark flight paths. Gold reticles mark targets. Select a bar in the comparison to view that ship.
+- **Enemies** shows silhouettes until you meet each ship. You do not have to win. Use **1**, **2** or **3** for normal ships, elites and bosses. **Tab** advances one page. Use the arrows or wheel to browse. Normal and elite entries list attacks and counters. Boss entries show phase thresholds.
 - To back up a desktop save, close the game and copy `settings.cfg` and all files starting with `voyage-`, `survival-`, `auto-` and `rush-` from your save directory.
 
 - Windows — %APPDATA%\Godot\app_userdata\星轨协议 · 试玩版
@@ -175,18 +178,18 @@ The first wave scores 64 on Easy, 81 on Normal, 100 on Hard, 125 on Extreme and 
 
 ## Dock
 
-Press **Tab** on the opening pool screen to see exclusions and **Enter** to pick a strategy. Three major and four minor factions are restricted each run. Honor and Solo are exempt from the draw. A module with a major badge is filtered by that badge. A minor-only module leaves the pool if all its badges are restricted. Modules still in the pool keep every badge.
+Press **Tab** on the opening pool screen to see exclusions and **Enter** to pick a strategy. Three core and four allied factions are restricted each run. Honor and Solo are exempt from the draw. A module with a core badge is filtered by that badge. A module with only allied badges leaves the pool when every faction on it is restricted. Modules still in the pool keep every badge.
 
 - Eight slots flank the ship. Cargo and the shop sit below it. Hover over an offer or select a fitted module to compare its full standard and elite effects. Click the offer again to buy. Right-click or choose **Details** for notes and the glossary. **R** rerolls. **F** freezes unsold stock for the next dock or thaws it. The shop can level once per visit. Tiers 3 and 5 add shelf space.
 - Income rises from 4 to 10. A reroll normally costs 1. Ordinary gear costs 2 to 4 and consumables cost 1 to 4. Sell standard gear for 1 and elites for 3. Ballast pays first, then Drydock. Unspent credits expire on launch.
-- Count the marks along the top of the icon frame to read the tier. A tinted offer shows its major faction. Other offers keep the dark shop background.
+- Count the marks along the top of the icon frame to read the tier. A tinted offer shows its core faction. Other offers keep the dark shop background.
 - A gold sweep marks an offer only if you have a standard copy of an eligible model fitted or stored. An elite alone does not light it up. Three gold diamonds mean a purchase will merge three copies into one elite and offer a **Discovery**. A gold outline marks elite modules in fitted slots and cargo. The shelf rail turns ice blue when frozen.
 - In **Discovery**, click a reward to take it, or use **←** or **→** to highlight an item and **Enter** to confirm. The lower right shows where the new elite is fitted or stored.
 - **Full cargo** flashes red for unclaimed Discovery and boss rewards. The dock lists the waiting modules and shows how many you will forfeit. Fit or sell a module to receive the next reward automatically. An immediate triple can merge even with a full hold. Unclaimed Recast and New Colors tokens carry over to the next dock. Other unclaimed rewards expire at launch.
 - Open **Database → Modules**, press **F** and select a faction. Results run from the lowest tier to the highest. **All** clears the filter.
 - Drag from cargo to a slot or swap with the item inside it. Any module fits any of the eight slots. Weapon, Engine, Shield and Core each have two. A partner is the active module in the other slot of the same pair. Position matters when an effect specifies it.
 - Click a faction on the left to view the current run's pool by tier. Dim rows require higher shop tiers. Gold stars mark owned models. Click an entry to inspect, and press **Esc** to back out one level.
-- Distinct models count toward factions. Majors activate at 3 and advance at 6. Fitted Honor modules add one to every major's count, once per ship. Only real badges, including transferred ones, determine membership, partner conditions and stack targets.
+- Distinct models count toward factions. Core factions activate at 3 and advance at 6. Fitted Honor modules add one to the count of each core faction, once per ship. Only real badges, including transferred ones, determine membership, partner conditions and stack targets.
 - Named rewards can bank stacks before activation. Effects that specify active factions check them when triggered. Removing a badge preserves stacks. Fortune, Dividend and Research also count in cargo.
 - When several factions gain stacks from the same effect, they all use the Research bonus from before that effect. Lost Ticket counts free rerolls used at this dock without spending unused ones.
 - Free rerolls stack and carry over to later docks. The reroll button shows the remaining count. Dock-only rerolls are spent first and expire on departure.
@@ -206,7 +209,7 @@ Instant effects resolve on purchase. Cargo modules work straight from the hold. 
 - **Nameplate** adds 2 credits to the first sale of a different Vanguard model per dock. **Return Slip** adds 1 credit to your first sale of any other model. Both work from cargo and can apply to the same sale. Elite versions cover two sales each.
 - **Consumables with an elite effect can merge.** Second Look and Cradle each form triples. Star Chart, Relic Hunt, Recast and New Colors do not.
 - **Recast** and **New Colors** stay in cargo until you use them. Purchases are paid for once. Strategy rewards are free. Choose a target when you use the token. Cancel to keep it. Recast copies a standard module from your ship or cargo without its extra badges. The copy can complete a triple. Strategy 16 grants Recast at docks 5 and 10.
-- **Relic Hunt** immediately rerolls the shop when purchased, favoring the active faction you choose. **Joint Order** gives your chosen minor faction stacks on three paid rerolls per dock.
+- **Relic Hunt** immediately rerolls the shop when purchased, favoring the active faction you choose. **Joint Order** gives your chosen allied faction stacks on three paid rerolls per dock.
 - **Cradle** replaces standard cargo with a random module from the same faction one tier higher. At elite, choose between two. **Second Look** survives its own triple. It is consumed when a different model merges and lets you take two Discovery rewards, or all three at elite.
 - **New Colors** can appear in a tier 6 shop or as a wave 14 reward. Strategy 12 grants one at docks 4, 8 and 12. It grants one eligible faction, excluding Solo, Honor, Fortune, Research and Dividend. Pick a fitted module without that badge. Confirm to add it. The badge survives moves and triples but leaves with a sold or replaced module. This item is excluded from Discovery rewards.
 
