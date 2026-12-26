@@ -251,7 +251,33 @@ func missile_checks() -> void:
 	d.fire(hunter,ship)
 	check(d.active.size()==3 and d.active.all(func(b: Sector.Threat) -> bool: return b.seeking),"hunter owns the seeker salvo even without a wing")
 
+class ReinforcementProbe extends Sector:
+	func pilot(u: Unit, _ship: Model) -> void:
+		if units.size()==1: make("S",u.p+Vector2.RIGHT*200,90)
+
+func frame_order() -> void:
+	var field := ReinforcementProbe.new()
+	field.voyage = Sector.Voyage.new(1,RandomNumberGenerator.new())
+	field.arena_size = Vector2(2240,1260)
+	field.single_hull = false
+	var ship := Sector.Model.new()
+	var lead := field.make("S",R*400,100)
+	for life: int in [1,4,1,2]: field.explosions.append({"life":life})
+	field.begin(ship,1,false)
+	check(field.units.size()==2 and lead.age==1 and field.units[1].age==0,"a unit spawned during steering waits for the next pass")
+	check(field.explosions==[{"life":3},{"life":1}],"expiring bursts keep the draw order of survivors")
+	var next := field.units[1]
+	lead.hp = 0
+	field.make("S",R*700,0)
+	var part := field.make("pod",R*800,15,next)
+	var mine := field.make("mine",R*900,10)
+	field.resolve(ship,Z)
+	check(field.units==[next,part,mine] and field.health==105,"stable order and hull budget after nonadjacent losses")
+	field.begin(ship,2,false)
+	check(next.age==1 and field.explosions==[{"life":2}],"survivors advance once on the next tick")
+
 func _ready() -> void:
+	frame_order()
 	survival_checks()
 	add_child(lab)
 	lab.set_physics_process(false)

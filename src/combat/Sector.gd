@@ -316,6 +316,11 @@ func live(k: String, owner: Unit=null) -> Array[Unit]:
 		if u.hp>0 and u.k==k and (not owner or owner==u.parent): result.append(u)
 	return result
 
+func _has_pod(carrier: Unit) -> bool:
+	for u in units:
+		if u.parent==carrier and u.hp>0 and u.k=="pod": return true
+	return false
+
 func _main(u: Unit) -> bool:
 	return Stats.main_hull(u.k)
 
@@ -346,13 +351,22 @@ func entrance_step() -> void:
 	intro -= 1
 	if boss and intro==54: style.effect.emit("arrival_"+boss.core.k,boss.core.p,Vector2.LEFT)
 
+func _advance_explosions() -> void:
+	var write := 0
+	for i in explosions.size():
+		var burst := explosions[i]
+		burst.life -= 1
+		if burst.life<=0: continue
+		if write!=i: explosions[write] = burst
+		write += 1
+	if write<explosions.size(): explosions.resize(write)
+
 func begin(ship: Model, tick: int, activate: bool, _center := Vector2.ZERO, _half := Vector2.ZERO) -> void:
 	_timers(ship,activate)
 	time = tick
 	alerts.clear()
 	half_size = arena_size/2
-	for f in explosions: f.life -= 1
-	explosions = explosions.filter(func(f: Dictionary) -> bool: return f.life>0)
+	if not explosions.is_empty(): _advance_explosions()
 	if stream and intro<=Light.FLIGHT: stream.step(self)
 	if relief and intro<=Light.FLIGHT:
 		# Land the leader on the last intro tick, never at the dock dissolve.
@@ -365,7 +379,17 @@ func begin(ship: Model, tick: int, activate: bool, _center := Vector2.ZERO, _hal
 	if not relief or not relief.opening: battle += 1
 	if audit: audit.step(boss)
 	reinforce(ship)
-	for victim: Unit in units.duplicate():
+	_advance_marks()
+	steer_rounds(ship.pos)
+	_advance_units(ship)
+	if boss: shot = boss.core.attack
+	advance_zones()
+
+# Damage and steering can append units, but removals wait for resolve().
+# Capture each pass's starting size so new arrivals only join the next pass.
+func _advance_marks() -> void:
+	for i in units.size():
+		var victim := units[i]
 		if victim.hp<=0: continue
 		var ink := victim.etch
 		var marks := ink.stacks
@@ -378,8 +402,10 @@ func begin(ship: Model, tick: int, activate: bool, _center := Vector2.ZERO, _hal
 			apply_damage(victim,maxi(1,roundi(dot*(1.0+(mods.exposure(victim)-1.0)/pacts.mark_multiplier(marks) if mods else 1.0))),false,Source.DOT)
 			if hp>victim.hp or shared_damage+(boss.part_total if boss else 0)>shared_before: ink.contact(marks)
 			elif clock and clock.pending>pending: ink.contact(marks,true)
-	steer_rounds(ship.pos)
-	for u: Unit in units.duplicate():
+
+func _advance_units(ship: Model) -> void:
+	for i in units.size():
+		var u := units[i]
 		if u.hp<=0: continue
 		shot = u.attack
 		u.prev = u.p
@@ -409,8 +435,6 @@ func begin(ship: Model, tick: int, activate: bool, _center := Vector2.ZERO, _hal
 		elif u.k=="knot":
 			if not u.owner or u.owner.hp<=0 or u.age>=157: u.hp = 0
 		else: hazard(u,ship)
-	if boss: shot = boss.core.attack
-	advance_zones()
 
 func advance_zones() -> void:
 	# Lock age before collision so the renderer sees the same width, pose
@@ -605,7 +629,7 @@ func pilot(u: Unit, ship: Model) -> void:
 	if u.disruption>0:
 		u.cd = maxi(60,u.cd)
 		return
-	if k in ["M","g"] and live("pod",u).is_empty():
+	if k in ["M","g"] and not _has_pod(u):
 		u.cd = 222
 		return
 	if u.cd==54: cue_at("laser" if k in ["L","E"] else "warn",u.p)
@@ -923,7 +947,7 @@ func _destroy(u: Unit,derived: bool) -> void:
 				disrupt(caster,105)
 	if u.k=="mote": Shell.lost(self,u)
 	if u.k in ["mirror","buoy"]: Wing.sever(self,u)
-	if u.k=="pod" and u.parent and u.parent.hp>0 and live("pod",u.parent).is_empty():
+	if u.k=="pod" and u.parent and u.parent.hp>0 and not _has_pod(u.parent):
 		u.parent.exposed = 240
 		style.effect.emit("sever",u.parent.p,u.face)
 	if u.k=="knot" and u.owner and u.owner.hp>0:
@@ -1026,17 +1050,17 @@ func hit_unit(u: Unit, point: Vector2, normal: Vector2, rapid: bool, base := Pac
 	if u.exposed>0: factor *= 1.42
 	factor *= pacts.mark_multiplier(u.etch.stacks)+(mods.exposure(u)-1.0 if mods else 0.0)
 	if u.k=="scale": factor *= 1.55 if u.weak else 0.7
-	if u.k=="M" and not live("pod",u).is_empty(): factor *= 0.46
+	if u.k=="M" and _has_pod(u): factor *= 0.46
 	var amount := roundi((amount_for(base,kind)+extra)*factor)
 	if not imprint: u.flash = 6
-	var event := Strike.new()
-	event.point = point
-	event.normal = normal
-	event.rapid = rapid
-	event.amount = amount
-	event.source = kind
-	event.tone = "blocked" if factor<0.4 else ("weak" if factor>=1.3 else "hit")
 	if kind!=Source.SIDE:
+		var event := Strike.new()
+		event.point = point
+		event.normal = normal
+		event.rapid = rapid
+		event.amount = amount
+		event.source = kind
+		event.tone = "blocked" if factor<0.4 else ("weak" if factor>=1.3 else "hit")
 		impacts.append(event)
 		cues.append("hit")
 	if amount<=0: return false
@@ -1053,10 +1077,23 @@ func hit_unit(u: Unit, point: Vector2, normal: Vector2, rapid: bool, base := Pac
 	apply_damage(u,amount,derived,kind)
 	return true
 
+func _retire_destroyed() -> void:
+	# Keep collision order stable. Detached hazards survive without adding
+	# to the hull budget, while linked parts count alongside their carrier.
+	var total := left
+	var write := 0
+	for i in units.size():
+		var u := units[i]
+		if u.hp<=0: continue
+		if _main(u) or u.parent: total += u.hp
+		if write!=i: units[write] = u
+		write += 1
+	if write<units.size(): units.resize(write)
+	health = total
+
 func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	if intro==0:
 		resolve_zones(ship,start)
-		var total := left
 		for u in units:
 			if u.hp<=0 or u.entry_delay>0 or (not _main(u) and not u.parent and not u.owner): continue
 			# Floating objectives are harmless on contact. A deliberate, shielded
@@ -1101,12 +1138,8 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 					if u.k in ["C","V"]:
 						u.ray = 0
 						u.exposed = 45
-		if not units.is_empty():
-			for u in units:
-				if u.hp>0 and (_main(u) or u.parent): total += u.hp
-		health = total
-		units = units.filter(func(u: Unit) -> bool: return u.hp>0)
-		if total==left and armor>0 and not finished and not relay and not relief and (not stream or stream.remaining()==0):
+		_retire_destroyed()
+		if health==left and armor>0 and not finished and not relay and not relief and (not stream or stream.remaining()==0):
 			if left>0: _next()
 			elif voyage and not boss:
 				if voyage.endless and voyage.mode!=Voyage.Mode.SURVIVAL: next_endless()
