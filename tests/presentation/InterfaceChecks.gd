@@ -246,10 +246,11 @@ func play_through() -> void:
 	check(r.endless and not dock.visible and r.rescues==0,"seal")
 	lab.waiting = false
 	lab.sector.intro = 0
-	for i in 9: lab.advance(Z,Vector2.RIGHT,false,Z)
+	for i in 38: lab.advance(Z,Vector2.RIGHT,false,Z)
 	await paint("onslaught")
 	var d := lab.sector
 	for i in 3:
+		preload("res://tests/fixtures/BuildFixture.gd").land_batch(d,lab.ship)
 		for u: S.Unit in d.units.duplicate(): d.kill(u)
 		d.intro = 0
 		lab.advance(Z,Vector2.RIGHT,false,Z)

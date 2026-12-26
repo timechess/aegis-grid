@@ -161,6 +161,7 @@ func clear_sector() -> void:
 	var d := lab.sector
 	var v := d.voyage
 	for i in d.waves.size():
+		preload("res://tests/fixtures/BuildFixture.gd").land_batch(d,lab.ship)
 		preload("res://tests/fixtures/BuildFixture.gd").clear_stream(d)
 		d.intro = 0
 		d.protected_ticks = 60
