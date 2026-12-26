@@ -684,6 +684,45 @@ class TestLink extends Congested:
 	func poll(_now: int) -> void:
 		pass
 
+func replica(seat: int) -> Party:
+	var peer := Party.new()
+	var link := TestLink.new()
+	link.blocked = 0
+	peer.radio = link
+	peer.self_id = seat
+	peer.now = room.now+100
+	peer.last_watch = 0
+	peer.last_beat = peer.now
+	peer.serial = room.s.pilots[seat].ack
+	peer.room.restore(room.s.duplicate(true),room.remaining(),peer.now)
+	return peer
+
+func frozen_handoff() -> void:
+	start(3)
+	battle(1)
+	var host := replica(1)
+	var next := replica(2)
+	var link := next.radio as TestLink
+	host.paused = host.now
+	host.missing = 3
+	host.rejoin_left = Party.GRACE
+	check(next.action("combat",[ids(2),false,0,0,{}]),"last kills sent before hearing about the missing seat")
+	var input := link.last
+	host._message(2,input)
+	check(host.room.count(2)>0 and next.retry_input_at==0,"the write succeeded but was not accepted during the freeze")
+	host.leave()
+	next._message(1,(host.radio as TestLink).last)
+	check(next.captain() and next.paused and next.pending.size()==1,"new captain still waits for the missing pilot")
+	link.links[3] = {"open":true,"heard":next.now}
+	next.pump(next.now+10)
+	check(not next.paused and next.pending.is_empty() and next.room.count(2)==0,"reconnection applies the new captain's pending kills")
+	check(next.room.s.pilots[2].ack==next.serial and link.last[1].pilots[2].ack==next.serial,
+		"the first thawed snapshot contains the acknowledgment")
+	var rev: int = next.room.s.rev
+	next._message(2,input)
+	next.pump(next.now+10)
+	check(next.room.s.rev==rev,"a late copy cannot count the same kills twice")
+
 func short_disconnect() -> void:
 	start(3)
 	battle(1)
@@ -1044,6 +1083,7 @@ func _initialize() -> void:
 	temporary_parts()
 	death_report()
 	short_disconnect()
+	frozen_handoff()
 	slow_peer()
 	boss_batches()
 	shared_parts()

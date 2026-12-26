@@ -301,6 +301,9 @@ func _connection() -> void:
 	if not lost:
 		if paused:
 			_clear_pause()
+			# A guest promoted during the freeze is now responsible for
+			# acknowledging their own inputs before publishing the thaw.
+			if not pending.is_empty(): _resend()
 			_broadcast(true)
 		return
 	if paused==0 or missing!=lost:
