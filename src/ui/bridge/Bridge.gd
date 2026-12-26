@@ -5,6 +5,7 @@ extends Control
 const Optical := preload("OpticalLink.gd")
 const Terminal := preload("terminal.gd")
 const Passage := preload("flight.gd")
+const Prompt := preload("LinkPrompt.gd")
 const SCREEN := Vector2(1920,1080)
 const WAKE := 11.17
 const MUSIC_IN := 9.58
@@ -16,6 +17,10 @@ var shade := ColorRect.new()
 var panel := Terminal.new()
 var ui := Optical.Bridge.new()
 var boot := Optical.Boot.new()
+var prompt := Prompt.new()
+var quick_start := false
+signal assistant_chosen(warm: bool)
+signal optics_online
 var flight := Passage.new()
 var sight := preload("sight.gd").new()
 var stage: ColorRect
@@ -68,6 +73,7 @@ func _ready() -> void:
 	lens=_sheet(preload("lens.gdshader"))
 	boot.view=ui
 	add_child(boot)
+	add_child(prompt)
 	blackout=_sheet(preload("shutdown.gdshader"))
 	blackout.z_index=3
 	blackout.hide()
@@ -83,7 +89,7 @@ func _draw() -> void:
 	# Keep the underlying horizon out of the sensor's black phase.
 	if not departing or age<4.1:draw_rect(Rect2(Vector2.ZERO,SCREEN),Color.BLACK)
 
-func present(cold_start:=false) -> void:
+func present(cold_start:=false, quick:=false) -> void:
 	# Return directly to the instruments after debrief; never replay POST.
 	if closing:return
 	panel.prefs=flow.lab.preferences
@@ -103,6 +109,12 @@ func present(cold_start:=false) -> void:
 	panel.launching_at=-100.
 	panel.change("home",true)
 	elapsed=0. if cold_start else maxf(16.5,elapsed)
+	quick_start=cold_start and quick
+	if cold_start:
+		prompt.begin(panel.prefs.steady)
+		if quick_start or panel.prefs.steady:
+			elapsed=Prompt.PAUSE
+			prompt.ask()
 	reverse=false
 	go=-1. if cold_start else elapsed-2.
 	age=-1.
@@ -131,6 +143,7 @@ func cover() -> void:
 		panel.sfx.stop_passage()
 	if not visible:return
 	panel.release()
+	prompt.release()
 	sight.leave()
 	shade.hide()
 	hide()
@@ -206,10 +219,23 @@ func handle(event:InputEvent) -> void:
 			finish_departure(true)
 		return
 	if cold:
-		if not (click or key!=KEY_NONE or (event is InputEventJoypadButton and event.pressed)):return
 		if elapsed<WAKE:
-			elapsed=WAKE+.54
-		else:
+			var was_waiting:=prompt.awaiting
+			var cursor:=prompt.cursor
+			prompt.handle(event.xformed_by(Transform2D(0.,-position)) if event is InputEventMouse else event)
+			if was_waiting and not prompt.awaiting:
+				assistant_chosen.emit(prompt.answer==1)
+				panel.sfx.play("lock",-4.)
+				if quick_start:
+					elapsed=16.5
+					go=elapsed-2.
+					optics_online.emit()
+				paint()
+			elif prompt.awaiting and prompt.cursor>=0 and cursor!=prompt.cursor:
+				panel.sfx.clock=prompt.time
+				panel.sfx.play("step",-6.)
+			return
+		if click or key!=KEY_NONE or (event is InputEventJoypadButton and event.pressed):
 			go=elapsed
 			panel.enter_console(elapsed)
 		return
@@ -231,7 +257,17 @@ func advance(dt:float) -> void:
 		if exit_clock>=.51 and not flow.lab.exiting:
 			flow.lab._notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		return
-	elapsed+=minf(.1,dt)
+	var step:=minf(.1,dt)
+	if cold and elapsed<WAKE:
+		var before:=elapsed
+		elapsed+=prompt.advance(step)
+		if before<Prompt.PAUSE and elapsed>=Prompt.PAUSE:
+			elapsed=Prompt.PAUSE
+			prompt.ask()
+		if before<MUSIC_IN and elapsed>=MUSIC_IN: optics_online.emit()
+		if elapsed>=WAKE: prompt.release()
+	else:
+		elapsed+=step
 	if departing:
 		var previous:=age
 		age+=minf(.1,dt)

@@ -1,7 +1,10 @@
 extends "res://src/rules/ShipStats.gd"
 
-const NAMES := ["赤线重工","破阵舰团","借时者","蚀刻学会","彗尾航社","折盾工坊",
-	"精准","连珠","活甲","余烬","冷凝","长燃","幸运签","分红","回澜","荣誉席位","共研","独行"]
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
+const NAMES := [Msg.faction_stats_redline,Msg.faction_stats_vanguard,Msg.faction_stats_chronos,Msg.faction_stats_etch,Msg.faction_stats_comet,Msg.faction_stats_prism,
+	Msg.faction_stats_focus,Msg.faction_stats_volley,Msg.faction_stats_carapace,Msg.faction_stats_ember,Msg.faction_stats_coolant,Msg.faction_stats_longburn,Msg.faction_stats_fortune,Msg.dock_run_dividend,Msg.faction_stats_tides,Msg.faction_stats_honor,Msg.faction_stats_research,Msg.faction_stats_solo]
 const FIRST := [3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,1,2,1]
 const SECOND := [6,6,6,6,6,6,3,3,3,3,3,3,0,0,3,0,0,0]
 enum { HEAT, RAM, TIME, ETCH, FLAME, FOLD, AIM, VOLLEY, REPAIR, ASH, COOL, FUEL, LUCK, PAY, WAVE, SEAT, SHARE, SOLO }

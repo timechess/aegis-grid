@@ -2,12 +2,15 @@ extends RefCounted
 
 # Localize only presentation. Simulation identifiers, save data, trigger
 # lookups and modal commands stay stable when the player switches language.
-const EN := preload("locale/English.gd").MESSAGES
-const CARDS := preload("locale/ModulesEN.gd").CARDS
+const Lex := preload("locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const DATA := preload("res://src/build/Modules.gd").DATA
-static var english := false
-static var bindings := {"move_up":"W","dash":"Shift","overdrive":"空格","fire":"左键","roll":"R","freeze":"F"}
-static var card_text := {}
+static var EN: Dictionary = Lex.receipt_index()
+static var CARDS: Dictionary = Lex.module_index()
+static var english: bool:
+	get: return Lex.english
+	set(value): Lex.english = value
+static var bindings := {"move_up":"W","dash":Lex.ZH.instrument.shift,"overdrive":Msg.preferences_space,"fire":Msg.flight_text_lmb,"roll":"R","freeze":"F"}
 
 const ROMAN := ["","I","II","III","IV","V","VI"]
 const FIELDS := {"name":0,"normal":1,"elite":2,"note":3,"story":4}
@@ -19,22 +22,19 @@ static func module_text(id: int, field: String) -> String:
 static func effect(id: int, elite := false) -> String:
 	return module_text(id,"elite" if elite else "normal")
 
-# Names also appear inside transaction summaries. Longer text always uses
-# the model ID and field, so identical source sentences can differ in English.
-static func _index_cards() -> void:
-	for i: int in DATA:
-		card_text[DATA[i].name] = CARDS[i][0]
-
 static func list(names: PackedStringArray) -> String:
 	return (", " if english else "、").join(names)
 
+static func msg(id: String) -> String:
+	var message := Lex.line(id,english)
+	return message.format(bindings) if "{" in message else message
+
 static func t(source: String) -> String:
-	var message := source
-	if english:
-		if card_text.is_empty(): _index_cards()
-		message = EN.get(source,card_text.get(source,source))
-	if "{" in message: return message.format(bindings)
-	return message
+	return translate(source, english)
+
+static func translate(source: String, in_english: bool) -> String:
+	var message: String = EN.get(source,source) if in_english else source
+	return message.format(bindings) if "{" in message else message
 
 static func fmt(pattern: String,values: Array) -> String:
 	# Resolve names and descriptors before substitution, not the completed line.

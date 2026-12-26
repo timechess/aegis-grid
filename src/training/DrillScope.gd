@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # The projection owns no combat state. Only posed hulls, the warning
 # geometry and a small course for a pilot icon live in this viewport.
 const Book := preload("res://src/training/DrillBook.gd")
@@ -75,22 +78,22 @@ func sample(index: int,at: int,reduced: bool) -> void:
 
 func phase() -> String:
 	match id:
-		0: return "持续射击"
+		0: return Msg.drill_scope_firing
 		1:
-			if tick<LAUNCH: return "预告轨迹"
-			if tick<STOP: return "飞出" if tick<LAUNCH+Book.RETURN_TIME/2.0 else "收回"
+			if tick<LAUNCH: return Msg.drill_scope_plotting_course
+			if tick<STOP: return Msg.drill_scope_outbound if tick<LAUNCH+Book.RETURN_TIME/2.0 else Msg.drill_scope_returning
 		2:
-			if tick<Book.DISK_DELAY: return "记录位置"
-			if tick<Book.DISK_DELAY+2*Book.STAMP_STEP+10: return "落锤"
+			if tick<Book.DISK_DELAY: return Msg.drill_scope_marking
+			if tick<Book.DISK_DELAY+2*Book.STAMP_STEP+10: return Msg.drill_scope_striking
 		3:
-			if tick<LAUNCH: return "开启通道"
-			if tick<174: return "闸墙推进"
+			if tick<LAUNCH: return Msg.drill_scope_opening
+			if tick<174: return Msg.drill_scope_advancing
 		4:
-			if tick<LAUNCH:return "扫描"
-			if tick<SHOT:return "锁定"
-			if tick<SHOT+Book.BURST_STEP*2+90: return "三连射"
-		5: return "第一组" if tick<PERIOD/2.0 else "第二组"
-	return "回收武器"
+			if tick<LAUNCH:return Msg.drill_scope_scanning
+			if tick<SHOT:return Msg.drill_scope_locked
+			if tick<SHOT+Book.BURST_STEP*2+90: return Msg.drill_scope_burst_fire
+		5: return Msg.drill_scope_flight if tick<PERIOD/2.0 else Msg.drill_scope_flight_2
+	return Msg.drill_scope_recovery
 
 # Clip only the miniature range. The caller also uses the very same posed
 # hull to draw the close-up outside its bounds, without another camera.
@@ -183,7 +186,7 @@ func _formation() -> void:
 		var tint := CYAN if selected else STEEL
 		draw_rect(box,Color(tint,0.069))
 		draw_rect(box,tint,false,2.8 if selected else 1.2)
-		L.draw(self,Type.body(),base-Vector2(120,75),"第一组" if i==0 else "第二组",HORIZONTAL_ALIGNMENT_CENTER,240,23,tint if selected else Color("abbcd0"))
+		L.draw(self,Type.body(),base-Vector2(120,75),Msg.drill_scope_flight if i==0 else Msg.drill_scope_flight_2,HORIZONTAL_ALIGNMENT_CENTER,240,23,tint if selected else Color("abbcd0"))
 		for j in 2:
 			var index := Book.ROSTER.find(Book.ROSTER[5][i*2+j])
 			var q := base+Vector2(-66,-24+j*80)

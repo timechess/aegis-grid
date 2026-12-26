@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # The optical drum follows printed tiers. The certificate has no printed
 # faction, so it gets a separate plate after the last tier and never appears
 # in a filtered list. The shop owns the list of badges it may actually roll.
@@ -9,7 +11,6 @@ const L := preload("res://src/ui/FlightText.gd")
 const Text := preload("res://src/ui/EffectText.gd")
 const FX := preload("res://src/ui/PactEffects.gd")
 const Best := preload("res://src/ui/archive/Bestiary.gd")
-const Topics := preload("res://src/ui/FlightGlossary.gd").TOPICS
 const FactionMethods := preload("res://src/ui/BanPanel.gd").METHODS
 const SIZE := 8
 const WIDTH := 568.0
@@ -64,15 +65,15 @@ static func module_file(id: int, terms: bool) -> Array:
 		for word in Text.terms(entry): result.append([L.t(word),L.t(Text.TERMS[word])])
 		return result
 	var elite := Modules.has_elite(entry)
-	var single := L.t("一次性") if entry.get("instant",false) or entry.get("stored",false) else L.t("效果")
+	var single := L.msg("dock_single_use") if entry.get("instant",false) or entry.get("stored",false) else L.msg("archive_index_effect")
 	var limit := Text.limits(entry)
 	var upper := Text.limits(entry,-1,true)
-	result.append([L.t("普通") if elite else single,L.effect(id),"" if limit==single else limit])
-	if elite: result.append([L.t("精锐"),L.effect(id,true),upper if upper!=limit else ""])
+	result.append([L.msg("standard") if elite else single,L.effect(id),"" if limit==single else limit])
+	if elite: result.append([L.msg("build_panel_elite"),L.effect(id,true),upper if upper!=limit else ""])
 	var note := Text.rule_text(id)
-	if not note.is_empty(): result.append([L.t("备注"),note])
+	if not note.is_empty(): result.append([L.msg("dock_notes"),note])
 	var story := L.module_text(id,"story")
-	if not story.is_empty(): result.append(["Log" if L.english else "记录",story])
+	if not story.is_empty(): result.append([Lex.line("archive_index_log",L.english),story])
 	return result
 
 static func faction_file(faction: int, stacks: int) -> Array:
@@ -82,21 +83,22 @@ static func faction_file(faction: int, stacks: int) -> Array:
 	build.pieces[faction] = Run.P.FIRST[faction]
 	build.compile_stats()
 	var effects := FX.describe(build,faction)
-	var result := [[L.t("%d 件激活")%Run.P.FIRST[faction],effects[0]]]
-	if Run.P.SECOND[faction]: result.append([L.t("%d 件进阶")%Run.P.SECOND[faction],effects[1]])
+	var result := [[L.msg("training_desk_active_at")%Run.P.FIRST[faction],effects[0]]]
+	if Run.P.SECOND[faction]: result.append([L.msg("pact_atlas_upgrade_at")%Run.P.SECOND[faction],effects[1]])
 	return result
 
-static func enemy_file(key: String, phases: bool) -> Array:
+static func enemy_file(key: String) -> Array:
 	var result := []
-	var rows: Array = Best.Files.SKILLS[key]
-	for row: Array in rows.slice(2 if phases else 0,rows.size() if phases else 2):
+	for row: Array in Best.Files.SKILLS.get(key,[]):
 		result.append([L.t(row[0]),L.t(row[1])])
-	if phases: result.append([L.t("换相耐久"),L.t("第 15 波首领及无尽中第 3 位起的首领拥有强化技。")])
 	return result
+
+static func topics() -> Array:
+	return Lex.EN.glossary if L.english else Lex.ZH.glossary
 
 static func topic_file(index: int) -> Array:
-	var entry: Array = Topics[index][int(L.english)]
-	return [["Mechanics" if L.english else "机制",entry[1]],["In practice" if L.english else "实战",entry[2]]]
+	var entry: Array = topics()[index]
+	return [[Lex.line("archive_index_mechanics",L.english),entry[1]],[Lex.line("archive_index_in_practice",L.english),entry[2]]]
 
 # The handbook groups measurements, combat terms and named moves. Keep
 # those breaks in the bridge face, whose Latin metrics differ from Dock.

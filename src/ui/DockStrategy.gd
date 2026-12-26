@@ -1,4 +1,7 @@
 extends RefCounted
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
 const L := preload("FlightText.gd")
@@ -40,7 +43,7 @@ static func header(c: Variant) -> void:
 	var pos := BAR.position
 	Crest.paint(c,id,pos+Vector2(37,33),58,Color.WHITE,r.tactics.get("frame",0))
 	c.label(pos.x+76,pos.y+29,r.actions.preview().name,21,WHITE,127)
-	var line := "局前策略" if c.read_only else r.actions.status(options)
+	var line := Msg.dock_strategy if c.read_only else r.actions.status(options)
 	c.label(pos.x+76,pos.y+55,line,17,hue if live or chosen else DIM,125)
 	if live: Chart.flare(c,pos+Vector2(199,12),6,hue)
 
@@ -118,7 +121,7 @@ func _fire(c: Variant) -> bool:
 		c.selected = -1
 		c.lights.send(origin,c.offer_center(j,r.offers.size()),hue)
 		c.lights.stock(c.offer_rect(j,r.offers.size()))
-		notes.append(L.fmt("已上架 %s",[D[r.offers[j]].name]))
+		notes.append(L.fmt(Msg.dock_strategy_stocked,[D[r.offers[j]].name]))
 	else:
 		for slot: int in pick:
 			c.lights.send(origin,c.slot_rect(slot).get_center(),hue)
@@ -133,7 +136,7 @@ func _fire(c: Variant) -> bool:
 		else:
 			var names := PackedStringArray()
 			for slot: int in pick: names.append(L.t(D[r.at(slot)].name))
-			notes.append(L.t("已指定")+"  "+L.list(names))
+			notes.append(L.msg("strategy_orders_selected")+"  "+L.list(names))
 	if layer_gains.size(): notes.append(L.list(layer_gains))
 	r.note = "    ·    ".join(notes)
 	c.flow.lab.audio.notify("ui_clasp",1.19)
@@ -145,7 +148,7 @@ func action(c: Variant,op: String,j: int) -> void:
 	if op=="strategy":
 		open(r)
 		c.flow.lab.audio.notify("ui_page")
-	elif c.modal!="局前策略": return
+	elif c.modal!=Msg.dock_strategy: return
 	else:
 		match op:
 			"order_pick":
@@ -162,33 +165,33 @@ func action(c: Variant,op: String,j: int) -> void:
 			"order_back": _back(r)
 			"order_clear":
 				r.actions.reset_assignment()
-				r.note = L.t("已取消指定")
+				r.note = L.msg("dock_strategy_target_cleared")
 				c.modal = ""
 				return
 			"order_apply":
 				if _fire(c): c.modal = ""
 				else: open(r)
 				return
-	c.modal = "局前策略"
+	c.modal = Msg.dock_strategy
 
 func _status(r: Run) -> String:
-	if r.actions.blocked(r.strategy): return L.t("本局该大阵营受限，无法凑齐 6 件。")
+	if r.actions.blocked(r.strategy): return L.msg("dock_strategy_this_core_faction_is_restricted_six")
 	var a := r.actions.assignment()
 	var target: int = r.actions.faction(r.strategy)
 	if target>=0:
-		var text := L.fmt("%s    %d / 6 件",[P.NAMES[target],r.p.count_for(target)])
+		var text := L.fmt(Msg.dock_strategy_pieces,[P.NAMES[target],r.p.count_for(target)])
 		if r.tactics.get("flipped",false): text += "    ·    "+L.t(r.actions.status(rows))
 		return text
 	match r.actions.preview().hook:
-		&"veterans": return L.t("本港已用") if r.events.get("done",false) else ""
+		&"veterans": return L.msg("strategy_orders_used_here") if r.events.get("done",false) else ""
 		&"graduate":
-			if r.tactics.get("graduate",false): return L.t("已结业")
+			if r.tactics.get("graduate",false): return L.msg("strategy_orders_graduated")
 			for item: Dictionary in r.slots:
-				if item.get("pupil",false): return L.t(D[item.id].name)+"    "+L.t("已完成 %d / 3 波")%r.tactics.get("lessons",0)
-		&"cross",&"firepower",&"barrier": return L.t("基础主炮伤害 +%d%%")%roundi(100*r.p.cannon_bonus)
-	if not a.is_empty() and a not in r.actions.options(): return L.t("配装已变动，请重新指定。")
+				if item.get("pupil",false): return L.t(D[item.id].name)+"    "+L.msg("dock_strategy_waves_completed")%r.tactics.get("lessons",0)
+		&"cross",&"firepower",&"barrier": return L.msg("dock_strategy_base_gun_damage")%roundi(100*r.p.cannon_bonus)
+	if not a.is_empty() and a not in r.actions.options(): return L.msg("dock_strategy_loadout_changed_choose_again")
 	var status := r.actions.status(rows)
-	return "" if status in ["可发动","可指定"] else L.t(status)
+	return "" if status in [Msg.strategy_orders_activate,Msg.strategy_orders_set_target_2] else L.t(status)
 
 func _summary(c: Variant,r: Run) -> void:
 	var id := r.strategy
@@ -203,9 +206,9 @@ func _summary(c: Variant,r: Run) -> void:
 	var status := _status(r)
 	if status: c.mid(268,493,458,status,21,hue)
 	if tag>=0:
-		c.label(297,552,"初始效果",19,DIM if switched else hue)
+		c.label(297,552,Msg.dock_strategy_initial_effect,19,DIM if switched else hue)
 		Sheet.paragraph(c,Vector2(297,591),397,card.effect,22,DIM if switched else WHITE,hue,3)
-		c.label(297,706,L.fmt("%s 6 件出战后",[P.NAMES[tag]]),19,hue)
+		c.label(297,706,L.fmt(Msg.dock_strategy_after_launching_with,[P.NAMES[tag]]),19,hue)
 		Sheet.paragraph(c,Vector2(297,745),397,card.upgrade,22,WHITE if switched else DIM,hue,3)
 	else:
 		var linked: bool = card.targets in [&"partner",&"reserve"] and not rows.is_empty()
@@ -213,7 +216,7 @@ func _summary(c: Variant,r: Run) -> void:
 		if linked:
 			_pair(c,r,Vector2(389,747),hue)
 			if card.targets==&"reserve":
-				Sheet.paragraph(c,Vector2(297,867),397,"换班不能让战斗阵营掉档。返港后归位。",19,DIM,hue,2)
+				Sheet.paragraph(c,Vector2(297,867),397,Msg.dock_strategy_keep_combat_faction_tiers_swap_back,19,DIM,hue,2)
 		else:
 			var note := Sheet.note(id)
 			Sheet.paragraph(c,Vector2(297,768),397,note,20,DIM,hue,4)
@@ -236,19 +239,19 @@ func _pair(c: Variant,r: Run,p: Vector2,hue: Color) -> void:
 
 func _headline(r: Run) -> String:
 	match r.actions.preview().targets:
-		&"shelf": return "选择商店中的插件" if first>=0 else "选择要换出的插件"
-		&"procure": return "备战采购"
+		&"shelf": return Msg.dock_strategy_choose_a_shop_module if first>=0 else Msg.dock_strategy_choose_a_module_to_trade
+		&"procure": return Msg.strategies_requisition
 		&"reserve",&"partner":
 			if first>=0:
-				if r.actions.preview().targets==&"partner": return "选择新搭档"
-				return "选择货舱中的替补"
-			return "选择一件已装配的插件"
-		&"pair": return "选择一对搭档"
-		&"owned": return "选择一件普通插件" if r.actions.preview().hook==&"prism" else "选择一件获得时叠层的插件"
+				if r.actions.preview().targets==&"partner": return Msg.dock_strategy_select_a_new_partner
+				return Msg.dock_strategy_select_a_relief_module_in_cargo
+			return Msg.dock_strategy_choose_a_fitted_module
+		&"pair": return Msg.dock_strategy_select_a_pair
+		&"owned": return Msg.dock_strategy_select_a_standard_module if r.actions.preview().hook==&"prism" else Msg.dock_strategy_select_a_pickup_stacker
 		&"slot":
-			if r.actions.preview().hook==&"graduate": return "选择一件普通插件"
-		&"shield": return "选择护盾位的一件普通插件"
-	return "选择目标"
+			if r.actions.preview().hook==&"graduate": return Msg.dock_strategy_select_a_standard_module
+		&"shield": return Msg.dock_strategy_select_a_standard_module_in_a
+	return Msg.dock_strategy_target
 
 # The confirmation line is calculated only when the target changes. Never
 # resolve a random roll or inspect the next random draw in the player's run.
@@ -256,24 +259,24 @@ func _forecast(r: Run) -> String:
 	if pick.is_empty(): return ""
 	var info := r.actions.forecast(pick)
 	if info.has("line"): return L.t(info.line)
-	if info.has("stock"): return L.fmt("从 %d 款%s战力插件中随机上架一件",[info.stock,P.NAMES[pick[0]]])
+	if info.has("stock"): return L.fmt(Msg.dock_strategy_stock_of_random_combat_modules,[info.stock,P.NAMES[pick[0]]])
 	if info.has("models"):
 		var lost := Forecast.lost_badges(r,pick[0])
 		if lost: return lost
 		var names := PackedStringArray()
 		for m: int in info.models: names.append(L.t(D[m].name))
-		return L.t("可能换得")+"    "+L.list(names)
-	if info.has("limit"): return L.t("本波最多触发 %d 次")%info.limit
-	if info.has("time_layers"): return L.t("借时者 +%d 层")%info.time_layers
+		return L.msg("dock_strategy_possible_replacements")+"    "+L.list(names)
+	if info.has("limit"): return L.msg("dock_strategy_up_to_triggers_this_wave")%info.limit
+	if info.has("time_layers"): return L.msg("dock_strategy_chronos_stacks")%info.time_layers
 	if info.has("tags"):
 		var targets := PackedStringArray()
 		for t: int in info.tags: targets.append(L.t(P.NAMES[t]))
-		return L.t("叠层阵营")+"    "+L.list(targets) if targets.size() else L.t("当前搭配无法触发")
-	if info.has("relief"): return L.fmt("离港共叠 %d 层    ·    %s 出战",[info.relief,D[r.at(pick[1])].name])
-	if info.has("extra"): return L.t("离港时额外叠 %d 层")%info.extra if info.extra else L.t("当前配装没有额外收益")
+		return L.msg("dock_strategy_stacks_for")+"    "+L.list(targets) if targets.size() else L.msg("dock_strategy_no_trigger_with_this_pairing")
+	if info.has("relief"): return L.fmt(Msg.dock_strategy_launch_stacks_takes_over,[info.relief,D[r.at(pick[1])].name])
+	if info.has("extra"): return L.msg("dock_strategy_extra_launch_stacks")%info.extra if info.extra else L.msg("dock_strategy_no_extra_stacks_with_this_loadout")
 	var labels := PackedStringArray()
 	for tag: int in info.gains: labels.append(L.t(P.NAMES[tag])+" +%d"%info.gains[tag])
-	return L.list(labels) if labels.size() else L.t("当前配装没有额外收益")
+	return L.list(labels) if labels.size() else L.msg("dock_strategy_no_extra_stacks_with_this_loadout")
 
 func _row(c: Variant,r: Run,j: int) -> void:
 	var a: Array = rows[j]
@@ -288,12 +291,12 @@ func _row(c: Variant,r: Run,j: int) -> void:
 	var title := ""
 	var desc := ""
 	if r.actions.preview().targets==&"procure":
-		title = L.t("随机采购战力插件")
-		desc = L.t("花费 1 点资金")
+		title = L.msg("dock_strategy_random_combat_module")
+		desc = L.msg("dock_strategy_cost_credit")
 	elif r.actions.preview().targets==&"shelf" and first>=0:
 		var n := r.offers[slot]
 		if n: c.art.paint(c,c.offset,n,center,59,r.offer_tags(slot))
-		c.label(center.x+47,center.y+8,D[n].name if n else "空货位",23,WHITE,205)
+		c.label(center.x+47,center.y+8,D[n].name if n else Msg.dock_strategy_empty_slot,23,WHITE,205)
 		c.mid(box.end.x-84,center.y+8,49,"%02d"%(slot+1),19,hue if selected else DIM)
 		if selected: Chart.chevron(c,box.end-Vector2(22,42),8,hue)
 		return
@@ -308,7 +311,7 @@ func _row(c: Variant,r: Run,j: int) -> void:
 		var n := r.at(slot)
 		c.art.paint(c,c.offset,n,center,64,r.tags(slot))
 		title = L.t(D[n].name)
-		desc = c.berth(slot)+"    ·    "+(L.t("精锐") if r.slots[slot].elite else L.t("%s 阶")%L.ROMAN[D[n].tier])
+		desc = c.berth(slot)+"    ·    "+(L.msg("build_panel_elite") if r.slots[slot].elite else L.msg("build_panel_tier")%L.ROMAN[D[n].tier])
 	var w := box.end.x-center.x-68
 	c.label(center.x+47,center.y-5,title,22,WHITE,w)
 	c.label(center.x+47,center.y+26,desc,18,hue if selected else DIM,w)
@@ -323,28 +326,28 @@ func draw(c: Variant) -> void:
 			c.icon(tag,1110,330,151,Color(Sheet.E.ACCENT[tag]))
 		else:
 			Chart.flare(c,Vector2(1180,423),20,Crest.color(r.strategy))
-			c.mid(782,493,795,"主动策略" if r.actions.preview().active else "被动策略",26,DIM)
+			c.mid(782,493,795,Msg.dock_strategy_active if r.actions.preview().active else Msg.strategy_orders_passive,26,DIM)
 		var lines := Sheet.E.effect_lines(r.actions.idle(rows),713,26)
 		for j in lines.size(): c.mid(788,580+j*41,782,lines[j],26,WHITE)
 	else:
 		c.label(778,268,_headline(r),26,WHITE,557)
-		if first>=0: c.btn(1386,231,192,52,"重新选择","order_back",MINT)
+		if first>=0: c.btn(1386,231,192,52,Msg.dock_strategy_choose_again,"order_back",MINT)
 		for j in range(page*PAGE,mini(rows.size(),(page+1)*PAGE)): _row(c,r,j)
 		if preview: c.label(778,832,preview,21,MINT,807)
 		if rows.size()>PAGE:
-			c.btn(772,860,113,54,"上一页","order_page -1",MINT if page>0 else DIM)
+			c.btn(772,860,113,54,Msg.dock_strategy_previous,"order_page -1",MINT if page>0 else DIM)
 			c.mid(887,896,103,"%d / %d"%[page+1,ceili(float(rows.size())/PAGE)],20,DIM)
-			c.btn(992,860,113,54,"下一页","order_page 1",MINT if (page+1)*PAGE<rows.size() else DIM)
+			c.btn(992,860,113,54,Msg.dock_strategy_next,"order_page 1",MINT if (page+1)*PAGE<rows.size() else DIM)
 		if not pick.is_empty() and pick!=r.actions.eligible():
 			var over: bool = c.zone(APPLY,"order_apply")
 			Chart.launch(c,APPLY,0.0,false,over)
 			var cost: int = r.actions.preview().cost
 			if cost:
-				c.mid(APPLY.position.x+17,APPLY.get_center().y+9,153,"发动",23,Chart.INK)
+				c.mid(APPLY.position.x+17,APPLY.get_center().y+9,153,Msg.dock_strategy_activate,23,Chart.INK)
 				Chart.coin(c,APPLY.get_center()+Vector2(9,0),Chart.INK)
 				c.label(APPLY.get_center().x+31,APPLY.get_center().y+9,str(cost),24,Chart.INK)
 			else:
 				c.mid(APPLY.position.x+9,APPLY.get_center().y+9,APPLY.size.x-93,r.actions.verb(),23,Chart.INK)
-		elif not pick.is_empty(): c.mid(1226,903,361,"已指定",24,GOLD)
+		elif not pick.is_empty(): c.mid(1226,903,361,Msg.strategy_orders_selected,24,GOLD)
 	if r.actions.can_clear():
-		c.btn(1055,130,218,54,"取消指定","order_clear",DIM)
+		c.btn(1055,130,218,54,Msg.dock_clear,"order_clear",DIM)

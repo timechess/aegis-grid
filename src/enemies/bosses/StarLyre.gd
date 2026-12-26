@@ -20,7 +20,7 @@ var melody := 0
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["调弦","复调","终止式"]
+	titles = [Msg.star_lyre_tuning,Msg.star_lyre_polyphony,Msg.star_lyre_cadence]
 	color = Color("6dffd0")
 	core.p = Vector2(0,-arena.y*0.36)
 	core.prev = core.p
@@ -33,7 +33,7 @@ func cleanup(d: Variant) -> void:
 
 func hint() -> String:
 	if action=="line" and broken==1 and stun<=0 and transition<=0:
-		return "已断一弦    ·    再击碎一枚弦钉可断招"
+		return Msg.star_lyre_one_string_down_break_another_peg
 	return super.hint()
 
 func phase_attack(d: Variant, pilot: Vector2) -> void:
@@ -48,7 +48,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 		var offset := anchor.dot(n)
 		anchor += n*(clampf(offset,654-edge,edge-327)-offset)
 	var v := axis_note*arena.length()*1.8
-	forecast(d,"四拍齐奏" if phase==2 else "双手终止式","试音后四弦齐响，停在弦间" if phase==2 else "两组弦交替试音，停在网格空隙",Zone.Shape.RAIL,anchor-v,anchor+v,0)
+	forecast(d,Msg.star_lyre_four_in_unison if phase==2 else Msg.star_lyre_two_hand_cadence,Msg.star_lyre_stay_between_strings_for_the_final if phase==2 else Msg.star_lyre_wait_inside_a_cell_as_the,Zone.Shape.RAIL,anchor-v,anchor+v,0)
 	phase_field.width = 42
 	phase_field.duration = 14
 	phase_field.visible_from = phase_field.windup-beat(1.7)
@@ -93,7 +93,7 @@ func next_skill(d: Variant) -> void:
 	axis_note = drift.normalized() if drift.length()>154 else axis(core.p,anchor)
 	match key:
 		"line":
-			cast(key,"分拍拨弦","击破弦钉，切断对应的弦线",86,230,"")
+			cast(key,Msg.star_lyre_offbeat,Msg.star_lyre_break_a_peg_to_cut_its,86,230,"")
 			# Even on narrow arenas keep each socket reachable at the margins.
 			var n := 3+int(phase==3)
 			var axis_ := Vector2.from_angle(0.26*turn if absf(axis_note.x)>0.52 else 1.34*turn)
@@ -113,9 +113,9 @@ func next_skill(d: Variant) -> void:
 				z.visible_from = maxi(0,z.windup-83)
 				z.hurt_scale = 1.12
 		"coda":
-			cast(key,"远星断奏","连线顺次绷紧，转向避开下一组音符",62,217,"")
+			cast(key,Msg.star_lyre_staccato,Msg.star_lyre_change_course_as_each_string_tightens,62,217,"")
 		"chord":
-			cast(key,"逆向和弦","琴弦两侧向内扫动，留在中缝再让开",70,236,"")
+			cast(key,Msg.star_lyre_inversion,Msg.star_lyre_take_the_gap_then_dodge_the,70,236,"")
 			for i in 2:
 				# The first pair leaves 77 units on either side for the hull.
 				# Let the second opening overlap it before the return stroke.
@@ -128,7 +128,7 @@ func next_skill(d: Variant) -> void:
 					z.visible_from = 66*i
 				key_points.append(p)
 		"invert":
-			cast(key,"倒放琶音","沿弦缝飞行，最后一拍逆向扫回",65,206,"")
+			cast(key,Msg.star_lyre_arpeggio,Msg.star_lyre_fly_between_strings_the_last_beat,65,206,"")
 			for i in 6:
 				var rank := [0,2,4,3,1,-1]
 				var pos := anchor+axis_note*(int(rank[i])-1.5)*201

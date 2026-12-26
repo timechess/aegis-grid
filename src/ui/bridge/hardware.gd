@@ -143,6 +143,6 @@ func ignition(x:float,y:float,w:float,title:String,legend:String) -> void:
 			var u:=end-side*(14.+6.*j)
 			line(u,-13,u,13,z,3.)
 			line(u-1,-13,u-1,13,rim,1.)
-	label(-p,3,"点火" if fired else title,32,Frost,p*2,1)
-	tag(-p,27,"IGNITION" if fired else legend,14,Lit,p*2,1,small)
+	label(-p,3,Msg.effect_text_ignition if fired else title,32,Frost,p*2,1)
+	tag(-p,27,Lex.legend("ignition") if fired else legend,14,Lit,p*2,1,small)
 	draw_set_transform(Vector2.ZERO)

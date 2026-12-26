@@ -1,5 +1,7 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 const Chart := preload("res://src/ui/StarChart.gd")
 const GOLD := Chart.GOLD
 const DURATION := 1.20
@@ -65,6 +67,6 @@ func _draw() -> void:
 	Chart.coin(self,Vector2.ZERO,GOLD)
 	draw_set_transform(half,0,Vector2.ONE*(0.89+0.11*open))
 	var en := Chart.L.english
-	Chart.label(self,Vector2(-340,-50),"BOUNTY DRAFT" if en else "赏金轮选",36,GOLD,680,HORIZONTAL_ALIGNMENT_CENTER)
-	Chart.label(self,Vector2(-370,83),"YOUR TURN" if en else "轮到你选择",108,Chart.WHITE,740,HORIZONTAL_ALIGNMENT_CENTER)
+	Chart.label(self,Vector2(-340,-50),Lex.line("bounty_cue_bounty_draft",en),36,GOLD,680,HORIZONTAL_ALIGNMENT_CENTER)
+	Chart.label(self,Vector2(-370,83),Lex.line("bounty_cue_your_turn",en),108,Chart.WHITE,740,HORIZONTAL_ALIGNMENT_CENTER)
 	Chart.flare(self,Vector2.DOWN*h,17,GOLD)

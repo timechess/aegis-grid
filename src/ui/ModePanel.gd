@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Expedition supply, trial intermissions and their debriefs. Mode selection
 # itself belongs to the console and never creates a combat run here.
 const Run := preload("res://src/campaign/DockRun.gd")
@@ -21,11 +24,11 @@ const GOLD := Chart.GOLD
 const DIM := Chart.DIM
 const ACCENTS := [MINT,Color("75eed5"),Color("94caff"),GOLD]
 const HEADINGS := Run.Voyage.ROUTES
-const COPY := ["","每波补给三选一，途中不靠港。","在港整备，出港后由星舰自主迎敌。","驾驶初始星舰连战七位首领，护甲不恢复。"]
+const COPY := ["",Msg.mode_panel_pick_one_of_three_drops_after,Msg.mode_panel_outfit_your_ship_in_port_it,Msg.mode_panel_stock_ship_seven_bosses_no_armor]
 const COMMANDS := {
-	&"new":"开始远征",
-	&"skip":"放弃补给", &"retire":"结束远征", &"retry":"立即重试", &"again":"再练一次",
-	&"next":"挑战下一位", &"rush":"重新挑战", &"practice":"单练此战", &"title":"返回标题", &"save":"保存并返回标题"
+	&"new":Msg.mode_panel_start_expedition,
+	&"skip":Msg.mode_panel_skip, &"retire":Msg.mode_panel_end_expedition, &"retry":Msg.pilot_flow_retry_3, &"again":Msg.mode_panel_practice_again,
+	&"next":Msg.mode_panel_next_boss, &"rush":Msg.mode_panel_new_rush, &"practice":Msg.mode_panel_practice_this_boss, &"title":Msg.pilot_flow_return, &"save":Msg.pilot_flow_save_exit_to_title
 }
 const Port := preload("PortConsole.gd")
 var panel := Port.new()
@@ -249,12 +252,12 @@ func _masthead(title: String,section: String,ink: Color) -> void:
 
 static func progress(saved: Dictionary) -> String:
 	if saved.get("mode")==Mode.RUSH:
-		return L.t("%d 连胜")%saved.cleared if saved.cleared else L.t("第 %d 轮")%1
-	if saved.wave==0: return L.t("查看限池")
+		return L.msg("mode_panel_streak")%saved.cleared if saved.cleared else L.msg("instruments_round")%1
+	if saved.wave==0: return L.msg("mode_panel_review_pool")
 	var n: int = saved.wave+saved.plan.get("endless",0)
-	if saved.endless: return L.t("无尽 %02d")%(saved.plan.endless+int(saved.stop=="breach"))
+	if saved.endless: return L.msg("build_panel_endless")%(saved.plan.endless+int(saved.stop=="breach"))
 	if saved.stop=="breach": n = mini(15,n+1)
-	return L.t("第 %d 波")%n
+	return L.msg("port_view_wave")%n
 
 func _buttons() -> void:
 	for i in actions.size():
@@ -273,8 +276,8 @@ func _buttons() -> void:
 func _interval() -> void:
 	var wins := run.rush.cleared
 	var index := (wins-1)%7
-	var section := L.t(HEADINGS[kind])+"    /    "+L.t("第 %d 轮")%((wins-1)/7+1)
-	_masthead(L.t("击破 %s")%L.t(Stats.caption(defeated)),section,GOLD)
+	var section := L.t(HEADINGS[kind])+"    /    "+L.msg("instruments_round")%((wins-1)/7+1)
+	_masthead(L.msg("mode_panel_defeated")%L.t(Stats.caption(defeated)),section,GOLD)
 	var row := Vector2(161,332)
 	draw_line(row,row+Vector2(450,0),Chart.LINE,2,true)
 	draw_line(row,row+Vector2(index*75,0),Color(GOLD,0.7),2,true)
@@ -286,14 +289,14 @@ func _interval() -> void:
 				draw_circle(at,24,Color(GOLD,0.9),false,1.5,true)
 			Chart.flare(self,at,17 if i==index else 13,GOLD)
 		else: Chart.flare(self,at,9,Chart.LINE)
-	_text(655,342,L.t("%d 连胜")%wins,30,GOLD,176,HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(655,342,L.msg("mode_panel_streak")%wins,30,GOLD,176,HORIZONTAL_ALIGNMENT_RIGHT)
 	var state := run.transition
 	for i in 3:
 		var x := 143.0+241.0*i
 		var amount: float = [state.armor,state.shield,maxf(0,state.fuel)][i]
 		var cap := 50.0 if i==1 else 100.0
 		var tint: Color = [Color("ff9d71") if amount<30 else WHITE,MINT,Color("98caff")][i]
-		_text(x,435,["护甲","护盾","燃料"][i],24,DIM,98)
+		_text(x,435,[Msg.training_desk_armor,Msg.pilot_flow_shields,Msg.pilot_flow_fuel][i],24,DIM,98)
 		_text(x+100,436,"%.1f"%amount,31,tint,106,HORIZONTAL_ALIGNMENT_RIGHT)
 		var bar := Rect2(x,458,206,6)
 		draw_rect(bar,Chart.LINE)
@@ -308,11 +311,11 @@ func _result() -> void:
 	if run.rush:
 		var boss := L.t(Stats.caption(run.voyage.boss_key))
 		if run.rush.practice:
-			title = "练习完成" if victory else "练习结束"
+			title = Msg.mode_panel_practice_clear if victory else Msg.mode_panel_practice_over
 			detail = boss
 		else:
-			title = L.t("击破 %d 位首领")%run.rush.cleared if run.rush.cleared else "首战失利"
-			detail = L.t("第 %d 轮    ·    %s")%[run.rush.circuit(),boss]
+			title = L.msg("mode_panel_bosses_defeated")%run.rush.cleared if run.rush.cleared else Msg.mode_panel_first_battle_lost
+			detail = L.msg("mode_panel_round")%[run.rush.circuit(),boss]
 			for i in 7:
 				var center := Vector2(161+i*54,365)
 				if i<run.rush.position(): Chart.flare(self,center,14,ink)
@@ -321,11 +324,11 @@ func _result() -> void:
 					draw_circle(center,22,Color("fc8768"),false,1.7,true)
 				else: Chart.flare(self,center,10,Chart.LINE)
 	else:
-		title = L.t("第 %d 波战败")%S.wave(run)
-		detail = L.t("剩余 %d 次救援")%run.rescues if run.rescues else L.t("救援耗尽")
+		title = L.msg("mode_panel_lost_on_wave")%S.wave(run)
+		detail = L.msg("mode_panel_rescues_left")%run.rescues if run.rescues else L.msg("instruments_no_rescues_left")
 		var cleared := run.survival.cleared(run)
 		var bosses := run.survival.bosses(run)
-		if bosses>0: _text(141,371,L.t("完成 %d 波    ·    击破 %d 位首领")%[cleared,bosses],25,DIM,687)
+		if bosses>0: _text(141,371,L.msg("mode_panel_waves_bosses")%[cleared,bosses],25,DIM,687)
 	_masthead(title,HEADINGS[kind],ink)
 	_text(141,313,detail,29,ink,701)
 	_buttons()
@@ -333,21 +336,21 @@ func _result() -> void:
 # A reward names the immediate change. No shopping, badge count or draft
 # instructions are needed here. The fitted modules still use their own text.
 const OPENING := [
-	"热量越高，主炮越强。75% 热量时火力全开。",
-	"带盾冲撞造成伤害。冲刺撞击免伤、回盾，可连撞。",
-	"主炮命中充能 +3，满能量超频 8 秒。",
-	"主炮叠加刻痕，持续伤害 10 秒，最多 10 层。",
-	"漂移回油 5 点并喷焰。2 秒内烧中同一目标 3 次聚爆。",
-	"护盾上限 +5。每发消耗 1 点盾追加伤害，超频免耗。"
+	Msg.mode_panel_gun_damage_and_fire_rate_rise,
+	Msg.mode_panel_ram_with_shields_to_deal_damage,
+	Msg.mode_panel_gun_hits_give_charge_full_charge,
+	Msg.mode_panel_gun_hits_add_a_mark_that,
+	Msg.mode_panel_drifts_restore_fuel_and_release_flames,
+	Msg.mode_panel_max_shield_shots_spend_shield_for
 ]
 
 const UPGRADE := [
-	"过热后可消耗护盾、护甲继续射击。",
-	"额外护盾上限等于护甲上限的 {0}%。",
-	"25 能量可超频。能量耗尽后消耗盾甲续时，最多 3 秒。",
-	"尾迹也能叠刻痕，刻痕伤害 +30%。",
-	"点火即喷焰，焰流伤害 +30%。",
-	"半盾以下开火免耗盾。"
+	Msg.mode_panel_spend_shield_then_armor_to_fire,
+	Msg.mode_panel_gain_max_shield_equal_to_of,
+	Msg.mode_panel_start_overdrive_at_charge_spend_shields,
+	Msg.mode_panel_trails_apply_marks_mark_damage,
+	Msg.mode_panel_dashes_release_flames_flame_damage,
+	Msg.mode_panel_shots_are_free_below_half_shield
 ]
 
 # Show the actual before/after values. An inactive promotion or a capped
@@ -357,19 +360,19 @@ static func _pct(value: float) -> String:
 
 static func _stats(p: P,id: int) -> Dictionary:
 	match id:
-		P.HEAT: return {"过载火力":Effects.points(p.shot(false,1.0)),"过载射速":Effects.points(P.BASE_HZ*p.fire_rate(false,1.0))}
-		P.RAM: return {"满盾撞击":Effects.points(p.ram(p.shield)),"撞伤减免":_pct(p.ram_resistance())}
-		P.TIME: return {"超频火力":Effects.points(p.shot(true)),"超频射速":Effects.points(P.BASE_HZ*p.fire_rate(true))}
-		P.ETCH: return {"每层刻痕秒伤":Effects.points(2*p.tick_damage())}
-		P.FLAME: return {"焰流伤害":Effects.points(p.trail)}
-		P.FOLD: return {"护盾上限":Effects.points(p.shield),"主炮附伤":Effects.points(p.attached)}
-		P.AIM: return {"主炮伤害":Effects.points(p.shot(false)),"暴击率":_pct(p.crit)}
-		P.VOLLEY: return {"主炮射速":Effects.points(P.BASE_HZ*p.rate),"副弹数":str(p.extra)}
-		P.REPAIR: return {"护甲上限":Effects.points(p.armor),"每秒修复":Effects.points(p.armor_regen)}
-		P.ASH: return {"尾迹伤害":Effects.points(p.trail),"尾迹耐久":str(p.durability),"超频点火消耗":_pct(0.0 if p.free_ignition(true) else p.cost)}
-		P.COOL: return {"热量上限":Effects.points(p.heat),"免积热概率":_pct(p.no_heat)}
-		P.FUEL: return {"燃料上限":Effects.points(p.fuel),"冲刺消耗":_pct(p.cost)}
-		P.WAVE: return {"护盾上限":Effects.points(p.shield),"每秒回盾":Effects.points(p.shield_regen),"免伤率":_pct(p.immune)}
+		P.HEAT: return {Msg.mode_panel_overload_shot:Effects.points(p.shot(false,1.0)),Msg.mode_panel_overload_shots_s:Effects.points(P.BASE_HZ*p.fire_rate(false,1.0))}
+		P.RAM: return {Msg.mode_panel_full_shield_ram:Effects.points(p.ram(p.shield)),Msg.mode_panel_ram_resist:_pct(p.ram_resistance())}
+		P.TIME: return {Msg.mode_panel_overdrive_shot:Effects.points(p.shot(true)),Msg.mode_panel_overdrive_shots_s:Effects.points(P.BASE_HZ*p.fire_rate(true))}
+		P.ETCH: return {Msg.mode_panel_dps_per_mark:Effects.points(2*p.tick_damage())}
+		P.FLAME: return {Msg.mode_panel_flame_damage:Effects.points(p.trail)}
+		P.FOLD: return {Msg.build_panel_max_shields:Effects.points(p.shield),Msg.mode_panel_bonus_damage:Effects.points(p.attached)}
+		P.AIM: return {Msg.build_panel_gun_damage:Effects.points(p.shot(false)),Msg.dock_crit_chance:_pct(p.crit)}
+		P.VOLLEY: return {Msg.dock_fire_rate:Effects.points(P.BASE_HZ*p.rate),Msg.mode_panel_side_shots:str(p.extra)}
+		P.REPAIR: return {Msg.build_panel_max_armor:Effects.points(p.armor),Msg.mode_panel_armor_s:Effects.points(p.armor_regen)}
+		P.ASH: return {Msg.dock_trail_damage:Effects.points(p.trail),Msg.effect_text_durability:str(p.durability),Msg.mode_panel_overdrive_ignition_cost:_pct(0.0 if p.free_ignition(true) else p.cost)}
+		P.COOL: return {Msg.build_panel_max_heat:Effects.points(p.heat),Msg.mode_panel_heat_bypass:_pct(p.no_heat)}
+		P.FUEL: return {Msg.build_panel_max_fuel:Effects.points(p.fuel),Msg.mode_panel_dash_cost:_pct(p.cost)}
+		P.WAVE: return {Msg.build_panel_max_shields:Effects.points(p.shield),Msg.mode_panel_shield_s:Effects.points(p.shield_regen),Msg.mode_panel_block_chance:_pct(p.immune)}
 	return {}
 
 static func description(r: Run,choice: Dictionary) -> String:
@@ -394,10 +397,10 @@ func _supply_heading() -> void:
 	Supply.deck(self,(size-VIEW)*0.5)
 	var swapping := page==SWAP
 	var ink: Color = ACCENTS[kind]
-	_text(138,134,"替换插件" if swapping else "远征补给",54,WHITE,417)
+	_text(138,134,Msg.mode_panel_replace_module if swapping else Msg.mode_panel_supply_drop,54,WHITE,417)
 	if not swapping:
 		var number := S.wave(run)+1
-		var next := L.t("下一波    %02d")%number
+		var next := L.msg("mode_panel_next_wave")%number
 		if number in Run.Voyage.BOSS:
 			next += "     /     "+L.t(Stats.caption(run.schedule[Run.Voyage.BOSS.find(number)]))
 			ink = GOLD
@@ -405,8 +408,8 @@ func _supply_heading() -> void:
 		Chart.chevron(self,Vector2(at,117),12,ink,3.3)
 		Chart.chevron(self,Vector2(at+15,117),12,ink,3.3)
 		_text(at+44,128,next,30,ink,1122-at)
-		_bar(FACTIONS,"星舰配置",false)
-	_bar(RETURN,"返回" if swapping else "保存并返回标题",false)
+		_bar(FACTIONS,Msg.build_panel_ship_loadout,false)
+	_bar(RETURN,Msg.relay_console_back if swapping else Msg.pilot_flow_save_exit_to_title,false)
 	draw_line(Vector2(139,171),Vector2(1781,171),Chart.LINE,1.8,true)
 	draw_line(Vector2(139,171),Vector2(235,171),MINT,3.0,true)
 
@@ -420,15 +423,15 @@ func _reward() -> void:
 		var rect := box(i)
 		var pos := rect.position
 		var center := pos+Vector2(261,161)
-		var category := "战力插件" if module else "激活阵营"
+		var category := Msg.mode_panel_combat_module if module else Msg.mode_panel_activate_faction
 		var title: String = Run.DATA[id].name if module else P.NAMES[id]
 		var settle := 1.0 if flow.lab.steady or selected!=i else smoothstep(0.0,0.65,flow.clock-focused_at)
 		Supply.offer(self,rect,ink,selected==i,module,settle)
-		if option.kind==S.PROMOTE: category = "阵营进阶"
+		if option.kind==S.PROMOTE: category = Msg.mode_panel_promote_faction
 		var grow: bool = option.kind==S.GROW
 		if grow:
-			category = "阵营强化"
-			_text(pos.x+334,pos.y+351,L.t("+%d 层")%S.amount(option),30,ink,150,HORIZONTAL_ALIGNMENT_RIGHT)
+			category = Msg.modules_strengthen_faction
+			_text(pos.x+334,pos.y+351,L.msg("dock_stacks")%S.amount(option),30,ink,150,HORIZONTAL_ALIGNMENT_RIGHT)
 		_text(pos.x+36,pos.y+50,"0%d"%(i+1),24,ink,47)
 		_text(pos.x+93,pos.y+50,category,23,ink,288)
 		if module:
@@ -475,7 +478,7 @@ func _swap() -> void:
 		draw_line(p+Vector2(20,0),p+Vector2(137,0),color,4.5,true)
 		Chart.glow(self,p+Vector2(109,122),Vector2(124,129),Color(color,0.22))
 		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(109,122),151,[])
-		_text(p.x+215,p.y+67,L.t("换下    %s" if i==0 else "装上    %s")%L.t(Run.DATA[n].name),32,color,516)
+		_text(p.x+215,p.y+67,L.t(Msg.mode_panel_replace if i==0 else Msg.mode_panel_install)%L.t(Run.DATA[n].name),32,color,516)
 		_body(p+Vector2(215,115),511,L.effect(n),WHITE,4,23)
 	Chart.chevron(self,Vector2(953,342),22,Chart.LINE,6)
 	Chart.chevron(self,Vector2(976,342),22,MINT,6)

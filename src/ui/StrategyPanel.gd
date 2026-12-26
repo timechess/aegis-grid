@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Painted inside BanPanel so the roster, restriction sheet and selection
 # share a single coordinate space in solo, autovoyage and the team lobby.
 const L := preload("FlightText.gd")
@@ -121,18 +124,18 @@ func _strip(c: Variant,room: Room,me: int) -> void:
 			c.draw_rect(Rect2(x,142,4,74),tone)
 			if p.strategy: Crest.paint(c,p.strategy,Vector2(x+44,179),53,Color.WHITE,p.frame)
 			else: c.label(x+7,191,"%02d"%(k+1),30,tone,70,CENTER)
-			c.label(x+88,173,p.name+(L.t("  ·  我") if id==me else ""),22,WHITE,dx-119)
-			var status := "正在选择" if turn else ("已让选" if id in room.s.draft.passed else "等待选择")
+			c.label(x+88,173,p.name+(L.msg("strategy_panel_me") if id==me else ""),22,WHITE,dx-119)
+			var status := Msg.strategy_panel_picking if turn else (Msg.strategy_panel_passed if id in room.s.draft.passed else Msg.strategy_panel_waiting)
 			c.label(x+88,202,S.CARDS[p.strategy].name if p.strategy else status,18,tone,dx-119)
 		return
-	c.label(66,189,"常规大阵营",25,WHITE,179)
+	c.label(66,189,Msg.strategy_panel_available_core_factions,25,WHITE,179)
 	var x := 265
 	for t in 6:
 		if t in c.run.bans: continue
 		c.badge(t,x,151,53,Color(E.ACCENT[t]))
 		c.label(x+65,188,Run.P.NAMES[t],23,WHITE,167)
 		x += 249
-	c.label(1035,188,"受限小阵营",23,DIM,185)
+	c.label(1035,188,Msg.strategy_panel_restricted_allied_factions,23,DIM,185)
 	x = 1222
 	for t: int in c.run.bans:
 		if t<6: continue
@@ -201,8 +204,8 @@ func _defense(c: Variant,points: int,hue: Color,compact: bool) -> void:
 	var gap := 8.4 if compact else 15.2
 	var base := Vector2(1542,373) if compact else Vector2(1336,701)
 	if not compact:
-		c.label(1328,676,L.t("防线强度上限 %d")%points,22,hue,350)
-		port.stamp_id(Vector2(1670,675),"DEF   /   CAP",17,DIM,147,HORIZONTAL_ALIGNMENT_RIGHT)
+		c.label(1328,676,L.msg("strategy_panel_max_defense")%points,22,hue,350)
+		port.stamp_id(Vector2(1670,675),Lex.legend("def_cap"),17,DIM,147,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in S.MAX_DEFENSE:
 		var p := base+Vector2(gap*i,0)
 		var height := (12 if i%4==0 else 9) if compact else 25
@@ -232,27 +235,27 @@ func _detail(c: Variant,id: int,room: Room) -> void:
 	var owner := room.strategy_owner(id) if room else 0
 	var grade: int = room.s.pilots[owner].frame if owner else S.frame(wins[id])
 	Crest.paint(c,id,center,109,Color.WHITE,grade)
-	port.stamp_id(Vector2(1541,274),"CMD   /   "+serial(id),18,MINT)
+	port.stamp_id(Vector2(1541,274),Lex.legend("cmd")+serial(id),18,MINT)
 	c.label(1540,322,card.name,34,WHITE,293)
-	var mode := L.t("主动策略" if card.active else "被动策略")
+	var mode := L.t(Msg.dock_strategy_active if card.active else Msg.strategy_orders_passive)
 	if c.run.uses_defense():
-		if tag>=0: mode += "    ·    "+L.t("防线强度上限 %d")%card.defense
+		if tag>=0: mode += "    ·    "+L.msg("strategy_panel_max_defense")%card.defense
 		_defense(c,card.defense,hue,tag>=0)
 	c.label(1541,356,mode,19,hue,295)
 	if owner and owner!=c.flow.coop.me:
-		c.label(1541,419,L.t("已选")+"    "+room.s.pilots[owner].name,20,DIM,287)
+		c.label(1541,419,L.msg("strategy_panel_taken")+"    "+room.s.pilots[owner].name,20,DIM,287)
 	elif wins[id]>0:
 		Chart.trophy(c,Vector2(1555,412),GOLD)
 		c.label(1583,419,str(wins[id]),22,GOLD,240)
 	c.draw_line(Vector2(1324,460),Vector2(1822,460),Color(hue,0.33))
-	c.label(1328,502,"初始效果" if tag>=0 else ("休整港发动" if card.active else "自动生效"),21,hue)
+	c.label(1328,502,Msg.dock_strategy_initial_effect if tag>=0 else (Msg.strategy_panel_activate_at_the_dock if card.active else Msg.strategy_panel_automatic),21,hue)
 	paragraph(c,Vector2(1328,548),490,card.effect,26,WHITE,hue,3)
 	if tag>=0:
 		c.badge(tag,1326,630,37,Color(E.ACCENT[tag]))
-		c.label(1375,657,L.fmt("%s 6 件出战后",[Run.P.NAMES[tag]]),21,hue,444)
+		c.label(1375,657,L.fmt(Msg.dock_strategy_after_launching_with,[Run.P.NAMES[tag]]),21,hue,444)
 		paragraph(c,Vector2(1328,704),490,card.upgrade,24,WHITE,hue,3)
 	c.draw_line(Vector2(1324,803),Vector2(1822,803),Chart.LINE)
-	var hint := "本局该大阵营受限，无法凑齐 6 件。仍可手动选择。" if blocked else note(id)
+	var hint := Msg.strategy_panel_this_core_faction_is_restricted_you if blocked else note(id)
 	paragraph(c,Vector2(1328,847),490,hint,20,RED if blocked else DIM,RED if blocked else hue,2)
 
 func draw(c: Variant) -> void:
@@ -262,37 +265,37 @@ func draw(c: Variant) -> void:
 	var my_turn := not room or room.strategy_turn()==me
 	var shown := hovered if hovered else focus
 	var taken := room and room.strategy_owner(shown)>0
-	c.label(114,76,"局前策略",39,WHITE,270)
+	c.label(114,76,Msg.dock_strategy,39,WHITE,270)
 	if room:
 		var left := ceili(room.remaining()/1000.0)
 		c.label(402,78,"%02d s"%left,29,RED if left<=5 else GOLD,118)
 		if my_turn:
 			Chart.turn_signal(c,Vector2(549,68),216,c.flow.coop.clock-c.flow.coop.since,c.flow.lab.steady)
-		c.label(553,77,"轮到你选择" if my_turn else L.fmt("轮到 %s 选择",[room.s.pilots[room.strategy_turn()].name]),23,MINT if my_turn else DIM,441)
+		c.label(553,77,Msg.bounty_cue_your_turn if my_turn else L.fmt(Msg.strategy_panel_is_picking,[room.s.pilots[room.strategy_turn()].name]),23,MINT if my_turn else DIM,441)
 	c.marks.key(BACK,DIM,false,BACK.has_point(c.pointer))
-	c.label(BACK.position.x,72,"离开房间" if room else "返回标题",22,WHITE,BACK.size.x,CENTER)
+	c.label(BACK.position.x,72,Msg.relay_console_leave_room if room else Msg.pilot_flow_return,22,WHITE,BACK.size.x,CENTER)
 	c.marks.key(POOL,MINT,false,POOL.has_point(c.pointer))
-	c.label(1266,72,"本局阵营",22,MINT,351,CENTER)
+	c.label(1266,72,Msg.factions_this_run,22,MINT,351,CENTER)
 	_strip(c,room,me)
 	for id: int in ids: _tile(c,id,room)
 	_detail(c,shown,room)
 	if room:
-		c.label(66,997,"每人选不同策略。首次可让选到队尾，超时随机分配。",21,DIM,839)
+		c.label(66,997,Msg.strategy_panel_unique_picks_pass_once_to_go,21,DIM,839)
 	else:
 		for j in 2:
 			var p := Vector2(78+j*180,967)
 			var ink := Color(Crest.INK[j])
 			c.draw_colored_polygon(PackedVector2Array([p,p+Vector2(24,0),p+Vector2(24,28-9*j),p+Vector2(12,19+10*j),p+Vector2(0,28-9*j)]),ink)
-			c.label(p.x+39,989,"主动" if j==0 else "被动",21,ink,120)
-		c.label(475,991,"任选一项，整局生效。主动策略在休整港使用。",21,DIM,766)
+			c.label(p.x+39,989,Msg.strategy_panel_active if j==0 else Msg.strategy_panel_passive,21,ink,120)
+		c.label(475,991,Msg.strategy_panel_pick_one_for_the_run_use,21,DIM,766)
 	if room and room.can_pass(me):
 		c.marks.key(PASS,MINT,false,PASS.has_point(c.pointer))
-		c.label(PASS.position.x,996,"让选",22,MINT,PASS.size.x,CENTER)
+		c.label(PASS.position.x,996,Msg.strategy_panel_pass,22,MINT,PASS.size.x,CENTER)
 	var available := my_turn and not taken and shown==focus
 	c.marks.release_key(OK,OK.has_point(c.pointer),false,available)
 	if available:
-		c.label(1384,984,L.fmt("选择  ·  %s",[S.CARDS[focus].name]),26,WHITE,378,CENTER)
-		c.marks.stamp_id(Vector2(1384,1008),"COMMIT   /   "+serial(focus),16,MINT,378,CENTER)
+		c.label(1384,984,L.fmt(Msg.strategy_panel_select,[S.CARDS[focus].name]),26,WHITE,378,CENTER)
+		c.marks.stamp_id(Vector2(1384,1008),Lex.legend("commit")+serial(focus),16,MINT,378,CENTER)
 	else:
-		var hint := "该策略已被选择" if taken else "单击策略卡选中"
-		c.label(1384,996,hint if my_turn else "等待队友选择",24,DIM,378,CENTER)
+		var hint := Msg.strategy_panel_already_taken if taken else Msg.strategy_panel_click_a_card_to_select_it
+		c.label(1384,996,hint if my_turn else Msg.strategy_panel_waiting_for_crew,24,DIM,378,CENTER)

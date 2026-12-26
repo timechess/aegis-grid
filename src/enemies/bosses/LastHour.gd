@@ -37,7 +37,7 @@ var rewind_path: Array[Vector2] = []
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["初刻","逆行","永夜十二响"]
+	titles = [Msg.last_hour_first_hour,Msg.last_hour_reversal,Msg.last_hour_twelve_bells]
 	color = Color("ffcf74")
 	core.p = Vector2(0,-arena.y*0.27)
 	core.prev = core.p
@@ -90,7 +90,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 	var index := roundi(pilot.angle()/hour)
 	var step := 1 if phase==2 else -2
 	var direction := Vector2.from_angle((index+step)*hour)
-	forecast(d,"逆拨合针" if phase==2 else "零时日蚀","双针向内合拢，进入青色扇区" if phase==2 else "避开交替报时的刻度，进入青色扇区",Zone.Shape.SHUTTER,Z,direction,arena.length()+180)
+	forecast(d,Msg.last_hour_closing_hands if phase==2 else Msg.last_hour_midnight_eclipse,Msg.last_hour_slip_into_cyan_as_the_hands if phase==2 else Msg.last_hour_dodge_the_hour_marks_enter_the,Zone.Shape.SHUTTER,Z,direction,arena.length()+180)
 	phase_field.breach = 0.31 if phase==2 else 0.26
 
 func phase_step(d: Variant, _ship: Model, frame: int) -> void:
@@ -140,9 +140,9 @@ func next_skill(d: Variant) -> void:
 	destination = inside(-core.p*0.68+rim.orthogonal()*turn*280,285)
 	match key:
 		"return":
-			cast(key,"折返星历","星弹停住后折返，冲刺触碰青环可逆拨一轮",69,249)
+			cast(key,Msg.last_hour_retrograde,Msg.last_hour_stars_stop_and_return_dash_into,69,249)
 		"hands":
-			cast(key,"裁时双针","冲进内圈，或顺着刻度绕行",80,231)
+			cast(key,Msg.last_hour_twin_hands,Msg.last_hour_dash_inside_or_circle_with_the,80,231)
 			sweep_dir = -orbit_sign() if orbit_sign()!=0 else turn
 			sweep = PI*(1.08 if phase==3 else 0.88)
 			theta -= sweep_dir*0.77
@@ -152,7 +152,7 @@ func next_skill(d: Variant) -> void:
 				hands.append(z)
 			if phase>1: mirror_in = 74
 		"echo":
-			cast(key,"昨日航线","避开虚线与红影，击碎金色菱形摆锤",84,242)
+			cast(key,Msg.last_hour_yesterday,Msg.last_hour_dodge_the_dotted_path_and_red,84,242)
 			echo = recording.duplicate()
 			if echo.is_empty(): echo.append(focus)
 			ghost_active = false
@@ -164,7 +164,7 @@ func next_skill(d: Variant) -> void:
 			summon(d,"pendulum",inside(point,89))
 			if phase>1: mirror_in = 83
 		"midnight":
-			cast(key,"永夜十二响","紫色伤害逐响结算，击碎双塔立刻结清",94,325,"")
+			cast(key,Msg.last_hour_twelve_bells,Msg.last_hour_violet_damage_settles_each_bell_break,94,325,"")
 			sealed = true
 			for side: int in [-1,1]:
 				var u := summon(d,"bell",Vector2(arena.x*side*0.58,-arena.y*0.10))
@@ -304,7 +304,7 @@ func reverse_stars(d: Variant, ship: Model) -> void:
 	d.shield = minf(d.pacts.shield,d.shield+18)
 	d.power(24)
 	ship.refuel(12)
-	d.style.add("逆拨星历",220)
+	d.style.add(Msg.last_hour_rewind,220)
 	d.style.visual.emit("clock",caught.pos,axis(caught.pos,core.p))
 	# The first frame of the catch window may already have a hand tick.
 	# On a successful counter, resolve that beat at the captured star.
@@ -353,18 +353,18 @@ func destroyed(d: Variant, u: Unit) -> void:
 	pending = clampi(pending,0,maxi(0,core.hp))
 	sever_part(d,u,axis(u.p,core.p),109 if d.live("bell").is_empty() else 0)
 
-const MIRROR_HINT := "边界即将反弹    ·    "
-const BELL_HINT := "第 %02d 响    ·    "
+const MIRROR_HINT := Msg.last_hour_edges_will_bounce
+const BELL_HINT := Msg.last_hour_bell
 
 func hint() -> String:
 	if stun or transition: return super.hint()
-	if rewind_left: return "逆拨成功    ·    钟芯暴露"
+	if rewind_left: return Msg.last_hour_reversed_core_exposed
 	if heart and heart.age<heart.windup+heart.duration:
-		return "钟芯脉冲    ·    青色环带避开钟芯和秒针"
+		return Msg.last_hour_core_pulse_stay_in_cyan_clear
 	if second_hand and second_hand.age<second_hand.windup+second_hand.duration:
-		return "星弹停住时秒针会反扫，切进青色内圈"
+		return Msg.last_hour_when_stars_stop_the_hand_reverses
 	if mirror_in>0: return MIRROR_HINT
-	if sealed and pending>=core.hp: return "破塔结清伤害，或撑到最后一响"
-	if action=="midnight" and not sealed: return "钟芯解封，当心回波"
+	if sealed and pending>=core.hp: return Msg.last_hour_break_the_towers_or_survive_to
+	if action=="midnight" and not sealed: return Msg.last_hour_core_unsealed_watch_for_the_echo
 	if chime>0 and toll>0: return BELL_HINT
 	return super.hint()

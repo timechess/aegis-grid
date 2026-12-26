@@ -210,10 +210,13 @@ func _ready() -> void:
 	await handbook()
 	await rebound()
 	await check_passages()
-	lab.flow.enemies.open()
+	lab.flow.title()
+	lab.manual = true
+	check(Console.path(lab,["db","enemies"]),"enter cockpit database")
+	lab.manual = false
 	await measure("silhouettes",false)
 	for key: String in Fixture.KEYS: lab.flow.session.archive.discover(key)
-	lab.flow.enemies.browse(2,2)
+	lab.flow.bridge.panel._entry(lab.flow.bridge.panel.files.targets.find("D"))
 	await measure("bestiary",false)
 	lab.flow.title()
 	var levels := [4,8,11,13,14,15]

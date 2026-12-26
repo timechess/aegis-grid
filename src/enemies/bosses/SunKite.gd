@@ -16,7 +16,7 @@ var passes: Array[Zone] = []
 
 func configure(d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["掠日","双重折光"]
+	titles = [Msg.sun_kite_sungraze,Msg.sun_kite_refraction]
 	color = Color("5fe8dc")
 	core.p = arena*Vector2(0.47,-0.32)
 	core.prev = core.p
@@ -42,7 +42,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 	focus_point = inside(pilot,145)
 	var v := Vector2(-0.87,turn*0.49).normalized()
 	var p := focus_point*0.53
-	forecast(d,"四掠追日","横切金色航迹，连避四次掠袭",Zone.Shape.RAIL,outside(p,-v),outside(p,v),0)
+	forecast(d,Msg.sun_kite_four_sun_runs,Msg.sun_kite_cut_across_four_golden_flight_paths,Zone.Shape.RAIL,outside(p,-v),outside(p,v),0)
 	phase_field.width = 101
 	phase_field.duration = 12
 	phase_field.flight = true
@@ -108,7 +108,7 @@ func next_skill(d: Variant) -> void:
 	lane = axis(start_pos,focus_point)
 	match move:
 		"dive":
-			cast(move,"折光俯冲" if not twin else "三重剪影","横切航线，随后高速穿过金环",63 if not twin else 54,198 if not twin else 175)
+			cast(move,Msg.sun_kite_dive if not twin else Msg.sun_kite_triple_image,Msg.sun_kite_cross_its_path_then_race_through,63 if not twin else 54,198 if not twin else 175)
 			var edge := arena-Vector2.ONE*128
 			var step := (edge*lane.sign()-start_pos)/Vector2(lane.x if absf(lane.x)>0.001 else 0.001,lane.y if absf(lane.y)>0.001 else 0.001)
 			var reach := minf(step.x if absf(lane.x)>0.001 else INF,step.y if absf(lane.y)>0.001 else INF)
@@ -126,12 +126,12 @@ func next_skill(d: Variant) -> void:
 					z.flight = true
 					if side==1: z.rail_cue = "feather"
 		"bank":
-			cast(move,"逆风折翼","羽刃会回旋，切入翼根",49,182)
+			cast(move,Msg.sun_kite_headwind,Msg.sun_kite_blades_return_cut_toward_the_wing,49,182)
 			if ambush:
 				for i in 2: exit_guess[i] = wrapf(exit_guess[i],-arena[i],arena[i])
 				focus_point = inside(exit_guess,163)
-				call = "越界截弯"
-				advice = "它在封堵穿屏出口，折返或换边"
+				call = Msg.sun_kite_blockade
+				advice = Msg.sun_kite_it_guards_your_exit_turn_back
 				apex = inside(origin.lerp(focus_point,0.51)+axis(origin,focus_point).orthogonal()*turn*755,153)
 				finish = focus_point
 				var v := axis(apex,finish)
@@ -144,7 +144,7 @@ func next_skill(d: Variant) -> void:
 			finish = inside(focus_point+lane*700,170)
 			if origin.distance_to(finish)<570: finish = inside(-origin,180)
 		"molt":
-			cast(move,"日冕落羽","沿羽扇中缝贴近，当心两翼回剪",56,184)
+			cast(move,Msg.sun_kite_corona,Msg.sun_kite_close_through_the_gap_watch_for,56,184)
 			finish = inside(core.p-lane*330+lane.orthogonal()*turn*245,165)
 
 # The gate can outlive the dive while the next skill is delayed.

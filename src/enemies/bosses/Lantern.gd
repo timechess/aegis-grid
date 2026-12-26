@@ -13,7 +13,7 @@ var pupil := 0.0
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["荧海","深潜"]
+	titles = [Msg.lantern_glow_sea,Msg.lantern_dive]
 	color = Color("f290dc")
 	core.p = arena*Vector2(0.30,-0.17)
 	core.prev = core.p
@@ -26,7 +26,7 @@ func cleanup(d: Variant) -> void:
 
 func hint() -> String:
 	if action=="thread" and counter==1 and stun<=0 and transition<=0:
-		return "已碎一颗    ·    再击碎一颗灯珠可断招"
+		return Msg.lantern_one_pearl_down_break_another_to
 	return super.hint()
 
 func phase_attack(d: Variant, pilot: Vector2) -> void:
@@ -34,7 +34,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 	var zone_radius := pilot.length()
 	zone_radius += -310 if zone_radius>620 else 270
 	zone_radius = clampf(zone_radius,310.0,arena.length()*0.79)
-	forecast(d,"深海潮压","留在青环，或触碰气泡带走庇护",Zone.Shape.BAND,Z,X,zone_radius)
+	forecast(d,Msg.lantern_pressure,Msg.lantern_stay_in_cyan_or_take_a,Zone.Shape.BAND,Z,X,zone_radius)
 	phase_field.breach = 133
 	phase_field.b = phase_field.refuge(pilot,arena,Duel.HIT_RADIUS)
 	center = core.p
@@ -54,7 +54,7 @@ func phase_step(d: Variant, ship: Model, frame: int) -> void:
 		z.spent = true
 		z.carried = true
 		ship.refuel(12)
-		phase_hint = "已携气泡，可以离开青环"
+		phase_hint = Msg.lantern_bubble_secured_you_can_leave_the
 		signal_fx(d,"bloom",ship.pos,axis(Z,ship.pos))
 
 # A pair of travelling tentacle curtains. Their two halves leave a real
@@ -85,7 +85,7 @@ func next_skill(d: Variant) -> void:
 	destination = inside(core.p+gate.orthogonal()*turn*365-gate*140,230)
 	match key:
 		"veil":
-			cast(key,"千灯幻海","金色双瞳是真身，击破幻灯可反噬",82,270 if phase==1 else 241)
+			cast(key,Msg.lantern_mirage,Msg.lantern_find_the_gold_eyes_break_a,82,270 if phase==1 else 241)
 			var n := 3 if phase==1 else 4
 			var best := -INF
 			for i in n:
@@ -98,14 +98,14 @@ func next_skill(d: Variant) -> void:
 					destination = pos
 			deep = true
 		"tide":
-			cast(key,"翻涌帘幕","穿过触须间的水道，再横移接下一浪",70,264,"")
+			cast(key,Msg.lantern_tidal_curtains,Msg.lantern_slip_through_one_gap_then_move,70,264,"")
 			if orbit_sign(): turn = -orbit_sign()
 			var side := 1 if focus.y>=0 else -1
 			var channel := clampf(focus_point.x,-arena.x*0.49,arena.x*0.49)
 			current(d,side,channel+turn*196,windup)
 			current(d,-side,channel-turn*196,windup+96)
 		"thread":
-			cast(key,"牵魂丝","击碎光丝上的两颗金色灯珠可断招",96,228)
+			cast(key,Msg.lantern_soul_thread,Msg.lantern_break_two_gold_pearls_on_the,96,228)
 			var normal := axis(core.p,focus_point).orthogonal()
 			var count := 4 if phase==2 else 3
 			var spread := 335.0 if phase==1 else 305.0

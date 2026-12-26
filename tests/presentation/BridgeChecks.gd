@@ -66,7 +66,17 @@ func boot() -> void:
 		for x: int in [0,image.get_width()-1]:
 			for y: int in [0,image.get_height()-1]:
 				check(image.get_pixel(x,y).v<0.04,"no sky at boot edges")
+	key(KEY_ENTER)
+	key(KEY_K)
+	check(bridge.elapsed<1.,"an arbitrary key does not skip POST")
 	Driver.settle(lab,86)
+	check(bridge.silent and bridge.cold and bridge.prompt.awaiting,"boot waits for a choice")
+	Driver.settle(lab,120)
+	key(KEY_ENTER)
+	check(bridge.prompt.answer<0 and bridge.prompt.awaiting and not bridge.stage.visible,"no timeout or implicit default")
+	key(KEY_2)
+	check(bridge.prompt.answer==1 and not bridge.prompt.awaiting,"choose the warm assistant")
+	Driver.settle(lab,26)
 	check(bridge.silent and bridge.cold,"do not announce the menu before the optic opens")
 	Driver.settle(lab,25)
 	check(not bridge.silent and bridge.cold and bridge.stage.visible and not bridge.panel.visible,"the window waits without showing a console")
@@ -93,14 +103,93 @@ func boot() -> void:
 	check(not bridge.cold and panel.visible and panel.page=="home","return to instruments")
 	bridge.present(true)
 	key(KEY_SPACE)
-	check(bridge.cold and bridge.elapsed>=bridge.WAKE,"early access key skips boot only")
+	check(bridge.cold and bridge.elapsed<.1,"tap cannot skip boot")
+	var hold := InputEventKey.new()
+	hold.keycode = KEY_SPACE
+	hold.pressed = true
+	lab._input(hold)
+	Driver.settle(lab,8)
+	check(bridge.elapsed>2. and not bridge.prompt.awaiting,"holding space ramps up playback")
+	hold.pressed = false
+	lab._input(hold)
+	var start := bridge.elapsed
+	Driver.settle(lab,4)
+	check(absf(bridge.elapsed-start-.4)<.001,"release restores normal speed")
+	hold.pressed = true
+	lab._input(hold)
+	Driver.settle(lab,20)
+	hold.echo = true
+	lab._input(hold)
+	key(KEY_2)
+	check(bridge.prompt.awaiting and bridge.prompt.answer<0,"holding through POST consumes repeats and cannot choose")
+	hold.pressed = false
+	hold.echo = false
+	lab._input(hold)
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	check(bridge.prompt.answer==0 and bridge.silent,"navigate and confirm a fresh choice")
 	Driver.wake(lab)
-	check(not bridge.cold and panel.phase>0.98,"second input connects")
+	check(not bridge.cold and panel.phase>0.98,"complete the handoff")
+	bridge.present(true,true)
+	Driver.settle(lab,5)
+	check(bridge.prompt.awaiting and bridge.cold,"reduced startup still asks")
+	var press := InputEventMouseButton.new()
+	press.position = bridge.position+bridge.prompt.row(1).get_center()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	lab._input(press)
+	press.position = Vector2.ZERO
+	press.pressed = false
+	lab._input(press)
+	check(bridge.prompt.awaiting,"release outside cancels the answer")
+	press.position = bridge.position+bridge.prompt.row(1).get_center()
+	press.pressed = true
+	lab._input(press)
+	press.pressed = false
+	lab._input(press)
+	Driver.settle(lab)
+	check(bridge.prompt.answer==1 and not bridge.cold and panel.visible,"fresh mouse choice can finish a quick start")
+	flow.title()
+	check(not bridge.cold and not bridge.prompt.awaiting,"returning to the bridge does not ask again")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	for button: InputEvent in [pad,press]:
+		bridge.present(true)
+		button.pressed = true
+		lab._input(button)
+		Driver.settle(lab,22)
+		check(bridge.prompt.awaiting and bridge.elapsed==bridge.Prompt.PAUSE,"hardware hold stops at question")
+		button.pressed = false
+		lab._input(button)
+		check(bridge.prompt.answer<0 and bridge.prompt.awaiting,"release of fast forward cannot select")
+	press.pressed = true
+	lab._input(press)
+	bridge.prompt.release()
+	check(bridge.prompt.cursor<0 and bridge.prompt.pressed<0,"focus loss clears a pending pointer choice")
+	press.position = Vector2.ZERO
+	press.pressed = false
+	lab._input(press)
+	check(bridge.prompt.awaiting,"losing focus cancels a click")
+	key(KEY_UP)
+	pad.pressed = true
+	lab._input(pad)
+	check(bridge.prompt.answer==1,"a fresh gamepad press confirms the highlighted option")
+	Driver.wake(lab)
+	flow.title()
 
 func settings() -> void:
 	var p := flow.bridge.panel
 	check(Driver.choose(lab,"settings"),"open console settings")
 	var levels := lab.preferences.levels.duplicate()
+	p.act("opt0")
+	check(p.display_values()[0]=="English" and not Game.L.english and p.localize(Game.L.Msg.settings_defaults)=="Defaults","preview language for the entire console")
+	p.act("opt8")
+	key(KEY_LEFT)
+	p.act("opt9")
+	check(p.draft.captions_off and p.draft.levels[3]==levels[3]-5 and not lab.preferences.captions_off,"voice level and caption switches remain independent")
+	back()
+	check(not lab.preferences.captions_off and lab.preferences.levels==levels,"cancel restores the previous voice mix")
+	Driver.choose(lab,"settings")
 	var music := lab.audio.music_enabled
 	key(KEY_ENTER)
 	check(p.draft.muted and lab.audio.muted and not lab.preferences.muted,"preview the master mute")

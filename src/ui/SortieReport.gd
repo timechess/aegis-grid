@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Stacks := preload("res://src/campaign/StackReport.gd")
 const Run := Stacks.Run
 const Table := preload("StackTable.gd")
@@ -60,13 +63,13 @@ func paint(c: Control, run: Run, lost: bool) -> void:
 	Chart.plate(c,Rect2(left+Vector2(0,-119),Vector2(258,119+bottom)),Color("0c2334"),RULE,12)
 	Chart.glow(c,left+Vector2(129,(bottom-119)*0.5),Vector2(159,108),Color(tint,0.10))
 	var origin := left+Vector2(10,(bottom-119)*0.5)
-	_caption(c,origin+Vector2(0,-48),"本波战斗叠层",23,WHITE,238,CENTER)
+	_caption(c,origin+Vector2(0,-48),Msg.sortie_report_combat_stacks,23,WHITE,238,CENTER)
 	_caption(c,origin+Vector2(0,27),"+%d"%data.combat,66,tint,238,CENTER)
-	var footer := L.t("离港叠层   +%d")%data.launch
-	if data.discarded or (lost and not run.uses_defense()): footer = L.t("本次叠层不保留")
+	var footer := L.msg("sortie_report_on_launch")%data.launch
+	if data.discarded or (lost and not run.uses_defense()): footer = L.msg("sortie_report_not_carried_over")
 	_caption(c,origin+Vector2(0,72),footer,19,DIM,238,CENTER)
 	if data.combat==0:
-		_caption(c,mid+Vector2(-180,-34),"暂无新增层数",28,WHITE,650)
+		_caption(c,mid+Vector2(-180,-34),Msg.dock_no_new_stacks,28,WHITE,650)
 		var hint := data.empty_hint()
 		_caption(c,mid+Vector2(-180,14),hint,22,DIM,650)
 		return
@@ -75,7 +78,7 @@ func paint(c: Control, run: Run, lost: bool) -> void:
 		var b := tab(c.size,i)
 		var on := by_module==(i==1)
 		Chart.tab(c,b,MINT,on,false)
-		_caption(c,b.position+Vector2(0,33),"阵营增量" if i==0 else "插件来源",22,MINT if on else DIM,b.size.x,CENTER)
+		_caption(c,b.position+Vector2(0,33),Msg.sortie_report_by_faction if i==0 else Msg.sortie_report_by_module,22,MINT if on else DIM,b.size.x,CENTER)
 	var width := (674.0-28*(columns-1))/columns
 	var y := -69.0+(bottom+69-height*lines)*0.5
 	for i in rows.size():

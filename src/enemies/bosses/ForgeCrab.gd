@@ -14,7 +14,7 @@ var heart := Vector2.ZERO
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["铸港","沸铁","开炉"]
+	titles = [Msg.forge_crab_foundry,Msg.forge_crab_molten,Msg.forge_crab_open_furnace]
 	color = Color("ff8849")
 	core.p = Vector2(arena.x*0.44,0)
 	core.prev = core.p
@@ -27,7 +27,7 @@ func cleanup(d: Variant) -> void:
 
 func hint() -> String:
 	if action=="clamp" and fractured==1 and stun<=0 and transition<=0:
-		return "已断一钳    ·    击断另一侧可使巨螯失衡"
+		return Msg.forge_crab_one_claw_down_break_the_other
 	return super.hint()
 
 func phase_attack(d: Variant, pilot: Vector2) -> void:
@@ -35,7 +35,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 	aim = Vector2.DOWN if phase==2 else X
 	var limit := arena.dot(aim)-246
 	var offset := clampf(pilot.dot(aim)*0.49-turn*210,-limit,limit)
-	forecast(d,"千吨合模" if phase==2 else "十字连铸","避开上下压板，进入青色铸道" if phase==2 else "先避上下压板，再转入纵向铸道",Zone.Shape.LANE,aim*offset,aim,183)
+	forecast(d,Msg.forge_crab_die_press if phase==2 else Msg.forge_crab_cross_press,Msg.forge_crab_dodge_the_presses_enter_the_cyan if phase==2 else Msg.forge_crab_horizontal_lane_first_then_vertical,Zone.Shape.LANE,aim*offset,aim,183)
 	phase_field.voice_at = aim*offset
 	if phase==3:
 		phase_field.visible_from = beat(2.5)
@@ -96,7 +96,7 @@ func next_skill(d: Variant) -> void:
 	retreat = inside(origin-aim*140+aim.orthogonal()*turn*365,radius+26)
 	match selected:
 		"clamp":
-			cast("clamp","熔铸钳门","击断一侧钳臂可撤去对应封锁",88,199)
+			cast("clamp",Msg.forge_crab_crucible,Msg.forge_crab_destroy_a_claw_to_open_its,88,199)
 			var center := inside(predict(0.65),288)
 			for side: int in [-1,1]:
 				var p := inside(center+aim.orthogonal()*side*263,92)
@@ -111,9 +111,9 @@ func next_skill(d: Variant) -> void:
 				z.visible_from = 33
 				z.hurt_scale = 1.31
 		"tamp":
-			cast("tamp","连环锻击","锤面交替转向，沿短边冲出去",64,219,"")
+			cast("tamp",Msg.forge_crab_hammerfall,Msg.forge_crab_hammers_alternate_take_the_shortest_way,64,219,"")
 		"boil":
-			cast("boil","沸铁轮舞","顺着熔臂旋转，贴近排气口反击",61,255,"valve")
+			cast("boil",Msg.forge_crab_iron_waltz,Msg.forge_crab_follow_the_spin_strike_near_the,61,255,"valve")
 			var count := 3 if phase==3 else 2
 			for j in count:
 				var v := aim.rotated(j*TAU/count-turn*0.65)
@@ -122,7 +122,7 @@ func next_skill(d: Variant) -> void:
 				z.spin = turn*0.019
 				z.hurt_scale = 1.10
 		"charge":
-			cast("charge","破堤冲压","避开冲压线，追击裸露的炉心",77,203,"piston_drive")
+			cast("charge",Msg.forge_crab_breakwater,Msg.forge_crab_evade_the_charge_then_pursue_the,77,203,"piston_drive")
 			heart = inside(origin+aim*minf(1490,range_to_ship+490),radius+19)
 			var z: Zone = d.zone("ram_rail",core,Zone.Shape.RAIL,origin,heart,91,77,32)
 			z.hurt_scale = 1.42

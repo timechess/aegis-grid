@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Chart := preload("StarChart.gd")
 const Rules := preload("res://src/rules/DefenseClock.gd")
 const ALERT := Color("ff897c")
@@ -45,5 +48,5 @@ static func draw(c: CanvasItem, p: Vector2, left: int, reserve: int, alpha := 1.
 		c.draw_line(bar,bar+Vector2(142,0),Color(ink,0.24*alpha),2)
 		c.draw_line(bar,bar+Vector2(142*beat,0),Color(ink,alpha),3)
 	Chart.label(c,p,time,25,Color(clock,alpha),75)
-	Chart.label(c,p+Vector2(85,-1),"防线强度",20,Color(ink if extra else Chart.DIM,alpha),83)
+	Chart.label(c,p+Vector2(85,-1),Msg.defense_dial_defense,20,Color(ink if extra else Chart.DIM,alpha),83)
 	Chart.label(c,p+Vector2(170,1),str(count),27+roundi(4*flash),Color(ink.lerp(Chart.WHITE,flash),alpha),56,HORIZONTAL_ALIGNMENT_RIGHT)

@@ -1,4 +1,8 @@
 extends "res://src/ui/bridge/art.gd"
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+const Eng: Dictionary = Lex.EN.messages
 const Pref := preload("res://src/app/Preferences.gd")
 const Settings := preload("res://src/ui/Settings.gd")
 const Note := preload("res://src/ui/ReleaseNotes.gd")
@@ -10,12 +14,37 @@ const Modules := preload("res://src/build/Modules.gd")
 const Marks := preload("res://src/ui/ModuleMarks.gd")
 const Pact := preload("res://src/build/Pacts.gd")
 const Copy := preload("res://src/ui/FlightText.gd")
-const HOME := [["启动","Launch","launch"],["数据库","Database","db"],["设置","Settings","settings"],["日志","Log","log"],["断开连接","Disconnect","quit"]]
-const START := [["单人","Solo","solo"],["联机","Multiplayer","multi"]]
-const MODES := [["星轨协议","Aegis Grid","m0"],["深空远征","Expedition","m1"],["自律航程","Autopilot","m2"],["王牌试炼","Ace Trial","m3"],["训练场","Training","m4"]]
-const INDEX := [["插件图鉴","Modules","plugins"],["阵营图鉴","Factions","factions"],["敌人图鉴","Enemies","enemies"]]
-const NAMES := {"home":"主控台","launch":"启动","solo":"单人","multi":"联机","db":"数据库","plugins":"插件图鉴","factions":"阵营图鉴","enemies":"敌人图鉴","settings":"设置","log":"更新日志","mission":"航程准备","profile":"航线存档","confirm":"航程准备"}
-const RELEASES := [[Note.VERSION,"全面优化",""],["0.9.2","特别航线",""]]+Note.HISTORY
+const HOME := [
+	[Msg.menu_launch,Eng.menu_launch,"launch"],
+	[Msg.menu_database,Eng.menu_database,"db"],
+	[Msg.menu_settings,Eng.menu_settings,"settings"],
+	[Msg.menu_log,Eng.menu_log,"log"],
+	[Msg.menu_disconnect,Eng.menu_disconnect,"quit"],
+]
+const START := [
+	[Msg.instrument_solo,Eng.instrument_solo,"solo"],
+	[Msg.clear_records_multiplayer,Eng.clear_records_multiplayer,"multi"],
+]
+const MODES := [
+	[Msg.game_name,Eng.game_name,"m0"],
+	[Msg.voyage_expedition,Eng.voyage_expedition,"m1"],
+	[Msg.voyage_autopilot,Eng.voyage_autopilot,"m2"],
+	[Msg.voyage_ace_trial,Eng.voyage_ace_trial,"m3"],
+	[Msg.build_panel_training,Eng.build_panel_training,"m4"],
+]
+const INDEX := [
+	[Msg.instrument_modules,Eng.instrument_modules,"plugins"],
+	[Msg.instrument_factions,Eng.instrument_factions,"factions"],
+	[Msg.instrument_enemies,Eng.instrument_enemies,"enemies"],
+]
+const NAMES := {
+	"home":Msg.instrument_console, "launch":Msg.menu_launch, "solo":Msg.instrument_solo,
+	"multi":Msg.clear_records_multiplayer, "db":Msg.menu_database, "plugins":Msg.instrument_modules,
+	"factions":Msg.instrument_factions, "enemies":Msg.instrument_enemies, "settings":Msg.menu_settings,
+	"log":Msg.instrument_changelog, "mission":Msg.instrument_preflight,
+	"profile":Msg.instrument_flight_data, "confirm":Msg.instrument_preflight,
+}
+const RELEASES := [[Note.VERSION,Msg.instrument_overall_improvements,""],["0.9.2",Msg.instrument_special_routes,""]]+Note.HISTORY
 signal exit_requested
 signal route_selected(action: String)
 var flow: Control
@@ -82,6 +111,11 @@ var lift:=0.
 var rotate_view:=0.
 var sfx:=preload("res://src/ui/bridge/sound.gd").new()
 var digit:=-1
+# A pending language change previews only this panel, including the back
+# and apply controls. Cancelling must leave the flight locale untouched.
+func localize(s:String) -> String:
+	return Copy.translate(s,draft.english if page=="settings" else Copy.english)
+
 func shader(file:String) -> ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	mat.shader=load(DIR+file+".gdshader") as Shader
@@ -128,19 +162,22 @@ func menu() -> Array:
 		"db":return INDEX
 		"confirm":
 			match confirmation:
-				"lesson":return [["进入飞行教程","Tutorial","first"],["继续联机" if multi else "继续航程","Proceed","second"]]
-				"new":return [["保留进度","Keep progress","first"],["重新开始","Overwrite","second"]]
-				"rescue":return [["立即重试","Retry","first"],["返回标题","Return","second"]]
+				"lesson":return [[Msg.instrument_tutorial,Eng.instrument_tutorial,"first"],[Msg.instrument_continue_to_lan if multi else Msg.instrument_resume,Lex.legend("proceed"),"second"]]
+				"new":return [[Msg.instrument_keep_progress,Eng.instrument_keep_progress,"first"],[Msg.instrument_overwrite,Eng.instrument_overwrite,"second"]]
+				"rescue":return [[Msg.pilot_flow_retry_3,Eng.pilot_flow_retry_3,"first"],[Msg.pilot_flow_return,Eng.pilot_flow_return,"second"]]
 			return []
-		"profile":return [["继续航程","Resume","resume"],["启动新航程","New Flight","new"]]
+		"profile":return [[Msg.instrument_resume,Eng.instrument_resume,"resume"],[Msg.instrument_new_flight,Eng.instrument_new_flight,"new"]]
 	return []
 func to_polar(i:int,count:int) -> float:
 	return (i-(count-1)*.5)*([0.,0.,.53,.48,.41,.322][count] as float)
+static func option_angle(row: int, bindings: bool) -> float:
+	return (row-3.5)*.177 if bindings else (row-4.5)*.14
+
 func target_angle() -> float:
 	if page in NAV:return to_polar(chosen,menu().size())
 	if page in DB:return PI-(.183*((0 if page=="plugins" and item==catalog.size()-1 else item%8)-3.5))
 	if page=="log":return .356*(item-2)
-	if page=="settings":return (posmod(digit,8)-3.5)*.177
+	if page=="settings":return option_angle(posmod(digit,Settings.BIND),digit>=Settings.BIND)
 	if page=="mission" and mode!=3:return (category-(1. if mode!=0 else 2.))*.247
 	return .0
 func mark(p:Vector2,r:float,c:=Ice) -> void:
@@ -157,29 +194,29 @@ func rail() -> void:
 func header() -> void:
 	var h:=area(Rect2(101,214,256,88),"root" if page!="home" else "window")
 	logo(Vector2(147,253),36,h)
-	tag(201,248,"AEGIS",25,Frost,-1,0,heavy)
-	tag(202,273,"G R I D",15,Lit,-1,0,head)
+	tag(201,248,Lex.legend("aegis"),25,Frost,-1,0,heavy)
+	tag(202,273,Lex.legend("grid"),15,Lit,-1,0,head)
 	if h:rule(118,289,152,Ice)
 	if page in DB:
 		var selected:=area(Rect2(541,897,144,68),"back")
 		var ink:=Frost if selected else Lit
 		stroke([566,914,555,926,566,938],ink,1.82)
 		line(555,926,586,926,ink,1.7)
-		label(596,935,"返回",22,ink)
+		label(596,935,Msg.relay_console_back,22,ink)
 		return
 	var tab:=NAMES[page] as String
-	if page=="home":tab="轨道待命"
+	if page=="home":tab=Msg.instrument_standby
 	for i in 5:
 		var y:=890-5*i
 		line(132+7*i,900,132+7*i,y,Ice if i<4 else Color(Ice,.87+.12*sin(tick)),3.6)
 	label(131,842,tab,23,Lit)
-	tag(187,900,"LINK   07",16,Ice,-1,0,mono)
+	tag(187,900,Lex.legend("link_07"),16,Ice,-1,0,mono)
 	if page!="home":
 		var on:=area(Rect2(118,911,196,50),"back")
 		var c:=Pale if on else Dim
 		stroke([138,921,126,932,138,943],c,2.)
 		line(127,932,155,932,c,1.6)
-		label(172,941,"返回",23,c)
+		label(172,941,Msg.relay_console_back,23,c)
 	else:
 		rule(131,936,124,Dim)
 	if status!="":label(1060,960,status,20,Lit,671,2)
@@ -218,14 +255,14 @@ func blueprints() -> void:
 		line(tip.x,tip.y,tip.x,tip.y+34,Color(Ice,.65))
 		line(tip.x,tip.y+32,x+side*99,tip.y+32,Color(Ice,.65))
 		line(tip.x-4,tip.y+36,tip.x+4,tip.y+28,Lit)
-		tag(o.x-86 if side<0 else o.x-27,o.y-10,"CORE" if side<0 else "DRIVE",14,Dim,113,1,mono)
-		tag(o.x-86 if side<0 else o.x-27,o.y+21,"12.6 MW" if side<0 else "240 kN",16,Lit,113,1,mono)
+		tag(o.x-86 if side<0 else o.x-27,o.y-10,Lex.legend("core") if side<0 else Lex.legend("drive"),14,Dim,113,1,mono)
+		tag(o.x-86 if side<0 else o.x-27,o.y+21,Lex.legend("tag_12_6_mw") if side<0 else "240 kN",16,Lit,113,1,mono)
 		for j in 7:
 			var b:=c+Vector2(side*237,j*9-27)
 			draw_line(b,b+Vector2((8 if j%3 else 15)*side,0),Color(Ice,.43),1.,true)
 	tag(x-112,y+193,"8.40 M",14,Dim,224,1,mono)
 	tag(x-111,y-237,"A-01",27,Lit,222,1,head)
-	tag(x-205,y-216,"DELTA FIGHTER",14,Dim,410,1,mono)
+	tag(x-205,y-216,Lex.legend("delta_fighter"),14,Dim,410,1,mono)
 	hull(0,p,m,1.)
 	if lens_read<.998:
 		var a:=p+Vector2(0,(46.-99.*lens_read)*m)
@@ -305,8 +342,8 @@ func grip() -> void:
 	halo(Vector2(0,-16),43,11,Color(Ice,.62 if over else .32))
 	line(-28,-16,28,-16,col,3.)
 	draw_set_transform(Vector2.ZERO)
-	tag(111,405,"OPTICS",17,Lit if over else Dim,158,1,small)
-	label(132,738,"舷窗",19,col if over else Dim,116,1)
+	tag(111,405,Lex.legend("optics"),17,Lit if over else Dim,158,1,small)
+	label(132,738,Msg.instrument_window,19,col if over else Dim,116,1)
 func chassis() -> void:
 	# The side spine mirrors the current angle. Active position is fixed to the slit.
 	if page not in NAV:return

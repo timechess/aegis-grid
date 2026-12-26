@@ -1,15 +1,18 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 
 const Stats := preload("res://src/enemies/EnemyStats.gd")
 const Ordeals := preload("Ordeals.gd")
 const BOSS := [4,8,14,15]
 const ENDLESS_PERIOD := 4
 enum Mode { STANDARD, SURVIVAL, AUTO, RUSH }
-const ROUTES := ["单人航程","深空远征","自律航程","王牌试炼"]
+const ROUTES := [Msg.voyage_solo_voyage,Msg.voyage_expedition,Msg.voyage_autopilot,Msg.voyage_ace_trial]
 var mode: int = Mode.STANDARD
 enum { EASY, NORMAL, HARD, EXTREME, ACE }
-const LEVELS := ["简单难度","普通难度","困难难度","极限难度","王牌难度"]
+const LEVELS := [Msg.voyage_easy,Msg.voyage_normal,Msg.voyage_hard,Msg.voyage_extreme,Msg.voyage_ace]
 const STRENGTH := [0.80,0.90,1.0,1.5,2.0]
 const FREQUENCY := [0.70,0.85,1.0,1.0,1.0]
 var difficulty := HARD
@@ -38,7 +41,7 @@ func interval(ticks: int) -> int:
 
 const SIZES := [
 	[],[1,2],[2,2],[2,3],[2],[3,3],[3,3],[3,4],[2],[4,4],[4,4],[4,4],[4,5],[5,5],[3],[4]]
-const NAMES := ["","前哨巡防","侧翼交锋","外围防线","第一哨站","深空走廊","折跃突袭","联合舰队","第二哨站","轨道封锁","碎星海沟","精英巡防","折跃合围","终末卫队","第三哨站","终焉星域"]
+const NAMES := ["",Msg.voyage_outriders,Msg.voyage_flank_attack,Msg.voyage_outer_guard,Msg.voyage_first_station,Msg.voyage_deep_corridor,Msg.voyage_warp_raid,Msg.voyage_allied_fleet,Msg.voyage_second_station,Msg.voyage_blockade,Msg.voyage_starfall_rift,Msg.voyage_elite_patrol,Msg.voyage_pincer_jump,Msg.voyage_last_guard,Msg.voyage_third_station,Msg.voyage_terminus]
 # Waves 6–15 add 4% hull and 1.5% damage per step over the original curve.
 # No field here depends on the player's equipment, health or stacks.
 const HULL_CURVE := [0,1.0,1.12,1.29,1.72,2.46,2.6728,2.9808,3.584,4.1528,5.784,8.184,12.2752,17.622,28.5056,40.978]

@@ -249,14 +249,14 @@ func _ready() -> void:
 	var music := lab.audio.music
 	var flow := lab.flow
 	check(lab.music_cue()==Cue.TITLE,"title")
-	flow.enemies.open()
+	const Console := preload("res://tests/presentation/BridgeDriver.gd")
+	check(Console.path(lab,["db","enemies"]),"open enemy index")
 	check(lab.music_cue()==Cue.ROUTE,"bestiary plays the full theme")
 	flow.title()
 	flow.records.open()
 	check(lab.music_cue()==Cue.ROUTE,"records play the full theme")
 	flow.title()
 	check(lab.music_cue()==Cue.TITLE,"back from the archives to the title arrangement")
-	const Console := preload("res://tests/presentation/BridgeDriver.gd")
 	check(Console.path(lab,["db"]) and lab.music_cue()==Cue.TITLE,"database selection uses the title arrangement")
 	check(Console.choose(lab,"plugins") and lab.music_cue()==Cue.ROUTE,"module archive uses the full theme")
 	Console.key(lab,KEY_ESCAPE)

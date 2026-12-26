@@ -1,4 +1,7 @@
 extends Control
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const Hints := preload("res://src/ui/CombatHints.gd")
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
@@ -100,7 +103,7 @@ func _draw() -> void:
 	rail.flush()
 	_engraved(Vector2(size.x-337,46),"%d"%roundi(s.vel.length()),30,jet,73,HORIZONTAL_ALIGNMENT_RIGHT)
 	if lab.training:
-		var hints := "T  装配与选敌     R  重练" if lab.sector else "T  装配     C  清空统计     R  重练"
+		var hints := Msg.instruments_t_loadout_targets_r_retry if lab.sector else Msg.instruments_t_loadout_c_clear_stats_r
 		var zone := Rect2(35,size.y-78,381,75)
 		_text(Vector2(48,size.y-42),hints,19,Color(SOFT,visibility_for(zone,true)),359)
 
@@ -171,14 +174,14 @@ func _boss(d: Duel) -> void:
 	var y := 52.0
 	var ink := Color("050d1e")
 	var phase := ["Ⅰ","Ⅱ","Ⅲ"][boss.phase-1] as String
-	var mode := L.t("第 %d 波")%lab.stage_id
+	var mode := L.msg("port_view_wave")%lab.stage_id
 	var plan: DuelSector.Voyage = lab.sector.voyage
 	if lab.campaign and lab.campaign.rush:
 		var rush: Variant = lab.campaign.rush
-		mode = L.t("单练") if rush.practice else L.t("第 %d 轮")%rush.circuit()+"  %d/7"%(rush.position()+1)
-	elif lab.campaign and lab.campaign.survival: mode = L.t("远征  %02d")%(plan.id+plan.endless)
-	elif plan.endless: mode = L.t("无尽 %02d")%plan.endless
-	elif plan.enhanced: mode = "终焉"
+		mode = L.msg("instruments_practice") if rush.practice else L.msg("instruments_round")%rush.circuit()+"  %d/7"%(rush.position()+1)
+	elif lab.campaign and lab.campaign.survival: mode = L.msg("instruments_expedition")%(plan.id+plan.endless)
+	elif plan.endless: mode = L.msg("build_panel_endless")%plan.endless
+	elif plan.enhanced: mode = Msg.instruments_finale
 	# Keep labels at one fixed baseline. Only dim the hardware when the
 	# boss flies behind it, without moving the playfield or the reticle.
 	var at: Vector2 = size/2+lab.camera.relative(body.at(lab.fraction))
@@ -313,13 +316,13 @@ const DuelSector := preload("res://src/combat/Sector.gd")
 # input layer need to be redrawn as the pointer moves.
 func _drill_label() -> String:
 	var i: int = Hints.Drills.ROSTER.find("".join(lab.sector.waves))
-	return L.fmt("演练    /    %s",[Hints.Drills.NAMES[i]])
+	return L.fmt(Msg.instruments_drill,[Hints.Drills.NAMES[i]])
 
 func _debrief(d: Duel) -> void:
 	if lab.campaign and lab.campaign.endless and (not lab.campaign.uses_defense() or not lab.campaign.defense):
 		_scoreboard(lab.campaign.ledger)
 		return
-	var status := L.t("命中 %d 次      受击 %d 次")%[lab.hits,d.taken]
+	var status := L.msg("practice_readout_hits_hits_taken")%[lab.hits,d.taken]
 	var b: DuelSector.Boss = lab.sector.boss if lab.sector else null
 	var won := d.armor>0
 	var cx := size.x/2
@@ -327,24 +330,24 @@ func _debrief(d: Duel) -> void:
 	var x := cx-487
 	var cleared: bool = won and lab.campaign!=null and lab.stage_id==15
 	var tint := (Sortie.GOLD if cleared else Sortie.TEAL) if won else Sortie.RED
-	var grade := L.fmt("最高连段评价  %s    ·    %d",[d.style.GRADES[d.style.peak],d.style.best])
-	var title := "靶舰击破"
-	if lab.sector: title = "首领击破" if b else "本波肃清"
-	if lab.campaign and lab.stage_id==15: title = "航程完成"
-	if lab.training and lab.sector: title = "演练完成"
+	var grade := L.fmt(Msg.instruments_best_rank,[d.style.GRADES[d.style.peak],d.style.best])
+	var title := Msg.instruments_target_down
+	if lab.sector: title = Msg.pilot_flow_boss_defeated if b else Msg.pilot_flow_wave_clear
+	if lab.campaign and lab.stage_id==15: title = Msg.pilot_flow_voyage_complete
+	if lab.training and lab.sector: title = Msg.instruments_drill_complete
 	var defending: bool = lab.campaign!=null and lab.campaign.uses_defense()
 	if not won:
-		title = "救援耗尽" if lab.campaign and not lab.campaign.rescues else "舰体损毁"
+		title = Msg.instruments_no_rescues_left if lab.campaign and not lab.campaign.rescues else Msg.instruments_ship_lost
 		if defending:
-			title = "战斗超时" if lab.campaign.timed_out else "舰体损毁"
-			if not lab.campaign.defense: title = "防线失守"
-	var mission := "单舰对练"
-	if lab.sector: mission = L.fmt("第 %d 波    /    %s",[lab.stage_id,CampaignText.title(lab.sector.voyage)])
-	if lab.campaign and lab.campaign.endless: mission = L.t("无尽模式    /    第 %02d 波")%lab.sector.voyage.endless
+			title = Msg.instruments_time_expired if lab.campaign.timed_out else Msg.instruments_ship_lost
+			if not lab.campaign.defense: title = Msg.instruments_defense_breached
+	var mission := Msg.instruments_duel
+	if lab.sector: mission = L.fmt(Msg.instruments_wave,[lab.stage_id,CampaignText.title(lab.sector.voyage)])
+	if lab.campaign and lab.campaign.endless: mission = L.msg("instruments_endless_wave")%lab.sector.voyage.endless
 	if lab.training and lab.sector: mission = _drill_label()
-	if b: mission += L.fmt("     ·     第 %d 相   %s",[b.phase,b.title()])
-	var summary := L.t("本波用时   %.2f 秒")%(lab.tick/60.0)
-	if b: summary = L.t("首领战   %.2f 秒")%(b.time/60.0)
+	if b: mission += L.fmt(Msg.instruments_phase,[b.phase,b.title()])
+	var summary := L.msg("instruments_wave_s")%(lab.tick/60.0)
+	if b: summary = L.msg("instruments_boss_s")%(b.time/60.0)
 	var growth := Report.shown(lab.campaign,won)
 	var header := cy-96 if growth else cy
 	Sortie.report(self,tint,-364 if growth else -268,not won,358 if growth else 258)
@@ -353,8 +356,8 @@ func _debrief(d: Duel) -> void:
 	_text(Vector2(x,header-72),title,54,tint,422)
 	if lab.campaign:
 		var logbook: DuelSector.Journal = lab.campaign.ledger
-		if won: summary = L.fmt("本波 +%d      %s %d 分",[logbook.last_award(),"通关" if lab.stage_id==15 else "累计",logbook.score])
-		else: summary = L.t("累计 %d 分")%logbook.score
+		if won: summary = L.fmt(Msg.instruments_wave_pts,[logbook.last_award(),Msg.instruments_clear if lab.stage_id==15 else Msg.effect_text_total,logbook.score])
+		else: summary = L.msg("instruments_total_pts")%logbook.score
 	_text(Vector2(x+431,header-72),summary,31,WHITE,543,HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_line(Vector2(x,header-47),Vector2(x+974,header-47),Color(SOFT,0.28),1.5)
 	draw_line(Vector2(x,header-47),Vector2(x+128,header-47),tint,2.5,true)
@@ -363,24 +366,24 @@ func _debrief(d: Duel) -> void:
 		report.paint(self,lab.campaign,reset)
 		cy += 122
 	_text(Vector2(x,cy+1),status,22,WHITE)
-	var detail := L.t("擦弹 %d 次      漂移 %d 次")%[d.style.grazes,lab.ship.drift_count]
-	if b: detail = L.t("破招 %d 次      ")%b.breaks+detail
+	var detail := L.msg("instruments_grazes_drifts")%[d.style.grazes,lab.ship.drift_count]
+	if b: detail = L.msg("instruments_interrupts")%b.breaks+detail
 	_text(Vector2(x+360,cy+1),detail,22,SOFT,614,HORIZONTAL_ALIGNMENT_RIGHT)
 	var message := ""
 	if not won:
 		if defending and lab.campaign.last_loss==0:
 			message = CampaignText.reserve(lab.campaign)
 		elif defending:
-			message = L.t("防线强度  %d   −%d   →   %d")%[lab.campaign.defense+lab.campaign.last_loss,lab.campaign.last_loss,lab.campaign.defense]
+			message = L.msg("instruments_defense")%[lab.campaign.defense+lab.campaign.last_loss,lab.campaign.last_loss,lab.campaign.defense]
 		elif b and not b.call.is_empty(): message = L.t(b.call)+"    /    "+Hints.boss_hint(b)
 		elif lab.sector: message = Hints.describe(lab.sector)
-		else: message = "点火配合急转方向，让尾迹拦截来袭弹幕"
+		else: message = Msg.instruments_dash_through_a_sharp_turn_to
 	elif lab.campaign:
-		if lab.stage_id==15: message = "无尽模式    /    保留当前护甲与护盾"
+		if lab.stage_id==15: message = Msg.instruments_endless_keep_current_armor_and_shields
 		elif lab.campaign.burden.required(lab.stage_id):
-			message = L.t("苦难奖励    /    %s 阶插件与资金")%L.ROMAN[lab.campaign.burden.TIER[lab.stage_id]]
-		else: message = L.t("下一波    /    ")+L.t(CampaignText.stage_name(lab.campaign,lab.stage_id+1))
-	else: message = L.t("剩余护甲  %d      剩余护盾  %d")%[ceilf(d.armor),ceilf(d.shield)]
+			message = L.msg("instruments_burden_reward_tier_module_and_credits")%L.ROMAN[lab.campaign.burden.TIER[lab.stage_id]]
+		else: message = L.msg("instruments_next")+L.t(CampaignText.stage_name(lab.campaign,lab.stage_id+1))
+	else: message = L.msg("instruments_armor_shields")%[ceilf(d.armor),ceilf(d.shield)]
 	if message.is_empty(): return
 	var pt := 23
 	message = L.t(message)
@@ -398,18 +401,18 @@ func _status(d: Duel,x: float) -> void:
 		var skill: FlightTriggers = lab.fx.flight
 		if skill.owed>0:
 			wait = maxf(0,(skill.due-lab.tick)/60.0)
-			label = L.t("借据 %d")%ceili(skill.owed)
+			label = L.msg("instruments_debt")%ceili(skill.owed)
 			receipts = skill.receipts
 			tint = VIOLET if wait>0.8 else ROSE
 		elif lab.fx.heat.anneal_end>lab.tick:
 			wait = (lab.fx.heat.anneal_end-lab.tick)/60.0
-			label = "退火"
+			label = Msg.instruments_vent
 		elif lab.fx.heat.beam_end>lab.tick:
 			wait = (lab.fx.heat.beam_end-lab.tick)/60.0
-			label = "贯穿"
+			label = Msg.instruments_pierce
 	if lab.training and not label and lab.ship.full_heat():
 		tint = ROSE
-		label = L.fmt("%s  -%d / 秒",["护盾" if d.shield>0 else "护甲",Duel.Pacts.HEAT_DRAIN])
+		label = L.fmt(Msg.instruments_s,[Msg.pilot_flow_shields if d.shield>0 else Msg.training_desk_armor,Duel.Pacts.HEAT_DRAIN])
 	if label.is_empty(): return
 	var fade := visibility_for(Rect2(x-6,64,244,37),true)
 	if wait>0: label = L.t(label)+"   %.1f s"%(ceilf(wait*10)/10.0)
@@ -424,7 +427,7 @@ func _gauge(x: float,shield: bool,value: float,capacity: float,tint: Color) -> v
 	var ink := Color(tint,visibility_for(Rect2(x-5,11,255,52),true))
 	rail.reserve(x,shield,value/maxf(1.0,capacity),ink)
 	rail.flush()
-	_engraved(Vector2(x+32,44),"护盾" if shield else "护甲",21,Color(tint,ink.a*0.87),54)
+	_engraved(Vector2(x+32,44),Msg.pilot_flow_shields if shield else Msg.training_desk_armor,21,Color(tint,ink.a*0.87),54)
 	_engraved(Vector2(x+93,46),str(ceili(value)),28,ink,46,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _duel(d: Duel) -> void:
@@ -448,8 +451,8 @@ func _duel(d: Duel) -> void:
 	elif lab.sector:
 		var title := _drill_label() if lab.training else L.fmt("%02d    %s",[lab.stage_id,CampaignText.title(lab.sector.voyage)])
 		var n: int = lab.sector.voyage.endless
-		if lab.campaign and lab.campaign.survival: title = L.t("远征  %02d")%(lab.stage_id+n)
-		elif n>0: title = L.t("无尽    %02d")%n
+		if lab.campaign and lab.campaign.survival: title = L.msg("instruments_expedition")%(lab.stage_id+n)
+		elif n>0: title = L.msg("instruments_endless")%n
 		var batches: int = lab.sector.waves.size()
 		var alpha := visibility_for(Rect2(cx-253,0,506,74),true)
 		rail.wave(cx,lab.sector.objective_ratio(),batches,lab.sector.wave,alpha)
@@ -457,11 +460,11 @@ func _duel(d: Duel) -> void:
 		var seat := 81.0 if lab.pilot else 0.0
 		var col := cx-209
 		if lab.pilot:
-			_engraved(Vector2(col,40),"自律",21,Color(AQUA,alpha),60)
+			_engraved(Vector2(col,40),Msg.instruments_auto,21,Color(AQUA,alpha),60)
 			draw_line(Vector2(col+67,19),Vector2(col+60,43),Color(SOFT,0.65*alpha),2,true)
 		_engraved(Vector2(col+seat,41),title,25,Color(WHITE,alpha),411-batches*26-seat)
 	else:
-		_center(57,L.t("单舰对练    /    脉冲靶舰     %04d")%d.health,24,WHITE)
+		_center(57,L.msg("instruments_duel_pulse_ship")%d.health,24,WHITE)
 		_meter(Vector2(cx-204,78),408,d.health/float(Duel.HEALTH),ROSE,20)
 	var target: Vector2 = lab.camera.relative(d.old_sentry.lerp(d.sentry,lab.fraction))
 	var edge := size/2-Vector2(85,175)
@@ -476,19 +479,19 @@ func _duel(d: Duel) -> void:
 	var power_alpha := visibility_for(Rect2(cx-252,clock_y-53,504,97),true)
 	if d.enabled:
 		var active := d.pulse>0
-		var label := L.t("超频    %d / 100")%d.charge
+		var label := L.msg("pilot_flow_energy")%d.charge
 		var available: bool = lab.ship.can_overdrive()
 		if d.charge==100:
-			if available: label = "超频就绪" if lab.pilot else "{overdrive}    超频"
-			elif lab.ship.locked: label = "冷却"
-		if active: label = L.t("超频    %.1f 秒")%(d.pulse/60.0)
+			if available: label = Msg.pilot_flow_overdrive_ready if lab.pilot else Msg.instruments_overdrive_overdrive
+			elif lab.ship.locked: label = Msg.effect_text_cool
+		if active: label = L.msg("pilot_flow_overdrive_s")%(d.pulse/60.0)
 		if d.pacts.advanced(Duel.Pacts.TIME):
 			if active:
-				if d.sustaining_time: label = L.t("续时    %.1f 秒")%((Duel.Pacts.TIME_LIMIT-d.borrowed_ticks)/60.0)
+				if d.sustaining_time: label = L.msg("instruments_extended_s")%((Duel.Pacts.TIME_LIMIT-d.borrowed_ticks)/60.0)
 				if not lab.pilot: label += L.t("    {overdrive}")
-			elif not lab.pilot and d.charge>=Duel.Pacts.TIME_MIN and available: label = L.t("{overdrive}超频    %.1f / 100")%d.charge
+			elif not lab.pilot and d.charge>=Duel.Pacts.TIME_MIN and available: label = L.msg("instruments_overdrive")%d.charge
 		if active and lab.fx and lab.fx.flight.deferred>0:
-			var debt := L.t("待结算伤害 %.1f")%lab.fx.flight.balance_due()
+			var debt := L.msg("instruments_damage_due")%lab.fx.flight.balance_due()
 			var zone := Rect2(cx-232,clock_y-82,464,34)
 			_engraved(Vector2(zone.position.x,clock_y-54),debt,21,Color(ROSE,visibility_for(zone,true)),zone.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 		var remaining := d.pulse/float(d.pulse_duration) if active else d.charge/100.0
@@ -511,20 +514,20 @@ func _duel(d: Duel) -> void:
 				if fill>0: draw_rect(Rect2(to,Vector2(9,fill*8)),Color(WHITE,power_alpha))
 			if lab.sector.battle<300:
 				draw_line(origin+Vector2(0,13),origin+Vector2(48*(1.0-lab.sector.battle/300.0),13),Color(VIOLET,power_alpha),1.6,true)
-	else: _center(clock_y-9,"超频已关闭",22,Color(SOFT,power_alpha))
+	else: _center(clock_y-9,Msg.instruments_overdrive_off,22,Color(SOFT,power_alpha))
 
 
 func _scoreboard(logbook: DuelSector.Journal) -> void:
 	var pos := size/2-Vector2(540,332)
 	Sortie.report(self,Sortie.GOLD,-366)
-	_text(pos+Vector2(48,70),L.t("无尽模式    /    第 %02d 波")%logbook.extra_wave,26,GOLD)
-	_text(pos+Vector2(48,139),"航程结束",54,WHITE)
-	_text(pos+Vector2(48,136),L.t("总分 %d     ·     无尽 +%d")%[logbook.score,logbook.score-logbook.campaign_score],29,GOLD,981,HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(pos+Vector2(48,70),L.msg("instruments_endless_wave")%logbook.extra_wave,26,GOLD)
+	_text(pos+Vector2(48,139),Msg.instruments_run_over,54,WHITE)
+	_text(pos+Vector2(48,136),L.msg("instruments_total_endless")%[logbook.score,logbook.score-logbook.campaign_score],29,GOLD,981,HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_line(pos+Vector2(48,175),pos+Vector2(1030,175),Color(SOFT,0.36),2)
 	var fields := [
-		["击败首领","%d"%logbook.bosses,"%d"%logbook.extra_bosses],
-		["累计输出","%d"%logbook.dealt,"%d"%logbook.extra_dealt],
-		["累计承伤","%.1f"%logbook.taken,"%.1f"%logbook.extra_taken]]
+		[Msg.instruments_bosses,"%d"%logbook.bosses,"%d"%logbook.extra_bosses],
+		[Msg.instruments_damage_dealt,"%d"%logbook.dealt,"%d"%logbook.extra_dealt],
+		[Msg.instruments_damage_taken,"%.1f"%logbook.taken,"%.1f"%logbook.extra_taken]]
 	for i in 3:
 		var x := pos+Vector2(48+334*i,0)
 		draw_line(x+Vector2(0,175),x+Vector2(78,175),Sortie.GOLD,2.4,true)
@@ -532,4 +535,4 @@ func _scoreboard(logbook: DuelSector.Journal) -> void:
 		_text(x+Vector2(0,226),fields[i][0],24,SOFT)
 		var pt := 45 if fields[i][1].length()<=10 else 34
 		_text(x+Vector2(0,295),fields[i][1],pt,WHITE,292)
-		_text(x+Vector2(0,349),L.t("其中无尽    ")+fields[i][2],22,Sortie.TEAL,292)
+		_text(x+Vector2(0,349),L.msg("instruments_endless_2")+fields[i][2],22,Sortie.TEAL,292)

@@ -1,7 +1,10 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const GRADES := ["D","C","B","A","S","SS","SSS"]
-const NAMES := ["起飞","流畅","果敢","王牌","星芒","超新星","奇点"]
+const NAMES := [Msg.flight_style_launch,Msg.flight_style_flow,Msg.flight_style_daring,Msg.flight_style_ace,Msg.flight_style_radiant,Msg.flight_style_supernova,Msg.flight_style_singularity]
 const LIMITS := [0,80,180,320,510,760,1040]
 signal effect(kind: String, at: Vector2, axis: Vector2)
 # A boss can pair an existing visual with a separate positional sound.
@@ -52,7 +55,7 @@ var guards := 0
 
 func add(tag: String, value: int) -> void:
 	var repeat := now-int(recent.get(tag,-300))<150
-	if tag=="主炮命中" and repeat and streak>4 and now-last_drift>180 and now-last_ram>180: return
+	if tag==Msg.game_gun_hit and repeat and streak>4 and now-last_drift>180 and now-last_ram>180: return
 	if scoring: points += roundi(value*(0.25 if repeat else 1.0))
 	recent[tag] = now
 	counts[tag] = int(counts.get(tag,0))+1
@@ -100,7 +103,7 @@ func begin(ship: Variant, push: Vector2, shielded := true, rapid := false) -> Ve
 	redirected = true
 	return_until = now+RETURN_FLIGHT
 	dash_echo = now+16
-	add("定向弹射",95)
+	add(Msg.pilot_flow_relaunch,95)
 	return direction
 
 func move(ship: Variant, drift: bool) -> void:
@@ -111,7 +114,7 @@ func move(ship: Variant, drift: bool) -> void:
 		last_drift = now
 		if ship.pacts.active(ship.pacts.FLAME): ship.refuel(5)
 		var good: bool = ship.perfect_turn
-		add("完美漂移" if good else "漂移",150 if good else 50)
+		add(Msg.pilot_flow_perfect_drift if good else Msg.flight_style_drift,150 if good else 50)
 		if good:
 			bank = now+90
 			ship.refuel(8)
@@ -165,8 +168,8 @@ func impact(d: Variant, ship: Variant, id: int, axis: Vector2) -> bool:
 	redirect = now+RETURN_WINDOW
 	ship.boost_cd = 0
 	if not d.ramming: return true
-	add("精准冲撞" if perfect else "冲撞",250 if perfect else 65)
-	if chain>1: add("连续弹射",120)
+	add(Msg.pilot_flow_precision_ram if perfect else Msg.pilot_flow_ram,250 if perfect else 65)
+	if chain>1: add(Msg.flight_style_chain_launch,120)
 	effect.emit("slam" if perfect else "dash_hit",ship.pos,axis)
 	if perfect:
 		d.shock(ship.pos,id)

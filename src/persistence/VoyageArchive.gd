@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Two alternating, checksummed generations. An interruption while writing one
 # cannot truncate the other. The decoder does not permit object construction.
 const Checkpoint := preload("Checkpoint.gd")
@@ -55,7 +58,7 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 		seen = best.seen
 	migrating = source!=version and not best.is_empty()
 	recovered = broken and not best.is_empty()
-	if broken: warning = "已恢复上一份有效存档" if recovered else "存档损坏，未能读取进度"
+	if broken: warning = Msg.voyage_archive_recovered_the_last_valid_save if recovered else Msg.voyage_archive_damaged_save_could_not_load_progress
 
 func path(index: int, base := prefix) -> String:
 	return base+"-"+str(index)+".dat"
@@ -126,7 +129,7 @@ func flush() -> bool:
 
 func write_failed() -> bool:
 	retry_steps = 60
-	warning = "存档写入失败，请检查磁盘空间与目录权限"
+	warning = Msg.voyage_archive_save_failed_check_disk_space_and
 	return false
 
 func discover(key: String) -> void:

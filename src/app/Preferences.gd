@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # Negative codes represent mouse buttons. Keyboard bindings use physical
 # positions so that switching the OS input method doesn't stop the ship.
 const L := preload("res://src/ui/FlightText.gd")
@@ -12,12 +14,16 @@ var fullscreen := false
 var resolution := 2
 var steady := false
 var economy := false
-const FLAGS := ["fullscreen","steady","economy","muted","music_off"]
+const FLAGS := ["fullscreen","steady","economy","muted","music_off","captions_off"]
 var muted := false
 var music_off := false
 var difficulty := 1
 var tutorial_seen := false
-var levels := [100,100,100]
+const CHANNELS := ["master","music","effects","voice"]
+const VOLUMES := [100,100,100,90]
+var levels := VOLUMES.duplicate()
+var captions_off := false
+var met_ann := false
 var keys := DEFAULT.duplicate()
 
 func open(path := "user://settings.cfg",locale := OS.get_locale_language()) -> void:
@@ -31,14 +37,15 @@ func open(path := "user://settings.cfg",locale := OS.get_locale_language()) -> v
 		set(field,value is bool and value)
 	var level: Variant = cfg.get_value("voyage","difficulty",1)
 	difficulty = clampi(level,0,preload("res://src/campaign/Voyage.gd").ACE) if level is int else 1
+	met_ann = cfg.get_value("voyage","met_ann",false)==true
 	tutorial_seen = cfg.get_value("voyage","tutorial_seen",false)==true
 	var width: Variant = cfg.get_value("display","width",1280)
 	resolution = 2
 	for i in SIZES.size():
 		if width is int and width==SIZES[i].x: resolution = i
-	for i in 3:
-		var amount: Variant = cfg.get_value("volume",["master","music","effects"][i],100)
-		levels[i] = clampi(amount,0,100) if amount is int else 100
+	for i in CHANNELS.size():
+		var amount: Variant = cfg.get_value("volume",CHANNELS[i],VOLUMES[i])
+		levels[i] = clampi(amount,0,100) if amount is int else VOLUMES[i]
 	var saved := []
 	for i in ACTIONS.size():
 		var code: Variant = cfg.get_value("input",ACTIONS[i],DEFAULT[i])
@@ -51,11 +58,12 @@ func save() -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display","language","en" if english else "zh")
 	cfg.set_value("display","width",SIZES[resolution].x)
+	cfg.set_value("voyage","met_ann",met_ann)
 	cfg.set_value("voyage","tutorial_seen",tutorial_seen)
 	cfg.set_value("voyage","difficulty",difficulty)
 	for field: String in FLAGS:
 		cfg.set_value("preferences",field,get(field))
-	for i in 3: cfg.set_value("volume",["master","music","effects"][i],levels[i])
+	for i in CHANNELS.size(): cfg.set_value("volume",CHANNELS[i],levels[i])
 	for i in ACTIONS.size(): cfg.set_value("input",ACTIONS[i],keys[i])
 	return cfg.save(file)==OK
 
@@ -66,6 +74,7 @@ func draft(defaults := false) -> RefCounted:
 	copy.file = file
 	copy.english = english
 	copy.tutorial_seen = tutorial_seen
+	copy.met_ann = met_ann
 	copy.difficulty = difficulty
 	if not defaults:
 		for field: String in FLAGS: copy.set(field,get(field))
@@ -91,13 +100,13 @@ static func event_code(event: InputEvent) -> int:
 static func caption(code: int,en: bool) -> String:
 	if code<0:
 		match -code:
-			MOUSE_BUTTON_LEFT: return "LMB" if en else "鼠标左键"
-			MOUSE_BUTTON_RIGHT: return "RMB" if en else "鼠标右键"
-			MOUSE_BUTTON_MIDDLE: return "MMB" if en else "鼠标中键"
-			MOUSE_BUTTON_XBUTTON1: return "Mouse 4" if en else "鼠标侧键 1"
-			MOUSE_BUTTON_XBUTTON2: return "Mouse 5" if en else "鼠标侧键 2"
-	if code==KEY_SPACE: return "Space" if en else "空格"
-	if code==KEY_SHIFT: return "Shift"
+			MOUSE_BUTTON_LEFT: return Lex.line("preferences_lmb",en)
+			MOUSE_BUTTON_RIGHT: return Lex.line("preferences_rmb",en)
+			MOUSE_BUTTON_MIDDLE: return Lex.line("preferences_mmb",en)
+			MOUSE_BUTTON_XBUTTON1: return Lex.line("preferences_mouse",en)
+			MOUSE_BUTTON_XBUTTON2: return Lex.line("preferences_mouse_2",en)
+	if code==KEY_SPACE: return Lex.line("preferences_space",en)
+	if code==KEY_SHIFT: return Lex.EN.instrument.shift if en else Lex.ZH.instrument.shift
 	if OS.has_feature("web") or DisplayServer.get_name()=="headless": return OS.get_keycode_string(code)
 	var local := DisplayServer.keyboard_get_keycode_from_physical(code as Key)
 	return OS.get_keycode_string(local if local else code)

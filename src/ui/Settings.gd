@@ -1,5 +1,7 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 const UI := preload("StarChart.gd")
 const Prefs := preload("res://src/app/Preferences.gd")
 const MINT := UI.MINT
@@ -7,15 +9,21 @@ const GOLD := UI.GOLD
 const DIM := UI.DIM
 const WHITE := UI.WHITE
 const ICE := Color("8bcfe5")
-const ACTIONS := [["推进","Thrust"],["冲刺 / 加力","Dash / Boost"],["主炮","Fire"],["超频","Overdrive"],
-	["刷新商店","Reroll shop"],["冻结货架","Freeze shop"],["全部静音","Mute all audio"],["仅静音配乐","Mute music only"]]
-const FIELDS := [["语言","Language"],["显示模式","Display mode"],["窗口大小","Window size"],["动效","Motion"],["画面细节","Graphics"],
-	["总音量","Master"],["音乐","Music"],["音效","Effects"]]
+const ACTIONS := [
+	"settings_thrust","settings_dash_boost","practice_readout_fire","effect_text_overdrive",
+	"settings_reroll_shop","settings_freeze_shop","settings_mute_all_audio","settings_mute_music_only",
+]
+const FIELDS := [
+	"settings_language","settings_display_mode","settings_window_size","settings_motion","settings_graphics",
+	"settings_master","settings_music","settings_effects","settings_ann","settings_subtitles",
+]
 const GRAPHICS := 4
 const MASTER := 5
 const MUSIC := 6
 const EFFECTS := 7
-const BIND := EFFECTS+1
+const VOICE := EFFECTS+1
+const CAPTIONS := VOICE+1
+const BIND := CAPTIONS+1
 const RESET := BIND+8
 const CANCEL := RESET+1
 const APPLY := RESET+2
@@ -37,6 +45,9 @@ func _ready() -> void:
 	hide()
 
 # The rotary console and the in-flight panel edit one preference model.
+static func caption_state(d: Prefs) -> String:
+	return Lex.line("settings_subtitles_off" if d.captions_off else "settings_subtitles_on",d.english)
+
 static func snapshot(lab: Node,window: Window,defaults := false) -> Prefs:
 	var current: Prefs = lab.preferences.draft(defaults)
 	if not defaults:
@@ -74,7 +85,7 @@ func open() -> void:
 func finish(commit: bool) -> void:
 	if commit:
 		if not commit_preferences(flow.lab,get_window(),edit):
-			error = pick("无法保存设置，请检查磁盘权限。","Could not save settings. Check write access.")
+			error = Lex.line("settings_could_not_save_settings_check_write_2",edit.english)
 			queue_redraw()
 			return
 	else:
@@ -89,13 +100,10 @@ func finish(commit: bool) -> void:
 	flow.builds.queue_redraw()
 	flow.queue_redraw()
 
-func pick(zh: String,en: String) -> String:
-	return en if edit.english else zh
-
 func rect(i: int) -> Rect2:
-	if web and i<MASTER: return Rect2(282,300+79*(i if i<2 else i-1),622,59)
-	if i<MASTER: return Rect2(282,295+62*i,622,59)
-	if i<BIND: return Rect2(282,650+62*(i-MASTER),622,59)
+	if web and i<MASTER: return Rect2(282,295+62*(i if i<2 else i-1),622,54)
+	if i<MASTER: return Rect2(282,292+50*i,622,47)
+	if i<BIND: return Rect2(282,588+51*(i-MASTER),622,48)
 	if i<RESET: return Rect2(1024,302+66*(i-BIND),612,59)
 	return Rect2([282,1122,1360][i-RESET],882,[235,215,276][i-RESET],66)
 
@@ -105,7 +113,7 @@ func hit(p: Vector2) -> int:
 	return -1
 
 func knob(i: int) -> Rect2:
-	return Rect2(rect(i).position+Vector2(194,0),Vector2(314,59))
+	return Rect2(rect(i).position+Vector2(194,0),Vector2(314,rect(i).size.y))
 
 func volume(i: int,amount: int) -> void:
 	edit.levels[i-MASTER] = clampi(amount,0,100)
@@ -127,7 +135,8 @@ func adjust(i: int,direction: int) -> void:
 			if not edit.fullscreen: edit.resolution = posmod(edit.resolution+direction,limit+1)
 		3: edit.steady = not edit.steady
 		GRAPHICS: edit.economy = not edit.economy
-		MASTER,MUSIC,EFFECTS: volume(i,edit.levels[i-MASTER]+direction*5)
+		CAPTIONS: edit.captions_off = not edit.captions_off
+		MASTER,MUSIC,EFFECTS,VOICE: volume(i,edit.levels[i-MASTER]+direction*5)
 	flow.lab.audio.notify("ui_detent",1.05 if direction>0 else 0.95)
 	queue_redraw()
 
@@ -157,10 +166,10 @@ func bind_event(event: InputEvent) -> void:
 	if code==KEY_ESCAPE:
 		capture = -1
 	elif not Prefs.allowed(capture,code):
-		error = pick("此键已保留，换一个试试。","Reserved input. Try another key.")
+		error = Lex.line("settings_reserved_input_try_another_key",edit.english)
 	elif code in edit.keys and edit.keys[capture]!=code:
-		var other: Array = ACTIONS[edit.keys.find(code)]
-		error = pick("已用于「%s」","Already bound to %s")%other[int(edit.english)]
+		var other := Lex.line(ACTIONS[edit.keys.find(code)],edit.english)
+		error = Lex.line("settings_already_bound_to",edit.english)%other
 	else:
 		edit.keys[capture] = code
 		capture = -1
@@ -212,7 +221,7 @@ func handle(event: InputEvent) -> void:
 	if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if i<BIND: adjust(i,1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event.button_index==MOUSE_BUTTON_LEFT:
-		if i>=MASTER and i<BIND and point.x>=knob(i).position.x-14:
+		if i>=MASTER and i<=VOICE and point.x>=knob(i).position.x-14:
 			dragging = i
 			drag(point)
 		elif i<MASTER: adjust(i,-1 if point.x<rect(i).position.x+314 else 1)
@@ -252,19 +261,18 @@ func _draw() -> void:
 		var d := Vector2.from_angle(j*TAU/12)
 		draw_line(emblem+38*d,emblem+(46 if j%3==0 else 42)*d,Color(ICE,0.65),2,true)
 	UI.sliders(self,emblem,MINT)
-	label(Vector2(390,191),pick("设置","Settings"),52,WHITE)
-	label(Vector2(1196,183),"A E G I S    /    G R I D",22,DIM,440,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(Vector2(390,191),Lex.line("menu_settings",edit.english),52,WHITE)
+	label(Vector2(1196,183),Lex.legend("logotype"),22,DIM,440,HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_line(Vector2(960,262),Vector2(960,821),UI.LINE,1.6)
 	UI.flare(self,Vector2(960,540),9,ICE)
-	section(Vector2(295,277),pick("显示","Display"),900,ICE)
-	section(Vector2(295,634),pick("声音","Audio"),900,ICE)
-	section(Vector2(1036,277),pick("键位设置","Controls"),1634,GOLD)
-	var lang := int(edit.english)
+	section(Vector2(295,277),Lex.line("settings_display",edit.english),900,ICE)
+	section(Vector2(295,575),Lex.line("settings_audio",edit.english),900,ICE)
+	section(Vector2(1036,277),Lex.line("settings_controls",edit.english),1634,GOLD)
 	var res: Vector2i = Prefs.SIZES[edit.resolution]
-	var values := ["English" if edit.english else "简体中文",pick("全屏","Fullscreen") if edit.fullscreen else pick("窗口","Windowed"),
-		pick("桌面分辨率","Native") if edit.fullscreen else "%d × %d"%[res.x,res.y],pick("精简","Reduced") if edit.steady else pick("标准","Full"),
-		pick("性能优先","Performance") if edit.economy else pick("标准","Full detail")]
-	if web and not edit.fullscreen: values[1] = pick("网页内","In page")
+	var values := [Lex.line("settings_english",edit.english),Lex.line("settings_fullscreen",edit.english) if edit.fullscreen else Lex.line("settings_windowed",edit.english),
+		Lex.line("settings_native",edit.english) if edit.fullscreen else "%d × %d"%[res.x,res.y],Lex.line("settings_reduced",edit.english) if edit.steady else Lex.line("settings_full",edit.english),
+		Lex.line("settings_performance",edit.english) if edit.economy else Lex.line("settings_full_detail",edit.english)]
+	if web and not edit.fullscreen: values[1] = Lex.line("settings_in_page",edit.english)
 	for i in RESET:
 		if web and i==2: continue
 		var b := rect(i)
@@ -274,20 +282,22 @@ func _draw() -> void:
 		var tone := GOLD if active else MINT
 		UI.row(self,b,tone,active,lit)
 		var disabled := i==2 and edit.fullscreen
-		var name: String = FIELDS[i][lang] if i<BIND else ACTIONS[i-BIND][lang]
-		label(p+Vector2(18,39),name,24,Color("607b91") if disabled else (WHITE if lit else DIM))
-		if i<MASTER:
+		var name := Lex.line(FIELDS[i] if i<BIND else ACTIONS[i-BIND],edit.english)
+		var mid_y := b.size.y*.5
+		label(p+Vector2(18,mid_y+8),name,23,Color("607b91") if disabled else (WHITE if lit else DIM),163 if i>=MASTER and i<=VOICE else 270)
+		if i<MASTER or i==CAPTIONS:
 			if not disabled:
 				for side: int in [-1,1]:
-					var mid := p+Vector2(438+side*152,30)
+					var mid := p+Vector2(438+side*152,mid_y)
 					draw_polyline(PackedVector2Array([mid+Vector2(-side*7,-8),mid,mid+Vector2(-side*7,8)]),MINT if lit else DIM,2.2,true)
-			label(p+Vector2(312,39),values[i],24,Color("607b91") if disabled else (MINT if lit else WHITE),252,HORIZONTAL_ALIGNMENT_CENTER)
+			var value: String = caption_state(edit) if i==CAPTIONS else values[i]
+			label(p+Vector2(312,mid_y+8),value,24,Color("607b91") if disabled else (MINT if lit else WHITE),252,HORIZONTAL_ALIGNMENT_CENTER)
 		elif i<BIND:
 			var muted := (i==MASTER and edit.muted) or (i==MUSIC and edit.music_off)
 			var ink := GOLD if muted else (DIM if edit.muted else MINT)
 			var amount: int = edit.levels[i-MASTER]
 			var track := knob(i)
-			var a := track.position+Vector2(0,30)
+			var a := track.position+Vector2(0,mid_y)
 			var f := a+Vector2(track.size.x*amount/100,0)
 			draw_line(a,a+Vector2(track.size.x,0),Color("354961"),5,true)
 			draw_line(a,f,Color(ink,0.8),4,true)
@@ -296,24 +306,25 @@ func _draw() -> void:
 				draw_line(tick-Vector2(0,7),tick+Vector2(0,7),Color(ink,0.46 if tick.x<=f.x else 0.16),1.4,true)
 			UI.glow(self,f,Vector2(23,23),Color(ink,0.46))
 			UI.flare(self,f,12,ink)
-			label(p+Vector2(522,38),pick("静音","Off") if muted else "%d%%"%amount,22,ink,84,HORIZONTAL_ALIGNMENT_RIGHT)
+			label(p+Vector2(522,mid_y+8),Lex.line("settings_off",edit.english) if muted else "%d%%"%amount,22,ink,84,HORIZONTAL_ALIGNMENT_RIGHT)
 		else:
 			var cap := Rect2(p+Vector2(374,8),Vector2(222,43))
 			UI.control(self,cap,tone,active,lit)
-			var caption := pick("等待输入…","Press a key…") if active else Prefs.caption(edit.keys[i-BIND],edit.english)
+			var caption := Lex.line("settings_press_a_key",edit.english) if active else Prefs.caption(edit.keys[i-BIND],edit.english)
 			label(cap.position+Vector2(0,29),caption,22,tone if lit else WHITE,222,HORIZONTAL_ALIGNMENT_CENTER)
 	draw_line(Vector2(282,852),Vector2(1636,852),UI.LINE,1.5)
 	for i in range(RESET,APPLY+1):
 		var b := rect(i)
 		var accent := MINT if i==APPLY or focus==i else DIM
 		shell.key(b,Port.ACTIVE,focus==i,false)
-		var name: String = [pick("恢复默认","Defaults"),pick("取消","Cancel"),pick("应用","Apply")][i-RESET]
+		var name: String = [Lex.line("settings_defaults",edit.english),Lex.line("relay_console_cancel",edit.english),Lex.line("settings_apply",edit.english)][i-RESET]
 		label(b.position+Vector2(0,42),name,26,Port.FROST if focus==i else accent,b.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	var hint := error
 	if hint=="" and capture>=0:
-		hint = pick("等待输入","Listening")
-	if hint=="" and focus==GRAPHICS: hint = pick("精简星空和粒子，保留弹幕和预警","Lighter scenery and effects. All warnings stay visible.")
-	if hint=="" and focus==MASTER: hint = pick("点击总音量静音或恢复全部声音","Click Master to mute or restore all audio")
-	if hint=="" and focus==MUSIC: hint = pick("点击音乐可单独开关配乐","Click Music to toggle the score only")
+		hint = Lex.line("settings_listening",edit.english)
+	if hint=="" and focus==GRAPHICS: hint = Lex.line("settings_lighter_scenery_and_effects_all_warnings",edit.english)
+	if hint=="" and focus in [VOICE,CAPTIONS]: hint = Lex.line("settings_voice_hint",edit.english)
+	if hint=="" and focus==MASTER: hint = Lex.line("settings_click_master_to_mute_or_restore",edit.english)
+	if hint=="" and focus==MUSIC: hint = Lex.line("settings_click_music_to_toggle_the_score",edit.english)
 	label(Vector2(549,923),hint,20,GOLD if error!="" else DIM,550,HORIZONTAL_ALIGNMENT_CENTER)
 	draw_set_transform(Vector2.ZERO)

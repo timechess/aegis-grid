@@ -114,60 +114,31 @@ func play_through() -> void:
 	Console.key(lab,KEY_ESCAPE)
 	Console.settle(lab)
 	check(f.bridge.visible and f.bridge.panel.page=="home","dismiss log")
-	lab.manual = false
-	f.enemies.open()
-	var enemies := f.enemies
+	check(Console.path(lab,["db","enemies"]),"open cockpit database")
+	var files := f.bridge.panel
 	await paint("locked")
-	check(not enemies.display.visible and not enemies.hits.has("tactics 1"),"unseen contacts hide the schematic and comparison")
-	click(enemies.offset+enemies.hits["section 2"].get_center())
+	check(not files.identified(files.files.targets[files.item]) and files.fleet.material==files.contact_mask,"unknown ships use the optical mask")
+	Console.key(lab,KEY_3)
 	await paint("")
-	check(enemies.current=="K" and enemies.picture.material!=null and enemies.content_bottom==0,"undiscovered boss shows silhouette only")
+	check(files.files.targets[files.item]=="K" and files.fleet.material==files.contact_mask,"unseen boss does not expose its portrait")
 	for key: String in V.Stats.ROWS: f.session.archive.discover(key)
 	for chapter in 3:
-		for i: int in enemies.SECTIONS[chapter].length():
-			enemies.browse(chapter,i)
-			var key: String = enemies.current
-			var art_rect: Rect2 = enemies.FOOTPRINT[key]
-			var small: Vector2 = art_rect.size*enemies.view_scale(key,true)
-			var large: Vector2 = art_rect.size*enemies.view_scale(key,false)
-			check(small.x<=176.1 and small.y<=112.1,"thumbnail fits above caption "+key)
-			check(large.x<=502.1 and large.y<=502.1,"portrait fits scope "+key)
-			for j: int in enemies.INFO[key].size():
-				var body: String = enemies.INFO[key][j][1]
-				var points: bool = chapter==2 and (j==1 or enemies.INFO[key][j][0].begins_with("第三相"))
-				var lines := enemies.skill_lines(body,22 if j<2 else 20,points)
-				if points:
-					check(lines.size()>=body.count("。"),"one sentence per boss counter "+key)
-				check(lines.size()>=body.count("。「")+1,"separate named moves "+key)
-				for line in lines:
-					check(not line.begins_with("」") and not line.ends_with("「") and line.count("「")==line.count("」"),"keep quoted attack together "+key)
-			await paint("archive"+enemies.current if enemies.current in ["B","p","D","Y"] else "")
-			check(enemies.picture.material==null and enemies.content_bottom>0 and enemies.content_bottom<998,"portrait and text %s > %d"%[key,enemies.content_bottom])
+		for key: String in files.Best.SECTIONS[chapter]:
+			files._entry(files.files.targets.find(key))
+			await paint("archive"+key if key in ["B","p","D","Y"] else "")
+			var bounds: Rect2 = files.Best.FOOTPRINT[key]
+			var extent: Vector2 = bounds.size*files.Best.view_scale(key)
+			check(extent.x<=502.1 and extent.y<=502.1 and files.fleet.material==files.contact_light,"identified portrait fits the optic "+key)
+			check(files.identified(key),"recognized contact "+key)
+			check(not files.Best.Files.cue(key).is_empty(),"missing dock cue "+key)
 			if chapter<2:
-				check(enemies.display.visible and enemies.content_bottom<702,"tactic diagram clears the text "+key)
-				check(not enemies.Files.cue(key).is_empty(),"missing tactical cue "+key)
-				if i==0:
-					click(enemies.offset+enemies.hits["tactics 1"].get_center())
-					await paint("compare" if chapter==1 else "")
-					check(enemies.comparison and not enemies.display.visible,"switch to class comparison "+key)
-					check(enemies.hits["unit 0"]==enemies.tile(0) and enemies.hits.has("compare 1"),"chart keeps separate list and graph targets "+key)
-					click(enemies.offset+enemies.hits["compare 1"].get_center())
-					await paint("")
-					check(enemies.index==1 and enemies.comparison,"click comparison bar "+key)
-					click(enemies.offset+enemies.tile(0).get_center())
-					await paint("")
-					check(enemies.current==key,"browse by name while comparing "+key)
-					enemies.key_pressed(KEY_SPACE)
-					enemies.queue_redraw()
-					await paint("")
-					check(not enemies.comparison and enemies.display.visible,"return to route "+key)
+				check(not files.sheets.is_empty(),"entry text "+key)
 			else:
-				check(not enemies.display.visible,"no schematic over boss skills "+key)
-				check(EffectText.text_width(enemies.COUNTER[key],22)<544,"single line counter "+key)
-				click(enemies.offset+enemies.hits["page 1"].get_center())
-				await paint("archiveO" if enemies.current=="O" else "")
-				check(enemies.page==1 and enemies.content_bottom<993,"phase text %s > %d"%[enemies.current,enemies.content_bottom])
-	enemies.close()
+				check(files.sheets.is_empty() and files.sector==1,"boss has a single stats readout "+key)
+			check(not files.archive_act("tactics") and not files.archive_act("inspect"),"retired controls "+key)
+			check(files.file_view==files.FileView.DATA and f.bridge.visible,"stay on contact "+key)
+	f.title()
+	lab.manual = false
 	var book := f.book
 	book.open()
 	await paint("guide")
@@ -217,7 +188,7 @@ func play_through() -> void:
 	dock.selected = 3
 	await paint("receivers")
 	check(not dock.radar.visible,"hide enemy art while inspecting gear")
-	check(dock.receivers(46)=="赤线重工","live beneficiaries don't name inactive Volley")
+	check(dock.receivers(46)==Lab.L.t(Run.P.NAMES[Run.P.HEAT]),"live beneficiaries don't name inactive Volley")
 	dock.selected = -1
 	tap("launch")
 	check(r.wave==14 and not dock.visible,"wave 14 launch")

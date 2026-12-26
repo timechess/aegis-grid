@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # One selector above all room screens. The same atlas cells are drawn in
 # the lobby berths, pilot list and the temporary transmissions in port.
 const Party := preload("Party.gd")
@@ -244,7 +247,7 @@ func _picker() -> void:
 	var ink: Color = crew.art.COLORS[seat-1]
 	Chart.console(self,sheet,0,ink)
 	var top := at+Vector2(31,42 if compact else 55)
-	Chart.label(self,top,"舰队通讯",26 if compact else 33,WHITE,420)
+	Chart.label(self,top,Msg.crew_deck_crew_comms,26 if compact else 33,WHITE,420)
 	var chosen := Color(ink,0.92)
 	if party.emotes.has(seat) and party.now-party.emotes[seat].at<Party.EMOTE_GAP: chosen = DIM
 	for i in Party.EMOTE_COUNT:

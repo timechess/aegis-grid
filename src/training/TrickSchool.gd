@@ -1,22 +1,25 @@
 extends RefCounted
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const D := preload("res://src/combat/Duel.gd")
 const P := preload("res://src/build/Pacts.gd")
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
 const RAM_GATE := 196.0
 const NEXT_DISTANCE := 400.0
-const GOALS := ["完美漂移","尾迹聚爆","精准冲撞","定向弹射"]
+const GOALS := [Msg.pilot_flow_perfect_drift,Msg.pilot_flow_trail_burst,Msg.pilot_flow_precision_ram,Msg.pilot_flow_relaunch]
 const TIPS := [
-	"蓄势时继续急转，达标立即触发完美漂移。",
-	"焰流从舰尾喷出。",
-	"舰心进金圈时点火。",
-	"撞中后松开 {dash}，0.6 秒内再次点火。"
+	Msg.trick_school_keep_turning_as_your_wings_charge,
+	Msg.trick_school_fire_streams_from_the_stern,
+	Msg.trick_school_dash_as_the_center_of_your,
+	Msg.trick_school_after_impact_release_dash_and_dash
 ]
 const NOTES := [
-	"0.2 秒内，瞄准转过 70°，航向改变 24°。",
-	"聚爆追加 240% 尾迹伤害。",
-	"点火后 0.15 秒内撞中，额外回盾并清除正面近处的普通弹。",
-	"同一艘也能连撞，最多 5 段。"
+	Msg.trick_school_in_s_turn_your_aim_by,
+	Msg.trick_school_the_blast_adds_trail_damage,
+	Msg.trick_school_ram_within_s_for_extra_shield,
+	Msg.trick_school_chain_up_to_rams_even_on
 ]
 var moved := false
 var finish := -1
@@ -58,7 +61,7 @@ static func preview(first: Vector2) -> Vector2:
 func after(l: Variant) -> void:
 	var d: D = l.duel
 	if finish<0 and passed(l): finish = l.tick
-	if l.lesson==7 and not moved and d.style.counts.has("精准冲撞"):
+	if l.lesson==7 and not moved and d.style.counts.has(Msg.pilot_flow_precision_ram):
 		moved = true
 		d.contact_id = 1
 		d.sentry = l.ship.pos-R*NEXT_DISTANCE
@@ -66,7 +69,7 @@ func after(l: Variant) -> void:
 
 func passed(l: Variant) -> bool:
 	var s: Variant = l.duel.style
-	if l.lesson==7: return s.counts.has("定向弹射") and s.counts.has("连续弹射")
+	if l.lesson==7: return s.counts.has(Msg.pilot_flow_relaunch) and s.counts.has(Msg.flight_style_chain_launch)
 	return s.counts.has(GOALS[l.lesson-4])
 
 func play(l: Variant) -> void:

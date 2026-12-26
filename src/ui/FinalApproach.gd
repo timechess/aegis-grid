@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Chart := preload("StarChart.gd")
 const L := preload("FlightText.gd")
 const Archive := preload("archive/Bestiary.gd")
@@ -170,7 +173,7 @@ func _dial(hub: Vector2, r: float, t: float, flash: float) -> void:
 		angle += share
 	var k := r/207.0
 	var words := Color(ICE,blend)
-	_mid(hub+Vector2(0,-72*k),"防线强度",roundi(27*k),words,r*1.48)
+	_mid(hub+Vector2(0,-72*k),Msg.defense_dial_defense,roundi(27*k),words,r*1.48)
 	_mid(hub+Vector2(0,50*k),str(roundi(score)),roundi((115+flash*8)*k),Color(WHITE,blend),r*1.5)
 	var base := hub+Vector2(0,111*k)
 	Chart.label(self,base-Vector2(124*k,0),"03:00",roundi(31*k),Color(Chart.DIM,blend),108*k,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -185,7 +188,7 @@ func _target(t: float, ignite: float, flash: float) -> void:
 		Chart.flare(self,SUN+Vector2.from_angle(a)*393,9,Color(GOLD,0.43+0.57*ignite))
 	var reveal := smoothstep(1.28,1.94,t)
 	var at := Vector2(SUN.x,885)
-	var region := L.t("第 %d 波")%15+"    /    "+L.t("终焉星域")
+	var region := L.msg("port_view_wave")%15+"    /    "+L.msg("voyage_terminus")
 	_mid(at,region,27,Color(GOLD,smoothstep(0.04,0.5,t)),490)
 	for dir: int in [-1,1]:
 		var p := at+Vector2((180 if L.english else 152)*dir,-10)

@@ -15,7 +15,7 @@ var shattered := false
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["入镜","叠影","万花镜"]
+	titles = [Msg.mirror_moth_reflection,Msg.mirror_moth_overlap,Msg.mirror_moth_kaleidoscope]
 	color = Color("cb8cff")
 	core.p = Vector2(arena.x*0.29,-arena.y*0.39)
 	core.prev = core.p
@@ -34,7 +34,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 	# near the rim. Limit the distance to the closer wing at the tell.
 	sweep = minf(1.13,0.22+asin(minf(1.0,310.0/maxf(1,pilot.length()))))
 	var v := seam*(arena.length()+90)
-	forecast(d,"对折镜界" if phase==2 else "万花碎影","镜翼向中线合拢，绕到翼背" if phase==2 else "两次折镜后，避开六道放射裂缝",Zone.Shape.RAIL,-v,v,0)
+	forecast(d,Msg.mirror_moth_folding_wings if phase==2 else Msg.mirror_moth_fracture,Msg.mirror_moth_slip_behind_the_folding_wings if phase==2 else Msg.mirror_moth_two_folds_then_six_cracks_dodge,Zone.Shape.RAIL,-v,v,0)
 	phase_field.width = 74 if phase==2 else 48
 	phase_field.duration = 15
 	phase_field.visible_from = phase_field.windup-beat(1.6)
@@ -90,8 +90,8 @@ func next_skill(d: Variant) -> void:
 		core.prev = core.p
 	finish = -origin
 	if path in ["twin","swap"]:
-		if path=="twin": cast(path,"双生折返","击碎冰蓝镜像，使本体失衡",73,232)
-		else: cast(path,"对镜换位","远离互换轨迹，换位后追击金色本体",85,197)
+		if path=="twin": cast(path,Msg.mirror_moth_twin_return,Msg.mirror_moth_shatter_the_blue_image_to_stagger,73,232)
+		else: cast(path,Msg.mirror_moth_exchange,Msg.mirror_moth_avoid_the_swap_path_then_pursue,85,197)
 		twin = summon(d,"twin",finish)
 		twin.face = -bearing
 		twin.guard = 22
@@ -108,9 +108,9 @@ func next_skill(d: Variant) -> void:
 				wing.flight = true
 				wing.visible_from = 54
 		"glass_rain":
-			cast(path,"碎镜花雨","镜片从对侧斜穿，越过长边避开碎片",69,243,"shatter")
+			cast(path,Msg.mirror_moth_shard_rain,Msg.mirror_moth_cut_across_the_paths_of_the,69,243,"shatter")
 		"sickle":
-			cast(path,"反月弧刃","避开回弯的弧刃，从侧后方接近",60,227)
+			cast(path,Msg.mirror_moth_moon_blades,Msg.mirror_moth_evade_the_returning_blades_approach_from,60,227)
 			finish = inside(origin.rotated(turn*1.76),radius+58)
 
 func flare(d: Variant, at: Vector2, direction: Vector2, side: int, audible := true) -> void:

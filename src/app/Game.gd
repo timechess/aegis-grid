@@ -1,5 +1,8 @@
 extends "res://src/render/FlightCanvas.gd"
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const EffectArt := preload("res://src/render/ModuleRenderer.gd")
 const Tuning := preload("res://src/flight/FlightTuning.gd")
 @export var duel_mode := false
@@ -600,7 +603,7 @@ func apply_preferences(prefs: Preferences,initial := false) -> void:
 	if steady!=prefs.steady: set_steady(prefs.steady)
 	if economy!=prefs.economy: set_economy(prefs.economy)
 	if get_tree().current_scene==self:
-		get_window().title = "Aegis Grid  ·  Demo" if prefs.english else "星轨协议 · 试玩版"
+		get_window().title = Lex.line("game_aegis_grid_demo",prefs.english)
 		if resize: prefs.apply_window(get_window())
 	flow.queue_redraw()
 	instruments.queue_redraw()
@@ -677,7 +680,7 @@ func _drive() -> Vector2:
 func music_cue() -> int:
 	if flow.desk.visible or flow.dock.visible or training: return Music.Cue.DOCK
 	if flow.book.visible: return Music.Cue.DOCK
-	if flow.enemies.visible or flow.records.visible or (flow.bridge.visible and flow.bridge.panel.page in flow.bridge.panel.DB): return Music.Cue.ROUTE
+	if flow.records.visible or (flow.bridge.visible and flow.bridge.panel.page in flow.bridge.panel.DB): return Music.Cue.ROUTE
 	if flow.bridge.departing and flow.bridge.age<3.4: return Music.Cue.DOCK
 	if menu: return Music.Cue.TITLE
 	if lesson>0 and ((demo and lesson<4) or flow.complete): return Music.Cue.DOCK
@@ -1086,7 +1089,7 @@ func _advance_rounds(old_target: Vector2) -> void:
 			if scored and kind==Pacts.Source.MAIN: hits += 1
 			if duel_mode and scored and kind==Pacts.Source.MAIN and tick-duel.style.last_attack>=30:
 				duel.style.last_attack = tick
-				duel.style.add("主炮命中",18)
+				duel.style.add(Msg.game_gun_hit,18)
 		elif fx and ages[i]>0 and fixed and fx.ready(100) and details[i].get("shield",false) and not details[i].has("seam") and not duel.inside_arena(bullets[i],0):
 			var span := sector.half_size*2.0
 			var shift := ((bullets[i]+sector.half_size)/span).floor()*span
@@ -1349,7 +1352,7 @@ func _course() -> void:
 		var a := TAU*i/12
 		draw_arc(center,105,a,a+0.43,12,ink,3,true)
 	if moored>0: draw_arc(center,96,-PI/2,-PI/2+TAU*moored/30.0,80,AQUA,4,true)
-	L.draw(self,FONT,center+Vector2(-50,7),"停泊",HORIZONTAL_ALIGNMENT_CENTER,100,19,ink)
+	L.draw(self,FONT,center+Vector2(-50,7),Msg.game_dock,HORIZONTAL_ALIGNMENT_CENTER,100,19,ink)
 	if mark_time>0:
 		var f := mark_time/30.0
 		draw_arc(GATES[gate-1]-origin,(105 if gate==4 else 75)+50*(1-f),0,TAU,70,Color(AQUA,f),3,true)
@@ -1371,6 +1374,6 @@ func _target() -> void:
 	draw_circle(mark,6+flash*2,col)
 	draw_circle(mark,3,Color.WHITE)
 	var above := camera.relative(mark).y>-get_viewport_rect().size.y/2+165
-	L.draw(self,FONT,mark+Vector2(-54,-50 if above else 64),L.t("靶标  %02d")%hits,HORIZONTAL_ALIGNMENT_CENTER,108,18,col)
+	L.draw(self,FONT,mark+Vector2(-54,-50 if above else 64),L.msg("game_hits")%hits,HORIZONTAL_ALIGNMENT_CENTER,108,18,col)
 
 # Orient only the two muzzle sparks with the actual firing axis.

@@ -1,35 +1,37 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Keep one short, actionable cue visible while switching phases.
 const COUNTER := {
-	"K":"俯冲后以超过 260 的速度穿过金环",
-	"J":"跟随金色双瞳，识别真身",
-	"D":"优先击破金色弱节",
-	"O":"星弹停住时，点火穿过亮青环",
-	"A":"拆掉一臂，解除该侧封锁",
-	"R":"同轮击破两枚弦钉可断招",
-	"Y":"保护结束后击碎冰蓝镜像",
+	"K":Msg.enemy_files_cross_the_gold_ring_faster_than,
+	"J":Msg.enemy_files_follow_the_gold_eyes_to_find,
+	"D":Msg.enemy_files_target_the_gold_joints_first,
+	"O":Msg.enemy_files_dash_into_a_glowing_cyan_ring,
+	"A":Msg.enemy_files_break_one_claw_to_open_that,
+	"R":Msg.enemy_files_break_two_pegs_in_one_attack,
+	"Y":Msg.enemy_files_break_the_blue_copy_after_its,
 }
 
-# Fast recognition on the flight deck. The archive also lists the complete
-# timing, conditions and numbers for each move in SKILLS.
+# Short flight-deck cues. The index keeps action details for standard and elite ships.
 const TACTICS := {
-	"S":"等扫射锁定，再横移穿过弹幕缺口",
-	"C":"诱使冲锋落空，集中攻击暴露的舰体",
-	"B":"绕到盾后，避开正面的反击",
-	"H":"切断修复线，再追击受援目标",
-	"T":"贴近预警落点，阻止折跃",
-	"L":"光束成形前，击碎等离子球",
-	"M":"先拆雷舱，减轻雷索封锁",
-	"V":"以超过 260 的速度穿过金环",
-	"g":"穿过青色缺口，优先摧毁雷舱",
-	"E":"摧毁两枚网结，打断封锁",
-	"N":"齐射前击破所有弹仓",
-	"p":"飞离交叉航线，等冲压结束再反击",
-	"c":"击碎两面镜片，使本体失衡",
-	"v":"穿过潮环后，向另一侧寻找缺口",
-	"s":"等射线锁定后横移，首射后反击",
-	"r":"击毁共鸣浮标，解除护卫",
+	"S":Msg.enemy_files_wait_for_the_lock_then_strafe,
+	"C":Msg.enemy_files_dodge_the_charge_and_fire_on,
+	"B":Msg.enemy_files_flank_the_shield_to_avoid_the,
+	"H":Msg.enemy_files_break_the_repair_link_then_attack,
+	"T":Msg.enemy_files_close_in_on_the_marked_destination,
+	"L":Msg.enemy_files_break_the_plasma_orb_before_the,
+	"M":Msg.enemy_files_destroy_the_mine_pods_to_disable,
+	"V":Msg.enemy_files_cross_the_gold_ring_above_speed,
+	"g":Msg.enemy_files_fly_through_the_cyan_gaps_and,
+	"E":Msg.enemy_files_destroy_both_nodes_to_interrupt_the,
+	"N":Msg.enemy_files_clear_every_magazine_before_the_volley,
+	"p":Msg.enemy_files_leave_the_crossing_lanes_then_attack,
+	"c":Msg.enemy_files_break_both_mirrors_to_stagger_the,
+	"v":Msg.enemy_files_after_each_ring_look_for_the,
+	"s":Msg.enemy_files_strafe_after_lock_on_counter_after,
+	"r":Msg.enemy_files_destroy_the_resonance_buoy_to_strip,
 }
 
 static func cue(key: String) -> String:
@@ -37,27 +39,20 @@ static func cue(key: String) -> String:
 
 # Indexed by the same case-sensitive keys as EnemyStats.ROWS.
 const SKILLS := {
-	"S":[["变阵扫射", "依次切换高速直射、留有双格缺口的横排、交织摆动弹与先慢后快的扇弹。"], ["应对与破绽", "开火前会侧移。等它锁定方向，再横移换线或穿过弹幕缺口。"]],
-	"C":[["裂变冲锋", "瞄准你的前进路线发起冲锋，同时射出两枚弧弹。扑空后，舰体会短暂暴露。"], ["应对与破绽", "击毁一艘，就能引爆半径 325 内的同型舰。等它们靠拢再开火，可以引发连锁爆炸。"]],
-	"B":[["盾面反击", "转向缓慢，常用正面护盾掩护修补舰。"], ["应对与破绽", "护盾正面通常只承受 11% 的伤害。可以绕到背后开火，也可以正面命中 5 次，引出强化扇弹和反击波。从盾后的缺口穿过反击波，攻击暴露的舰体。"]],
-	"H":[["修复链路", "优先抢修附近的重巡和受损严重的友舰。"], ["应对与破绽", "每半秒恢复目标最大耐久的约 0.8%，间歇提供保护。修复期间，有效命中修补舰 3 次，或以超过 285 的速度切断修复线，就能让受援舰暴露。没有目标时改射双弧弹。"]],
-	"T":[["热蚀折跃", "折跃到你的侧翼前，落点会亮起预警。"], ["应对与破绽", "飞到距落点 260 以内就能阻止折跃。远距折跃会在起点与落点之间留下裂隙。热蚀弹能穿透尾迹。未锁炮且未超频时，中弹会额外增加 25 热量。"]],
-	"L":[["等离子光束", "先放出等离子球并锁定方向，随后发射持续光束，球还会向四周散射。"], ["应对与破绽", "趁预警时击碎等离子球，就能打断蓄力。尾迹挡不住光束。"]],
-	"M":[["成对雷索", "两侧雷舱都能投雷。双舱完好时，还会沿你的航线布设雷索，或横向拦截。"], ["应对与破绽", "击破雷索任一端即可断索。只要还有雷舱，舰体通常只承受 46% 的伤害。先摧毁雷舱，阻止布雷。"]],
-	"V":[["侧翼拦截", "从侧翼预判约 0.46 秒后的拦截点，高速掠袭并放出折返弹。"], ["应对与破绽", "冲刺后会短暂留下金环。以超过 260 的速度穿过金环，就能打断猎手，恢复 17 燃料并额外充能 6 点。"]],
-	"g":[["引力潮汐", "雷舱投下引力井，牵引附近的星舰。引力波向内收缩，缺口在左右两侧交替出现。"], ["应对与破绽", "瞄准青色缺口穿过波环。摧毁雷舱，就能阻止它继续投放引力井。"]],
-	"E":[["织网封锁", "沿预计航线设下两枚网结，连接本体与预测点形成封锁，存活网结还会散射变向弹。"], ["应对与破绽", "摧毁一枚可解除相应光线并使本体暴露，摧毁两枚即可打断。"]],
-	"N":[["驭弹齐射", "靠近弹幕，吸收可拦截的炮弹，装入最多 5 个弹仓。弹药不足时会自行补充。"], ["应对与破绽", "高速飞行时，留意前方交叉的加速弹。减速时，提防向内汇聚的弧弹。齐射前击破所有弹仓可以打断攻击，齐射后舰体也会暴露。"]],
-	"p":[["交叉冲压", "预判约 0.47 秒后的航线，以两条相交轨道封住直飞路径，随后飞向交点后方。"], ["应对与破绽", "提前转向，脱离两条航线的交点。冲压结束后，舰体会暴露 1.2 秒。"]],
-	"c":[["折射镜阵", "在预计飞行路径两侧架起镜片，两束折射线错时交叉，另有折返弹。"], ["应对与破绽", "击碎一面镜片就能截断对应的射线。两面都击碎，镜巡使就会失衡。"]],
-	"v":[["双向潮环", "潮环轮流向内收缩、向外扩张，缺口左右交替。"], ["应对与破绽", "穿过缺口后，立即转向另一侧，准备迎接下一环。留意同时射出的 9 枚弧弹。"]],
-	"s":[["三线狙击", "远距离瞄准，锁定后三条平行射线不再追踪。中央先开火，两侧随后每隔 0.35 秒依次开火。"], ["应对与破绽", "中央射线伤害最高。第一束射线发射时，舰体会暴露 1.35 秒。"]],
-	"r":[["共鸣浮标", "选择受损、较大且较近的非首领友舰，设置共鸣浮标。浮标发出波环和弧弹，间歇保护友舰，友舰不在范围时保护本体。"], ["应对与破绽", "摧毁浮标可撤去保护、使友舰暴露并打断牧者。"]],
-	"K":[["行动与招式", "「折光俯冲」预判航线直掠而过，第二相的「三重剪影」会再从两侧掠过。「逆风折翼」抛出回旋羽刃。「日冕落羽」展开两束羽扇，第二相留意从外侧回剪的双翼。"], ["选招与破招", "对慢速或远距玩家更常俯冲，高速横飞时倾向折翼，近距离时倾向羽扇。见过穿屏后会尝试拦截预计出口。俯冲经过后留下金环，以超过 260 的速度穿过可使其失衡。"], ["换相「四掠追日」", "逐光鳐飞出屏幕，每拍穿场一次。看金色箭头横切航迹，身后的拖尾无害。每次掠袭造成 2 倍伤害。2.23 秒时的最后一掠更宽。"], ["强化「双日落点」", "双翼沿交叉航迹先后掠过。躲开第一翼后，继续横移避开第二翼。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，羽刃会沿箭头掠过该处。"]],
-	"J":[["行动与招式", "「千灯幻海」召出幻灯换位，金色双瞳随真身移动，假灯也会开火。「翻涌帘幕」从上下两端先后推来触须，水道左右错开。「牵魂丝」由触须末端的灯珠维持连线。"], ["选招与破招", "对停留、贴身、高速飞行分别偏向幻灯、潮汐、光丝。同一招内击破两盏幻灯或两颗灯珠可断招。击破幻灯和普通灯珠分别会反噬本体，基准为上限的 6.5% 和 3.2%。"], ["换相「深海潮压」", "2.40 秒后潮压造成 2 倍伤害。留在青色环带，或从第一拍起飞进一颗气泡，补充 12 燃料并带着庇护离开。"], ["强化「重叠退潮」", "两排触须从两侧错时向内移动，赶在它们交错前绕过末端。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，短触须会横扫该处。"]],
-	"D":[["行动与招式", "「追云噬尾」追击高速目标。「衔尾天牢」在玩家贴近或停留时倾向合拢，龙身形成旋转牢笼。「熔金吐息」向远处逐道喷吐。「天门乱星」沿鳞片发射弹列，第三相改为「焚天火门」，两道横切火线共用移动缺口。"], ["选招与破招", "龙身有五对脊节，每对完整的脊节为龙首减伤 9.2%，吐息和暴露时除外。金色弱节更易击破，击碎一节就能摧毁整对，留下缺口并反噬龙首。累计摧毁两对、四对时各能打断一次。龙首还会承受脊节所受伤害的 58%，同时命中多节只取最高一击。"], ["换相「逆鳞焚天」「万鳞天火」", "第二相在 2.15 秒后焚天。第三相先洒落燃鳞，3.22 秒时焚天。燃鳞与天火每次命中造成 2 倍伤害。青色鳞甲可挡住天火。每断一对脊节，掩体扩大，第三相少落一道燃鳞。"], ["强化「逆鳞截流」", "两枚燃鳞沿平行斜线相向掠过，沿中间的通道脱身。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，燃鳞会穿过该处。"]],
-	"O":[["行动与招式", "「折返星历」发射会暂停再倒飞的星弹。贴近过久会招来钟芯脉冲。「裁时双针」扫过刻度，可进入内圈或顺势绕行。「昨日航线」倒放近期轨迹，穿屏处断开，回影会留下逆向切线。部分招式会让边界暂时反弹。"], ["选招与破招", "静止时偏向双针，近距偏向星历，高速时更容易触发回影。星弹亮青环停住时点火穿过一颗，可逆拨同期星弹、回 18 盾与 12 燃料、充能 24 并暴露钟芯，每次施放限一次。击碎摆锤可打断追踪。"], ["第三相「永夜十二响」", "钟芯受到的伤害暂存在紫条内，每响按剩余响数结算一份。两座钟塔分别关联一组光束。拆掉一座取消对应光束并提前结算部分暂存伤害，双塔全毁立即结清、打断报时并解除反弹边界。"], ["换相「逆拨合针」「零时日蚀」", "第二相双针向内合拢，第三相五对刻度依次点亮。指针、刻度和报时每次命中造成 2 倍伤害。远离钟心，在青色扇区内躲过报时。最后一响分别在 2.13 秒和 3.20 秒。"], ["强化「子午重合」", "横向和纵向时针先后扫过同一预判位置。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，短针会绕该处转动。"]],
-	"A":[["行动与招式", "「熔铸钳门」从两侧夹击并发射扇弹。「连环锻击」的四次锤击交替转向，沿最短路线离开锤面。「沸铁轮舞」的熔臂不断旋转，近处留有反击空间。「破堤冲压」沿直线冲过，两侧抛出变向弹，随后炉心暴露。"], ["选招与破招", "贴近或绕行时更常夹击，低速停留或穿屏后倾向落锤。钳门前摇且双钳完整时，正面命中系数再乘 0.76，背面乘 1.20。拆一臂撤销该侧封锁并暴露本体，同轮双臂全毁可打断。"], ["换相「千吨合模」「十字连铸」", "第二相上下压板在 2.47 秒合拢。第三相先压向横向铸道，再转向纵向铸道，3.70 秒时合拢。每次命中造成 2 倍伤害。压板移动时就会伤人，尽早进入青色通道。"], ["强化「炉门闭合」", "两道外闸滑向内侧，再由内闸落下夹击。沿中缝撤出。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，锤面会砸向该处。"]],
-	"R":[["行动与招式", "「分拍拨弦」布下三枚弦钉，第三相增至四枚，依次触发光弦和扇弹。「远星断奏」沿相邻落点弹奏，抵达时放出螺旋弹。「逆向和弦」先向内扫，再从另一组弦向外展开。「倒放琶音」后半段反向扫回。"], ["选招与破招", "高速直飞更容易遇到分拍光弦，远离或停留会引来定点断奏，绕行会提高和弦的优先级，近期穿屏会提高逆扫的优先级。每枚弦钉关联一条光弦，同轮打掉两枚可断招。招式尾段有暴露窗口。"], ["换相「四拍齐奏」「双手终止式」", "试音与齐奏每次命中造成 2 倍伤害。第二相四弦在 2.18 秒时齐响，第三相两组弦在 3.27 秒时交织成网。停在弦间空隙。"], ["强化「失谐回奏」", "四道平行光弦沿你的预计航线排列，每隔 0.35 秒依次扫过。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，该处的短弦会被拨响。"]],
-	"Y":[["行动与招式", "「双生折返」让本体与冰蓝镜像轮流放弹，连线会造成伤害。「对镜换位」沿连线互换，两端镜片随后横切。「碎镜花雨」瞄准预计航线和对称位置，镜片相向飞过。「反月弧刃」发射向外分开再回弯的月刃。"], ["选招与破招", "停留时双生夹击更频繁，远距或刚穿屏时容易遇到换位，近距倾向镜雨，绕行时提高弧刃权重。镜像短时入场保护结束后可打碎，成功会打断本体。换位完成后本体有一段暴露时间。"], ["换相「对折镜界」「万花碎影」", "镜翼旋转时绕到翼背。镜翼与裂缝每次命中造成 2 倍伤害。第二相在 2.10 秒时沿折痕碎裂。第三相连折两次，3.17 秒时裂成六道放射线。尽量离开场心。"], ["强化「镜面折返」", "镜片同时穿过预计落点及其镜面对称处，随后贯穿场心的裂缝封路。落点靠近场心时只出现一片。"], ["强化「残星追刻」", "每隔 0.5 秒记下一个位置，连续三次。约 1 秒后，镜片会斜穿该处。"]]
+	"S":[[Msg.enemy_files_shifting_fire, Msg.enemy_files_cycles_fast_straight_shots_rows_with], [Msg.enemy_files_counterplay, Msg.enemy_files_moves_sideways_before_firing_switch_lanes]],
+	"C":[[Msg.enemy_files_fission_charge, Msg.enemy_files_leads_your_movement_and_fires_two], [Msg.enemy_files_counterplay, Msg.enemy_files_on_death_destroys_other_fission_rams]],
+	"B":[[Msg.enemy_files_countershield, Msg.enemy_files_turns_slowly_and_tries_to_screen], [Msg.enemy_files_counterplay, Msg.enemy_files_frontal_hits_usually_deal_just_while]],
+	"H":[[Msg.enemy_files_repair_link, Msg.enemy_files_favors_nearby_damaged_allies_and_cruisers], [Msg.enemy_files_counterplay, Msg.enemy_files_heals_about_of_max_hp_every]],
+	"T":[[Msg.enemy_files_thermal_warp, Msg.enemy_files_telegraphs_a_jump_to_your_flank], [Msg.enemy_files_counterplay, Msg.enemy_files_stay_within_of_the_beacon_to]],
+	"L":[[Msg.enemy_files_plasma_beam, Msg.enemy_files_launches_an_orb_locks_direction_and], [Msg.enemy_files_counterplay, Msg.enemy_files_break_the_orb_during_the_warning]],
+	"M":[[Msg.enemy_files_mine_tethers, Msg.enemy_files_two_pods_drop_mines_with_both], [Msg.enemy_files_counterplay, Msg.enemy_files_break_either_end_to_cut_a]],
+	"V":[[Msg.enemy_files_flank_pursuit, Msg.enemy_files_leads_by_about_s_swoops_in], [Msg.enemy_files_counterplay, Msg.enemy_files_cross_the_short_lived_gold_ring]],
+	"g":[[Msg.enemy_files_gravity_tide, Msg.enemy_files_pods_place_gravity_wells_and_shrinking], [Msg.enemy_files_counterplay, Msg.enemy_files_fly_through_cyan_gaps_break_pods]],
+	"E":[[Msg.enemy_files_web, Msg.enemy_files_sets_two_nodes_on_your_course], [Msg.enemy_files_counterplay, Msg.enemy_files_break_one_node_to_remove_its]],
+	"N":[[Msg.enemy_files_loaded_salvo, Msg.enemy_files_seeks_dense_fire_and_absorbs_nearby], [Msg.enemy_files_counterplay, Msg.enemy_files_fast_pilots_face_accelerating_crossfire_slow]],
+	"p":[[Msg.enemy_files_cross_charge, Msg.enemy_files_leads_by_s_two_tracks_cross], [Msg.enemy_files_counterplay, Msg.enemy_files_leave_the_trap_early_the_hull]],
+	"c":[[Msg.enemy_files_mirror_array, Msg.enemy_files_flanks_your_course_with_two_lenses], [Msg.enemy_files_counterplay, Msg.enemy_files_break_a_lens_to_cut_its]],
+	"v":[[Msg.enemy_files_twin_tide, Msg.enemy_files_rings_contract_and_expand_in_turn], [Msg.enemy_files_counterplay, Msg.enemy_files_watch_for_curving_bolts_after_each]],
+	"s":[[Msg.enemy_files_triple_sight, Msg.enemy_files_aims_three_parallel_beams_at_range], [Msg.enemy_files_counterplay, Msg.enemy_files_the_center_hits_harder_the_hull]],
+	"r":[[Msg.enemy_files_resonance_buoy, Msg.enemy_files_sets_a_buoy_near_a_damaged], [Msg.enemy_files_counterplay, Msg.enemy_files_break_the_buoy_to_remove_protection]],
 }

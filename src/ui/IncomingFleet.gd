@@ -1,5 +1,8 @@
 extends Node2D
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Static contacts reuse the archive's measured portraits. Unknowns stay in
 # silhouette, even when a dock is opened from the handbook's sample viewport.
 const Archive := preload("archive/Bestiary.gd")
@@ -45,7 +48,7 @@ func plot(desk: Control,run: Run,seen: Dictionary,mouse: Vector2) -> bool:
 	show()
 	var focus := ""
 	var plan := run.voyage
-	desk.label(LEFT,493,"敌舰编队",24,Chart.WHITE)
+	desk.label(LEFT,493,Msg.handbook_incoming,24,Chart.WHITE)
 	var batches := plan.battle_groups()
 	for i in batches.size():
 		var group := batches[i]
@@ -77,7 +80,7 @@ func plot(desk: Control,run: Run,seen: Dictionary,mouse: Vector2) -> bool:
 	if run.cooperative and plan.extra:
 		var bonus := plan.groups[1].right(plan.extra)
 		desk.draw_line(Vector2(LEFT,751),Vector2(LEFT+WIDTH,751),Chart.LINE,1.4)
-		desk.label(LEFT,779,L.t("第二批增援    ·    赏金 +%d")%plan.bounty,21,GOLD,WIDTH)
+		desk.label(LEFT,779,L.msg("incoming_fleet_group_extras_bounty")%plan.bounty,21,GOLD,WIDTH)
 		for j in bonus.length():
 			var key := bonus[j]
 			var row := Rect2(LEFT,784+j*37,WIDTH,37)
@@ -98,13 +101,13 @@ func intel(desk: Control,plan: Run.Voyage,key: String,known: bool) -> void:
 	Chart.glow(desk,center,Vector2(110,110),Color(tone,0.13))
 	show_ship(key,center,Vector2(152,144),known)
 	if not known:
-		desk.label(LEFT+183,255,"未遭遇",23,GREY,169)
-		desk.label(LEFT,384,"在航程中遇见这艘敌舰后解锁档案。",20,GREY,WIDTH)
+		desk.label(LEFT+183,255,Msg.incoming_fleet_unseen,23,GREY,169)
+		desk.label(LEFT,384,Msg.incoming_fleet_encounter_this_ship_on_a_run,20,GREY,WIDTH)
 		return
 	var hp_known := not (plan.cooperative and plan.boss_key==key)
-	desk.label(LEFT+186,199,"耐久",19,GREY)
-	desk.label(LEFT+186,237,str(plan.hp(key)) if hp_known else "出击时锁定",26,Chart.WHITE,164)
-	desk.label(LEFT+186,284,"基础伤害",19,GREY)
+	desk.label(LEFT+186,199,Msg.campaign_text_hp,19,GREY)
+	desk.label(LEFT+186,237,str(plan.hp(key)) if hp_known else Msg.incoming_fleet_set_at_launch,26,Chart.WHITE,164)
+	desk.label(LEFT+186,284,Msg.effect_text_damage,19,GREY)
 	desk.label(LEFT+186,319,"%.1f"%plan.damage(key),26,Chart.WHITE)
 	if key not in Archive.COUNTER:
 		desk.label(LEFT,368,Archive.INFO[key][0][0],21,GREY,WIDTH)

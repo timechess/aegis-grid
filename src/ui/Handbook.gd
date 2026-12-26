@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # The port guide renders the real dock on a separate, read-only inventory.
 # The bridge owns the faction, module and glossary indexes.
 const L := preload("res://src/ui/FlightText.gd")
@@ -17,30 +20,30 @@ var preview: SubViewport
 var sample: Dock
 var last_view := -1
 const LESSONS := [
-	["战前情报",OPEN,[
-		[Rect2(355,10,810,72),"波次与策略","查看敌舰批数。点策略旗帜查看效果、指定目标或发动策略。"],
-		[Rect2(1073,622,111,62),"可用资金","用资金买插件、刷新或升阶。离港时，部分插件能利用余款。"],
-		[Rect2(1496,536,374,275),"敌舰编队","右侧按出场顺序列出敌舰，重试时编队相同。"]]],
-	["购买插件",BUY,[
-		[Rect2(360,687,269,304),"选择商品","移到商品上查看效果，点选后再点购买。金光表示已持有，三枚金菱表示买下就能三连。"],
-		[Rect2(1490,115,392,484),"阅读效果","右栏显示效果、冷却和可用次数。"],
-		[Rect2(1501,782,365,64),"查看档案","右键打开档案，对照精锐效果或查术语。"]]],
-	["管理市场",FROZEN,[
-		[Rect2(580,619,188,68),"商店升阶","每港可升 1 阶，解锁更高阶插件。3 阶和 5 阶各多一个货位。"],
-		[Rect2(1182,619,118,68),"冻结货架   {freeze}","冻结后把整排商品留到下一港。再按 {freeze} 或刷新即可解冻。"],
-		[Rect2(1300,619,164,68),"刷新商品   {roll}","每次 1 点，优先使用免费次数。"]]],
-	["舰体装配",FIT,[
-		[Rect2(358,446,1105,156),"货舱","拖到装配位即可安装。\n左上角有箱形标记的插件在货舱内生效。\n幸运签、分红、共研在舱内也计件。"],
-		[Rect2(1064,149,140,35),"部位与搭档","八个槽位均可安装插件。\n同一部位的不同型号互为搭档。\n金框表示精锐。"],
-		[Rect2(1500,778,366,71),"出售与回收","点选插件查看售价。\n拖回货舱即可留作备用。"]]],
-	["阵营羁绊",FULL,[
-		[Rect2(31,105,300,314),"激活与进阶","集齐不同型号激活羁绊。点徽章查看本局货池，金星标出已持有的型号。"],
-		[Rect2(35,424,294,344),"未激活阵营","提前存下的层数会在阵营激活时生效。"],
-		[Rect2(354,160,407,276),"构筑与成长","换下插件仍保留层数。按 Esc 查看星舰配置。"]]],
-	["调度与出击",ORDERS,[
-		[Rect2(354,478,121,135),"货舱调度","转职凭证和复铸令可存放在货舱，跨港保留。"],
-		[Rect2(1688,784,180,62),"指定目标","在货舱中选中凭证或复铸令，点「使用」，再选目标插件。"],
-		[Rect2(1480,866,413,116),"出击","每波限时 2 分钟，首领战 3 分钟。守住防线，打完 15 波可进入无尽。"]]]
+	[Msg.handbook_briefing,OPEN,[
+		[Rect2(355,10,810,72),Msg.handbook_waves_and_strategy,Msg.handbook_check_enemy_groups_select_the_flag],
+		[Rect2(1073,622,111,62),Msg.arrival_credits,Msg.handbook_buy_modules_reroll_or_upgrade_some],
+		[Rect2(1496,536,374,275),Msg.handbook_incoming,Msg.handbook_the_right_panel_shows_enemies_in]]],
+	[Msg.handbook_buying,BUY,[
+		[Rect2(360,687,269,304),Msg.handbook_pick_an_offer,Msg.handbook_hover_for_effects_click_to_select],
+		[Rect2(1490,115,392,484),Msg.handbook_read_the_rules,Msg.handbook_check_the_right_panel_for_effects],
+		[Rect2(1501,782,365,64),Msg.dock_details,Msg.handbook_right_click_to_compare_grades_or]]],
+	[Msg.handbook_market,FROZEN,[
+		[Rect2(580,619,188,68),Msg.handbook_shop_tier,Msg.handbook_upgrade_once_per_dock_to_unlock],
+		[Rect2(1182,619,118,68),Msg.handbook_freeze_freeze,Msg.handbook_freeze_the_shelf_for_the_next],
+		[Rect2(1300,619,164,68),Msg.handbook_reroll_roll,Msg.handbook_costs_credit_free_rerolls_are_used]]],
+	[Msg.dock_loadout,FIT,[
+		[Rect2(358,446,1105,156),Msg.dock_run_cargo,Msg.handbook_drag_onto_the_ship_to_fit],
+		[Rect2(1064,149,140,35),Msg.handbook_partners,Msg.handbook_fit_any_module_in_any_of],
+		[Rect2(1500,778,366,71),Msg.handbook_sell_or_store,Msg.handbook_select_a_module_to_see_its]]],
+	[Msg.dock_factions,FULL,[
+		[Rect2(31,105,300,314),Msg.handbook_thresholds,Msg.handbook_collect_distinct_models_to_activate_a],
+		[Rect2(35,424,294,344),Msg.handbook_inactive_factions,Msg.handbook_bank_stacks_early_they_take_effect],
+		[Rect2(354,160,407,276),Msg.handbook_growth,Msg.handbook_swapping_modules_keeps_your_stacks_press]]],
+	[Msg.handbook_orders_launch,ORDERS,[
+		[Rect2(354,478,121,135),Msg.handbook_orders,Msg.handbook_transfer_certificates_and_recast_orders_stay],
+		[Rect2(1688,784,180,62),Msg.dock_pick_target,Msg.handbook_select_a_token_in_cargo_press],
+		[Rect2(1480,866,413,116),Msg.handbook_launch,Msg.handbook_defend_for_up_to_minutes_per]]]
 ]
 
 var flow: Control
@@ -139,7 +142,7 @@ func show_example(state: int) -> void:
 	r.cost = maxi(0,Run.COST[r.tier]-(r.wave-1 if state==BUY else 0))
 	r.voyage = Run.Voyage.new(r.wave,r.fleet_rng)
 	r.p.funds = [4,4,2,7,4,8][state]
-	r.income["拨款"] = r.base_pay()
+	r.income[Msg.dock_run_grant] = r.base_pay()
 	r.spent = r.base_pay()-r.p.funds
 	r.frozen = state==FROZEN
 	if state==FIT: r.offers.assign([0,0,104,122])
@@ -180,10 +183,10 @@ func _draw() -> void:
 	var data: Array = LESSONS[page]
 	frame.bed(view)
 	frame.header(view,-1,1.0)
-	label(114,75,"休整港教程",37,TEXT,322)
-	frame.stamp_id(Vector2(474,69),"PORT    /    %02d"%[page+1],21,MINT)
+	label(114,75,Msg.handbook_dock_tutorial,37,TEXT,322)
+	frame.stamp_id(Vector2(474,69),Lex.legend("port_02d")%[page+1],21,MINT)
 	label(684,74,data[0],31,TEXT,703)
-	button(Rect2(1640,32,213,60),"返回标题","exit")
+	button(Rect2(1640,32,213,60),Msg.pilot_flow_return,"exit")
 	_guide(data[2])
 	_controls()
 
@@ -191,7 +194,7 @@ func _guide(notes: Array) -> void:
 	var base := Vector2(65,186)
 	var scale_factor := 0.68
 	var image := Rect2(base,Vector2(1920,1080)*scale_factor)
-	label(66,160,"操作示意",22,DIM,360)
+	label(66,160,Msg.handbook_example,22,DIM,360)
 	frame.frame_light(Vector2(65,173),Vector2(1371,173),Frame.EDGE)
 	frame.frame_light(Vector2(65,934),Vector2(1371,934),Frame.EDGE)
 	frame.flush()
@@ -237,5 +240,5 @@ func _controls() -> void:
 		if i==page: frame.halo(p+Vector2(23,0),26,Color(MINT,0.39),2.3)
 	frame.flush()
 	frame.stamp_id(Vector2(473,1003),"%02d  /  %02d"%[page+1,LESSONS.size()],22,DIM)
-	if page>0: button(Rect2(1235,959,206,70),"上一页","prev")
-	button(Rect2(1465,955,388,78),"完成教程" if page==LESSONS.size()-1 else "下一页","next")
+	if page>0: button(Rect2(1235,959,206,70),Msg.dock_strategy_previous,"prev")
+	button(Rect2(1465,955,388,78),Msg.handbook_finish if page==LESSONS.size()-1 else Msg.dock_strategy_next,"next")

@@ -52,7 +52,7 @@ func specimen(group:String,key:Variant,p:Vector2,k:float,rotation_:float) -> voi
 		fleet.material = contact_mask if hidden else contact_light
 		fleet.preview_clock = .65 if hidden or prefs.steady else tick
 		fleet.rotation = float(Best.ROTATE.get(key,-.36))+rotation_+(.0 if hidden or prefs.steady else .036*sin(tick))
-		fleet.scale=Vector2.ONE*Best.view_scale(key,false)*.69*k
+		fleet.scale=Vector2.ONE*Best.view_scale(key)*.69*k
 		fleet.position=p-rect.get_center().rotated(fleet.rotation)*fleet.scale
 		contact_light.set_shader_parameter("opacity",.23+.77*appear)
 		fleet.queue_redraw()
@@ -186,7 +186,7 @@ func gauntlet(c:Vector2,t:float) -> void:
 	for sign_:int in [-1,1]:
 		var q:=p+Vector2(160.*sign_,106)
 		stroke([q.x,q.y-34,q.x,q.y,q.x-48*sign_,q.y],Color(Ice,.61),1.9)
-	tag(c.x-119,c.y+121,"TGT   /   %02d"%(target+1),16,Ice,238,1,mono)
+	tag(c.x-119,c.y+121,Lex.legend("tgt_02d")%(target+1),16,Ice,238,1,mono)
 func planet_map(n:int) -> void:
 	var c:=hub+Vector2(0,-22)+view*4.
 	var r:=118.
@@ -241,14 +241,14 @@ func planet_map(n:int) -> void:
 		for j in 2:
 			var p:=c+Vector2.from_angle(-.92+j*PI+.25*sin(t*.29))*r
 			shine(p,Ice,1.8)
-	tag(hub.x-182,hub.y-217,"NAV    /    %02d"%(n+1),16,Lit,364,1,mono)
+	tag(hub.x-182,hub.y-217,Lex.legend("nav_02d")%(n+1),16,Lit,364,1,mono)
 	label(hub.x-184,hub.y+181,MODES[n][0],31,Frost,368,1)
-	tag(hub.x-182,hub.y+214,["15   WAVES","DEEP SPACE","AUTO PILOT","07   TARGETS","SIMULATION"][n],16,Ice,364,1,small)
+	tag(hub.x-182,hub.y+214,[Lex.legend("tag_15_waves"),Lex.legend("deep_space"),Lex.legend("auto_pilot"),Lex.legend("tag_07_targets"),Lex.legend("simulation")][n],16,Ice,364,1,small)
 func formation() -> void:
 	var c:=hub+view*4.
 	var v:=spread_wing
 	var n:=int(chosen==1)
-	tag(c.x-188,c.y-216,"AG   /   FLEET",16,Lit,376,1,mono)
+	tag(c.x-188,c.y-216,Lex.legend("ag_fleet"),16,Lit,376,1,mono)
 	for j in 3:
 		var a:=j*TAU/3+tick*.045
 		arc(c,191,a,a+1.31,Color(Ice,.48),1.)
@@ -268,18 +268,18 @@ func formation() -> void:
 		beam(p,p+Vector2(0,48.),3.2,Color(Ice,.78),Color(Ice,.01))
 		shine(p,Ice,2.4)
 	hull(0,core,wing,1.,.0,.3*v)
-	label(c.x-189,c.y+185,"独立驾驶" if n==0 else "协同联防",30,Pale,378,1)
-	tag(c.x-150,c.y+219,"01   PILOT" if n==0 else "02 — 04  PILOTS",16,Ice,300,1,small)
+	label(c.x-189,c.y+185,Msg.optics_solo_pilot if n==0 else Msg.optics_joint_defense,30,Pale,378,1)
+	tag(c.x-150,c.y+219,Lex.legend("tag_01_pilot") if n==0 else Lex.legend("tag_02_04_pilots"),16,Ice,300,1,small)
 func database() -> void:
 	var c:=hub+view*4.
 	var code:String=INDEX[chosen][2]
 	reticle(c,155.)
-	tag(c.x-160,c.y-214,"ID   /   %02d"%(chosen+1),17,Ice,320,1,mono)
+	tag(c.x-160,c.y-214,Lex.legend("id_02d")%(chosen+1),17,Ice,320,1,mono)
 	var modules := catalog if filter_id<0 else files.by_faction[filter_id]
 	var key: Variant = [modules[mini(gallery.plugins,modules.size()-1)],gallery.factions,files.targets[gallery.enemies]][chosen]
 	specimen(code,key,c,1.07,.0)
 	var count:int=[catalog.size(),Pact.NAMES.size(),Enemy.ROWS.size()][chosen]
-	label(c.x-235,c.y+201,("%d  FILES" if Copy.english else "%d  条档案")%count,26,Lit,470,1)
+	label(c.x-235,c.y+201,(Lex.line("optics_files",Copy.english))%count,26,Lit,470,1)
 	for j in 3:
 		line(c.x-26+j*21,c.y+224,c.x-16+j*21,c.y+224,Lit if chosen==j else Line,2.7)
 
@@ -291,7 +291,7 @@ func current_list() -> Array:
 func entry_name(k: Variant) -> String:
 	if page=="plugins": return Copy.module_text(k,"name")
 	if page=="factions": return Copy.t(Pact.NAMES[k])
-	if not identified(k): return Copy.t("未遭遇")
+	if not identified(k): return Copy.msg("incoming_fleet_unseen")
 	return Copy.t(Enemy.caption(k)).get_slice(" · ",0)
 
 func paragraph(x:float,y:float,body:String,width:float,sz:=25,col:=Pale) -> float:

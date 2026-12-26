@@ -1,5 +1,7 @@
 extends "res://src/ui/bridge/art.gd"
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # A local transceiver, not a second lobby. The crew panel only reads the
 # current directory, transport and room. CoopSession owns all network actions.
 const ScaleDial := preload("res://src/ui/bridge/DialScale.gd")
@@ -224,9 +226,6 @@ func _start_key() -> Rect2:
 func _elapsed(start: float,span: float) -> float:
 	return 1.0 if quiet else smoothstep(0.0,span,c.clock-start)
 
-func _tr(zh: String,en: String) -> String:
-	return en if Language.english else zh
-
 func _text(x: float,y: float,text: String,pt: int,tone: Color,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Faces.display() if pt>=30 else Faces.body()
 	tag(x,y,text,Language.fitted(font,text,w,pt),tone,w,align,font)
@@ -239,12 +238,12 @@ func _draw() -> void:
 	var kick := sin(PI*_elapsed(switch_at,0.28))
 	ScaleDial.rail(self,HUB,393.0,pointer_axis,kick,kick)
 	logo(Vector2(147,253),36)
-	tag(201,248,"AEGIS",25,Frost,-1,0,heavy)
-	tag(202,273,"G R I D",15,Lit,-1,0,head)
-	var title := _tr("自律航程","Autopilot") if c.automatic else _tr("星轨协议","Aegis Grid")
-	var legend := "LOCAL   /   02 — 04"
-	if scene=="seats": legend = "WING   /   %02d   OF   04"%c.state.order.size()
-	elif scene=="link": legend = "RELAY   /   07"
+	tag(201,248,Lex.legend("aegis"),25,Frost,-1,0,heavy)
+	tag(202,273,Lex.legend("grid"),15,Lit,-1,0,head)
+	var title := Lex.line("voyage_autopilot",Lex.english) if c.automatic else Lex.line("game_name",Lex.english)
+	var legend := Lex.legend("local_02_04")
+	if scene=="seats": legend = Lex.legend("wing_02d_of_04")%c.state.order.size()
+	elif scene=="link": legend = Lex.legend("relay_07")
 	tag(1188,235,legend,17,Ice,-1,0,head)
 	_text(1187,291,title,40,Pale,499)
 	rule(1187,310,565,Color(Dim,0.72))
@@ -285,10 +284,10 @@ func _beacon() -> void:
 	diamond(me,9.3,Frost)
 	diamond(me,14.+fposmod(anim*31.,21.),Color(Ice,1.-fposmod(anim*31.,21.)/21.),false)
 	stroke([me.x+11,me.y,me.x+66,me.y-61,me.x+121,me.y-61],Lit,1.3)
-	tag(me.x+65,me.y-71,"LOCAL",16,Frost,-1,0,mono)
-	tag(origin.x-162,origin.y-231,"RELAY  07",17,Lit,324,1,small)
-	var status := _tr("正在查找局域网房间","Listening for LAN games") if c.directory.listener else _tr("自动查找不可用","LAN scan unavailable")
-	if scene=="link": status = _tr("舰队中继","Fleet relay")
+	tag(me.x+65,me.y-71,Lex.legend("local"),16,Frost,-1,0,mono)
+	tag(origin.x-162,origin.y-231,Lex.legend("relay_07_alt"),17,Lit,324,1,small)
+	var status := Lex.line("relay_console_listening_for_lan_games",Lex.english) if c.directory.listener else Lex.line("relay_console_lan_scan_unavailable",Lex.english)
+	if scene=="link": status = Lex.line("relay_console_fleet_relay",Lex.english)
 	_text(origin.x-205,origin.y+238,status,21,Ice,410,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _transceiver() -> void:
@@ -306,7 +305,7 @@ func _transceiver() -> void:
 		var focus := j==int(receiving)
 		var over := (TX if j==0 else RX).has_point(c.cursor-c.offset)
 		var col := Pale if focus else (Lit if over else Dim)
-		_text(112,p.y+(-100.0 if j==0 else 124.0),_tr("发射","Transmit") if j==0 else _tr("接收","Receive"),24,col,166,HORIZONTAL_ALIGNMENT_CENTER)
+		_text(112,p.y+(-100.0 if j==0 else 124.0),Lex.line("relay_console_transmit",Lex.english) if j==0 else Lex.line("relay_console_receive",Lex.english),24,col,166,HORIZONTAL_ALIGNMENT_CENTER)
 		if j==0:
 			for m in 3:
 				stroke([origin.x-8,p.y+6.-11*m,origin.x,p.y-2.-11*m,origin.x+8,p.y+6.-11*m],Color(col,.8-.14*m),2.)
@@ -332,7 +331,7 @@ func _transceiver() -> void:
 		line(-53,y+1.5,-32,y+1.5,s,1.)
 		line(34,y+1.5,53,y+1.5,s,1.)
 	line(-25,-26,25,-26,ice,2.8)
-	tag(-38,11,"TX" if k<.5 else "RX",29,Frost,76,1,heavy)
+	tag(-38,11,Lex.legend("tx") if k<.5 else Lex.legend("rx"),29,Frost,76,1,heavy)
 	draw_set_transform(Vector2.ZERO)
 
 func _spectrum(x:float,y:float,w:float) -> void:
@@ -407,29 +406,29 @@ func _well(i: int,box: LineEdit) -> void:
 
 func _radio() -> void:
 	_transceiver()
-	_text(112,837,_tr("联机大厅","LAN games"),24,Lit,166,HORIZONTAL_ALIGNMENT_CENTER)
-	_key(BACK,"back",_tr("返回","Back"))
-	_text(1187,373,_tr("呼号","Callsign"),22,Dim,105)
+	_text(112,837,Lex.line("relay_console_lan_games",Lex.english),24,Lit,166,HORIZONTAL_ALIGNMENT_CENTER)
+	_key(BACK,"back",Lex.line("relay_console_back",Lex.english))
+	_text(1187,373,Lex.line("coop_session_callsign",Lex.english),22,Dim,105)
 	for i in FIELDS.size(): _well(i,[c.input_name,c.host_port,c.input_ip,c.join_port][i])
 	var tx := Lit.lerp(Dim,relay_k)
 	var rx := Dim.lerp(Lit,relay_k)
-	tag(1187,434,"TX   /   LAN BEACON",17,tx,-1,0,head)
-	tag(1444,434,"142.80 MHz",18,tx,299,2,mono)
+	tag(1187,434,Lex.legend("tx_lan_beacon"),17,tx,-1,0,head)
+	tag(1444,434,Lex.legend("tag_142_80_mhz"),18,tx,299,2,mono)
 	_spectrum(1187,462,556)
-	_key(HOST,"host",_tr("广播建队","Open to LAN"),not receiving,"OPEN CHANNEL")
-	_text(1187,603,_tr("开放端口","Host port"),19,tx,191,HORIZONTAL_ALIGNMENT_CENTER)
-	_text(1403,603,_tr("局域网公开  ·  无密码","Public LAN  ·  No password"),19,tx,340,HORIZONTAL_ALIGNMENT_CENTER)
-	tag(1187,659,"RX   /   DIRECT LINK",17,rx,-1,0,head)
-	tag(1444,659,"137.40 MHz",18,rx,299,2,mono)
-	_key(JOIN,"join",_tr("通过 IP 加入","Join by IP"),receiving,"DIRECT LINK")
+	_key(HOST,"host",Lex.line("relay_console_open_to_lan",Lex.english),not receiving,Lex.legend("open_channel"))
+	_text(1187,603,Lex.line("relay_console_host_port",Lex.english),19,tx,191,HORIZONTAL_ALIGNMENT_CENTER)
+	_text(1403,603,Lex.line("relay_console_public_lan_no_password",Lex.english),19,tx,340,HORIZONTAL_ALIGNMENT_CENTER)
+	tag(1187,659,Lex.legend("rx_direct_link"),17,rx,-1,0,head)
+	tag(1444,659,Lex.legend("tag_137_40_mhz"),18,rx,299,2,mono)
+	_key(JOIN,"join",Lex.line("relay_console_join_by_ip",Lex.english),receiving,Lex.legend("direct_link"))
 
 func _directory() -> void:
 	var count: int = c.directory.rooms.size()
 	var paging: bool = c.last_page()>0
 	var center_y := 0.5*(_row(0).position.y-347)+347
 	var label_y := minf(414,center_y+2)
-	_text(580,label_y,_tr("局域网房间","LAN games"),28,Pale,300,HORIZONTAL_ALIGNMENT_CENTER)
-	tag(610,label_y+27,"RX  /  %02d CONTACTS"%count,15,Ice,240,1,mono)
+	_text(580,label_y,Lex.line("relay_console_lan_games_2",Lex.english),28,Pale,300,HORIZONTAL_ALIGNMENT_CENTER)
+	tag(610,label_y+27,Lex.legend("rx_02d_contacts")%count,15,Ice,240,1,mono)
 	for i in page_keys.size():
 		var id: String = page_keys[i]
 		if not c.directory.rooms.has(id): continue
@@ -454,7 +453,7 @@ func _directory() -> void:
 		tag(x+16,y+23,"%s:%d"%[entry.ip,entry.port],18,Dim,231,0,tech)
 		_text(x+251,y-4,Language.t(Routes.Voyage.LEVELS[entry.difficulty]),19,tint,103,HORIZONTAL_ALIGNMENT_CENTER)
 		tag(x+251,y+23,"%d / %d"%[entry.count,Routes.CAPACITY],18,Ice,103,1,mono)
-		_text(x+354,y+9,_tr("已满","Full") if full else _tr("加入","Join"),20,WAIT if full else tint,70,HORIZONTAL_ALIGNMENT_CENTER)
+		_text(x+354,y+9,Lex.line("relay_console_full",Lex.english) if full else Lex.line("relay_console_join",Lex.english),20,WAIT if full else tint,70,HORIZONTAL_ALIGNMENT_CENTER)
 	if paging:
 		_key(PREVIOUS,"earlier","<")
 		_key(NEXT,"later",">")
@@ -464,36 +463,36 @@ func _directory() -> void:
 		_spectrum(623,y,214)
 
 func _problem_text(issue: String) -> String:
-	var message := _tr("无法连接。请检查网络、房主 IP 和端口。","Check the LAN connection, host IP and port.")
+	var message := Lex.line("relay_console_check_the_lan_connection_host_ip",Lex.english)
 	match issue:
-		"unsupported": message = _tr("需要带有 WebRTC 扩展的桌面版本。","Use a desktop build with the WebRTC extension.")
-		"version": message = _tr("版本或模式不同","Version or mode mismatch")
-		"listen": message = _tr("无法开放该端口，可能已被占用。请换一个端口。","Port unavailable. Try a different port.")
-		"missing","invalid": message = _tr("未找到房间，请确认房主 IP 和端口。","Room not found. Check the host IP and port.")
-		"closed","in_use": message = _tr("房间已关闭、已满或已经出击。","The room is full, closed or already in flight.")
-		"timeout": message = _tr("连接超时。请检查房主地址，确认房间仍然开放。","Timed out. Check the host address and make sure the room is open.")
+		"unsupported": message = Lex.line("relay_console_use_a_desktop_build_with_the",Lex.english)
+		"version": message = Lex.line("relay_console_version_or_mode_mismatch",Lex.english)
+		"listen": message = Lex.line("relay_console_port_unavailable_try_a_different_port",Lex.english)
+		"missing","invalid": message = Lex.line("relay_console_room_not_found_check_the_host",Lex.english)
+		"closed","in_use": message = Lex.line("relay_console_the_room_is_full_closed_or",Lex.english)
+		"timeout": message = Lex.line("relay_console_timed_out_check_the_host_address",Lex.english)
 	return message
 
 func _link() -> void:
 	var issue: String = c.party.problem
 	var closing: bool = c.party.closing!=0
-	var title := _tr("正在连接舰队","Connecting to crew")
-	if closing: title = _tr("正在离开房间","Leaving room")
-	elif not issue.is_empty(): title = _tr("连接失败","Connection failed")
+	var title := Lex.line("relay_console_connecting_to_crew",Lex.english)
+	if closing: title = Lex.line("relay_console_leaving_room",Lex.english)
+	elif not issue.is_empty(): title = Lex.line("relay_console_connection_failed",Lex.english)
 	_text(1188,486,title,34,Pale,550)
 	_spectrum(1187,555,556)
 	if not issue.is_empty():
 		var msg := _problem_text(issue)
 		var font := Faces.body()
 		draw_multiline_string(font,Vector2(1187,645),msg,0,550,25,-1,Lit)
-	if not closing: _key(JOIN,"back",_tr("返回","Back") if issue else _tr("取消","Cancel"),true,"RETURN" if issue else "DISCONNECT")
+	if not closing: _key(JOIN,"back",Lex.line("relay_console_back",Lex.english) if issue else Lex.line("relay_console_cancel",Lex.english),true,Lex.legend("return") if issue else Lex.legend("disconnect"))
 
 # A lock travels only after the authoritative room marks that pilot ready.
 # The ring positions follow the actual seat order, even after a captain swap.
 func _berths() -> void:
 	var state: Dictionary = c.state
 	var n: int = state.order.size()
-	_text(111,423,_tr("联防席位","Berths"),23,Ice,168,HORIZONTAL_ALIGNMENT_CENTER)
+	_text(111,423,Lex.line("relay_console_berths",Lex.english),23,Ice,168,HORIZONTAL_ALIGNMENT_CENTER)
 	for j in Routes.CAPACITY:
 		var id: int = state.order[j] if j<n else 0
 		var active := id!=0
@@ -523,7 +522,7 @@ func _berths() -> void:
 			var theta := anim*0.135+PI*0.25*j+TAU*k/3.0
 			arc(pos,64,theta,theta+1.55,Color(col,0.53 if active else 0.36),1.4)
 			dot(pos+Vector2.from_angle(theta)*64,col,1.9)
-		var status := "OPEN"
+		var status := Lex.legend("open")
 		if active:
 			var pulse := sin(PI*sync)
 			var angle := 0.22+0.23*sync
@@ -543,7 +542,7 @@ func _berths() -> void:
 				ship.material.set_shader_parameter("opacity",0.38+0.62*age)
 				ship.material.set_shader_parameter("line_phase",anim)
 				ship.queue_redraw()
-			status = "HOST" if id==state.host else ("READY" if ready else "PILOT")
+			status = Lex.legend("host") if id==state.host else (Lex.legend("ready") if ready else Lex.legend("pilot"))
 			if self_ship:
 				diamond(pos+Vector2(-70,0),6.0,Frost)
 				diamond(pos+Vector2(70,0),6.0,Frost)
@@ -553,7 +552,7 @@ func _berths() -> void:
 			arc(pos,38+(1-glow)*12,0,TAU,Color(Ice,glow*0.43))
 		tag(pos.x-72,pos.y+(-80 if j==0 else 91),"0%d  "%(j+1)+status,15,col,144,1,mono)
 	logo(HUB,29+4.0*locks.size()/Routes.CAPACITY,true)
-	_key(QUIT,"exit",_tr("离开房间","Leave room"))
+	_key(QUIT,"exit",Lex.line("relay_console_leave_room",Lex.english))
 
 func _crew() -> void:
 	var party: Variant = c.party
@@ -563,17 +562,17 @@ func _crew() -> void:
 	var ready: bool = state.pilots[c.me].ready
 	var linked: bool = party.ready_links()
 	tag(1187,368,radio.invite,28,Lit,385,0,mono)
-	_key(COPY,"copy",_tr("复制地址","Copy"))
+	_key(COPY,"copy",Lex.line("relay_console_copy",Lex.english))
 	if radio.invite.begins_with("127."):
-		_text(1187,418,_tr("仅限本机连接","Local connections only"),20,Ice,550)
+		_text(1187,418,Lex.line("relay_console_local_connections_only",Lex.english),20,Ice,550)
 	else:
 		var others := PackedStringArray()
 		for ip: String in radio.candidates:
 			if ip!=radio.invite.get_slice(":",0): others.append(ip)
 		if others.is_empty():
-			_text(1187,418,_tr("舰队信标  ·  局域网开放","Fleet beacon  ·  Open to LAN"),20,Dim,542)
+			_text(1187,418,Lex.line("relay_console_fleet_beacon_open_to_lan",Lex.english),20,Dim,542)
 		else:
-			_text(1187,417,_tr("同端口","Same port"),17,Dim,91)
+			_text(1187,417,Lex.line("relay_console_same_port",Lex.english),17,Dim,91)
 			var text := "   ".join(others.slice(0,3))
 			tag(1289,417,text,Language.fitted(tech,text,450,19),Dim,450,2,tech)
 	for i in Routes.CAPACITY:
@@ -581,27 +580,27 @@ func _crew() -> void:
 		var y := 468+i*48
 		var active := id!=0
 		var own: bool = id==c.me
-		var status := _tr("空席","Open")
-		if active: status = _tr("已准备","Ready") if locks.has(id) else _tr("待命","Standby")
+		var status := Lex.line("relay_console_open",Lex.english)
+		if active: status = Lex.line("relay_console_ready",Lex.english) if locks.has(id) else Lex.line("relay_console_standby",Lex.english)
 		rule(1187,y+16,577,Color(Line,0.71))
 		tag(1187,y,"0%d"%(i+1),19,Ice if active else Line,48,0,mono)
 		if active:
-			var role := _tr("房主","Host") if id==state.host else _tr("僚舰","Wing")
+			var role := Lex.line("relay_console_host",Lex.english) if id==state.host else Lex.line("relay_console_wing",Lex.english)
 			_text(1234,y,role,20,Ice if id==state.host else Dim,60)
 			_text(1307,y,state.pilots[id].name,24,Pale if own else Lit,246)
-			if own: _text(1559,y,_tr("本机","You"),18,Ice,62)
+			if own: _text(1559,y,Lex.line("relay_console_you",Lex.english),18,Ice,62)
 		_text(1633,y,status,20,Lit if locks.has(id) else (Dim if active else WAIT),110,HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(1187,665,_tr("航程难度","Difficulty"),20,Dim,218)
+	_text(1187,665,Lex.line("relay_console_difficulty",Lex.english),20,Dim,218)
 	if host and not c.automatic:
 		for i in 3:
 			var level := i+Routes.Voyage.HARD
 			_key(_level(i),"difficulty %d"%level,Language.t(Routes.Voyage.LEVELS[level]),level==state.difficulty)
 	else:
 		_text(1187,727,Language.t(Routes.Voyage.LEVELS[state.difficulty]),26,Lit,555)
-	_key(_ready_key(host),"ready",_tr("取消准备","Unready") if ready else _tr("确认准备","Ready"),not ready,"STAND DOWN" if ready else "READY")
-	if host: _key(_start_key(),"start",_tr("开始航程","Launch"),true,"LAUNCH")
-	var note := _tr("全员准备后由房主开启航程","The captain launches when all pilots are ready")
-	if not linked: note = _tr("正在建立直连","Establishing direct links")
-	elif state.order.size()<2: note = _tr("等待僚舰接入","Waiting for a second ship")
-	elif party.room.ready(): note = _tr("编队就绪","Formation ready")
+	_key(_ready_key(host),"ready",Lex.line("relay_console_unready",Lex.english) if ready else Lex.line("relay_console_ready_2",Lex.english),not ready,Lex.legend("stand_down") if ready else Lex.legend("ready"))
+	if host: _key(_start_key(),"start",Lex.line("relay_console_launch",Lex.english),true,Lex.legend("launch"))
+	var note := Lex.line("relay_console_the_captain_launches_when_all_pilots",Lex.english)
+	if not linked: note = Lex.line("relay_console_establishing_direct_links",Lex.english)
+	elif state.order.size()<2: note = Lex.line("relay_console_waiting_for_a_second_ship",Lex.english)
+	elif party.room.ready(): note = Lex.line("relay_console_formation_ready",Lex.english)
 	_text(1187,914,note,21,Ice if linked and state.order.size()>=2 else Dim,556,HORIZONTAL_ALIGNMENT_CENTER)

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # Every member keeps a direct pair of channels to the other room members.
 # Only the captain commits state. No new ICE negotiation is needed at handoff.
 const Routes := preload("Routes.gd")
@@ -156,7 +158,7 @@ func open(callsign: String, endpoint: String, online: bool, now: int, listen_por
 		return
 	nonce = Crypto.new().generate_random_bytes(16).hex_encode()
 	label = callsign.strip_edges().left(12)
-	if label.is_empty(): label = "Pilot"
+	if label.is_empty(): label = Lex.line("default_pilot",Lex.english)
 	creating = endpoint.is_empty()
 	if creating:
 		token = Crypto.new().generate_random_bytes(6).hex_encode().to_upper()

@@ -54,7 +54,6 @@ var key_travel:=-10.
 var previous_touch:=Vector2.INF
 func install() -> void:
 	archive_link.connect(transfer)
-	inspect_enemy.connect(func(key:String)->void:route_selected.emit("inspect:"+key))
 	get_window().focus_exited.connect(release)
 	get_window().mouse_exited.connect(release)
 	material=shader("paper")
@@ -163,7 +162,7 @@ func clock(value:float,k:float) -> void:
 	spread_wing=lerpf(spread_wing,1. if page=="launch" and chosen==1 else .0,1. if quiet else 1.-exp(-11.*dt))
 	if page=="log":wind(dt)
 	if page=="settings":
-		var aim_level:float=.01*draft.levels[clampi(digit-5,0,2)]
+		var aim_level:float=.01*draft.levels[clampi(digit-5,0,3)]
 		audio_pos=lerpf(audio_pos,aim_level,1. if quiet else 1.-exp(-18.*dt))
 	queue_redraw()
 var last_layout:=""
@@ -289,10 +288,11 @@ func roll(step:int) -> void:
 	elif page=="log":drum_select(item+step)
 	elif page=="settings":
 		var actions:=["default","back","apply"]
-		var current:=8+actions.find(pad_focus) if pad_focus!="" else digit%8
-		var next:=posmod(current+step,8+actions.size())
-		pad_focus=actions[next-8] if next>=8 else ""
-		if next<8:digit=next+rail_tab*8
+		var count:=Settings.FIELDS.size() if rail_tab==0 else Settings.ACTIONS.size()
+		var current:=count+actions.find(pad_focus) if pad_focus!="" else digit%Settings.BIND
+		var next:=posmod(current+step,count+actions.size())
+		pad_focus=actions[next-count] if next>=count else ""
+		if next<count:digit=next+rail_tab*Settings.BIND
 		sfx.play("step")
 	elif page=="mission" and mode!=Voyage.Mode.RUSH:
 		detent(posmod(category+step,stops()))
@@ -475,7 +475,7 @@ func handle(event:InputEvent) -> void:
 			if not event.is_pressed():return
 			var code:=Pref.event_code(event)
 			if not Pref.allowed(capture,code) or (code in draft.keys and draft.keys[capture]!=code):
-				warning="该按键不可用，请重新输入。"
+				warning=Msg.terminal_key_unavailable_try_another
 				sfx.play("deny")
 				return
 			draft.keys[capture]=code
@@ -557,7 +557,7 @@ func handle(event:InputEvent) -> void:
 					elif id=="wheel":engage_crown()
 					elif id=="turn":drag_ship=true
 					elif id=="window":drag_handle=true
-					elif id in ["opt5","opt6","opt7"] and hovered.x>=1440.:act(id)
+					elif id in ["opt5","opt6","opt7","opt8"] and hovered.x>=1440.:act(id)
 				MOUSE_BUTTON_RIGHT:
 					if not previous():act("window")
 				MOUSE_BUTTON_WHEEL_UP:roll(-1)
@@ -577,7 +577,7 @@ func handle(event:InputEvent) -> void:
 			KEY_LEFT,KEY_RIGHT:
 				var step:=1 if key==KEY_RIGHT else -1
 				if page in DB:act("next" if step>0 else "prev")
-				elif page=="settings" and pad_focus=="" and digit in [5,6,7]:
+				elif page=="settings" and pad_focus=="" and digit in [5,6,7,Settings.VOICE]:
 					draft.levels[digit-5]=clampi(draft.levels[digit-5]+5*step,0,100)
 					sfx.play("tune")
 					preview_levels(digit)
@@ -588,7 +588,7 @@ func handle(event:InputEvent) -> void:
 				elif page=="settings" and digit>=0:act(pad_focus if pad_focus!="" else "opt"+str(digit))
 				elif page in DB and sector>1:act("more")
 func key_down(id:String) -> void:
-	if id in ["","wheel","turn","gain","opt5","opt6","opt7"]:return
+	if id in ["","wheel","turn","gain","opt5","opt6","opt7","opt8"]:return
 	if id.begins_with("pick") or id.begins_with("note"):return
 	if id in ["prev","next","more","less","target+","target-"]:return
 	press_time=tick
@@ -607,7 +607,7 @@ func act(id:String,from_press:=false) -> void:
 	if id in ["av","controls"]:
 		pad_focus=""
 		rail_tab=int(id=="controls")
-		digit=8 if rail_tab==1 else 5
+		digit=Settings.BIND if rail_tab==1 else Settings.MASTER
 		warning=""
 		trace=tick
 		return
@@ -646,7 +646,7 @@ func act(id:String,from_press:=false) -> void:
 		flow.lab.preview_mix(draft)
 	if id=="apply":
 		if not Settings.commit_preferences(flow.lab,get_window(),draft):
-			warning="Could not save preferences" if Copy.english else "无法保存设置，请检查磁盘权限。"
+			warning=Lex.line("terminal_could_not_save_preferences",draft.english)
 			sfx.play("deny")
 			return
 		prefs=draft
@@ -664,17 +664,18 @@ func act(id:String,from_press:=false) -> void:
 					draft.resolution=posmod(draft.resolution+(-1 if hovered.x<1580 else 1),Pref.max_index(Pref.usable(get_window()).size)+1)
 			3:draft.steady=not draft.steady
 			4:draft.economy=not draft.economy
-			5,6,7:
+			5,6,7,Settings.VOICE:
 				if armed!="":
 					pressed_volume=k
 					draft.levels[k-5]=clampi(roundi((hovered.x-1452)/1.89),0,100)
-				elif k!=7:
+				elif k in [Settings.MASTER,Settings.MUSIC]:
 					if k==5:draft.muted=not draft.muted
 					else:draft.music_off=not draft.music_off
 					flow.lab.preview_mix(draft)
 					return
-			_:capture=k-8
-		if k in [5,6,7]:preview_levels(k)
+			Settings.CAPTIONS:draft.captions_off=not draft.captions_off
+			_:capture=k-Settings.BIND
+		if k in [5,6,7,Settings.VOICE]:preview_levels(k)
 
 func preview_levels(k:int) -> void:
 	if k==5:draft.muted=false
@@ -682,7 +683,7 @@ func preview_levels(k:int) -> void:
 	flow.lab.preview_mix(draft)
 
 func turn_dial(p:Vector2) -> void:
-	if p.distance_to(hub)<60. or digit<5 or digit>7:return
+	if p.distance_to(hub)<60. or digit<Settings.MASTER or digit>Settings.VOICE:return
 	var theta:=fposmod((p-hub).angle()-PI*.74,TAU)
 	if theta>PI*1.76:theta=.0
 	var next:=clampi(roundi(theta*100./(1.52*PI)),0,100)

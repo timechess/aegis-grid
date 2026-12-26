@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # A whole wave earns one pick. The stock generator never touches the fleet
 # sequence, and a full rack isn't touched until the owner chooses a discard.
 const Plan := preload("Voyage.gd")
@@ -67,7 +70,7 @@ func _launch(run: Variant,number: int) -> void:
 	run.cache_launch(run.p.layers.duplicate())
 
 static func eligible(n: int,p: P) -> bool:
-	if not DATA.has(n) or DATA[n].kind!="战力": return false
+	if not DATA.has(n) or DATA[n].kind!=Msg.modules_combat: return false
 	return Catalog.prerequisites_met(n,p)
 
 static func can_promote(p: P,t: int,number: int) -> bool:

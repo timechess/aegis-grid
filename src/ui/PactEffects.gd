@@ -1,28 +1,31 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 
 const P := preload("res://src/build/Pacts.gd")
 # Displayed values are calculated from the current pact definitions.
 const TEXT := [
-	["热量越高，主炮越强。{2}% 时过载，伤害 +{1}%，射速 +{0}%。超频锁定热量。", "过热后可持续开火，每秒消耗 {0} 点护盾，盾尽改扣护甲。松开扳机，停止消耗并冷却。"],
-	["带盾撞击造成（护盾上限 40% + 当前护盾 60%）× {0}% 伤害，自身撞伤降低 {1}%。冲刺撞击免受撞伤，回盾 {2}%，精准冲撞回盾 {3}%，冷却 0.8 秒。弹开后 0.6 秒内再按 {dash} 定向弹射，最多 5 连撞。", "护盾上限增加 {0} 点，相当于护甲上限的 {1}%。"],
-	["主炮命中积累 3 点超频能量。满能量超频持续 8 秒，射速额外提高 {0}%，主炮伤害提高 {1}%。", "25 点能量即可超频，提前结束可返还剩余能量。能量耗尽后每秒消耗 10 点护盾续时，最多 3 秒。护盾不足则消耗护甲，保留最后 1 点。每次消耗暂停回盾 1 秒。"],
-	["主炮命中叠加 1 层刻痕，上限 {1} 层。每层每 0.5 秒造成 {0} 点伤害，再次命中刷新 10 秒持续时间。", "尾迹命中也能叠加刻痕。刻痕伤害提高 30%，每层每 0.5 秒造成 {0} 点伤害。"],
-	["漂移回复 5 点燃料并喷出焰流，基础伤害为尾迹的 {0}%。普通漂移增伤 25%，完美漂移增伤 55%。2 秒内烧中同一敌舰 3 次引发聚爆，追加 240% 尾迹伤害，周围敌舰受到一半伤害。", "焰流伤害提高 30%。每次冲刺点火也会释放焰流。"],
-	["护盾上限 +{0}。主炮每发消耗 {2} 点护盾，命中附加 {1} 点伤害。超频期间免除消耗。", "护盾低于 {0}% 时，主炮保留附伤并免除护盾消耗。"],
-	["主炮伤害提高 {0}%。", "主炮直击有 {0}% 的概率暴击，造成 200% 直击伤害。"],
-	["主炮射速提高 {0}%。", "每 {1} 层连珠多发 1 枚副弹，最多 {2} 枚，每枚造成本次主炮伤害的 {3}%。当前每炮附带 {0} 枚。"],
-	["护甲上限提高 {0}%。", "战斗中每秒修复 {0} 点护甲。"],
-	["尾迹伤害提高 {0}%，每段尾迹的耐久增加 {1} 点。", "超频时点火不消耗燃料，持续推进仍消耗燃料。"],
-	["热量上限提高 {0}%。", "主炮开火有 {0}% 的概率免除本次积热。"],
-	["燃料上限提高 {0}%。", "冲刺点火和持续加力的燃料消耗降低 {0}%。"],
-	["刷新后有 {0}% 的概率再获 1 次免费刷新，上限 75%。达到 100 层后，每次刷新至少上架 1 件与商店同阶的插件。货舱也计件。", ""],
-	["每满 10 层获得 2 点资金。达到 150 层后，所有插件降价 1 点，最低 1 点。货舱也计件。", ""],
-	["护盾上限提高 {0}%，每秒自然回盾增加 {1} 点。", "带盾受击时，有 {0}% 的概率免疫伤害。"],
-	["装配后，所有大阵营的组件数各加 1。全舰最多计 1 件。", ""],
-	["离港时，所有已激活的可叠层阵营各 +{0}。每 {1} 层共研再多加 1 层。货舱也计件。", ""],
-	["舰体上只有一种独行插件时，主炮与尾迹的基础伤害提高 40%。", ""]
+	[Msg.pact_effects_gun_power_rises_with_heat_at, Msg.pact_effects_keep_firing_through_overheat_for_shield],
+	[Msg.pact_effects_shielded_rams_deal_max_current_shields, Msg.pact_effects_gain_max_shields_equal_to_of],
+	[Msg.pact_effects_gun_hits_build_energy_a_full, Msg.pact_effects_start_overdrive_at_charge_ending_early],
+	[Msg.pact_effects_gun_hits_apply_a_mark_up, Msg.pact_effects_trail_hits_also_apply_marks_mark],
+	[Msg.pact_effects_drift_to_restore_fuel_and_release, Msg.pact_effects_jets_deal_more_damage_and_also],
+	[Msg.pact_effects_gain_max_shields_spend_shield_per, Msg.pact_effects_below_shields_shots_keep_their_bonus],
+	[Msg.pact_effects_gun_damage, Msg.pact_effects_direct_hits_have_a_chance_to],
+	[Msg.pact_effects_fire_rate, Msg.pact_effects_every_volley_stacks_add_a_side],
+	[Msg.pact_effects_max_armor, Msg.pact_effects_repair_armor_per_second_in_combat],
+	[Msg.pact_effects_trail_damage_each_trail_gains_durability, Msg.pact_effects_ignition_costs_no_fuel_during_overdrive],
+	[Msg.pact_effects_max_heat, Msg.pact_effects_each_shot_has_a_chance_to],
+	[Msg.pact_effects_max_fuel, Msg.pact_effects_dash_and_boost_fuel_costs_reduced],
+	[Msg.pact_effects_rerolls_have_a_chance_to_grant, ""],
+	[Msg.pact_effects_every_stacks_grant_credits_at_stacks, ""],
+	[Msg.pact_effects_max_shields_regenerate_an_extra_shields, Msg.pact_effects_while_shielded_gain_a_chance_to],
+	[Msg.training_desk_while_fitted_add_to_each_core, ""],
+	[Msg.pact_effects_on_launch_each_active_stackable_faction, ""],
+	[Msg.pact_effects_with_just_one_solo_model_fitted, ""]
 ]
 
 static func pct(ratio: float) -> String:
@@ -37,7 +40,7 @@ static func etch_readout(build: P) -> String:
 	if not build.active(P.ETCH): return ""
 	var limit := build.etch_limit()
 	var tick := roundi(build.tick_damage()*limit*build.mark_multiplier(limit))
-	return L.t("%d 层刻痕    每次 %d    每秒 %d")%[limit,tick,tick*2]
+	return L.msg("pact_effects_marks_per_tick_dps")%[limit,tick,tick*2]
 
 static func describe(build: P,t: int) -> Array[String]:
 	# Evaluate the two tiers separately so a promotion never changes the first line.

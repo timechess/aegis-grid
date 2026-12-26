@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Chart := preload("res://src/ui/StarChart.gd")
 const Dial := preload("res://src/ui/DefenseDial.gd")
 const Table := preload("res://src/ui/StackTable.gd")
@@ -32,9 +35,6 @@ var s := {}
 var me := 0
 var t := 0.0
 var embedded := false
-
-func tr_(cn: String, en: String) -> String:
-	return en if L.english else cn
 
 func _text(x: float, y: float, message: String, pt := 24, color := WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Lettering.display() if pt>=30 else Lettering.body()
@@ -90,11 +90,11 @@ func _draft_header(title: String,hover: bool) -> void:
 	_text(112,85,"%02d"%s.wave,25,WHITE,58,CENTER)
 	_text(207,93,title,43,WHITE,284)
 	if hover:
-		_text(1090,85,tr_("每人选一项    ·    每轮随机排序","One pick each    ·    Random order"),23,DIM,484,RIGHT)
+		_text(1090,85,Lex.line("squad_art_one_pick_each_random_order",Lex.english),23,DIM,484,RIGHT)
 		return
-	var stages := [tr_("插件","Modules")]
-	if s.wave<14: stages.append(tr_("赏金","Bounties"))
-	stages.append(tr_("休整港","Port"))
+	var stages := [Lex.line("squad_art_modules",Lex.english)]
+	if s.wave<14: stages.append(Lex.line("squad_art_bounties",Lex.english))
+	stages.append(Lex.line("port_view_port",Lex.english))
 	var selected := int(s.stage=="bounty")+int(c.party.room.current_pick()==0)
 	# The four live comms badges occupy x=481..1056 on this rail.
 	for i in stages.size():
@@ -111,7 +111,7 @@ func _draft_header(title: String,hover: bool) -> void:
 
 func _name(id: int) -> String:
 	if s.pilots.has(id): return s.pilots[id].name
-	return tr_("已离开","Left")
+	return Lex.line("squad_art_left",Lex.english)
 
 func _time() -> String:
 	var sec := ceili((c.relay_left if c.tail_epoch>=0 else c.party.room.remaining())/1000.0)
@@ -156,7 +156,7 @@ static func crest(canvas: CanvasItem, p: Vector2, index: int, radius: float, hue
 func _draft() -> void:
 	var is_module: bool = s.stage=="module"
 	var active: int = c.party.room.current_pick()
-	var title := tr_("插件轮选","Module draft") if is_module else tr_("赏金轮选","Bounty draft")
+	var title := Lex.line("squad_art_module_draft",Lex.english) if is_module else Lex.line("squad_art_bounty_draft",Lex.english)
 	var order_hover := Rect2(809,163,1032,93).has_point(c.cursor-c.offset)
 	_draft_header(title,order_hover)
 	var detail: int = c.preview
@@ -169,12 +169,12 @@ func _draft() -> void:
 			if (active and not taken) or (not active and taken==me):
 				detail = j
 				break
-	var line := tr_("轮到你选择","Your turn") if active==me else tr_("等待 %s 选择","Waiting for %s")%_name(active)
+	var line := Lex.line("squad_art_your_turn",Lex.english) if active==me else Lex.line("squad_art_waiting_for",Lex.english)%_name(active)
 	var ms: int = c.party.room.remaining()
 	var duration: int = Rules.TURN_MS[s.stage] if active else Room.REVEAL_MS
 	var ink := (ROSE if ms<=3000 else GOLD) if active else BLUE
 	if not active:
-		line = tr_("轮选完成    ·    即将轮选赏金","Picks locked    ·    Bounties next") if is_module and s.wave<14 else tr_("轮选完成    ·    返回休整港","Picks locked    ·    Returning to port")
+		line = Lex.line("squad_art_picks_locked_bounties_next",Lex.english) if is_module and s.wave<14 else Lex.line("squad_art_picks_locked_returning_to_port",Lex.english)
 	if active==me:
 		Chart.turn_signal(c,Vector2(95,206),669,c.clock-c.since,c.lab.steady)
 	_text(97,219,line,34,MINT if active==me else WHITE,575)
@@ -194,7 +194,7 @@ func _draft() -> void:
 		if active==id:
 			var u := 1.0 if c.lab.steady else smoothstep(0.0,0.35,(duration-ms)*0.001)
 			Chart.flare(c,start+Vector2.RIGHT*(w-20)*u,5+5*sin(u*PI),hue)
-	var subtitle := tr_("所选插件将在下个休整港交付。","Your module arrives at the next port.") if is_module else tr_("增援加入下一波第二批。击破组内最后一艘的人获得全部赏金。","Reinforcements arrive in the second group next wave. The last kill earns the whole bounty.")
+	var subtitle := Lex.line("squad_art_your_module_arrives_at_the_next",Lex.english) if is_module else Lex.line("squad_art_reinforcements_arrive_in_the_second_group",Lex.english)
 	_text(99,287,subtitle,23,DIM,1710)
 	for row in 2: deck.stations(Rect2(84,325+257*row,1752,234),3)
 	for i in 6:
@@ -225,7 +225,7 @@ func _draft() -> void:
 			for j in tags.size():
 				var faction: int = tags[j]
 				c.draw_texture_rect(Badges[faction],Rect2(x+252+j*56,cy+12,43,43),false,Color(Effect.ACCENT[faction]))
-			if tags.is_empty(): _text(x+252,cy+45,tr_("无阵营","Unaffiliated"),21,DIM,280)
+			if tags.is_empty(): _text(x+252,cy+45,Lex.line("squad_art_unaffiliated",Lex.english),21,DIM,280)
 		else:
 			var keys: String = card.ships
 			Chart.coin(c,Vector2(x+251,y+63),GOLD)
@@ -249,10 +249,10 @@ func _draft() -> void:
 			_text(x+82,y+212,_name(taken),21,hue,296)
 			Chart.check_mark(c,Vector2(x+453,y+205),hue)
 		elif selected and selectable:
-			var hint := tr_("已确认","Confirmed") if c.pick_sent else tr_("再次点击确认","Select again to confirm")
+			var hint := Lex.line("squad_art_confirmed",Lex.english) if c.pick_sent else Lex.line("squad_art_select_again_to_confirm",Lex.english)
 			_text(x+24,y+212,hint,22,GOLD,497,RIGHT)
 	_draft_detail(is_module,detail)
-	if active: _text(1320,1031,tr_("超时自动选择","Auto-pick on timeout"),21,DIM,500,RIGHT)
+	if active: _text(1320,1031,Lex.line("squad_art_auto_pick_on_timeout",Lex.english),21,DIM,500,RIGHT)
 
 func _draft_detail(is_module: bool,index: int) -> void:
 	var panel := Rect2(96,844,1728,146)
@@ -271,14 +271,14 @@ func _draft_detail(is_module: bool,index: int) -> void:
 		for i in lines.size():
 			_text(487,926+(i-(lines.size()-1)*0.5)*36,lines[i],25,WHITE,1296)
 	else:
-		_text(130,906,tr_("赏金  +%d","Bounty  +%d")%card.amount,27,GOLD,288)
-		_text(130,947,tr_("第 %d 波休整时到账","Paid at port %d")%(s.wave+2),21,DIM,290)
+		_text(130,906,Lex.line("squad_art_bounty",Lex.english)%card.amount,27,GOLD,288)
+		_text(130,947,Lex.line("squad_art_paid_at_port",Lex.english)%(s.wave+2),21,DIM,290)
 		var ships: String = card.ships
 		for j in ships.length():
 			var key := ships[j]
 			var y := 925+(j-(ships.length()-1)*0.5)*54
 			_text(487,y,L.t(Rules.Stats.caption(key)),23,WHITE,278)
-			_text(790,y,L.t(Files.SKILLS[key][0][0]),22,MINT,241)
+			_text(790,y,L.t(Files.SKILLS[key][0][0] if Files.SKILLS.has(key) else Msg.boss),22,MINT,241)
 			_text(1050,y,L.t(Files.cue(key)),22,WHITE,733)
 
 # The relay announcement precedes live control. A real settlement instead
@@ -290,15 +290,15 @@ func _relay_intro() -> void:
 	var left: int = c.party.room.remaining()
 	var elapsed := maxf(0.0,(Room.INTRO_MS-left)*0.001)
 	var reveal := Arrival.dial(c,elapsed,not c.lab.steady,BLUE)
-	_text(-220,-97,tr_("第 %d 波    /    15","Wave %d    /    15")%s.wave,27,BLUE,440,CENTER)
-	_text(-231,21+17*(1-reveal),tr_("联防阶段","Joint defense"),72,WHITE,462,CENTER)
-	_text(-210,105,tr_("接手    %s","Pilot    %s")%_name(s.pilot),32,BLUE,420,CENTER)
-	_text(-208,157,tr_("联防期间不叠层","No stacks during joint defense"),25,GOLD,416,CENTER)
+	_text(-220,-97,Lex.line("squad_art_wave",Lex.english)%s.wave,27,BLUE,440,CENTER)
+	_text(-231,21+17*(1-reveal),Lex.line("squad_art_joint_defense",Lex.english),72,WHITE,462,CENTER)
+	_text(-210,105,Lex.line("squad_art_pilot",Lex.english)%_name(s.pilot),32,BLUE,420,CENTER)
+	_text(-208,157,Lex.line("squad_art_no_stacks_during_joint_defense",Lex.english),25,GOLD,416,CENTER)
 	var first := mini(Rules.LIMIT,s.field.size())
 	for side: int in [-1,1]:
 		var x := side*512.0
 		var count: int = first if side<0 else s.field.size()-first
-		var label := tr_("首批逐一飞入","First approach") if side<0 else tr_("后备编队","In reserve")
+		var label := Lex.line("squad_art_first_approach",Lex.english) if side<0 else Lex.line("squad_art_in_reserve",Lex.english)
 		_text(x-143,-77,label,24,BLUE,286,CENTER)
 		_text(x-143,-25,"%02d"%count,42,WHITE,286,CENTER)
 		var gap := minf(26,282.0/maxi(1,count))
@@ -312,8 +312,8 @@ func _relay_intro() -> void:
 			var travel := clampf((elapsed-0.35)/1.6,0,1)
 			if travel>0.01 and travel<0.99: Chart.flare(c,Vector2(side*lerpf(641,306,travel),0),7.0*sin(travel*PI),BLUE)
 	c.draw_set_transform(c.offset)
-	var note := tr_("本舰接防","Taking control") if s.pilot==me else tr_("切换至联防视角","Switching to joint defense")
-	if me in s.queue: note = tr_("本舰候补    /    顺位 %d","Standby    /    Queue %d")%(s.queue.find(me)+1)
+	var note := Lex.line("squad_art_taking_control",Lex.english) if s.pilot==me else Lex.line("squad_art_switching_to_joint_defense",Lex.english)
+	if me in s.queue: note = Lex.line("squad_art_standby_queue",Lex.english)%(s.queue.find(me)+1)
 	_mid(906,note,25,WHITE)
 	_track(Vector2(737,936),446,left/float(Room.INTRO_MS),BLUE,20)
 
@@ -354,22 +354,22 @@ func _result_body() -> void:
 
 func _report() -> void:
 	var hue := MINT
-	var caption := L.t("本波肃清")
-	var detail := tr_("全队安全","All pilots safe")
+	var caption := L.msg("pilot_flow_wave_clear")
+	var detail := Lex.line("squad_art_all_pilots_safe",Lex.english)
 	match s.report.result:
 		"perfect":
-			caption = tr_("完美作战","Perfect defense")
-			detail = tr_("全队防线未受损","Defense intact")
+			caption = Lex.line("squad_art_perfect_defense",Lex.english)
+			detail = Lex.line("squad_art_defense_intact",Lex.english)
 			hue = GOLD
 		"breach":
 			hue = ROSE
-			caption = tr_("联防失守","Joint defense failed") if s.pilot else tr_("防区失守","Breach")
+			caption = Lex.line("squad_art_joint_defense_failed",Lex.english) if s.pilot else Lex.line("squad_art_breach",Lex.english)
 			var loss: int = s.report.loss.get(me,0)
-			detail = tr_("防线强度  −%d","Defense  −%d")%loss if loss else tr_("防线未受损","Defense intact")
-	if s.report.earned.get(me,0): detail += tr_("    ·    编队赏金  +%d","    ·    Bounty  +%d")%s.report.earned[me]
-	_result_header(caption,tr_("第 %d 波    ·    %s","Wave %d    ·    %s")%[s.wave,detail],hue)
+			detail = Lex.line("squad_art_defense",Lex.english)%loss if loss else Lex.line("squad_art_defense_intact_2",Lex.english)
+	if s.report.earned.get(me,0): detail += Lex.line("squad_art_bounty_2",Lex.english)%s.report.earned[me]
+	_result_header(caption,Lex.line("squad_art_wave_2",Lex.english)%[s.wave,detail],hue)
 	_result_body()
-	_advance_note(tr_("返回休整港","Returning to port"),MINT,Room.REPORT_MS)
+	_advance_note(Lex.line("pilot_flow_returning_to_port",Lex.english),MINT,Room.REPORT_MS)
 
 # One quiet chart per encounter. The same chart stays on the voyage result
 # for the final boss. A seat stays identifiable after a departure.
@@ -377,34 +377,34 @@ func _ranking() -> void:
 	var won: bool = s.report.result=="boss_won"
 	var terminal: bool = s.stage=="end"
 	var hue := GOLD if won else ROSE
-	var title := L.t("首领击破") if won else tr_("首领逃逸","Boss escaped")
-	if terminal: title = tr_("航程完成","Voyage complete") if won else tr_("航程失败","Voyage failed")
+	var title := L.msg("pilot_flow_boss_defeated") if won else Lex.line("squad_art_boss_escaped",Lex.english)
+	if terminal: title = Lex.line("pilot_flow_voyage_complete",Lex.english) if won else Lex.line("squad_art_voyage_failed",Lex.english)
 	var rows: Array = c.party.room.ranking()
 	var elapsed: float = c.clock-c.since-(Room.BREAK_MS*0.001 if won else 0.0)
 	var boss := L.t(Rules.Stats.caption(s.core.key))
-	var subtitle := tr_("第 %d 波    ·    %s","Wave %d    ·    %s")%[s.wave,boss]
+	var subtitle := Lex.line("squad_art_wave_2",Lex.english)%[s.wave,boss]
 	if terminal:
-		if won: subtitle += tr_("    ·    已击破","    ·    Defeated")
-		elif s.wave<15: subtitle += tr_("    ·    防线耗尽","    ·    Defense depleted")
-		elif s.report.get("strength",0)<=0: subtitle += tr_("    ·    加时耗尽","    ·    Overtime expired")
-		else: subtitle += tr_("    ·    全员阵亡","    ·    All ships lost")
+		if won: subtitle += Lex.line("squad_art_defeated",Lex.english)
+		elif s.wave<15: subtitle += Lex.line("squad_art_defense_depleted",Lex.english)
+		elif s.report.get("strength",0)<=0: subtitle += Lex.line("squad_art_overtime_expired",Lex.english)
+		else: subtitle += Lex.line("squad_art_all_ships_lost",Lex.english)
 	_result_header(title,subtitle,hue,true)
 	var header := (275.0 if c.receipt else 362.0)+32.0*(4-rows.size())
-	_text(312,header,tr_("排名","Rank"),21,DIM,90,CENTER)
-	_text(448,header,tr_("驾驶员","Pilot"),21,DIM,242)
-	var tally := tr_("首领伤害占比","Share of boss HP")
+	_text(312,header,Lex.line("squad_art_rank",Lex.english),21,DIM,90,CENTER)
+	_text(448,header,Lex.line("squad_art_pilot_2",Lex.english),21,DIM,242)
+	var tally := Lex.line("squad_art_share_of_boss_hp",Lex.english)
 	_text(781,header,tally,22,WHITE,414)
 	_text(1160,header,"%d / %d"%[s.core.cap-s.core.hp,s.core.cap],21,DIM,211,RIGHT)
-	_text(1384,header,tr_("本波扣减","Defense lost"),21,DIM,180,RIGHT)
+	_text(1384,header,Lex.line("squad_art_defense_lost",Lex.english),21,DIM,180,RIGHT)
 	c.draw_line(Vector2(304,header+18),Vector2(1616,header+18),LINE,1.5)
 	for j in rows.size():
 		var progress := 1.0 if c.lab.steady else smoothstep(0,0.40,maxf(0,elapsed-j*0.06))
 		_rank_row(rows[j],header+55+j*(68 if c.receipt else 91),progress)
 	if c.receipt: Table.paint(c,Rect2(182,575,1556,343),c.receipt)
 	if terminal:
-		_button(Rect2(715,951,490,82),tr_("离开房间","Leave room"),"exit",true)
+		_button(Rect2(715,951,490,82),Lex.line("relay_console_leave_room",Lex.english),"exit",true)
 	else:
-		var note := tr_("即将轮选插件","Module draft next") if won else tr_("未击破首领，跳过奖励","No boss reward this wave")
+		var note := Lex.line("squad_art_module_draft_next",Lex.english) if won else Lex.line("squad_art_no_boss_reward_this_wave",Lex.english)
 		_advance_note(note,hue,Room.RANK_MS)
 
 func _rank_row(row: Dictionary, y: float, progress: float) -> void:
@@ -420,7 +420,7 @@ func _rank_row(row: Dictionary, y: float, progress: float) -> void:
 	if active: _badge(id,Vector2(439,y-5),21)
 	else: _portrait(id,Vector2(447,y),25,ink)
 	_text(496,y+9,row.name,26,WHITE if active else DIM,228)
-	if id==me: _text(720,y+7,tr_("我","You"),18,MINT,46,CENTER)
+	if id==me: _text(720,y+7,Lex.line("squad_art_you",Lex.english),18,MINT,46,CENTER)
 	var start := Vector2(783,y)
 	var length := 421.0
 	c.draw_rect(Rect2(start.x,y-6,length,12),Color(ink,0.14))
@@ -433,18 +433,18 @@ func _rank_row(row: Dictionary, y: float, progress: float) -> void:
 		c.draw_line(Vector2(x,y-6),Vector2(x,y+6),Color(PANEL,0.84),2)
 	_text(1221,y+10,"%.1f%%"%(row.share/10.0),30,ink,150,RIGHT)
 	var lost: int = s.report.loss.get(id,0)
-	var cost := tr_("已离队","Left")
+	var cost := Lex.line("squad_art_left_2",Lex.english)
 	if active: cost = "−%d"%lost if lost else "—"
 	_text(1384,y+8,cost,23,ROSE if lost else (WHITE if active else DIM),180,RIGHT)
 
 func _briefing() -> void:
 	var won: bool = s.win
 	var hue := GOLD if won else ROSE
-	var result := tr_("第 15 波首领已击破","Wave 15 boss defeated") if won else tr_("第 %d 波    ·    舰队未能继续航行","Wave %d    ·    The fleet could not continue")%s.wave
-	if s.report.result=="breach" and s.pilot: result = tr_("第 %d 波    ·    联防失守","Wave %d    ·    Joint defense failed")%s.wave
-	_result_header(tr_("航程完成","Voyage complete") if won else tr_("航程终止","Voyage ended"),result,hue)
+	var result := Lex.line("squad_art_wave_boss_defeated",Lex.english) if won else Lex.line("squad_art_wave_the_fleet_could_not_continue",Lex.english)%s.wave
+	if s.report.result=="breach" and s.pilot: result = Lex.line("squad_art_wave_joint_defense_failed",Lex.english)%s.wave
+	_result_header(Lex.line("pilot_flow_voyage_complete",Lex.english) if won else Lex.line("squad_art_voyage_ended",Lex.english),result,hue)
 	_result_body()
-	_button(Rect2(715,957,490,82),tr_("离开房间","Leave room"),"exit",true)
+	_button(Rect2(715,957,490,82),Lex.line("relay_console_leave_room",Lex.english),"exit",true)
 
 func _leaks(id: int) -> int:
 	if c.party.watching>0 and c.live.span and c.live.span.a.tally.size()==Rules.CAPACITY and Time.get_ticks_msec()-c.live.received<=850:
@@ -455,17 +455,17 @@ func _leaks(id: int) -> int:
 
 func _status(id: int) -> String:
 	var p: Dictionary = s.pilots[id]
-	if p.life==0: return tr_("已淘汰","Out")
-	if s.stage=="dock": return tr_("已准备","Ready") if p.ready else tr_("休整中","At port")
+	if p.life==0: return Lex.line("squad_art_out",Lex.english)
+	if s.stage=="dock": return Lex.line("relay_console_ready",Lex.english) if p.ready else Lex.line("squad_art_at_port",Lex.english)
 	if s.stage=="relay" or c.tail_epoch>=0:
-		if id==s.pilot: return tr_("联防中","Defending")
-		if p.status=="down": return tr_("残敌 %d","%d left")%_leaks(id)
+		if id==s.pilot: return Lex.line("squad_art_defending",Lex.english)
+		if p.status=="down": return Lex.line("squad_art_left_3",Lex.english)%_leaks(id)
 	match p.status:
-		"fly": return tr_("作战中","In battle")
-		"core": return tr_("攻坚中","Boss")
-		"down","spent": return tr_("已阵亡","Down")
-		"clear": return tr_("已清场","Clear")
-	return tr_("等待中","Waiting")
+		"fly": return Lex.line("squad_art_in_battle",Lex.english)
+		"core": return Lex.line("squad_art_boss",Lex.english)
+		"down","spent": return Lex.line("squad_art_down",Lex.english)
+		"clear": return Lex.line("squad_art_clear",Lex.english)
+	return Lex.line("squad_art_waiting",Lex.english)
 
 func _badge(id: int, pos: Vector2, radius: float, alpha := 1.0) -> void:
 	var pilot: Dictionary = s.pilots[id]
@@ -521,29 +521,29 @@ func _roster(y: float,compact := false) -> void:
 		var status := _status(id)
 		if s.stage in ["report","end"]:
 			var loss: int = s.report.loss.get(id,0)
-			if loss: status = tr_("防线强度  −%d","Defense  −%d")%loss if p.life else tr_("已淘汰","Out")
-			elif p.life>0: status = tr_("防线未受损","Defense intact")
+			if loss: status = Lex.line("squad_art_defense",Lex.english)%loss if p.life else Lex.line("squad_art_out",Lex.english)
+			elif p.life>0: status = Lex.line("squad_art_defense_intact_2",Lex.english)
 		_text(x+24,y+(164 if compact else 193),status,21,DIM,width-48,CENTER)
 
 func _wait() -> void:
 	var out: bool = s.pilots[me].life==0
 	var lost: bool = s.pilots[me].status=="down"
-	var title := tr_("防区告急","Lane breached") if lost else L.t("防区肃清")
-	var detail := tr_("等待其他防区结束战斗","Waiting for the crew")
+	var title := Lex.line("squad_art_lane_breached",Lex.english) if lost else L.msg("coop_session_lane_clear")
+	var detail := Lex.line("squad_art_waiting_for_the_crew",Lex.english)
 	if out:
-		title = tr_("观战中","Spectating")
-		if s.stage=="dock": detail = tr_("队友休整中","Crew at port")
+		title = Lex.line("squad_art_spectating",Lex.english)
+		if s.stage=="dock": detail = Lex.line("squad_art_crew_at_port",Lex.english)
 	if s.stage=="battle" and not out:
 		var left := 0
 		for member: int in s.order:
 			if c.party.room.playing(member): left += 1
-		if lost: detail = tr_("我的防区    残敌 %d 艘    ·    等待联防","My lane    %d left    ·    Awaiting defense")%c.party.room.count(me)
-		elif me in s.queue: detail = tr_("还有 %d 人在战斗    ·    我排第 %d 位接防","%d still flying    ·    Defense order %d")%[left,s.queue.find(me)+1]
+		if lost: detail = Lex.line("squad_art_my_lane_left_awaiting_defense",Lex.english)%c.party.room.count(me)
+		elif me in s.queue: detail = Lex.line("squad_art_still_flying_defense_order",Lex.english)%[left,s.queue.find(me)+1]
 	_result_header(title,detail+"    ·    "+_time(),ROSE if lost else MINT)
 	_result_body()
 	if s.stage=="boss" and s.wave==15:
 		Dial.draw(c,Vector2(847,355),c.party.room.remaining(),c.party.room.reserve())
-	if out: _button(Rect2(758,903,404,80),tr_("离开房间","Leave room"),"exit")
+	if out: _button(Rect2(758,903,404,80),Lex.line("relay_console_leave_room",Lex.english),"exit")
 
 func _bar(finished := false) -> void:
 	var relay: bool = s.stage=="relay" or c.tail_epoch>=0
@@ -555,20 +555,20 @@ func _bar(finished := false) -> void:
 		_mid(969,L.t(Rules.Stats.caption(s.core.key)),32,GOLD)
 	if watching and not c.live.visible:
 		_sky()
-		_mid(513,tr_("正在接入队友视角","Connecting to live view"),38,DIM)
+		_mid(513,Lex.line("squad_art_connecting_to_live_view",Lex.english),38,DIM)
 	if watching:
 		Chart.plate(c,Rect2(34,26,500,85),PANEL,LINE)
 		var stalled: bool = c.live.visible and Time.get_ticks_msec()-c.live.received>850
-		var tag := tr_("正在恢复画面    %s","Restoring feed    %s") if stalled else tr_("实时观战    %s","Live    %s")
+		var tag := Lex.line("squad_art_restoring_feed",Lex.english) if stalled else Lex.line("squad_art_live",Lex.english)
 		_text(57,62,tag%_name(c.party.watching),25,GOLD if stalled else MINT,450)
-		_text(57,94,tr_("护甲  %d     护盾  %d","Hull  %d     Shield  %d")%[c.live.armor,c.live.shield],20,WHITE,450)
+		_text(57,94,Lex.line("squad_art_hull_shield",Lex.english)%[c.live.armor,c.live.shield],20,WHITE,450)
 	if finished and c.clock-c.since>=1.25: return
 	if boss and (finished or watching or not c.lab.sector or not c.lab.sector.boss):
 		var fraction: float = c.party.published_hp()/float(s.core.cap)
 		var y := 56.0 if watching or finished else 135.0
 		var alpha := 1.0-smoothstep(0.81,1.25,c.clock-c.since) if finished else 1.0
 		Chart.plate(c,Rect2(668,y-31,584,61),Color(PANEL,0.94*alpha),Color(LINE,alpha))
-		_text(694,y+2,tr_("共享耐久","Shared HP")+"   %d%%"%ceili(fraction*100),21,Color(GOLD,alpha),527,CENTER)
+		_text(694,y+2,Lex.line("squad_art_shared_hp",Lex.english)+"   %d%%"%ceili(fraction*100),21,Color(GOLD,alpha),527,CENTER)
 		c.draw_line(Vector2(697,y+15),Vector2(1223,y+15),Color(LINE,alpha),6)
 		if fraction>0: c.draw_line(Vector2(697,y+15),Vector2(697+526*fraction,y+15),GOLD,6)
 	if finished: return
@@ -594,7 +594,7 @@ func _bar(finished := false) -> void:
 	if pool:
 		Dial.draw(c,Vector2(1626,121),c.party.room.remaining(),pool,fade)
 	else:
-		_text(1620,122,tr_("联防","Defense") if relay else tr_("剩余","Time"),22,Color(DIM,fade),119)
+		_text(1620,122,Lex.line("squad_art_defense_2",Lex.english) if relay else Lex.line("squad_art_time",Lex.english),22,Color(DIM,fade),119)
 		_text(1740,124,_time(),30,Color(_timer_ink(),fade),114,RIGHT)
 	if relay:
 		var total := 0
@@ -610,25 +610,25 @@ func _bar(finished := false) -> void:
 		var field: Variant = c.live.sector if watching else c.lab.sector
 		var engaged := mini(total,field.escorts()) if field else 0
 		var inbound := mini(total-engaged,field.relief.flights.size()) if field and field.relief else 0
-		var line := tr_("场上 %d    飞入 %d    后备 %d","Active %d   Inbound %d   Reserve %d")
+		var line := Lex.line("squad_art_active_inbound_reserve",Lex.english)
 		# A ship clipping the bottom edge should not erase the entire ledger.
 		fade = _visibility(Rect2(1516,180,336,29),watching)
 		_text(1516,204,line%[engaged,inbound,total-engaged-inbound],21,Color(WHITE,fade),336)
 		if leaks:
 			fade = _visibility(Rect2(1516,215,336,37),watching)
-			_text(1516,246,tr_("我的防区    残敌 %d 艘","My lane    %d left")%leaks,27,Color(GOLD,fade),336)
+			_text(1516,246,Lex.line("squad_art_my_lane_left",Lex.english)%leaks,27,Color(GOLD,fade),336)
 			fade = _visibility(Rect2(1516,256,336,26),watching)
-			_text(1516,278,tr_("若此刻失守，防线强度 −%d","Defense at risk    %d")%mini(s.pilots[me].life,mini(leaks,Rules.LOSS_CAP)),19,Color(ROSE,fade),336)
+			_text(1516,278,Lex.line("squad_art_defense_at_risk",Lex.english)%mini(s.pilots[me].life,mini(leaks,Rules.LOSS_CAP)),19,Color(ROSE,fade),336)
 		if c.tail_epoch<0 and c.clock-c.since<1.05:
-			_mid(179,tr_("%s 接手联防","%s on defense")%_name(s.pilot),29,GOLD,755)
+			_mid(179,Lex.line("squad_art_on_defense",Lex.english)%_name(s.pilot),29,GOLD,755)
 	if watching:
 		var available := 0
 		for member: int in s.order:
 			if c.party.room.playing(member): available += 1
-		var hint := tr_("联防阶段    ·    实时观战","Joint defense    ·    Live") if relay else tr_("实时观战","Live")
-		if available>1: hint = tr_("正在观战    ·    点击头像切换视角","Live    ·    Select a pilot to switch view")
+		var hint := Lex.line("squad_art_joint_defense_live",Lex.english) if relay else Lex.line("squad_art_live_2",Lex.english)
+		if available>1: hint = Lex.line("squad_art_live_select_a_pilot_to_switch",Lex.english)
 		_mid(1015,hint,22,DIM)
-		if c.observer: _button(Rect2(1615,956,254,68),tr_("离开房间","Leave room"),"exit",false,DIM)
+		if c.observer: _button(Rect2(1615,956,254,68),Lex.line("relay_console_leave_room",Lex.english),"exit",false,DIM)
 
 func _visibility(rect: Rect2, watching: bool) -> float:
 	rect.position += c.offset
@@ -647,7 +647,7 @@ func _visibility(rect: Rect2, watching: bool) -> float:
 
 func _watch_port() -> void:
 	_sky()
-	_text(98,59,tr_("休整观战   ·   只读","Dock   ·   View only"),26,MINT,300)
+	_text(98,59,Lex.line("squad_art_dock_view_only",Lex.english),26,MINT,300)
 	var x := 405
 	for id: int in c.party.room.active():
 		var key := "switch %d"%id
@@ -660,20 +660,20 @@ func _watch_port() -> void:
 		_text(x+88,73,_status(id),18,MINT if s.pilots[id].ready else DIM,224)
 		x += 342
 	_text(1445,62,_time(),32,_timer_ink(),135,CENTER)
-	_button(Rect2(1600,22,222,59),tr_("离开房间","Leave room"),"confirm",false,DIM)
-	if not c.port_view or not c.port_view.r: _mid(552,tr_("正在同步休整港","Syncing dock"),30,DIM)
+	_button(Rect2(1600,22,222,59),Lex.line("relay_console_leave_room",Lex.english),"confirm",false,DIM)
+	if not c.port_view or not c.port_view.r: _mid(552,Lex.line("squad_art_syncing_dock",Lex.english),30,DIM)
 
 func _port() -> void:
 	if c.port_locked(): return
 	var run: Variant = c.lab.campaign
 	if s.pilots[me].ready:
 		_veil()
-		_mid(302,tr_("等待全队出击","Waiting for launch"),48,WHITE)
+		_mid(302,Lex.line("squad_art_waiting_for_launch",Lex.english),48,WHITE)
 		_mid(393,_time(),47,_timer_ink())
 		_roster(466)
 		if not run.waiting.is_empty():
-			_mid(939,tr_("出击将放弃 %d 件奖励","Launching forfeits %d rewards")%run.waiting.size(),26,Color("ff8272"))
-		_button(Rect2(753,806,414,81),tr_("取消准备","Unready"),"ready")
+			_mid(939,Lex.line("squad_art_launching_forfeits_rewards",Lex.english)%run.waiting.size(),26,Color("ff8272"))
+		_button(Rect2(753,806,414,81),Lex.line("relay_console_unready",Lex.english),"ready")
 	elif not run.pending.is_empty():
 		_text(1334,66,_time(),32,_timer_ink(),165,CENTER)
 	elif c.flow.bans.visible or c.flow.dock.modal_open():
@@ -712,17 +712,17 @@ func draw() -> void:
 	elif s.stage=="report": _report()
 	elif s.pilots[me].life==0 and not c.observer:
 		_sky()
-		_modal(tr_("防线已崩溃","Defense breached"),tr_("队友仍在作战，可以留下观战或离开房间。","Your crew is still flying. You can stay and watch."),tr_("离开房间","Leave room"),"exit",tr_("继续观战","Spectate"),"watch")
+		_modal(Lex.line("squad_art_defense_breached",Lex.english),Lex.line("squad_art_your_crew_is_still_flying_you",Lex.english),Lex.line("relay_console_leave_room",Lex.english),"exit",Lex.line("squad_art_spectate",Lex.english),"watch")
 	elif s.stage in ["module","bounty"]: _draft()
 	elif s.stage=="dock" and s.pilots[me].life>0: _port()
 	elif s.stage=="dock": _watch_port()
 	elif (c.party.room.playing(me) and not c.local_done) or c.party.watching>0: _bar()
 	else: _wait()
 	if c.party and c.party.paused:
-		_modal(tr_("等待队友重新连接","Reconnecting"),tr_("倒计时已暂停    ·    %d 秒","Clock paused    ·    %d s")%ceili(c.party.rejoin_left/1000.0),tr_("离开房间","Leave room"),"exit")
+		_modal(Lex.line("squad_art_reconnecting",Lex.english),Lex.line("squad_art_clock_paused_s",Lex.english)%ceili(c.party.rejoin_left/1000.0),Lex.line("relay_console_leave_room",Lex.english),"exit")
 	if c.confirm_leave:
 		for node: Node2D in c.previews: node.hide()
-		_modal(tr_("离开房间？","Leave room?"),tr_("离开后无法返回本局。倒计时仍在继续。","Leaving is final. The clock is still running."),tr_("离开房间","Leave room"),"exit",tr_("继续航行","Continue"),"cancel")
+		_modal(Lex.line("squad_art_leave_room",Lex.english),Lex.line("squad_art_leaving_is_final_the_clock_is",Lex.english),Lex.line("relay_console_leave_room",Lex.english),"exit",Lex.line("squad_art_continue",Lex.english),"cancel")
 	if c.toast!="" and c.clock<c.toast_until and s.get("stage","") not in ["report","end"]:
 		Chart.plate(c,Rect2(565,956,790,70),PANEL,MINT)
 		_mid(1001,c.toast,24,MINT,736)

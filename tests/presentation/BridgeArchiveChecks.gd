@@ -69,7 +69,7 @@ func check_catalog() -> void:
 		for id: int in panel.catalog:
 			if faction in Terminal.Modules.DATA[id].tags: cards.append(id)
 		check(not cards.is_empty() and cards==panel.files.by_faction[faction],"faction %d contents"%faction)
-	var lists := [panel.catalog,panel.files.targets,range(Run.P.NAMES.size()),Index.Topics]
+	var lists := [panel.catalog,panel.files.targets,range(Run.P.NAMES.size()),Index.topics()]
 	for list: Array in lists+panel.files.by_faction:
 		var covered := 0
 		for page in Index.pages(list):
@@ -97,9 +97,10 @@ func check_text() -> void:
 			for stacks: int in [0,25,250,Run.P.LAYER_CAP]:
 				check_layout(Index.faction_file(faction,stacks),"faction %d at %d"%[faction,stacks])
 		for key: String in panel.files.targets:
-			check_layout(Index.enemy_file(key,false),"contact "+key)
-			if key in Terminal.Enemy.BOSSES: check_layout(Index.enemy_file(key,true),"phases "+key)
-		for topic in Index.Topics.size(): check_layout(Index.topic_file(topic),"topic %d"%topic)
+			if key in Terminal.Enemy.BOSSES:
+				check(Index.enemy_file(key).is_empty(),"stats only for "+key)
+			else: check_layout(Index.enemy_file(key),"contact "+key)
+		for topic in Index.topics().size(): check_layout(Index.topic_file(topic),"topic %d"%topic)
 	L.english = false
 	lab.preferences.english = false
 	lab.preferences.apply_controls()
@@ -209,7 +210,7 @@ func check_filters() -> void:
 	Console.key(lab,KEY_ESCAPE)
 	await frame()
 	await press("glossary")
-	for i in Index.Topics.size():
+	for i in Index.topics().size():
 		check(panel.file_view==View.GLOSSARY and panel.topic==i,"glossary entry %d"%i)
 		if rendered: check(zone("topic:"+str(i)).has_area(),"glossary entry on current page")
 		Console.key(lab,KEY_RIGHT)
@@ -277,28 +278,21 @@ func check_encounters() -> void:
 	await frame()
 	check(not panel.identified(selected()) and panel.entry_name(selected())==L.t("未遭遇"),"unseen")
 	Console.key(lab,KEY_SPACE)
-	panel.act("inspect")
-	check(panel.file_view==View.DATA and not lab.flow.enemies.visible,"unseen cannot inspect")
+	check(panel.file_view==View.DATA and lab.flow.bridge.visible,"unseen cannot inspect")
 	if rendered: check(panel.fleet.material==panel.contact_mask and not zone("tactics").has_area(),"unseen silhouette")
 	lab.flow.session.profile(Run.Mode.AUTO).seen["V"] = true
 	lab.flow.session.archive.seen["C"] = true
 	lab.flow.session.archive.seen["K"] = true
 	Console.key(lab,KEY_3)
 	Console.key(lab,KEY_SPACE)
-	check(selected()=="K" and panel.file_view==View.PHASES,"boss phases")
+	await frame()
+	check(selected()=="K" and panel.file_view==View.DATA,"boss stays on stats")
+	if rendered: check(not zone("tactics").has_area() and not zone("more").has_area(),"boss has no move page")
 	Console.key(lab,KEY_1)
 	await frame()
 	await press("pick"+str(panel.files.targets.find("V")))
 	check(selected()=="V" and panel.identified("V"),"shared encounters across modes")
-	await press("tactics")
-	check(panel.file_view==View.MANEUVER,"tactical diagram")
-	await press("tactics")
-	check(panel.file_view==View.COMPARE,"compare encountered")
-	if rendered: check(not zone("compare:0").has_area(),"unknown excluded from comparison")
-	await press("compare:"+str(panel.files.targets.find("C")))
-	check(selected()=="C" and panel.file_view==View.COMPARE,"select comparison bar")
-	await press("inspect")
-	check(lab.flow.enemies.visible and lab.flow.enemies.current=="C","full tactical record")
-	Console.key(lab,KEY_ESCAPE)
-	await frame()
-	check(lab.flow.bridge.visible and selected()=="C" and panel.file_view==View.COMPARE,"return from full screen")
+	check(not panel.archive_act("tactics") and not panel.archive_act("compare:0"),"retired tactical shortcuts")
+	check(not zone("inspect").has_area() and lab.flow.bridge.visible,"single console view")
+	await press("pick"+str(panel.files.targets.find("C")))
+	check(selected()=="C" and panel.file_view==View.DATA,"select another contact by name")

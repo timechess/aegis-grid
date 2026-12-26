@@ -14,10 +14,15 @@ static func settle(lab: Node, count := 6) -> void:
 	for i in count: lab.flow.bridge.advance(0.1)
 
 static func wake(lab: Node) -> void:
-	if lab.flow.bridge.cold:
-		key(lab,KEY_ENTER)
-		if lab.flow.bridge.cold: key(lab,KEY_ENTER)
-		settle(lab,20)
+	var bridge: Control = lab.flow.bridge
+	if not bridge.cold: return
+	if bridge.elapsed<bridge.WAKE:
+		if bridge.prompt.answer<0:
+			settle(lab,72)
+			key(lab,KEY_1)
+		settle(lab,50)
+	if bridge.cold: key(lab,KEY_ENTER)
+	settle(lab,20)
 
 static func choose(lab: Node, id: String) -> bool:
 	var panel: Control = lab.flow.bridge.panel

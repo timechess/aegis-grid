@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # One ship all the way through the berth, including a skipped arrival and
 # the first departure. Only the backdrop fades. No battle or port state is
 # touched here; in particular the funding transaction has already happened.
@@ -138,12 +141,12 @@ func _readouts(fade: float,route: float) -> void:
 	# Display the credited balance rather than a second, simulated payout.
 	var ink := Color(MINT,fade)
 	var money := Color(GOLD,fade)
-	console.stamp_id(Vector2(230,418),"03   /   INITIAL BERTH" if wave==1 else "RTN   /   DOCKING",23,ink)
-	L.draw(self,Type.display(),Vector2(227,505),"休整港",HORIZONTAL_ALIGNMENT_LEFT,352,66,Color(console.FROST,fade))
-	var text := L.t("第 %d 波    /    15")%wave
+	console.stamp_id(Vector2(230,418),Lex.legend("tag_03_initial_berth") if wave==1 else Lex.legend("rtn_docking"),23,ink)
+	L.draw(self,Type.display(),Vector2(227,505),Msg.port_view_port,HORIZONTAL_ALIGNMENT_LEFT,352,66,Color(console.FROST,fade))
+	var text := L.msg("squad_art_wave")%wave
 	L.draw(self,Type.body(),Vector2(230,572),text,HORIZONTAL_ALIGNMENT_LEFT,332,30,ink)
-	console.stamp_id(Vector2(1370,418),"CREDIT   /   BALANCE",23,ink)
-	L.draw(self,Type.body(),Vector2(1370,572),"可用资金",HORIZONTAL_ALIGNMENT_LEFT,315,30,ink)
+	console.stamp_id(Vector2(1370,418),Lex.legend("credit_balance"),23,ink)
+	L.draw(self,Type.body(),Vector2(1370,572),Msg.arrival_credits,HORIZONTAL_ALIGNMENT_LEFT,315,30,ink)
 	Chart.coin(self,Vector2(1388,479),money)
 	console.stamp_id(Vector2(1420,507),"%02d"%funds,78,money)
 	if route<=0.0: return

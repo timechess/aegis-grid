@@ -1,4 +1,7 @@
 extends Control
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const Hints := preload("res://src/ui/CombatHints.gd")
 const CHANGE := Rect2(461,900,536,69)
 var practice := preload("res://src/training/PracticeReadout.gd").new()
@@ -183,17 +186,17 @@ func _icon(t: int,center: Vector2,side: int,ink: Color) -> void:
 
 func _source() -> String:
 	if not run:
-		return L.t("训练场" if flow.lab.training else "飞行训练")
+		return L.t(Msg.build_panel_training if flow.lab.training else Msg.build_panel_flight_school)
 	var route: String = Run.Voyage.ROUTES[run.mode]
-	if run.cooperative and run.mode==Run.Mode.STANDARD: route = "联机航程"
-	var stage := L.t("第 %02d 波")%run.wave
-	if run.survival: stage = L.t("第 %02d 波")%Run.Survival.wave(run)
-	elif run.fitting: stage = L.t("无尽前整备")
-	elif run.endless and run.voyage: stage = L.t("无尽 %02d")%run.voyage.endless
+	if run.cooperative and run.mode==Run.Mode.STANDARD: route = Msg.build_panel_co_op_voyage
+	var stage := L.msg("build_panel_wave")%run.wave
+	if run.survival: stage = L.msg("build_panel_wave")%Run.Survival.wave(run)
+	elif run.fitting: stage = L.msg("build_panel_endless_prep")
+	elif run.endless and run.voyage: stage = L.msg("build_panel_endless")%run.voyage.endless
 	return L.t(route)+"    /    "+stage
 
 func _header() -> void:
-	_label(163,141,"星舰配置",43)
+	_label(163,141,Msg.build_panel_ship_loadout,43)
 	_label(463 if L.english else 393,134,_source(),24,MINT,673)
 	if flow.coop.visible:
 		var room: Variant = flow.coop.party.room
@@ -208,12 +211,12 @@ func _header() -> void:
 	elif flow.lab.halted:
 		if run and run.uses_defense():
 			Dial.draw(self,Vector2(1310,137),run.clock_left(flow.lab.tick),run.final_reserve,1.0,run.defense)
-		_label(1434,138,"已暂停",29,GOLD,321,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(1434,138,Msg.pilot_flow_paused,29,GOLD,321,HORIZONTAL_ALIGNMENT_RIGHT)
 	if not flow.lab.training:
 		var amount := entries.size()-cargo.size()-factions.size()
-		_label(164,209,"装配插件",26)
+		_label(164,209,Msg.build_panel_fitted_modules,26)
 		_label(847,209,"%d  /  8"%amount,25,MINT,150,HORIZONTAL_ALIGNMENT_RIGHT)
-	_label(1064,209,"已激活阵营",26)
+	_label(1064,209,Msg.build_panel_active_factions,26)
 	_label(1576,209,str(factions.size()),25,MINT,180,HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_line(Vector2(1030,185),Vector2(1030,703),LINE,1.5,true)
 
@@ -240,7 +243,7 @@ func _rig() -> void:
 		_label(331,y+8,Run.PART[part],23,ink,99,HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 8: _module(i)
 	if cargo:
-		_label(164,682,"货舱有效",23,DIM,168)
+		_label(164,682,Msg.build_panel_works_in_cargo,23,DIM,168)
 		for i in cargo:
 			var box := _entry(i)
 			var n := run.at(i)
@@ -259,28 +262,28 @@ func _stats(x: float,y: float,w: float) -> void:
 	for j in 3:
 		var a := x+j*(w+46)/3
 		var span := (w+46)/3-46
-		_label(a,y,["护甲上限","护盾上限","燃料上限"][j],22,DIM,124)
+		_label(a,y,[Msg.build_panel_max_armor,Msg.build_panel_max_shields,Msg.build_panel_max_fuel][j],22,DIM,124)
 		_label(a+123,y,Effects.points([p.armor,p.shield,p.fuel][j]),25,[WHITE,MINT,Color("96c5ff")][j],span-123,HORIZONTAL_ALIGNMENT_RIGHT)
 		if j<2: draw_line(Vector2(a+span+23,y-24),Vector2(a+span+23,y+6),LINE,1.3,true)
 
 func _status(slot: int,n: int) -> String:
-	if not run.owns_slot(slot): return "重复" if run.has(n) else "未激活"
-	if not run.effect_enabled(n): return L.fmt("装入%s位生效",[Run.PART[Run.EFFECT_SLOT[n]]])
+	if not run.owns_slot(slot): return Msg.build_panel_dupe if run.has(n) else Msg.training_desk_inactive
+	if not run.effect_enabled(n): return L.fmt(Msg.build_panel_fit_in_slot,[Run.PART[Run.EFFECT_SLOT[n]]])
 	var card: Dictionary = Run.DATA[n]
-	if (run.fitting or run.endless) and not run.survival and card.kind in ["经济","叠层","调度"]: return "保留阵营羁绊"
-	var s := L.t("%s 阶")%L.ROMAN[card.tier]
-	if run.slots[slot].elite: s += "   "+L.t("精锐")
+	if (run.fitting or run.endless) and not run.survival and card.kind in [Msg.modules_trade,Msg.modules_stacks,Msg.modules_utility]: return Msg.build_panel_faction_bonuses_remain
+	var s := L.msg("build_panel_tier")%L.ROMAN[card.tier]
+	if run.slots[slot].elite: s += "   "+L.msg("build_panel_elite")
 	return s
 
 func _ratio(n: int) -> String:
 	var used: int = run.uses.get(n,0)
-	if run.unlimited(n): return L.t("%d 次")%used
+	if run.unlimited(n): return L.msg("build_panel_pattern")%used
 	return "%d / %d"%[used,run.trigger_limit(n)]
 
 func _counter(at: Vector2,n: int,ink: Color) -> void:
 	var timing: String = Run.DATA[n].get("when","")
 	var port := not timing.is_empty()
-	_label(at.x+94,at.y+69,"本港触发" if port else "本波触发",19,DIM,98)
+	_label(at.x+94,at.y+69,Msg.build_panel_this_dock if port else Msg.build_panel_this_wave,19,DIM,98)
 	_label(at.x+193,at.y+69,_ratio(n),22,ink,68,HORIZONTAL_ALIGNMENT_RIGHT)
 	if run.unlimited(n): return
 	var limit := run.trigger_limit(n)
@@ -320,8 +323,8 @@ func _factions() -> void:
 		for i in 6:
 			var pt := origin+R*(i-2.5)*86
 			_icon(i,pt,65,Color(DIM,0.27))
-		_label(1062,529,"尚未激活阵营",25,DIM,697,HORIZONTAL_ALIGNMENT_CENTER)
-		if flow.lab.training: _label(1062,584,"可在装配页选择阵营和层数",22,MINT,697,HORIZONTAL_ALIGNMENT_CENTER)
+		_label(1062,529,Msg.build_panel_no_active_factions,25,DIM,697,HORIZONTAL_ALIGNMENT_CENTER)
+		if flow.lab.training: _label(1062,584,Msg.build_panel_choose_factions_and_stacks_in_loadout,22,MINT,697,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var compact := factions.size()>8
 	for t in factions:
@@ -341,20 +344,20 @@ func _factions() -> void:
 			for shift: int in [-4,4]:
 				var peak := pin+D*(shift-3)
 				draw_polyline(PackedVector2Array([peak+Vector2(-9,6),peak,peak+Vector2(9,6)]),GOLD,2.8,true)
-			if not compact: _label(pin.x+22,a.y+8,"进阶",22,GOLD,154)
+			if not compact: _label(pin.x+22,a.y+8,Msg.training_desk_upgraded,22,GOLD,154)
 		if t not in [P.SEAT,P.SOLO]:
 			var w := 98 if compact else 146
-			var value := str(p.layers[t]) if compact and L.english else L.t("%d 层")%p.layers[t]
+			var value := str(p.layers[t]) if compact and L.english else L.msg("build_panel_stacks")%p.layers[t]
 			_label(box.end.x-15-w,a.y+9,value,24 if compact else 27,ink,w,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _details() -> void:
 	var b := Rect2(162,725,1594,144)
 	if focus<0:
 		Chart.plate(self,b,Color("131f27"),LINE,12)
-		_label(201,808,"初始星舰",30)
-		_label(636,805,"主炮伤害",25,DIM,208)
+		_label(201,808,Msg.build_panel_stock_ship,30)
+		_label(636,805,Msg.build_panel_gun_damage,25,DIM,208)
 		_label(877,805,Effects.points(p.base),28,MINT)
-		_label(1261,805,"热量上限",25,DIM,211)
+		_label(1261,805,Msg.build_panel_max_heat,25,DIM,211)
 		_label(1505,805,Effects.points(p.heat),28,GOLD)
 		return
 	var pact := focus>=PACT
@@ -370,8 +373,8 @@ func _details() -> void:
 	if pact:
 		_icon(t,icon,92,ink)
 		title = P.NAMES[t]
-		rank = L.t("进阶" if p.advanced(t) else "激活")
-		if t not in [P.SEAT,P.SOLO]: rank += "     "+L.t("%d 层")%p.layers[t]
+		rank = L.t(Msg.training_desk_upgraded if p.advanced(t) else Msg.training_desk_active)
+		if t not in [P.SEAT,P.SOLO]: rank += "     "+L.msg("build_panel_stacks")%p.layers[t]
 		var tiers := Effects.describe(p,t)
 		body = tiers[0]
 		if p.advanced(t): body += "\n"+tiers[1]
@@ -410,13 +413,13 @@ func _footer() -> void:
 		if tip: _label(453,943,tip,L.fitted(Chart.FONT,L.t(tip),596,21),GOLD,597)
 	if flow.lab.training:
 		controls.key(CHANGE,Port.ACTIVE,false,CHANGE.has_point(pointer))
-		_label(CHANGE.position.x,944,"结束本次并重新装配",24,WHITE,CHANGE.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-	var saved := "保存并返回标题" if run else "返回标题"
-	if flow.coop.visible: saved = "离开房间"
-	elif flow.dock.visible: saved = "退出航程"
-	var back := "继续" if flow.lab.halted else "返回"
-	if flow.modes.visible: back = "返回补给"
-	var labels := [back,saved,"设置"]
+		_label(CHANGE.position.x,944,Msg.build_panel_end_drill_and_change_loadout,24,WHITE,CHANGE.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	var saved := Msg.pilot_flow_save_exit_to_title if run else Msg.pilot_flow_return
+	if flow.coop.visible: saved = Msg.relay_console_leave_room
+	elif flow.dock.visible: saved = Msg.build_panel_exit_run
+	var back := Msg.pilot_flow_resume if flow.lab.halted else Msg.relay_console_back
+	if flow.modes.visible: back = Msg.build_panel_back_to_supplies
+	var labels := [back,saved,Msg.menu_settings]
 	for i in _buttons():
 		var box: Rect2 = BUTTONS[i]
 		var ink := MINT if i!=1 else GOLD

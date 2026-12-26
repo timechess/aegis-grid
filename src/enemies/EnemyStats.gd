@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Single source for a hull's intrinsic stats. Team composition, chapter and
 # difficulty contracts never edit these rows. The attack value is inherited by
 # its summons, then scaled by the individual attack's coefficient.
@@ -25,29 +28,29 @@ static func recovery(key: String) -> int:
 	return roundi(pickup(key,2)/4.0)
 
 const ROWS := {
-	"S":["扫射弹幕艇",216,11.0,44,214],
-	"C":["裂变冲锋舰",188,11.0,48,205],
-	"B":["棱盾重巡",255,12.5,65,258],
-	"H":["修补辉舰",165,9.0,41,255],
-	"T":["焦灼干扰艇",198,10.5,45,242],
-	"L":["轨迹灼烧手",226,12.0,45,270],
-	"M":["引力布雷艇",360,11.0,49,222],
-	"V":["飞梭猎手",207,10.5,39,192],
-	"g":["潮汐布雷官 · 精英",492,13.0,61,244],
-	"E":["裁网师 · 精英",477,12.0,78,268],
-	"N":["驭弹鹦鹉螺 · 精英",488,11.5,79,274],
-	"p":["锁喉钳卫 · 精英",510,13.0,66,246],
-	"c":["镜巡使 · 精英",418,11.5,57,239],
-	"v":["逆潮司帆 · 精英",434,12.0,63,255],
-	"s":["穿星哨戒 · 精英",402,14.0,54,226],
-	"r":["回声牧者 · 精英",455,11.0,60,248],
-	"K":["逐光鳐",2580,10.0,105,0],
-	"J":["提灯水母",2490,9.0,122,0],
-	"D":["衔尾天龙",2600,10.0,105,0],
-	"O":["零时天文钟",2430,8.5,163,0],
-	"A":["焚港巨螯",2680,10.5,143,0],
-	"R":["鸣弦天琴",2550,9.0,123,0],
-	"Y":["双相镜蝶",2420,9.5,108,0]}
+	"S":[Msg.enemy_stats_strafe_boat,216,11.0,44,214],
+	"C":[Msg.enemy_stats_fission_ram,188,11.0,48,205],
+	"B":[Msg.enemy_stats_prism_cruiser,255,12.5,65,258],
+	"H":[Msg.enemy_stats_mender,165,9.0,41,255],
+	"T":[Msg.enemy_stats_heat_jammer,198,10.5,45,242],
+	"L":[Msg.enemy_stats_plasma_lancer,226,12.0,45,270],
+	"M":[Msg.enemy_stats_minelayer,360,11.0,49,222],
+	"V":[Msg.enemy_stats_shuttle_hunter,207,10.5,39,192],
+	"g":[Msg.enemy_stats_tide_miner_elite,492,13.0,61,244],
+	"E":[Msg.enemy_stats_net_weaver_elite,477,12.0,78,268],
+	"N":[Msg.enemy_stats_nautilus_elite,488,11.5,79,274],
+	"p":[Msg.enemy_stats_pincer_elite,510,13.0,66,246],
+	"c":[Msg.enemy_stats_mirror_warden_elite,418,11.5,57,239],
+	"v":[Msg.enemy_stats_tide_sail_elite,434,12.0,63,255],
+	"s":[Msg.enemy_stats_star_sniper_elite,402,14.0,54,226],
+	"r":[Msg.enemy_stats_echo_keeper_elite,455,11.0,60,248],
+	"K":[Msg.enemy_stats_sunray,2580,10.0,105,0],
+	"J":[Msg.enemy_stats_lantern_jelly,2490,9.0,122,0],
+	"D":[Msg.enemy_stats_ouroboros,2600,10.0,105,0],
+	"O":[Msg.enemy_stats_midnight_clock,2430,8.5,163,0],
+	"A":[Msg.enemy_stats_forge_crab,2680,10.5,143,0],
+	"R":[Msg.enemy_stats_star_lyre,2550,9.0,123,0],
+	"Y":[Msg.enemy_stats_mirror_moth,2420,9.5,108,0]}
 # Parts do not count towards wave completion. Detached mines, anchors and
 # decoys inherit their caster's attack. Boss parts use the caller's HP share.
 const PARTS := {"rank":15,"swarm":14,"orbit":16,"mote":29,"mine":21,"well":25,"orb":23,"pod":32,

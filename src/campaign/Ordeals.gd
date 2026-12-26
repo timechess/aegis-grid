@@ -1,9 +1,12 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # A draft is part of a completed boss battle. Cards are not held in the
 # warehouse until committed. During a draft no other stock actions are legal.
 const TIER := {4:3,8:5,14:6}
-const KINDS := ["重铸","狂热","棱甲"]
+const KINDS := [Msg.ordeals_reforge,Msg.ordeals_frenzy,Msg.ordeals_plating]
 const SIZE := [[6,10,14],[5,9,13],[6,10,14]]
 const SCORE_GAIN := [5,10,15]
 const ENDLESS_LAYERS := [5,10,15]

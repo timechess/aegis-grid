@@ -36,7 +36,7 @@ var gate_radius := 0.0
 
 func configure(d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
-	titles = ["云游","衔尾","焚天"]
+	titles = [Msg.sky_wyrm_roaming,Msg.sky_wyrm_coiling,Msg.sky_wyrm_skyfire]
 	color = Color("ff9051")
 	core.p = Vector2(-arena.x*0.35,-arena.y*0.49)
 	core.prev = core.p
@@ -89,13 +89,13 @@ func observe(_d: Variant, _ship: Model) -> void:
 
 func hint() -> String:
 	if field_live(): return super.hint()
-	if forming: return "龙首即将衔尾，先离开金环或瞄准金色脊节"
+	if forming: return Msg.sky_wyrm_the_circle_is_closing_leave_the
 	if not gate.is_empty() and gate[0].age<gate[0].windup+gate[0].duration:
-		return "焚天火门    ·    青色缺口贯通两侧，断节越多，缺口越宽"
+		return Msg.sky_wyrm_fire_gate_break_joints_to_widen
 	if not stun and not transition and action=="coil":
-		if seal and seal.active(): return "炉心喷发，绕到圈外攻击龙首"
+		if seal and seal.active(): return Msg.sky_wyrm_core_eruption_circle_outside_to_attack
 		if lap_time>=LAP-22 and seal and seal.age<seal.windup:
-			return "从断节缺口冲出火圈" if wound>0 else "击碎金色脊节突围"
+			return Msg.sky_wyrm_dash_out_through_a_broken_joint if wound>0 else Msg.sky_wyrm_break_a_gold_joint_to_escape
 	return super.hint()
 
 func update_spine() -> void:
@@ -152,7 +152,7 @@ func phase_attack(d: Variant, pilot: Vector2) -> void:
 	var distance := maxf(415,pilot.length())
 	var v := axis(Z,pilot).rotated(turn*minf(0.81,475.0/distance))
 	var center := inside(v*distance,reach+12)
-	forecast(d,"逆鳞焚天" if phase==2 else "万鳞天火","进入青色鳞甲，断脊可扩大安全区" if phase==2 else "避开落鳞，躲入青色鳞甲挡住天火",Zone.Shape.SHELTERS,center,-center,reach)
+	forecast(d,Msg.sky_wyrm_scalefire if phase==2 else Msg.sky_wyrm_scale_storm,Msg.sky_wyrm_enter_the_cyan_scales_break_joints if phase==2 else Msg.sky_wyrm_dodge_the_scales_and_shelter_in,Zone.Shape.SHELTERS,center,-center,reach)
 	phase_field.voice_at = center*0.36
 	start_pos = core.p
 	if phase==3:
@@ -207,7 +207,7 @@ func next_skill(d: Variant) -> void:
 	tangent = axis(core.p,focus_point)
 	match key:
 		"hunt":
-			cast(key,"追云噬尾","避开龙首，瞄准任一金色脊节",62,190)
+			cast(key,Msg.sky_wyrm_tail_chase,Msg.sky_wyrm_evade_the_head_aim_at_any,62,190)
 			destination = inside(focus_point+tangent*580,120)
 			if destination.distance_to(core.p)<520: destination = inside(-core.p,120)
 			tangent = axis(core.p,destination)
@@ -215,13 +215,13 @@ func next_skill(d: Variant) -> void:
 			approach = 0 if forming else 53
 			if not forming: aim_coil()
 			forming = false
-			cast(key,"衔尾天牢","龙身将合拢，打断金色脊节后穿过缺口",approach+61,approach+233)
+			cast(key,Msg.sky_wyrm_coil_prison,Msg.sky_wyrm_the_coil_is_closing_break_a,approach+61,approach+233)
 			if orbit_sign(): turn = -orbit_sign()
 			seal = d.zone("furnace",core,Zone.Shape.DISK,halo,Z,159,approach+FURNACE,27)
 			seal.visible_from = approach+45
 			seal.hurt_scale = 1.08
 		"breath":
-			cast(key,"熔金吐息","龙息从口中逐道喷出，切向侧后方",74,212,"dragon_spit")
+			cast(key,Msg.sky_wyrm_golden_breath,Msg.sky_wyrm_dodge_the_jets_flank_the_head,74,212,"dragon_spit")
 			for i in (3 if phase<3 else 5):
 				var j := i-(1 if phase<3 else 2)
 				var v := tangent.rotated(turn*j*0.42)
@@ -232,7 +232,7 @@ func next_skill(d: Variant) -> void:
 					z.rail_cue = "dragon_spit"
 					z.voice_at = core.p+v*359
 		"cross":
-			cast(key,"焚天火门" if phase==3 else "天门乱星","看清发光鳞片，沿弹列间隙穿行",63,186)
+			cast(key,Msg.sky_wyrm_fire_gate if phase==3 else Msg.sky_wyrm_starstorm,Msg.sky_wyrm_watch_lit_scales_and_weave_between,63,186)
 			if phase==3: open_gate(d)
 			var delta := axis(core.p,focus)
 			destination = inside(focus+delta*400+delta.orthogonal()*turn*680,160)

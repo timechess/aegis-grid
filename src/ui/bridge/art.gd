@@ -32,27 +32,8 @@ var head:=latin(HEADER,600,2)
 var heavy:=latin(HEADER,700,1)
 var small:=latin(HEADER,550,3)
 
-const LABELS := {
-	"启动":"Launch", "数据库":"Database", "日志":"Log", "主控台":"Console",
-	"断开连接":"Disconnect", "单人":"Solo", "联机":"Multiplayer",
-	"星轨协议":"Aegis Grid", "独立驾驶":"Solo pilot", "协同联防":"Joint defense",
-	"飞行教程":"Tutorial", "控制台":"Bridge", "轨道待命":"Standby",
-	"航程准备":"Preflight", "航线存档":"Flight data", "视听":"A/V", "操控":"Input",
-	"恢复默认":"Reset", "完整":"Full", "精简":"Low", "减弱":"Reduced", "标准":"Standard",
-	"抬窗":"Raise", "选择目标":"Target", "窗口":"Windowed", "点火":"Ignition",
-	"航程规则":"Rules", "等待输入":"Listening", "按下新按键":"Bind a new key",
-	"简体中文":"简体中文", "主控菜单":"Main console", "接入航程":"Begin route",
-	"装配训练":"Configure", "难度":"Level", "更新日志":"Changelog",
-	"请检查按键":"Check binding", "该按键不可用，请重新输入。":"Key unavailable. Try another.",
-	"启动新航程":"Start new", "继续航程":"Continue", "调取档案":"Review",
-	"目标":"Target", "通关记录":"Records", "阵营图鉴":"Factions", "插件图鉴":"Modules",
-	"敌人图鉴":"Enemies", "出击":"Launch", "休整教学":"Port guide",
-	"首次出击":"First sortie", "等待救援":"Rescue pending", "覆盖当前进度？":"Replace progress?"
-}
-
-static func localize(s:String) -> String:
-	if not Language.english: return s
-	return LABELS.get(s,Language.t(s))
+func localize(s:String) -> String:
+	return Language.t(s)
 
 func line(x:float,y:float,x2:float,y2:float,c:=Line,weight:=1.) -> void:
 	draw_line(Vector2(x,y),Vector2(x2,y2),c,weight,true)

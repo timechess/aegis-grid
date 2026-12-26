@@ -86,7 +86,7 @@ func accept(a: Array, state: Dictionary, target := 0) -> void:
 		radar.hide()
 		drag_badge.hide()
 	elif a[11] and (a[11]!=last[11] or a[2]!=last[2]) and not last[2].is_empty():
-		change = L.t("三连发现")+"   ·   "+L.t(D[a[11]].name)
+		change = L.msg("port_view_discovery")+"   ·   "+L.t(D[a[11]].name)
 		changed_until = Time.get_ticks_msec()+2500
 	for i in 18:
 		var item: Array = a[0][i]
@@ -150,13 +150,13 @@ func _draw() -> void:
 	hangar.bridge(Rect2(Vector2.ZERO,size))
 	lights.market.reset(r.frozen)
 	lights.elite.clear()
-	label(89,60,L.t("休整港")+"    /    "+L.t("第 %d 波")%r.wave,30,AQUA)
+	label(89,60,L.msg("port_view_port")+"    /    "+L.msg("port_view_wave")%r.wave,30,AQUA)
 	orders.header(self)
 	faction_rows()
 	shelf()
 	fittings()
 	if selected>=0 or offer>=0: inspector()
 	else:
-		label(1508,148,"插件档案",25,TEXT)
-		label(1508,204,"Click a module to inspect" if L.english else "点击装配、货舱或商店插件查看效果",20,DIM,354)
+		label(1508,148,Msg.port_view_module_file,25,TEXT)
+		label(1508,204,Lex.line("port_view_click_a_module_to_inspect",L.english),20,DIM,354)
 	if change and Time.get_ticks_msec()<changed_until: label(1050,60,change,24,YELLOW,812,HORIZONTAL_ALIGNMENT_RIGHT)

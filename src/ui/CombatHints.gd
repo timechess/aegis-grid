@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("FlightText.gd")
 const Field := preload("res://src/combat/Sector.gd")
 const ClockBoss := preload("res://src/enemies/bosses/LastHour.gd")
@@ -26,26 +29,26 @@ static func describe(field: Field) -> String:
 	for z in field.zones:
 		if z.spent or z.expired() or z.age>=z.windup+z.duration: continue
 		match z.tag:
-			"wire": return "击破任一端，切断雷索"
-			"seam": return "离开折跃裂隙，或击毁施术舰"
-			"recoil": return "从盾后青色缺口穿过反击波"
-			"pincer": return "钳卫正在合围，转向离开夹击线"
-			"glass": return "击碎镜片，切断折射"
-			"tide": return "从青色缺口逆向穿过潮环"
-			"needle": return "锁定后横穿射线"
-			"choir": return "击破共鸣浮标，瓦解回声"
+			"wire": return Msg.combat_hints_break_either_end_of_the_mine
+			"seam": return Msg.combat_hints_leave_the_rift_or_kill_the
+			"recoil": return Msg.combat_hints_pass_through_the_cyan_gap_behind
+			"pincer": return Msg.combat_hints_turn_away_from_the_closing_pincers
+			"glass": return Msg.combat_hints_shatter_the_lens_to_stop_the
+			"tide": return Msg.combat_hints_cut_back_through_the_cyan_gap
+			"needle": return Msg.combat_hints_cross_the_beam_after_it_locks
+			"choir": return Msg.combat_hints_destroy_the_buoy_to_stop_the
 	for b in field.active:
-		if b.seeking: return "红光追踪，用尾迹拦截或穿屏诱弹撞墙"
+		if b.seeking: return Msg.combat_hints_block_the_seekers_with_your_trail
 	for u in field.units:
-		if u.jump>0: return "占据折跃信标可阻止敌舰折跃"
-		if u.k=="V" and u.alarm>0: return "高速穿过金环，回收燃料并打断飞梭"
-		if u.k=="knot": return "击破两枚网结，截断光网"
-		if u.k=="mote": return "摧毁螺壳周围的弹仓，打断齐射"
-	if field.live("C").size()>1: return "引诱冲锋舰聚集，击破一艘引发连锁"
-	if field.live("H").size(): return "连击修补舰三次，或高速穿过修复线"
-	if field.live("M").size() and field.live("pod").size(): return "击破雷舱削弱布雷艇，再歼灭本体"
-	if field.live("B").size(): return "绕至盾后，或正面连击引出反击与破绽"
-	if field.live("L").size(): return "摧毁等离子球可打断光束"
-	if field.live("g").size(): return "从青色豁口穿过引力波"
-	if field.live("T").size(): return "热蚀环命中时增加热量"
-	return "消灭本批敌舰"
+		if u.jump>0: return Msg.combat_hints_stand_on_the_beacon_to_block
+		if u.k=="V" and u.alarm>0: return Msg.combat_hints_race_through_the_gold_ring_to
+		if u.k=="knot": return Msg.combat_hints_break_two_nodes_to_cut_the
+		if u.k=="mote": return Msg.combat_hints_destroy_the_magazines_around_the_shell
+	if field.live("C").size()>1: return Msg.combat_hints_cluster_the_chargers_and_kill_one
+	if field.live("H").size(): return Msg.combat_hints_hit_the_tender_three_times_or
+	if field.live("M").size() and field.live("pod").size(): return Msg.combat_hints_break_the_mine_pod_then_destroy
+	if field.live("B").size(): return Msg.combat_hints_flank_the_shield_or_bait_a
+	if field.live("L").size(): return Msg.combat_hints_destroy_the_plasma_orb_to_stop
+	if field.live("g").size(): return Msg.combat_hints_pass_through_the_cyan_gap_in
+	if field.live("T").size(): return Msg.combat_hints_heat_rings_raise_your_gun_heat
+	return Msg.combat_hints_clear_the_group

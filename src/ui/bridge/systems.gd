@@ -3,25 +3,35 @@ var audio_pos:=1.
 var rail_tab:=0
 var pad_focus:=""
 var gain_drag:=false
+func display_values() -> Array[String]:
+	var d:=draft
+	var size:=Pref.SIZES[d.resolution] as Vector2i
+	var native:=d.fullscreen or OS.has_feature("web")
+	return [
+		Lex.line("settings_english",d.english),
+		Lex.line("settings_fullscreen" if d.fullscreen else ("settings_in_page" if OS.has_feature("web") else "settings_windowed"),d.english),
+		Lex.line("settings_native",d.english) if native else "%d × %d"%[size.x,size.y],
+		Lex.line("settings_reduced" if d.steady else "settings_full",d.english),
+		Lex.line("settings_performance" if d.economy else "settings_full_detail",d.english),
+	]
+
 func equipment() -> void:
 	var d:=draft
 	var prefs_tab:=rail_tab==0
 	if digit<0:digit=5
-	var active_row:=posmod(digit,8)
+	var active_row:=posmod(digit,Settings.BIND)
 	var muted:=d.muted or (active_row==6 and d.music_off)
-	var level:=0. if muted else float(d.levels[clampi(active_row-5,0,2)])*.01
-	var opts:=["English" if d.english else "简体中文","全屏" if d.fullscreen else "窗口","%d × %d"%[Pref.SIZES[d.resolution].x,Pref.SIZES[d.resolution].y],"减弱" if d.steady else "标准","精简" if d.economy else "完整"]
-	if d.fullscreen or OS.has_feature("web"):
-		opts[2]="Native" if d.english else "桌面分辨率"
+	var level:=0. if muted else float(d.levels[clampi(active_row-5,0,3)])*.01
+	var opts:=display_values()
 	var c:=hub
 	var labels:=Settings.FIELDS if prefs_tab else Settings.ACTIONS
-	var title:String=labels[active_row][int(d.english)]
-	var dial_flag:=prefs_tab and active_row>=5
-	keycap(118,453,160,"视听","av",prefs_tab,23)
-	keycap(118,557,160,"操控","controls",not prefs_tab,23)
-	keycap(118,723,160,"恢复默认","default",pad_focus=="default",21)
-	tag(c.x-177,c.y-225,"BUS   /   %02d"%(active_row+1),16,Ice,354,1,mono)
-	tag(1210,252,"SYSTEM   /   "+("AUDIOVISUAL" if prefs_tab else "PILOT CONTROL"),18,Ice)
+	var title:=Lex.line(labels[active_row],d.english)
+	var dial_flag:=prefs_tab and active_row>=Settings.MASTER and active_row<=Settings.VOICE
+	keycap(118,453,160,Msg.systems_a_v,"av",prefs_tab,23)
+	keycap(118,557,160,Msg.systems_input,"controls",not prefs_tab,23)
+	keycap(118,723,160,Msg.settings_defaults,"default",pad_focus=="default",21)
+	tag(c.x-177,c.y-225,Lex.legend("bus_02d")%(active_row+1),16,Ice,354,1,mono)
+	tag(1210,252,Lex.legend("system")+(Lex.legend("audiovisual") if prefs_tab else Lex.legend("pilot_control")),18,Ice)
 	rule(1210,275,534,Dim)
 	var a:=.74*PI
 	var extent:=1.52*PI
@@ -40,7 +50,7 @@ func equipment() -> void:
 		var tip:=c+Vector2.from_angle(v)*204.
 		shine(tip,Frost,5.)
 		dot(tip,Ink,2.4)
-		if muted:tag(c.x-179,c.y+12,"MUTE",74,Frost,358,1,heavy)
+		if muted:tag(c.x-179,c.y+12,Lex.legend("mute"),74,Frost,358,1,heavy)
 		else:
 			tag(c.x-179,c.y+12,"%03d"%roundi(level*100.),95,Frost,358,1,heavy)
 			tag(c.x+109,c.y+9,"%",26,Lit,-1,0,head)
@@ -53,7 +63,16 @@ func equipment() -> void:
 				wave.append(Vector2(c.x-157.+314.*u,y))
 			draw_polyline(wave,Color(Ice,1.-k*.34),1.54,true)
 		label(c.x-133,c.y-105,title,27,Lit,266,1)
-		tag(c.x-133,c.y+210,["MASTER","MUSIC","EFFECTS"][active_row-5],17,Lit,266,1,small)
+		tag(c.x-133,c.y+210,[Lex.legend("master"),Lex.legend("music"),Lex.legend("effects"),Lex.legend("voice")][active_row-5],17,Lit,266,1,small)
+	elif active_row==Settings.CAPTIONS and prefs_tab:
+		for i in 2:
+			var dir_:=1. if i==0 else -1.
+			var x0:=c.x-151.*dir_
+			var y0:=c.y-111.*dir_-22.
+			stroke([x0+dir_*44,y0,x0,y0,x0,y0+dir_*40],Lit,2.4)
+		tag(c.x-116,c.y,Lex.legend("captions"),78,Dim if d.captions_off else Frost,232,1,heavy)
+		label(c.x-171,c.y+58,Settings.caption_state(d),24,Ice,342,1)
+		label(c.x-171,c.y+192,title,24,Lit,342,1)
 	elif prefs_tab:
 		if active_row in [1,2]:
 			for sign_:int in [-1,1]:
@@ -74,37 +93,39 @@ func equipment() -> void:
 		hull(0,c+Vector2(0,-54),2.6,1.,0,.0)
 		var name_:String=Pref.caption(d.keys[active_row],d.english)
 		var w:=minf(311.,maxf(143.,F.get_string_size(name_,0,-1,27).x+61.))
-		keycap(c.x-w*.5,c.y+104,w,"等待输入" if capture>=0 else name_,"opt"+str(active_row+8),true,27)
+		keycap(c.x-w*.5,c.y+104,w,Msg.settings_listening if capture>=0 else name_,"opt"+str(active_row+Settings.BIND),true,27)
 		label(c.x-178,c.y+187,title,24,Lit,356,1)
-	for j in 8:
-		var id:="opt"+str(j+8*rail_tab)
+	for j in labels.size():
+		var id:="opt"+str(j+Settings.BIND*rail_tab)
 		var adv:=j==active_row and pad_focus==""
-		var theta:=(j-3.5)*.177
+		var theta:=option_angle(j,not prefs_tab)
 		var n:=Vector2.from_angle(theta)
 		var p:=c+n*466.
 		var x:=p.x+33.
 		var y:=p.y+6.
-		var hit:=area(Rect2(p.x-12.,p.y-31.,1745.-p.x+12.,64.),id)
+		var half:=26. if prefs_tab else 32.
+		var hit:=area(Rect2(p.x-12.,p.y-half,1745.-p.x+12.,half*2.),id)
 		var col:=Pale if adv or hit else Color("9cb8cc")
 		diamond(p,6.,Ice if adv else Dim,adv)
 		line(p.x+10,p.y,x-7,p.y,Ice if adv else Line)
-		label(x,y,labels[j][int(d.english)],24,col)
+		label(x,y,Lex.line(labels[j],d.english),24,col,1429.-x)
 		if adv:
 			rule(x,y+17,1745.-x,Color(Ice,.68))
 			halo(p,27,27,Color(Ice,.53))
 		if not prefs_tab:
-			label(1436,y,"按下新按键" if capture==j else Pref.caption(d.keys[j],d.english),24,Ice if adv else Dim,298,2)
-		elif j<5:
-			label(1440,y,"‹    "+str(opts[j])+"    ›",23,Ice if adv else Lit,295,2)
+			label(1436,y,Msg.systems_bind_a_new_key if capture==j else Pref.caption(d.keys[j],d.english),24,Ice if adv else Dim,298,2)
+		elif j<5 or j==Settings.CAPTIONS:
+			var value:String=Settings.caption_state(d) if j==Settings.CAPTIONS else opts[j]
+			label(1440,y,"‹    "+value+"    ›",23,Ice if adv else Lit,295,2)
 		else:
 			var off:=d.muted or (j==6 and d.music_off)
 			for z in 24:
 				var b:=1452.+z*8.2
 				line(b,y,b+2.4,y-14,Ice if not off and z<float(d.levels[j-5])*.24 else Line,4.)
-			tag(1641,y,"OFF" if off else "%d%%"%d.levels[j-5],21,Lit,93,2,mono)
+			tag(1641,y,Lex.legend("off") if off else "%d%%"%d.levels[j-5],21,Lit,93,2,mono)
 	if warning!="":label(1188,883,warning,19,Ice,550,1)
-	keycap(1195,936,243,"取消","back",pad_focus=="back")
-	keycap(1487,936,252,"应用","apply",pad_focus in ["","apply"])
+	keycap(1195,936,243,Msg.relay_console_cancel,"back",pad_focus=="back")
+	keycap(1487,936,252,Msg.settings_apply,"apply",pad_focus in ["","apply"])
 	if pad_focus=="apply":rule(1509,971,207,Ice,2.)
 var drum_next:=0.
 var drum_pos:=0.
@@ -169,28 +190,28 @@ func spindle(c:Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 	for i in 2:
 		var y:=i*186.+493.
-		keycap(136,y,118,"上卷" if i==0 else "下卷","note"+str(posmod(item-1+i*2,RELEASES.size())),false,21)
+		keycap(136,y,118,Msg.systems_previous if i==0 else Msg.systems_next,"note"+str(posmod(item-1+i*2,RELEASES.size())),false,21)
 func notes() -> void:
 	var c:=hub
 	var f:=1. if prefs.steady else smoothstep(.0,.315,tick-trace)
 	# Five detents on an endless service drum. The read head stays on the same line.
-	tag(c.x-142,c.y-223,"REVISION",18,Ice,284,1,small)
+	tag(c.x-142,c.y-223,Lex.legend("revision"),18,Ice,284,1,small)
 	var cur:=posmod(item,RELEASES.size())
 	spindle(c)
 	var entry:Array=RELEASES[cur]
 	tag(c.x-141,c.y+235,"%02d    /    %02d"%[item+1,RELEASES.size()],17,Lit,282,1,mono)
 	draw_set_transform(Vector2(0,(1.-f)*19.))
-	side_title(entry[1],"AG   /   SYSLOG      "+str(entry[0]),1191.,290.)
+	side_title(entry[1],Lex.legend("ag_syslog")+str(entry[0]),1191.,290.)
 	if cur==1:
 		for j in range(1,4):
 			label(1190,282+j*136,MODES[j][0],28,Ice)
 			paragraph(1190,334+j*136,Modes.COPY[j],554,24)
 	elif cur==0:
-		label(1190,416,"Strategy and difficulty" if Copy.english else "策略与难度",26,Ice)
-		paragraph(1190,465,"Review the available factions, then choose one of 21 strategies. Extreme and Ace are available in solo manual flight." if Copy.english else "开局先查看本局阵营，再从 21 项策略中选一项。单人星轨协议开放极限和王牌难度。",550,24)
-		label(1190,645,"Loadout and fleet" if Copy.english else "装配与联机",26,Ice)
-		paragraph(1190,694,"The database now contains 148 modules. In a fleet, pilots draft in random order. Each turn lasts 30 seconds with one pass on your first turn." if Copy.english else "插件从 129 款增至 148 款。联机策略按随机顺序轮选，每人有 30 秒，首次选择可以让选一次。",550,24)
+		label(1190,416,Lex.line("systems_strategy_and_difficulty",Copy.english),26,Ice)
+		paragraph(1190,465,Lex.line("systems_review_the_available_factions_then_choose",Copy.english),550,24)
+		label(1190,645,Lex.line("systems_loadout_and_fleet",Copy.english),26,Ice)
+		paragraph(1190,694,Lex.line("systems_the_database_now_contains_modules_in",Copy.english),550,24)
 	else:paragraph(1190,451,entry[2],548,27)
 	tape_marks(1190,908,245,item*19+3)
-	tag(1455,908,"END OF RECORD",15,Dim,274,2,mono)
+	tag(1455,908,Lex.legend("end_of_record"),15,Dim,274,2,mono)
 	draw_set_transform(Vector2.ZERO)

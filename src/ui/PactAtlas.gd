@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 
 # A tier is a horizontal orbit. Sparse major factions have room for
@@ -31,12 +34,12 @@ static func draw(d: Control, t: int) -> void:
 	d.hangar.console(Rect2(92,64,624,952),tone)
 	d.hangar.console(Rect2(716,64,1112,952),GOLD,true)
 	_description(d,r,t,tone)
-	d.label(762,144,"本局货池",32,WHITE)
-	d.label(924,142,L.t("%d 款")%total,21,DIM)
-	d.label(1244,141,L.t("商店 %d 阶")%r.tier,21,ICE)
+	d.label(762,144,Msg.pact_atlas_run_pool,32,WHITE)
+	d.label(924,142,L.msg("pact_atlas_models")%total,21,DIM)
+	d.label(1244,141,L.msg("pact_atlas_shop_t")%r.tier,21,ICE)
 	Chart.flare(d,Vector2(1436,133),8,GOLD)
-	d.label(1454,141,"持有",20,GOLD)
-	d.btn(1620,99,148,54,"关闭  Esc","close",DIM)
+	d.label(1454,141,Msg.pact_atlas_owned,20,GOLD)
+	d.btn(1620,99,148,54,Msg.pact_atlas_close_esc,"close",DIM)
 	var wide := columns<=3
 	for j in rows.size():
 		var row: Array = rows[j]
@@ -74,10 +77,10 @@ static func _description(d: Control, r: Run, t: int, tone: Color) -> void:
 		if hot: Chart.glow(d,arrow,Vector2(41,56),Color(tone,0.36))
 		Chart.chevron(d,arrow+Vector2(side*6,0),side*14,tone if hot else DIM,3)
 	d.mid(x,367,528,P.NAMES[t],37,WHITE)
-	var status := L.t("%d 件")%p.count_for(t)
-	if t not in [P.SEAT,P.SOLO]: status += L.t("    ·    %d 层")%p.layers[t]
-	if t in r.bans: status += L.t("    ·    限池")
-	if t<6 and p.honors(t): status += L.t("    ·    荣誉席位")
+	var status := L.msg("ban_panel_count")%p.count_for(t)
+	if t not in [P.SEAT,P.SOLO]: status += L.msg("pact_atlas_stacks")%p.layers[t]
+	if t in r.bans: status += L.msg("pact_atlas_limited")
+	if t<6 and p.honors(t): status += L.msg("pact_atlas_honor")
 	d.mid(x,411,528,status,22,tone)
 	var effects: Array = d.faction_summary(t)
 	var y := 482
@@ -85,7 +88,7 @@ static func _description(d: Control, r: Run, t: int, tone: Color) -> void:
 		var enabled := p.active(t) if not j else p.advanced(t)
 		var accent := (tone if not j else GOLD) if enabled else DIM
 		var cap := p.required(t,j==1)
-		d.label(x,y,L.t("%d 件激活" if not j else "%d 件进阶")%cap,23,accent)
+		d.label(x,y,L.t(Msg.training_desk_active_at if not j else Msg.pact_atlas_upgrade_at)%cap,23,accent)
 		for k in cap:
 			var lit := enabled or (k<p.count_for(t) and t!=P.SOLO)
 			d.hangar.tick(Vector2(x+136+k*18,y-9),6,8,accent if lit else INK)
@@ -118,7 +121,7 @@ static func _model(d: Control, n: int, t: int, box: Rect2, wide: bool, open: boo
 		d.draw_circle(at,47 if wide else 38,Color("0c182951"),true,-1,true)
 	if held: Chart.flare(d,at+Vector2(40,-35) if wide else at+Vector2(34,-29),9,GOLD)
 	var ink := WHITE if open or hot else DIM
-	var title: String = "随机转职" if transfer else datum.name
+	var title: String = Msg.pact_atlas_wild_badge if transfer else datum.name
 	if wide:
 		d.label(at.x+64,p.y-4,title,23,ink)
 		var x := at.x+63

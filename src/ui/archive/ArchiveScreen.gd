@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 
 const Chart := preload("res://src/ui/StarChart.gd")
@@ -77,7 +80,7 @@ func background(title: String, sub: String,scope: RefCounted = null) -> void:
 	Chart.header(self,Rect2(-offset,size),Vector2(45,80),118)
 	text(105,78,title,42,WHITE,218)
 	text(347,76,sub,23,DIM)
-	tab(BACK,"back","返回")
+	tab(BACK,"back",Msg.relay_console_back)
 
 func paragraph(x: float,y: float,w: float,body: String,sz := 22,ink := WHITE) -> float:
 	var lines: PackedStringArray = EffectText.effect_lines(body,w,sz)

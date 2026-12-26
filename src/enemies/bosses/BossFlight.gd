@@ -1,6 +1,9 @@
 extends RefCounted
 
-const STUN_HINT := "失衡   ·   全力进攻  %.1f s"
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
+const STUN_HINT := Msg.boss_flight_stagger_attack_now_s
 
 # Shared combat clock. Subclasses own navigation, casts, counterplay and parts.
 # No reference back to the sector is retained on a boss, unit or warning.
@@ -233,7 +236,7 @@ func interrupt(d: Variant, duration: int, at: Vector2) -> void:
 		if d.voyage and d.armor>0 and d.voyage.mode!=d.Voyage.Mode.RUSH:
 			d.armor = minf(d.pacts.armor,d.armor+minf(18,(d.pacts.armor-d.armor)*0.14))
 		d.protected_ticks = maxi(18,d.protected_ticks)
-		d.style.add("击破架势",160)
+		d.style.add(Msg.boss_flight_guard_broken,160)
 		d.power(8)
 	breaks += 1
 	skill_tick = length

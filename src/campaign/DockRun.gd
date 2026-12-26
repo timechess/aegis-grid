@@ -1,11 +1,14 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 
 const P := preload("res://src/build/Pacts.gd")
 const Loadout := preload("res://src/build/Loadout.gd")
 const Catalog := preload("res://src/build/Modules.gd")
 const DATA := Catalog.DATA
-const PART := ["武器","引擎","护盾","核心","货舱"]
+const PART := [Msg.dock_run_weapon,Msg.dock_run_engine,Msg.pilot_flow_shields,Msg.dock_run_core,Msg.dock_run_cargo]
 # Only these effects need a specific pair. All fitted modules can occupy any slot.
 static var EFFECT_SLOT := Loadout.SOCKETS
 const Query := preload("DockQuery.gd")
@@ -407,7 +410,7 @@ func tick(n: int, interval: float, amount := 1.0, key := "") -> bool:
 
 # Purchases spend the one-port allowance first.
 func temporary_balance() -> int:
-	return maxi(0,int(income.get("编队赏金" if cooperative else "苦难奖励",0))-spent)
+	return maxi(0,int(income.get(Msg.dock_run_bounty if cooperative else Msg.dock_run_ordeal,0))-spent)
 
 static func launch_growth(n: int) -> bool:
 	return n in Port.Departure.ORDER
@@ -620,7 +623,7 @@ func credit(reason: String, amount: int) -> void:
 
 func earnings() -> int:
 	var total := p.funds+spent
-	for key: String in ["拨款","出售","苦难奖励","编队赏金"]: total -= int(income.get(key,0))
+	for key: String in [Msg.dock_run_grant,Msg.dock_run_sale,Msg.dock_run_ordeal,Msg.dock_run_bounty]: total -= int(income.get(key,0))
 	return maxi(0,total)
 
 func base_pay() -> int:
@@ -665,10 +668,10 @@ func enter() -> void:
 	income.clear()
 	pending.clear()
 	p.pay_this_wave = 0
-	if p.funds>0: income["分红"] = p.funds
-	credit("拨款",base_pay())
-	if cooperative: credit("编队赏金",bounty)
-	else: credit("苦难奖励",burden.collect_funds())
+	if p.funds>0: income[Msg.dock_run_dividend] = p.funds
+	credit(Msg.dock_run_grant,base_pay())
+	if cooperative: credit(Msg.dock_run_bounty,bounty)
+	else: credit(Msg.dock_run_ordeal,burden.collect_funds())
 	refunds = 0
 	paid_rolls = 0
 	spent = 0
@@ -735,7 +738,7 @@ func finish_orders() -> void:
 func pay(price: int) -> bool:
 	if locked_port(): return false
 	if p.funds<price:
-		note = "资金不足"
+		note = Msg.dock_run_not_enough_credits
 		return false
 	p.funds -= price
 	spent += price
@@ -875,7 +878,7 @@ func add_badge(i: int,t: int) -> bool:
 
 func transfer(j: int, i: int) -> bool:
 	if i not in transfer_targets(j):
-		note = "请指定尚无该阵营的已装配插件"
+		note = Msg.dock_run_pick_a_fitted_module_without_this
 		return false
 	if not add_badge(i,slots[j].badge): return false
 	spend_token(j)
@@ -889,24 +892,24 @@ func buy(j: int) -> void:
 	var n := offers[j]
 	if not n or n in blocked or pending.size(): return
 	if n==82:
-		note = "请先选择已激活的阵营"
+		note = Msg.dock_run_select_an_active_faction_first
 		return
 	var badge: int = badges.get(j,-1)
 	var traded: Dictionary = tactics.get("traded",{}).get(j,{})
 	var dest := space()
 	var instant: bool = DATA[n].get("instant",false)
 	if not instant and dest<8 and (triple_parts(n).size()<2 or traded.get("elite",false)):
-		note = "货舱已满。装配或出售插件后可继续购买。"
+		note = Msg.dock_run_cargo_full_fit_or_sell_a
 		return
 	var paid := price(j)
 	if p.funds<paid:
-		note = "资金不足"
+		note = Msg.dock_run_not_enough_credits
 		return
 	var options := []
 	if instant:
 		options = shop_draw(2)
 		if options.is_empty():
-			note = "没有符合条件的候选"
+			note = Msg.dock_run_no_eligible_models
 			return
 	if not pay(paid): return
 	take_offer(j,paid)
@@ -1054,7 +1057,7 @@ func choose(j: int) -> void:
 				discounts[index] = 1
 				receipts[index] = 4
 				_check_frequency()
-			else: note = "无可替换商品"
+			else: note = Msg.dock_run_no_offer_to_replace
 		9: orders.append(n)
 		59:
 			var k: int = task.slot
@@ -1132,7 +1135,7 @@ func sell(i: int) -> void:
 	for item: int in sources: cash(item,sources[item])
 	if n!=70 and DATA[n].tier>=3: award(70)
 	port.sell(i)
-	credit("出售",resale(i))
+	credit(Msg.dock_run_sale,resale(i))
 	pool[n] += stock_count(i)
 	unbind(i)
 	slots[i] = {}
@@ -1159,7 +1162,7 @@ func redeem() -> bool:
 func refit() -> bool:
 	if berth.is_empty() or not redeem(): return false
 	_restore_berth()
-	note = "返港调整    本波资金、货架与敌舰编队不变，已撤回战斗收益"
+	note = Msg.dock_run_refit_credits_shop_and_enemies_restored
 	return true
 
 func regroup() -> bool:

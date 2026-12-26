@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 const Type := preload("res://src/ui/bridge/Type.gd")
 const Text := preload("res://src/ui/EffectText.gd")
@@ -131,7 +134,7 @@ func _tab() -> void:
 	var over := TAB.has_point(pointer)
 	marks.key(TAB,BEAM,true,over)
 	var center := Vector2(590,50)
-	var title := "返回装配" if selecting else "演练目标"
+	var title := Msg.drill_panel_loadout if selecting else Msg.drill_panel_target
 	if selecting:
 		for i in 3:
 			var p := center+Vector2(0,i*12-12)
@@ -185,9 +188,9 @@ func _header(tone: Color) -> void:
 	marks.flush()
 	text(477,219,Book.NAMES[choice],40,ICE,342)
 	text(856,217,Book.THEMES[choice],26,tone,343)
-	var value := "不会还击" if choice==0 else "共 4 艘"
+	var value := Msg.drill_panel_passive if choice==0 else Msg.drill_panel_ships
 	if choice in [1,2,3,4]:
-		value=L.t("耐久   %d")%Book.HULLS[Book.ROSTER[choice]][1]
+		value=L.msg("drill_panel_hull")%Book.HULLS[Book.ROSTER[choice]][1]
 	text(1256,216,value,24,DIM,422,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _model(tone: Color) -> void:
@@ -209,7 +212,7 @@ func _model(tone: Color) -> void:
 func _project(tone: Color) -> void:
 	var mouse := FIELD.has_point(pointer)
 	var tint := tone if mouse else Color(tone,0.56)
-	text(960,285,"战术演示",22,tone,165)
+	text(960,285,Msg.drill_panel_attack_demo,22,tone,165)
 	text(1147,285,scope.phase(),23,ICE,250)
 	text(1432,285,"%.2f   /   %.2f s"%[floori(clock)/60.0,Scope.PERIOD/60.0],21,DIM,249,HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_rect(FIELD,VOID)
@@ -253,7 +256,7 @@ func _notes(tone: Color) -> void:
 	marks.flush()
 	for i in 2:
 		var y := 749+i*60
-		var title := ("测试" if choice==0 else ("编队" if choice==5 else "攻击")) if i==0 else ("调整" if choice==0 else "应对")
+		var title := (Msg.drill_panel_test if choice==0 else (Msg.drill_panel_formation if choice==5 else Msg.drill_panel_attack)) if i==0 else (Msg.drill_panel_adjust if choice==0 else Msg.drill_panel_tactic)
 		text(480,y,title,22,tone if not i else ICE,108)
 		var words := Text.effect_lines(Book.MOVE[choice] if not i else Book.COUNTER[choice],1067,25)
 		for j in words.size():

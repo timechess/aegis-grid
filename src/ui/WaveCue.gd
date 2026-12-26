@@ -1,5 +1,7 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # The dial is a phase announcement, independent of scene dissolves.
 # Never extend a formation, pause a relay or delay a room vote from here.
 const Arrival := preload("Arrival.gd")
@@ -47,25 +49,25 @@ func enter(plan: Voyage, reduced: bool, continuing := false) -> void:
 	compact = continuing
 	var target := plan.boss_key
 	tint = Chart.MINT
-	label = "Battle start" if L.english else "进入战斗"
+	label = Lex.line("wave_cue_battle_start",L.english)
 	if plan.mode==Voyage.Mode.RUSH:
 		detail = L.t(Voyage.Stats.caption(target))
 	elif plan.endless>0 and plan.mode!=Voyage.Mode.SURVIVAL:
-		detail = L.t("无尽  %02d")%plan.endless
+		detail = L.msg("campaign_text_endless")%plan.endless
 	else:
-		detail = ("Wave %02d" if L.english else "第 %d 波")%(plan.id+plan.endless)
+		detail = (Lex.line("port_view_wave",L.english))%(plan.id+plan.endless)
 	if target!="":
-		if plan.groups[0]==target: label = "Boss battle" if L.english else "首领战"
+		if plan.groups[0]==target: label = Lex.line("wave_cue_boss_battle",L.english)
 		if plan.mode!=Voyage.Mode.RUSH: detail += "   ·   "+L.t(Voyage.Stats.caption(target))
 		if finale(plan):
-			label = "Final battle" if L.english else "最终决战"
+			label = Lex.line("wave_cue_final_battle",L.english)
 		tint = Chart.GOLD
 	# Endless formations share the field. One compact announcement covers
 	# both events inside the next formation's 52 or 72 safe ticks.
 	var short := plan.endless>0 and target==""
 	if continuing:
-		label = L.t("本波肃清")
-		detail = ("Next   ·   " if L.english else "下一波   ·   ")+detail
+		label = L.msg("pilot_flow_wave_clear")
+		detail = (Lex.line("wave_cue_next",L.english))+detail
 		_begin(0.0,0.76 if short else 1.06,reduced)
 	elif short:
 		_begin(0.12,0.68,reduced)
@@ -80,7 +82,7 @@ func clear_field(message: String, boss: bool, reduced: bool, plan: Voyage = null
 	detail = ""
 	tint = Chart.GOLD if boss else Chart.MINT
 	if auto_clear:
-		detail = L.t("自律航程")+"   ·   15 / 15"
+		detail = L.msg("voyage_autopilot")+"   ·   15 / 15"
 		# Keep the last strike visible, then trace the fifteen completed stops.
 		_begin(0.90,1.10 if reduced else 2.10,reduced)
 		return duration-age

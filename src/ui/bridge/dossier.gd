@@ -84,18 +84,15 @@ func tape_marks(x:float,y:float,w:float,seed:int) -> void:
 		line(x+j*w/54.,y,x+j*w/54.,y-h,Color(Dim,.33+absf(cos(seed+j*.87))*.29),1.2+posmod(j*473,4))
 
 signal archive_link(dest: String)
-signal inspect_enemy(key: String)
 const CardText := preload("res://src/ui/EffectText.gd")
 const CardArt := preload("res://src/ui/ModuleArt.gd")
-const Tactics := preload("res://src/ui/archive/Tactics.gd")
-enum FileView { DATA, TERMS, GLOSSARY, MANEUVER, COMPARE, PHASES }
+enum FileView { DATA, TERMS, GLOSSARY }
 
 var file_view := FileView.DATA
 var filtering := false
 var filter_cursor := 0
 var topic := 0
 var stacks := 0
-var tactic := Tactics.new()
 var linked_tag := -1
 var archive_trail: Array[Dictionary] = []
 var layout_stamp := []
@@ -171,7 +168,7 @@ func archive_step(step: int) -> void:
 	if filtering:
 		_select_filter(step)
 	elif file_view==FileView.GLOSSARY:
-		topic = posmod(topic+step,ArchiveIndex.Topics.size())
+		topic = posmod(topic+step,ArchiveIndex.topics().size())
 		_switch_view(FileView.GLOSSARY)
 	else: _entry(item+step)
 
@@ -195,13 +192,11 @@ func archive_press(key: Key) -> bool:
 		return archive_act("glossary")
 	if page=="enemies":
 		if key>=KEY_1 and key<=KEY_3: return archive_act("chapter"+str(key-KEY_1))
-		if key==KEY_SPACE: return archive_act("tactics")
 	if key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]:
 		if sector>1: return archive_act("more")
 		if file_view==FileView.GLOSSARY:
 			archive_step(1)
 			return true
-		if page=="enemies": return archive_act("tactics")
 	return false
 
 func archive_act(id: String) -> bool:
@@ -226,11 +221,10 @@ func archive_act(id: String) -> bool:
 		_switch_view(FileView.GLOSSARY)
 	elif id.begins_with("pick"): _entry(int(id.substr(4)))
 	elif id.begins_with("chapter"): _entry(files.targets.find(Best.SECTIONS[int(id.right(1))][0]))
-	elif id.begins_with("compare:"): _entry(int(id.get_slice(":",1)),FileView.COMPARE)
 	elif id in ["prev","next"]:
 		var step := 1 if id=="next" else -1
 		if file_view==FileView.GLOSSARY:
-			topic = ArchiveIndex.SIZE*posmod(topic/ArchiveIndex.SIZE+step,ArchiveIndex.pages(ArchiveIndex.Topics))
+			topic = ArchiveIndex.SIZE*posmod(topic/ArchiveIndex.SIZE+step,ArchiveIndex.pages(ArchiveIndex.topics()))
 			_switch_view(FileView.GLOSSARY)
 		else:
 			var list := current_list()
@@ -241,14 +235,6 @@ func archive_act(id: String) -> bool:
 	elif id in ["more","less"]:
 		detail = posmod(detail+(1 if id=="more" else -1),sector)
 		sfx.play("scan",-2.8)
-	elif id in ["tactics","inspect"]:
-		var key: String = files.targets[item]
-		if not identified(key): return true
-		if id=="inspect": inspect_enemy.emit(key)
-		elif key in Enemy.BOSSES: _switch_view(FileView.DATA if file_view==FileView.PHASES else FileView.PHASES)
-		elif file_view==FileView.MANEUVER: _switch_view(FileView.COMPARE)
-		elif file_view==FileView.COMPARE: _switch_view(FileView.DATA)
-		else: _switch_view(FileView.MANEUVER)
 	else: return false
 	queue_redraw()
 	return true
@@ -259,7 +245,7 @@ func target_angle() -> float:
 
 func dossier() -> void:
 	var glossary := file_view==FileView.GLOSSARY
-	var all := ArchiveIndex.Topics if glossary else current_list()
+	var all := ArchiveIndex.topics() if glossary else current_list()
 	var key: Variant = current_list()[item]
 	var selected := topic if glossary else item
 	var block := ArchiveIndex.block(all,selected)
@@ -268,11 +254,11 @@ func dossier() -> void:
 	var c:=hub+view*5.
 	var count := ArchiveIndex.count(all,first)
 	var memo:=int(key) if page=="plugins" else item+1
-	var prefix:String={"plugins":"MOD","factions":"FAC","enemies":"TGT"}[page]
+	var prefix:String={"plugins":Lex.legend("mod"),"factions":Lex.legend("fac"),"enemies":Lex.legend("tgt")}[page]
 	var id:=prefix+"  /  %03d"%memo
 	# Index slots follow the base of the optical drum.
 	var caption: String = NAMES[page]
-	if glossary: caption = "Glossary" if Copy.english else "飞行术语"
+	if glossary: caption = Lex.line("dossier_glossary",Copy.english)
 	label(335,267,caption,26,Lit,181.)
 	for i in count:
 		var j := first+i
@@ -299,7 +285,7 @@ func dossier() -> void:
 		else:diamond(anchor,4.,Dim,false)
 		var card := page=="plugins" and not glossary
 		tag(x+4,y+6,"%03d"%(idx if card else j+1),18,Ice if on else Dim,-1,0,mono)
-		var word: String = idx[int(Copy.english)][0] if glossary else entry_name(idx)
+		var word: String = idx[0] if glossary else entry_name(idx)
 		var finish := b-2.0
 		if card:
 			finish = _card_marks(Modules.DATA[idx],b,y,on)
@@ -333,7 +319,7 @@ func _card_marks(card: Dictionary, right: float, y: float, on: bool) -> float:
 	var tone := Lit if on else Dim
 	tag(right-37,y+6,Copy.ROMAN[card.tier],16,tone,39.,2,heavy)
 	if card.get("instant",false) or card.get("stored",false):
-		var usage := ("Stored" if Copy.english else "存放") if card.get("stored",false) else Copy.t("即时")
+		var usage := (Lex.line("dossier_stored",Copy.english)) if card.get("stored",false) else Copy.msg("dock_instant")
 		label(right-101,y+6,usage,17,tone,65.,2)
 		return right-108.
 	if card.cargo:
@@ -352,36 +338,34 @@ func _scope(c: Vector2, group: String, key: Variant, code: String, turn: float) 
 
 func _archive_controls(key: Variant) -> void:
 	if file_view==FileView.GLOSSARY:
-		keycap(133,938,324,"Return to files" if Copy.english else "返回档案","glossary",true,22)
+		keycap(133,938,324,Lex.line("dossier_return_to_files",Copy.english),"glossary",true,22)
 		return
 	if page=="plugins":
 		var active_filter := filter_id>=0 and not filtering
-		var caption := Copy.t("按阵营筛选") if not active_filter else Copy.t(Pact.NAMES[filter_id])
-		if filtering: caption = Copy.t("收起筛选")
+		var caption := Copy.msg("dossier_filter_by_faction") if not active_filter else Copy.t(Pact.NAMES[filter_id])
+		if filtering: caption = Copy.msg("dossier_close_filter")
 		keycap(133,938,210 if active_filter else 324,caption,"filter",filtering or active_filter,22)
-		if active_filter: keycap(357,938,100,"All" if Copy.english else "全部","clear_filter",false,20)
+		if active_filter: keycap(357,938,100,Lex.line("dock_all",Copy.english),"clear_filter",false,20)
 		else:
 			for i in 3:
 				var span := 11.0-i*4.0
 				line(182.-span,924.+i*6.,182.+span,924.+i*6.,Ice,2.3)
 	elif page=="factions" and key not in [Pact.SEAT,Pact.SOLO]:
 		keycap(133,938,68,"−","stacks-",false,25)
-		keycap(212,938,166,("%d stacks" if Copy.english else "%d 层")%stacks,"zero",stacks>0,21)
+		keycap(212,938,166,(Lex.line("build_panel_stacks",Copy.english))%stacks,"zero",stacks>0,21)
 		keycap(389,938,68,"+","stacks+",false,25)
 	elif page=="enemies":
 		for i in Best.SECTIONS.size():
-			var title_: String = ["Base","Elite","Boss"][i] if Copy.english else Best.LABELS[i]
+			var title_: String = Copy.msg(Best.LABELS[i])
 			keycap(133+i*111,938,102,title_,"chapter"+str(i),key in Best.SECTIONS[i],20)
 	if page!="enemies":
-		keycap(965,931,174,"Glossary" if Copy.english else "飞行术语","glossary",file_view==FileView.GLOSSARY,21)
-	elif identified(key):
-		keycap(965,931,174,"Full view" if Copy.english else "战术全屏","inspect",false,21)
+		keycap(965,931,174,Lex.line("dossier_glossary",Copy.english),"glossary",file_view==FileView.GLOSSARY,21)
 
 func _filter_panel(c: Vector2) -> void:
 	var selected := _active_filter()
-	_scope(c,"factions",selected,"FAC   /   %03d"%(selected+1),rotate_view)
-	tag(1172,253,"INDEX   /   FAC",18,Ice,312,0,mono)
-	label(1172,306,Copy.t("按阵营筛选"),33,Frost,400.)
+	_scope(c,"factions",selected,Lex.legend("fac_03d")%(selected+1),rotate_view)
+	tag(1172,253,Lex.legend("index_fac"),18,Ice,312,0,mono)
+	label(1172,306,Copy.msg("dossier_filter_by_faction"),33,Frost,400.)
 	tag(1544,302,"%02d   /   %02d"%[selected+1,Pact.NAMES.size()],18,Lit,193,2,mono)
 	var k := 1.0 if prefs.steady else smoothstep(0.0,0.16,tick-trace)
 	for t in Pact.NAMES.size():
@@ -401,11 +385,11 @@ func _filter_panel(c: Vector2) -> void:
 		var title_ := Copy.t(Pact.NAMES[t])
 		label(x+61,y+8,title_,Copy.fitted(F,title_,154,22),Color(Pale if on else Lit,k),154.)
 		tag(x+214,y+6,"%02d"%files.by_faction[t].size(),18,col,35,2,mono)
-	keycap(1172,939,568,Copy.t("全部插件"),"clear_filter",filter_id<0,22)
+	keycap(1172,939,568,Copy.msg("dossier_all_modules"),"clear_filter",filter_id<0,22)
 
 func _transfer_chart(c: Vector2) -> void:
 	var pool := files.transfer_pool
-	var name_ := Copy.t("可追加阵营")
+	var name_ := Copy.msg("dossier_eligible_factions")
 	# Keep even the diagonal neighbours' square input areas disjoint.
 	var reach := 190.0
 	var hit := minf(64.0,floorf(sqrt(2.0)*reach*sin(PI/pool.size())))
@@ -427,25 +411,24 @@ const DATA_X := 1172.0
 
 func _readout(key: Variant, prefix: String, memo: int, total: int) -> void:
 	var x := DATA_X
-	tag(x,260,"ARCHIVE   "+prefix+"   /   %03d"%memo,18,Ice,-1,0,mono)
+	tag(x,260,Lex.legend("archive")+prefix+"   /   %03d"%memo,18,Ice,-1,0,mono)
 	tag(x+367,260,"%03d  ·  %03d"%[item+1,total],17,Dim,201,2,mono)
 	if page=="enemies" and not identified(key):
-		label(x,333,"未识别目标",42,Pale,568.)
-		label(x,383,Copy.t("已遭遇    %02d / %02d")%[flow.session.encounters().size() if flow else 0,total],23,Ice,568.)
+		label(x,333,Msg.dossier_unknown,42,Pale,568.)
+		label(x,383,Copy.msg("dossier_seen")%[flow.session.encounters().size() if flow else 0,total],23,Ice,568.)
 		rule(x,408,568,Dim)
-		label(x,497,"在航程中遇见这艘敌舰后解锁档案。",25,Lit,568.)
-		label(x,607,"基础属性     /     待确认",23,Dim,568.)
-		label(x,665,"作战技能     /     待确认",23,Dim,568.)
+		label(x,497,Msg.incoming_fleet_encounter_this_ship_on_a_run,25,Lit,568.)
+		label(x,607,Msg.dossier_base_stats_unknown,23,Dim,568.)
 		return
 	var action := ""
 	var command := ""
 	if page=="plugins":
 		var card: Dictionary = Modules.DATA[key]
 		label(x,331,entry_name(key),41,Pale,370.)
-		var rank := ("Tier %s" if Copy.english else "%s 阶")%Copy.ROMAN[card.tier]
+		var rank := (Lex.line("build_panel_tier",Copy.english))%Copy.ROMAN[card.tier]
 		label(x+377,324,rank+"   /   "+Copy.t(card.kind),22,Ice,191.,2)
 		if card.tags.is_empty():
-			var roll := "Roll 1 available faction" if Copy.english else "上架时随机获得一个未受限阵营"
+			var roll := Lex.line("dossier_roll_available_faction",Copy.english)
 			label(x,383,roll,22,Lit,339.)
 		for j: int in card.tags.size():
 			var t: int = card.tags[j]
@@ -458,48 +441,58 @@ func _readout(key: Variant, prefix: String, memo: int, total: int) -> void:
 		var use := CardText.usage(card)
 		if use!="": label(x+345,381,use,20,Dim,223.,2)
 		if files.has_terms(key):
-			action = ("Module terms" if Copy.english else "插件术语") if file_view!=FileView.TERMS else "插件档案"
+			action = (Lex.line("dossier_module_terms",Copy.english)) if file_view!=FileView.TERMS else Msg.port_view_module_file
 			command = "terms"
 	elif page=="factions":
 		label(x,331,entry_name(key),42,Pale,561.)
-		var group := Copy.t("小阵营")
+		var group := Copy.msg("faction_allied")
 		if key<ArchiveIndex.FactionMethods.size():
-			group = Copy.t("大阵营")+"    /    "+Copy.t(ArchiveIndex.FactionMethods[key])
+			group = Copy.msg("faction_core")+"    /    "+Copy.t(ArchiveIndex.FactionMethods[key])
 		label(x,382,group,22,Lit,381.)
 		if key not in [Pact.SEAT,Pact.SOLO]:
-			var line_ := ("Preview   ×%d" if Copy.english else "预览    %d 层")%stacks
+			var line_ := (Lex.line("dossier_preview",Copy.english))%stacks
 			label(x+389,382,line_,22,Dim,179.,2)
-		action = ("Modules  %02d" if Copy.english else "关联插件   %02d")%files.by_faction[key].size()
+		action = (Lex.line("dossier_modules",Copy.english))%files.by_faction[key].size()
 		command = "related"
 	else:
-		_enemy_title(key)
 		if key in Enemy.BOSSES:
-			action = "招式与破招" if file_view==FileView.PHASES else "换相与强化"
-		elif file_view==FileView.MANEUVER: action = "同类对照"
-		elif file_view==FileView.COMPARE: action = "作战技能" if not Copy.english else "Attacks"
-		else: action = "战术示意"
-		command = "tactics"
+			_boss_stats(key)
+			return
+		_enemy_title(key)
 	rule(x,413,568,Dim)
-	if file_view==FileView.MANEUVER: _diagram(key)
-	elif file_view==FileView.COMPARE: _compare(key)
-	else: _details(key)
+	_details(key)
 	_footer(action,command)
+
+func _boss_stats(key: String) -> void:
+	var data: Array = Enemy.ROWS[key]
+	var x := DATA_X
+	label(x,330,entry_name(key),41,Pale,544.)
+	label(x,383,Msg.boss,22,Ice,568.)
+	rule(x,413,568,Dim)
+	var changes := PackedStringArray()
+	for fraction: float in Enemy.PHASES[key]: changes.append("%d%%"%roundi(fraction*100))
+	var values := [str(data[Enemy.HP]),str(data[Enemy.DAMAGE]).trim_suffix(".0"),str(data[Enemy.RADIUS]),"  /  ".join(changes)]
+	for i in 4:
+		var y := 490.0+i*94.0
+		label(x,y,[Msg.campaign_text_hp,Msg.effect_text_damage,Msg.dossier_radius,Msg.dossier_phase_hp][i],23,Lit,232.)
+		label(x+245.,y,values[i],32,Pale,315.,2)
+		if i<3: rule(x,y+34.,568.,Color(Line,.5))
+	sector = 1
+	detail = 0
+	sheets.clear()
+	layout_stamp.clear()
+	_footer("","")
 
 func _enemy_title(key: String) -> void:
 	var data: Array = Enemy.ROWS[key]
 	var x := DATA_X
 	label(x,321,entry_name(key),39,Pale,380.)
-	if key in Enemy.BOSSES:
-		var changes := PackedStringArray()
-		for v: float in Enemy.PHASES[key]: changes.append("%d%%"%roundi(v*100))
-		label(x+361,313,Copy.t("换相耐久")+"   "+"  /  ".join(changes),20,Ice,207.,2)
-	else:
-		label(x+381,313,"Base stats" if Copy.english else "未计波次和苦难",19,Dim,187.,2)
-	var cycle := Copy.t("分阶段") if key in Enemy.BOSSES else Copy.t("%.2f 秒")%(data[Enemy.INTERVAL]/60.0)
+	label(x+381,313,Msg.dossier_before_wave_and_ordeal_bonuses,19,Dim,187.,2)
+	var cycle := Copy.msg("dossier_s")%(data[Enemy.INTERVAL]/60.0)
 	var values := [str(data[Enemy.HP]),str(data[Enemy.DAMAGE]).trim_suffix(".0"),str(data[Enemy.RADIUS]),cycle]
 	for i in 4:
 		var px := x+146*i
-		label(px,360,["耐久","基础伤害","半径","行动周期"][i],18,Dim,128.)
+		label(px,360,[Msg.campaign_text_hp,Msg.effect_text_damage,Msg.dossier_radius,Msg.dossier_interval][i],18,Dim,128.)
 		label(px,394,values[i],25,Lit,128.)
 		if i: line(px-21,350,px-21,390,Line)
 
@@ -511,7 +504,7 @@ func _details(key: Variant) -> void:
 		if file_view==FileView.GLOSSARY: sections = ArchiveIndex.topic_file(topic)
 		elif page=="plugins": sections = ArchiveIndex.module_file(key,file_view==FileView.TERMS)
 		elif page=="factions": sections = ArchiveIndex.faction_file(key,stacks)
-		else: sections = ArchiveIndex.enemy_file(key,file_view==FileView.PHASES)
+		else: sections = ArchiveIndex.enemy_file(key)
 		sheets = ArchiveIndex.paginate(sections,F)
 	sector = sheets.size()
 	detail = clampi(detail,0,sector-1)
@@ -534,55 +527,16 @@ func _footer(action: String, command: String) -> void:
 		keycap(1302,891,310,action,command,file_view!=FileView.DATA,22)
 	elif sector<2:
 		rule(DATA_X,880,568.,Color(Dim,.52))
-		tag(DATA_X,906,"END    /    FILE",15,Dim,-1,0,mono)
+		tag(DATA_X,906,Lex.legend("end_file"),15,Dim,-1,0,mono)
 
 func _glossary(c: Vector2) -> void:
-	var total := ArchiveIndex.Topics.size()
+	var total := ArchiveIndex.topics().size()
 	reticle(c,121.)
-	tag(c.x-142,c.y-82,"LEXICON    /    AG",16,Lit,284.,1,mono)
+	tag(c.x-142,c.y-82,Lex.legend("lexicon_ag"),16,Lit,284.,1,mono)
 	tag(c.x-145,c.y+31,"%02d"%(topic+1),88,Pale,290.,1,heavy)
-	tag(c.x-140,c.y+99,"OF    %02d"%total,17,Ice,280.,1,mono)
-	tag(DATA_X,262,"FLIGHT   /   GLOSSARY",18,Ice,-1,0,mono)
-	label(DATA_X,341,ArchiveIndex.Topics[topic][int(Copy.english)][0],42,Pale,568.)
+	tag(c.x-140,c.y+99,Lex.legend("of_02d")%total,17,Ice,280.,1,mono)
+	tag(DATA_X,262,Lex.legend("flight_glossary"),18,Ice,-1,0,mono)
+	label(DATA_X,341,ArchiveIndex.topics()[topic][0],42,Pale,568.)
 	rule(DATA_X,413,568,Dim)
 	_details(topic)
-	_footer("Next topic" if Copy.english else "下一术语","topic:"+str(posmod(topic+1,total)))
-
-func _diagram(key: String) -> void:
-	label(DATA_X,467,"战术示意",26,Ice,568.)
-	draw_set_transform(Vector2(DATA_X,503),0,Vector2.ONE*(568.0/Tactics.FIELD.size.x))
-	tactic.diagram(self,key,0.0 if prefs.steady else tick)
-	draw_set_transform(Vector2.ZERO)
-	for i in 3:
-		var x := DATA_X+179*i
-		dot(Vector2(x+4,731),[Tactics.COOL,Tactics.HOT,Tactics.BRIGHT][i],4.5)
-		label(x+21,738,["我舰","威胁","目标"][i],19,Lit,142.)
-	label(DATA_X,814,Best.Files.cue(key),24,Pale,568.)
-
-func _compare(key: String) -> void:
-	var same: String = Enemy.NORMAL if key in Enemy.NORMAL else Enemy.ELITE
-	var known := []
-	var hp := 1.0
-	var power_ := 1.0
-	for k in same:
-		if not identified(k): continue
-		known.append(k)
-		var row: Array = Enemy.ROWS[k]
-		hp = maxf(hp,row[Enemy.HP])
-		power_ = maxf(power_,row[Enemy.DAMAGE])
-	label(DATA_X,466,"仅比较已遭遇的敌舰" if known.size()>1 else "尚无其他同类记录",20,Dim,548.)
-	label(DATA_X+240,509,"耐久",19,Ice,135.)
-	label(DATA_X+431,509,"基础伤害",19,Pale,135.)
-	for i in known.size():
-		var k: String = known[i]
-		var y := 542.0+i*40.0
-		var idx := files.targets.find(k)
-		var over := area(Rect2(DATA_X,y-21,568.,39.),"compare:"+str(idx))
-		if k==key or over:
-			beam(Vector2(DATA_X,y),Vector2(DATA_X+568,y),37.,Color(Ice,.22),Color(Ice,.02))
-		var row: Array = Enemy.ROWS[k]
-		label(DATA_X+8,y+7,entry_name(k),21,Pale if k==key else Lit,195.)
-		line(DATA_X+240,y,DATA_X+240+95*row[Enemy.HP]/hp,y,Ice,5.)
-		line(DATA_X+431,y,DATA_X+431+79*row[Enemy.DAMAGE]/power_,y,Pale,5.)
-		tag(DATA_X+339,y+6,str(row[Enemy.HP]),18,Lit,46.,2,mono)
-		tag(DATA_X+514,y+6,str(row[Enemy.DAMAGE]).trim_suffix(".0"),18,Pale,51.,2,mono)
+	_footer(Lex.line("dossier_next_topic",Copy.english),"topic:"+str(posmod(topic+1,total)))

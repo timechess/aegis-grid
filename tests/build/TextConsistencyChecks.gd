@@ -2,8 +2,9 @@ extends Node
 
 const S := preload("res://src/build/Strategies.gd")
 const M := preload("res://src/build/Modules.gd")
-const EN := preload("res://src/ui/locale/English.gd").MESSAGES
-const CARDS := preload("res://src/ui/locale/ModulesEN.gd").CARDS
+const Text := preload("res://src/ui/FlightText.gd")
+var EN := Text.EN
+var CARDS := Text.CARDS
 # Per-card exceptions for amounts implemented inline in orders and combat controllers.
 const INLINE := {
 	S.TRAIN:[1], S.RELAUNCH:[3], S.RETEST:[1], S.VETERANS:[1], S.CROSS:[20],
@@ -25,6 +26,8 @@ const NOTES := {
 var number := RegEx.new()
 var grant := RegEx.new()
 var percent := RegEx.new()
+var han := RegEx.create_from_string("[一-龥]")
+var fields := RegEx.create_from_string("%[-+0-9.]*[sdxXf]|[{][a-zA-Z0-9_]+[}]")
 var count := 0
 var failures := 0
 
@@ -74,7 +77,29 @@ func grade(id: int, card: Dictionary, rank: int) -> void:
 	if card.has("per_layer"):
 		check(contains_unit(line,card.per_layer[rank-1]*scale," 个百分点"),label+" per layer")
 
+func placeholders(value: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	for field: RegExMatch in fields.search_all(value): found.append(field.get_string())
+	return found
+
+func catalog(zh: Variant, en: Variant, path: String) -> void:
+	if typeof(zh)!=typeof(en):
+		check(false,path+" data type")
+		return
+	if zh is Dictionary:
+		check(zh.size()==en.size() and en.has_all(zh.keys()),path+" translation keys")
+		for k: String in zh:
+			if en.has(k): catalog(zh[k],en[k],path+"/"+k)
+	elif zh is Array:
+		check(zh.size()==en.size(),path+" length")
+		for i in mini(zh.size(),en.size()): catalog(zh[i],en[i],path+"/"+str(i))
+	elif zh is String:
+		check(not han.search(en) and zh.strip_edges().is_empty()==en.strip_edges().is_empty(),path+" English text")
+		check(placeholders(zh)==placeholders(en),path+" format fields")
+
 func _ready() -> void:
+	catalog(Text.Lex.ZH,Text.Lex.EN,"i18n")
+	check(Text.translate(Text.Msg.standard,true)==Text.Lex.EN.messages.standard,"module grade uses its own term")
 	grant.compile("[+]([0-9]+)")
 	percent.compile("([0-9]+(?:[.][0-9]+)?)%")
 	number.compile("[0-9]+(?:[.][0-9]+)?")

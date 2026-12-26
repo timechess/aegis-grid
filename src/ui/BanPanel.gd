@@ -1,4 +1,7 @@
 extends Control
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
 const L := preload("res://src/ui/FlightText.gd")
@@ -22,7 +25,7 @@ const RED := Color("ff9383")
 const CTA := Rect2(1488,946,366,82)
 const BACK := Rect2(1640,34,214,58)
 const TOGGLE := Rect2(1266,34,351,58)
-const METHODS := ["积热过载  ·  主炮增伤","护盾冲撞  ·  定向弹射","命中充能  ·  超频续时","施加刻痕  ·  持续伤害","漂移焰流  ·  尾迹聚爆","提高盾量  ·  以盾开火"]
+const METHODS := [Msg.ban_panel_heat_gun_power,Msg.ban_panel_ram_relaunch,Msg.ban_panel_charge_overdrive,Msg.ban_panel_marks_damage_over_time,Msg.ban_panel_flames_burst,Msg.ban_panel_shield_extra_damage]
 var details := false
 var selecting := false
 var team := false
@@ -140,7 +143,7 @@ func banner(disabled: bool,y: float) -> void:
 	var ink := RED if disabled else MINT
 	draw_rect(Rect2(66,y,1788,82),Color(ink,0.052))
 	draw_rect(Rect2(66,y,4,82),ink)
-	label(92,y+50,"限池" if disabled else "常规",24,ink)
+	label(92,y+50,Msg.ban_panel_limited if disabled else Msg.ban_panel_open,24,ink)
 	var idx := 0
 	var count := run.bans.size() if disabled else P.NAMES.size()-run.bans.size()
 	if count==0: return
@@ -157,7 +160,7 @@ func supply() -> void:
 	var start := 284 if run.cooperative and run.wave>0 else 66
 	draw_rect(Rect2(start,946,1464-start,82),Color(MINT,0.058))
 	draw_rect(Rect2(start,946,4,82),MINT)
-	label(start+26,996,"本局卡池",23,MINT)
+	label(start+26,996,Msg.ban_panel_run_pool,23,MINT)
 	var pitch := (1464-start-197)/6.0
 	for rank in range(1,7):
 		var x := start+197+pitch*(rank-1)
@@ -175,8 +178,8 @@ func column(t: int,x: float,w: float) -> void:
 	draw_line(Vector2(x+14,482),Vector2(x+w-14,482),EDGE)
 	if t>=6:
 		draw_line(Vector2(x+14,858),Vector2(x+w-14,858),EDGE)
-		label(x+21,894,L.t("仍有 %d 款可用")%remaining[t],19,MINT)
-		if entries.is_empty(): label(x+20,520,"无插件移出",18,DIM)
+		label(x+21,894,L.msg("ban_panel_available")%remaining[t],19,MINT)
+		if entries.is_empty(): label(x+20,520,Msg.ban_panel_none_removed,18,DIM)
 	var pitch := minf(37,(411.0 if t<6 else 360.0)/maxi(1,entries.size()))
 	for i in entries.size():
 		var n: int = entries[i]
@@ -191,19 +194,19 @@ func column(t: int,x: float,w: float) -> void:
 func reserve() -> String:
 	if team:
 		var room: Variant = flow.coop.party.room
-		return L.t("选择倒计时  %d 秒")%ceili(room.remaining()/1000.0)
+		return L.msg("ban_panel_time_left_s")%ceili(room.remaining()/1000.0)
 	if run.uses_defense():
-		return "防线强度由局前策略决定" if run.wave==0 else CampaignText.reserve(run)
-	return L.t("剩余救援 %d 次    ·    重试与改装共用")%run.rescues
+		return CampaignText.reserve(run) if run.wave>0 else ""
+	return L.msg("ban_panel_rescues_left_shared_by_retries_and")%run.rescues
 
 func _stock(t: int,at: Vector2,card: Rect2) -> void:
 	var restricted := t in run.bans
 	var ink := RED if restricted else DIM
 	var span := card.end.x-at.x-8
 	if card.has_point(pointer):
-		var info := L.t("可用插件    %d 款")%remaining[t]
+		var info := L.msg("ban_panel_modules_available")%remaining[t]
 		if restricted:
-			info = L.t("移出 %d  ·  可用 %d")%[run.excluded[t].size(),remaining[t]]
+			info = L.msg("ban_panel_out_available")%[run.excluded[t].size(),remaining[t]]
 		label(at.x-13,at.y+8,info,19,ink,span+9)
 		return
 	Chart.stack_mark(self,at,ink)
@@ -212,7 +215,7 @@ func _stock(t: int,at: Vector2,card: Rect2) -> void:
 		var p := at+Vector2(75,0)
 		draw_circle(p,10,RED,false,2,true)
 		draw_line(p+Vector2(-6,0),p+Vector2(6,0),RED,2.5,true)
-		label(p.x+19,p.y+7,"限池",18,RED,span-95)
+		label(p.x+19,p.y+7,Msg.ban_panel_limited,18,RED,span-95)
 
 func _major(t: int,index: int) -> void:
 	var x := 66+602*index
@@ -234,7 +237,7 @@ func _major(t: int,index: int) -> void:
 	marks.flush()
 	var side := 116+12*k
 	badge(t,p.x-side/2,p.y-side/2,side,tone.lerp(TEXT,0.13))
-	marks.stamp_id(Vector2(x+277,251),"M%02d   /   LINKED"%(t+1),17,MINT if hot else DIM)
+	marks.stamp_id(Vector2(x+277,251),Lex.legend("m_02d_linked")%(t+1),17,MINT if hot else DIM)
 	label(x+275,306,P.NAMES[t],35,TEXT,292)
 	label(x+277,348,METHODS[t],23,tone.lerp(TEXT,0.43),291)
 	draw_line(Vector2(x+278,371),Vector2(x+544,371),Color(light,0.39),1.5)
@@ -253,7 +256,7 @@ func _restricted(t: int,index: int) -> void:
 	_stock(t,Vector2(x+336,515),rect)
 
 func overview() -> void:
-	label(66,178,"大阵营",29,TEXT,222)
+	label(66,178,Msg.faction_core,29,TEXT,222)
 	label(1191,176,reserve(),22,MINT,663,HORIZONTAL_ALIGNMENT_RIGHT)
 	var open_idx := 0
 	var locked_idx := 0
@@ -264,8 +267,7 @@ func overview() -> void:
 		else:
 			_major(t,open_idx)
 			open_idx += 1
-	label(66,628,"小阵营",29,TEXT,218)
-	label(310 if L.english else 208,626,"保留的插件仍可激活受限小阵营并叠层。",22,DIM,1472)
+	label(66,628,Msg.faction_allied,29,TEXT,218)
 	for t in range(6,18):
 		var x := 66+(t-6)%6*300
 		var y := 660+((t-6)/6)*130
@@ -286,9 +288,8 @@ func overview() -> void:
 func excluded_list() -> void:
 	banner(false,127)
 	banner(true,219)
-	label(66,374,"移出卡池",29,TEXT,146)
-	label(226,372,str(run.blocked.size()) if L.english else L.t("%d 件")%run.blocked.size(),23,DIM)
-	label(355,372,"保留的插件仍可激活受限小阵营并叠层。",21,MINT,907)
+	label(66,374,Msg.ban_panel_removed,29,TEXT,146)
+	label(226,372,str(run.blocked.size()) if L.english else L.msg("ban_panel_count")%run.blocked.size(),23,DIM)
 	label(1296,372,reserve(),21,TEXT,554,HORIZONTAL_ALIGNMENT_RIGHT)
 	var x := 66
 	for t: int in run.bans:
@@ -308,20 +309,20 @@ func _draw() -> void:
 	if selecting:
 		plans.draw(self)
 		return
-	label(114,76,"本局阵营",39,TEXT,290)
+	label(114,76,Msg.factions_this_run,39,TEXT,290)
 	if details:
-		var legend := "受限大阵营的插件移出卡池。仅有小阵营的插件，全部阵营受限时才移出。"
+		var legend := Msg.ban_panel_a_restricted_core_faction_removes_its
 		if run.cooperative: label(309,70,legend,19,DIM,683)
 		else: label(421,70,legend,21,DIM,819)
 	marks.key(BACK,DIM,false,BACK.has_point(pointer))
-	label(1640,72,"返回策略" if team else ("返回标题" if run.wave==0 else "关闭"),22,TEXT,214,HORIZONTAL_ALIGNMENT_CENTER)
+	label(1640,72,Msg.ban_panel_back_to_strategies if team else (Msg.pilot_flow_return if run.wave==0 else Msg.ban_panel_close),22,TEXT,214,HORIZONTAL_ALIGNMENT_CENTER)
 	marks.key(TOGGLE,MINT,details,TOGGLE.has_point(pointer))
-	var tab := L.t("返回概览") if details else L.t("移出清单   %d 件")%run.blocked.size()
+	var tab := L.msg("ban_panel_overview") if details else L.msg("ban_panel_excluded")%run.blocked.size()
 	label(1266,72,tab,22,MINT,351,HORIZONTAL_ALIGNMENT_CENTER)
 	if details: excluded_list()
 	else: overview()
 	supply()
 	marks.release_key(CTA,CTA.has_point(pointer))
-	var next := "返回休整港" if run.wave else ("返回策略" if team else "选择策略")
+	var next := Msg.pilot_flow_returning_to_port if run.wave else (Msg.ban_panel_back_to_strategies if team else Msg.ban_panel_pick_a_strategy)
 	label(1587,987,next,26,TEXT,168,HORIZONTAL_ALIGNMENT_CENTER)
-	marks.stamp_id(Vector2(1568,1010),"BERTH" if run.wave else ("DRAFT" if team else "STRATEGY"),16,MINT,206,HORIZONTAL_ALIGNMENT_CENTER)
+	marks.stamp_id(Vector2(1568,1010),Lex.legend("berth") if run.wave else (Lex.legend("draft") if team else Lex.legend("strategy")),16,MINT,206,HORIZONTAL_ALIGNMENT_CENTER)

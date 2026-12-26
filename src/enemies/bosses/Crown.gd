@@ -1,4 +1,7 @@
 extends RefCounted
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 # A second, deliberately slow clock for wave 15. Alternate a species-specific
 # manoeuvre with three time-delayed afterimages of the pilot's route.
 const Zone := preload("res://src/combat/ThreatZone.gd")
@@ -6,8 +9,8 @@ const LYRE_START := 58
 const LYRE_INTERVAL := 21
 const DURATION := 158
 const ANSWERS := ["echo_pluck_b3","echo_pluck_e4","echo_pluck_g3","echo_pluck_e3"]
-const MARKS := {"K":"双日落点","J":"重叠退潮","D":"逆鳞截流","O":"子午重合","A":"炉门闭合","R":"失谐回奏","Y":"镜面折返"}
-const TIPS := {"K":"双翼交叉，穿出交点","J":"避开两层交错的触须","D":"沿斜向通道脱身","O":"两根时针先后扫过交点","A":"闸门向内压，沿中缝撤出","R":"按光弦亮起的顺序换位","Y":"避开两侧对称的镜片"}
+const MARKS := {"K":Msg.crown_twin_suns,"J":Msg.crown_twin_ebb,"D":Msg.crown_crosscurrent,"O":Msg.crown_meridian,"A":Msg.crown_forge_gates,"R":Msg.crown_dissonance,"Y":Msg.crown_mirror_turn}
+const TIPS := {"K":Msg.crown_dodge_both_crossing_wings,"J":Msg.crown_dodge_the_staggered_tentacles,"D":Msg.crown_escape_down_the_diagonal_lane,"O":Msg.crown_two_hands_sweep_the_same_crossing,"A":Msg.crown_leave_through_the_gap_as_the,"R":Msg.crown_follow_the_order_of_the_lit,"Y":Msg.crown_dodge_the_mirrored_shards}
 var enabled := false
 var next := 158
 var left := 0
@@ -46,8 +49,8 @@ func step(d: Variant, brain: Variant, ship: Variant) -> void:
 		origin = brain.predict(0.29)
 		bearing = ship.vel.normalized() if ship.vel.length()>200 else ship.heading
 		if bearing==Vector2.ZERO: bearing = Vector2.RIGHT
-		title = MARKS[brain.core.k] if not mode else "残星追刻"
-		tip = TIPS[brain.core.k] if not mode else "三次记下航迹，避免原路折返"
+		title = MARKS[brain.core.k] if not mode else Msg.crown_afterstars
+		tip = TIPS[brain.core.k] if not mode else Msg.crown_three_positions_marked_avoid_backtracking
 		brain.stats[title] = int(brain.stats.get(title,0))+1
 		d.cue_at("storm",origin)
 		if mode==0: signature(d,brain)

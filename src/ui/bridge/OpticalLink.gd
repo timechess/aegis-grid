@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 const Art := preload("res://src/ui/bridge/art.gd")
 const Faces := Art.Faces
 const L := Art.Language
@@ -79,7 +81,7 @@ class Bridge extends Control:
 			var w:=30.
 			for i in 2:
 				var ink:=Color(PAPER if i else Color("01050e"),pulse)
-				var msg:="CONNECT" if L.english else "确认接入"
+				var msg:=Lex.line("boot_connect",L.english)
 				var face:Font=mono if L.english else Faces.display()
 				draw_string(face,Vector2(858,932.+2-i*2),msg,HORIZONTAL_ALIGNMENT_CENTER,204,int(w)+3,ink)
 			for s:int in [-1,1]:
@@ -96,8 +98,7 @@ class Boot extends Control:
 		var width:=(value.length()-1)*(em+space)+em
 		var x:=(1920.-width)*.5
 		if L.english:
-			var en:="PILOT LINK ONLINE" if em>30 else "WAKING OPTICS"
-			draw_string(view.mono,Vector2(722.,y+em*.29),en,HORIZONTAL_ALIGNMENT_CENTER,476,int(em*.82),Color(ink,ink.a*smoothstep(0.,.24,age)))
+			draw_string(view.mono,Vector2(722.,y+em*.29),value,HORIZONTAL_ALIGNMENT_CENTER,476,int(em*.82),Color(ink,ink.a*smoothstep(0.,.24,age)))
 			return
 		var font:=Faces.display() if em>30 else Faces.body()
 		for j in value.length():
@@ -112,8 +113,8 @@ class Boot extends Control:
 		var b:=smoothstep(7.39,7.73,t)
 		var pap:=Color(Bridge.PAPER,amp)
 		var sky:=Color(Bridge.ICE,amp)
-		optical_status("远程驾驶已接通",505,48.,15.,pap,t-6.72)
-		optical_status("正在启动光学义眼",592,28.,10.,sky,t-7.5)
+		optical_status(L.msg("boot_link_online"),505,48.,15.,pap,t-6.72)
+		optical_status(L.msg("boot_optics"),592,28.,10.,sky,t-7.5)
 		for side:int in [-1,1]:
 			var z:=k*amp
 			var a:=c+Vector2(side*(284.-30.*k),-31)
@@ -128,24 +129,7 @@ class Boot extends Control:
 		var v:=c+Vector2(0,96)
 		if b>0.:
 			draw_arc(v,4.1,-PI*.5,TAU*maxf(.002,f)-PI*.5,25,Color(sky,b*amp),1.5,true)
-	const STEPS := [
-		[.45,"sys","Aegis Grid  /  remote pilot runtime"],
-		[1.62,"init","local terminal"],
-		[2.09,"read","flight controls"],
-		[2.45,"link","orbital relay"],
-		[2.93,"send","remote pilot request"],
-		[3.62,"recv","pilot unit online"],
-		[3.96,"sync","flight clock"],
-		[4.16,"bind","attitude control"],
-		[4.30,"bind","port thruster"],
-		[4.41,"bind","starboard thruster"],
-		[4.51,"read","hull telemetry"],
-		[4.60,"read","shield array"],
-		[4.71,"read","fuel supply"],
-		[4.84,"load","targeting system"],
-		[5.05,"mount","optical sensors"],
-		[5.50,"recv","control granted"]
-	]
+	const STEPS := [.45,1.62,2.09,2.45,2.93,3.62,3.96,4.16,4.30,4.41,4.51,4.60,4.71,4.84,5.05,5.50]
 	var view: Bridge
 	var elapsed := 0.
 	func _draw() -> void:
@@ -156,19 +140,20 @@ class Boot extends Control:
 		if t<6.6:
 			var ink := 1.-smoothstep(6.35,6.56,t)
 			var first := Vector2(466,324)
+			var records: Array = Lex.EN.boot if L.english else Lex.ZH.boot
 			var shift := 0.
-			for i in range(9,STEPS.size()):shift+=smoothstep(STEPS[i][0],float(STEPS[i][0])+.17,t)*51.
+			for i in range(9,STEPS.size()):shift+=smoothstep(STEPS[i],float(STEPS[i])+.17,t)*51.
 			if t<.45:draw_rect(Rect2(first+Vector2(0,-20),Vector2(11,23)),paper)
 			for i in STEPS.size():
-				var tm := float(STEPS[i][0])
+				var tm := float(STEPS[i])
 				var age := t-tm
 				if age<0.:break
 				var row := 51.*i-shift
 				if row< -27.:continue
 				var pos := first+Vector2(0,round(row))
-				var tag := str(STEPS[i][1])
-				var body := str(STEPS[i][2])
-				var latest := i==STEPS.size()-1 or t<float(STEPS[i+1][0])
+				var tag := str(records[i][0])
+				var body := str(records[i][1])
+				var latest := i==STEPS.size()-1 or t<float(STEPS[i+1])
 				var weight := (1. if latest else .74)*ink*smoothstep(-28.,0.,row)
 				var color := Bridge.TEAL if tag=="recv" else ice
 				var rate := 55 if i==0 else (90 if i<7 or i>=14 else 255)
@@ -191,4 +176,4 @@ class Boot extends Control:
 				draw_line(p,p-Vector2(sign(dir.x)*19,0),Color(ice,a*.8),1.6,true)
 				draw_line(p,p-Vector2(0,sign(dir.y)*19),Color(ice,a*.8),1.6,true)
 				draw_line(centre+dir.rotated(PI/4)*12,centre+dir.rotated(PI/4)*4,Color(paper,a*.65),1.25,true)
-			draw_string(view.mono,Vector2(760,515-v*.71),"OPTICS   /   %03d"%int(100*smoothstep(2.23,3.25,t)),HORIZONTAL_ALIGNMENT_CENTER,400,16,Color(paper,a*.78))
+			draw_string(view.mono,Vector2(760,515-v*.71),Lex.legend("optics_03d")%int(100*smoothstep(2.23,3.25,t)),HORIZONTAL_ALIGNMENT_CENTER,400,16,Color(paper,a*.78))

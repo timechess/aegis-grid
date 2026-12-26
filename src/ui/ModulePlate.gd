@@ -1,4 +1,7 @@
 extends RefCounted
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 # Shared grade / selection language for the shelf, fittings and archive.
 const Chart := preload("StarChart.gd")
 const INK := Color("081527")
@@ -61,19 +64,19 @@ static func focus(c: CanvasItem,b: Rect2) -> void:
 
 static func seal(c: CanvasItem,p: Vector2,kind: String,ink: Color) -> void:
 	match kind:
-		"叠层":
+		Msg.modules_stacks:
 			for j in 3:
 				var q := p+Vector2(5*j-7,5)
 				c.draw_line(q,q+Vector2(4,-10),ink,2.4,true)
-		"调度":
+		Msg.modules_utility:
 			var a := Vector2(7,0)
 			var d := Vector2(0,7)
 			c.draw_polyline(PackedVector2Array([p-a,p-d,p+a,p+d,p-a]),ink,2,true)
 			Chart.flare(c,p,3,ink)
-		"经济":
+		Msg.modules_trade:
 			c.draw_arc(p,6,0,TAU,18,ink,2.2,true)
 			c.draw_line(p-Vector2(2,-3),p+Vector2(2,-3),ink,2,true)
-		"战力":
+		Msg.modules_combat:
 			Chart.flare(c,p,8,ink)
 
 static func dial(c: CanvasItem,p: Vector2,r: float,ink: Color,phase := 0.0) -> void:

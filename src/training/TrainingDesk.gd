@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 
 const Type := preload("res://src/ui/bridge/Type.gd")
@@ -17,22 +20,22 @@ const INK := Color("060e19")
 const VIEW := Vector2(1920,1080)
 const WAKE := 0.54
 const TIPS := [
-	"主炮伤害与射速随热量上升，75% 时封顶。超频锁定热量。进阶后可过热开火，每秒消耗 5 点护盾，盾尽扣甲。松开扳机开始冷却。",
-	"带盾冲刺撞击回盾 {0}%，精准冲撞回盾 {1}%。弹开后 0.6 秒内再按 {dash} 定向弹射，连撞每段增伤 20%，最多 5 段。",
-	"主炮命中积累 3 点能量，充满后可超频 8 秒。进阶后 25 点即可启动。能量耗尽后每秒花费 10 点护盾续时，最多 3 秒。",
-	"主炮命中施加刻痕，每 0.5 秒造成一次持续伤害，持续 10 秒，最多叠加 10 层。进阶后尾迹命中也能施加刻痕，且每层伤害提高 30%。",
-	"激活彗尾航社后，漂移回复 5 点燃料并喷出焰流。2 秒内对同一敌舰造成 3 次焰流伤害可触发尾迹聚爆。进阶后点火即可喷焰。",
-	"主炮每发消耗 1 点护盾，附伤为护盾上限的 10%，每层再加 0.3 点。进阶后半盾以下免消耗。",
-	"提高主炮伤害。进阶后主炮有概率暴击，造成 200% 伤害。",
-	"提高射速。进阶后每 30 层多 1 枚副弹，最多 4 枚，每枚造成本次主炮伤害的 40%。",
-	"提高护甲上限，进阶后持续修复护甲。","提高尾迹伤害和耐久，进阶后超频时点火不消耗燃料。",
-	"提高热量上限，进阶后有概率免除本次积热。","提高燃料上限，进阶降低点火和持续加力消耗。",
-	"刷新后有概率获得 1 次免费刷新，上限 75%。达到 100 层后，每次刷新至少出现 1 件与商店同阶的插件。",
-	"每满 10 层获得 2 点资金。达到 150 层后，所有插件降价 1 点，最低 1 点。",
-	"提升护盾上限和恢复速度，进阶后受击时有盾则可能免伤。",
-	"装配后，所有大阵营的组件数各加 1。全舰最多计 1 件。",
-	"离港时，所有已激活的可叠层阵营各 +1。共研每满 25 层再多加 1 层。",
-	"装配一种独行插件，主炮和尾迹的基础伤害提高 40%。"
+	Msg.training_desk_gun_damage_and_fire_rate_peak,
+	Msg.training_desk_shielded_dash_rams_restore_shields_or,
+	Msg.training_desk_gun_hits_build_energy_a_full,
+	Msg.training_desk_gun_hits_leave_marks_for_s,
+	Msg.training_desk_drift_to_restore_fuel_and_release,
+	Msg.training_desk_spend_shield_per_shot_for_max,
+	Msg.training_desk_raises_gun_damage_upgraded_gun_shots,
+	Msg.training_desk_raise_fire_rate_advance_to_add,
+	Msg.training_desk_raises_armor_cap_upgrade_adds_continuous,Msg.training_desk_raises_trail_damage_and_durability_upgrade,
+	Msg.training_desk_raises_heat_cap_upgrade_gives_a,Msg.training_desk_raises_fuel_cap_upgrade_lowers_dash,
+	Msg.training_desk_rerolls_can_grant_a_free_reroll,
+	Msg.training_desk_every_stacks_grant_credits_at_stacks,
+	Msg.training_desk_raises_shield_capacity_and_regen_upgrade,
+	Msg.training_desk_while_fitted_add_to_each_core,
+	Msg.training_desk_on_launch_each_active_stackable_faction,
+	Msg.training_desk_fit_just_one_solo_model_to
 ]
 var flow: Control
 var build: P
@@ -78,9 +81,9 @@ func action(i: int) -> Rect2:
 	return Rect2(Vector2([0,220,1328][i],919),Vector2([200,200,400][i],64))
 
 func tier(i: int) -> String:
-	if not build.active(i): return "未装配" if build.count_for(i)==0 else "未激活"
-	if build.advanced(i): return "进阶"
-	return "激活"
+	if not build.active(i): return Msg.training_desk_empty if build.count_for(i)==0 else Msg.training_desk_inactive
+	if build.advanced(i): return Msg.training_desk_upgraded
+	return Msg.training_desk_active
 
 func change(i: int, step: int) -> void:
 	var count := build.pieces[i]
@@ -195,26 +198,26 @@ func readout() -> String:
 
 static func summary_for(p: P, focus: int) -> String:
 	if not p.active(focus):
-		if focus==P.SOLO: return "仅 1 件时生效"
-		return L.t("还需 %d 件激活")%(p.required(focus)-p.count_for(focus))
+		if focus==P.SOLO: return Msg.training_desk_exactly_required
+		return L.msg("training_desk_need_more")%(p.required(focus)-p.count_for(focus))
 	match focus:
-		P.HEAT: return L.t("过载时每发 %.2f    每秒 %.2f 发")%[p.shot(false,1.0),6*p.fire_rate(false,1.0)]
-		P.RAM: return L.t("满盾撞击 %.2f    撞击减伤 %.1f%%")%[p.ram(p.shield),100*p.ram_resistance()]
-		P.TIME: return L.t("满能量 %.1f 秒    每发 %.2f    每秒 %.2f 发")%[p.duration/60.0,p.shot(true),P.BASE_HZ*p.fire_rate(true)]
-		P.ETCH: return L.t("每层每次 %.2f    叠满每秒 %.2f")%[p.tick_damage(),p.tick_damage()*20]
-		P.FLAME,P.ASH: return L.t("单次伤害 %.2f    每段耐久 %d    ")%[p.trail,p.durability]+(L.t("持续至出界或耗尽") if p.active(P.FLAME) else L.t("持续 %.2f 秒")%(p.life/60.0))
-		P.FOLD: return L.t("每发附加 %.2f 点伤害")%p.attached
-		P.AIM: return L.t("每发 %.2f    ")%p.shot(false)+(L.t("暴击率 %.1f%%")%(100*p.crit) if p.advanced(focus) else L.t("进阶解锁暴击"))
-		P.VOLLEY: return L.t("每秒 %.2f 发    ")%(6*p.rate)+(L.t("每发附带 %d 枚副弹")%p.extra if p.advanced(focus) else L.t("进阶解锁副弹"))
-		P.REPAIR: return L.t("护甲上限 %.1f    ")%p.armor+(L.t("每秒修复 %.2f")%p.armor_regen if p.advanced(focus) else L.t("进阶解锁持续修复"))
-		P.COOL: return L.t("热量上限 %.1f    ")%p.heat+(L.t("免积热概率 %.1f%%")%(100*p.no_heat) if p.advanced(focus) else L.t("进阶解锁免积热"))
-		P.FUEL: return L.t("燃料上限 %.1f    ")%p.fuel+(L.t("点火 %.2f 点    持续加力每秒 %.2f 点")%[18*p.cost,38*p.cost] if p.advanced(focus) else L.t("进阶降低消耗"))
-		P.LUCK: return L.t("免费刷新概率 %.1f%%")%(100*p.refresh_chance())
-		P.PAY: return L.t("本波已叠 %d 层    资金 +%d")%[p.pay_this_wave,p.funds]
-		P.WAVE: return L.t("每秒回盾 %.2f    ")%p.shield_regen+(L.t("免伤概率 %.1f%%")%(p.immune*100) if p.advanced(focus) else L.t("进阶解锁免伤"))
-		P.SHARE: return L.t("离港时已激活的阵营各 +%d 层")%p.gift_layers()
-		P.SOLO: return "基础伤害 +40%"
-	return "所有大阵营各计 1 件，重复无效"
+		P.HEAT: return L.msg("training_desk_overload_shot_shots_s")%[p.shot(false,1.0),6*p.fire_rate(false,1.0)]
+		P.RAM: return L.msg("training_desk_full_ram_resist")%[p.ram(p.shield),100*p.ram_resistance()]
+		P.TIME: return L.msg("training_desk_full_s_damage_shots_s")%[p.duration/60.0,p.shot(true),P.BASE_HZ*p.fire_rate(true)]
+		P.ETCH: return L.msg("training_desk_per_mark_dps_at_cap")%[p.tick_damage(),p.tick_damage()*20]
+		P.FLAME,P.ASH: return L.msg("training_desk_hit_durability")%[p.trail,p.durability]+(L.msg("training_desk_until_spent_or_offscreen") if p.active(P.FLAME) else L.msg("training_desk_life_s")%(p.life/60.0))
+		P.FOLD: return L.msg("training_desk_damage_per_shot")%p.attached
+		P.AIM: return L.msg("training_desk_per_shot")%p.shot(false)+(L.msg("training_desk_crit")%(100*p.crit) if p.advanced(focus) else L.msg("training_desk_upgrade_for_crits"))
+		P.VOLLEY: return L.msg("training_desk_shots_s")%(6*p.rate)+(L.msg("training_desk_side_shots")%p.extra if p.advanced(focus) else L.msg("training_desk_upgrade_for_side_shots"))
+		P.REPAIR: return L.msg("training_desk_max_armor")%p.armor+(L.msg("training_desk_repair_s")%p.armor_regen if p.advanced(focus) else L.msg("training_desk_upgrade_for_repairs"))
+		P.COOL: return L.msg("training_desk_max_heat")%p.heat+(L.msg("training_desk_skip_heat")%(100*p.no_heat) if p.advanced(focus) else L.msg("training_desk_upgrade_to_skip_heat"))
+		P.FUEL: return L.msg("training_desk_max_fuel")%p.fuel+(L.msg("training_desk_dash_boost_s")%[18*p.cost,38*p.cost] if p.advanced(focus) else L.msg("training_desk_upgrade_to_save_fuel"))
+		P.LUCK: return L.msg("training_desk_free_reroll")%(100*p.refresh_chance())
+		P.PAY: return L.msg("training_desk_stacks_this_wave_credits")%[p.pay_this_wave,p.funds]
+		P.WAVE: return L.msg("training_desk_shield_regen_s")%p.shield_regen+(L.msg("training_desk_negate_hit")%(p.immune*100) if p.advanced(focus) else L.msg("training_desk_upgrade_to_negate_hits"))
+		P.SHARE: return L.msg("training_desk_per_active_faction_on_launch")%p.gift_layers()
+		P.SOLO: return Msg.training_desk_base_damage
+	return Msg.training_desk_counts_once_per_core_faction
 
 func adjust(box: Rect2,plus: bool,enabled: bool,tone: Color) -> void:
 	var p := box.get_center()
@@ -273,7 +276,7 @@ func row(i: int) -> void:
 		label(x+204,y,tier(i),20,tone if on else DIM,82,HORIZONTAL_ALIGNMENT_CENTER)
 	marks.stamp_id(Vector2(x+326,y+1),str(count),28,ICE if count else DIM,38,HORIZONTAL_ALIGNMENT_CENTER)
 	if i in [P.SEAT,P.SOLO]:
-		label(x+430,y,"不叠层",20,DIM,90,HORIZONTAL_ALIGNMENT_CENTER)
+		label(x+430,y,Msg.training_desk_fixed,20,DIM,90,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var layers := build.layers[i]
 	var entry := editing and selected
@@ -299,7 +302,7 @@ func _draw() -> void:
 	var view := Rect2(-offset,size)
 	marks.bed(view)
 	marks.header(view,-1,1.0)
-	label(114,76,"训练场   /   演练目标" if targets.selecting else "训练场   /   羁绊装配",39,ICE,462)
+	label(114,76,Msg.training_desk_practice_targets if targets.selecting else Msg.training_desk_practice_factions,39,ICE,462)
 	draw_set_transform(origin)
 	_instruments()
 	if not targets.selecting: _equipment()
@@ -312,14 +315,14 @@ func _instruments() -> void:
 		var level := smoothstep(0.,0.25,elapsed-j*0.055)
 		marks.lamp(Vector2(x-18,4),Vector2(x-18,39),marks.EDGE.lerp(CYAN,level),2.0)
 		marks.flush()
-		label(x,29,["护甲","护盾","热量","燃料"][j],21,DIM,81)
+		label(x,29,[Msg.training_desk_armor,Msg.pilot_flow_shields,Msg.pilot_flow_heat,Msg.pilot_flow_fuel][j],21,DIM,81)
 		marks.stamp_id(Vector2(x+82,31),str(int(stats[j])),30,ICE,70,HORIZONTAL_ALIGNMENT_RIGHT)
 	if editing:
-		label(0,108,L.t(P.NAMES[focus])+"    /    "+L.t("层数")+"   0 – 999",21,CYAN,496)
+		label(0,108,L.t(P.NAMES[focus])+"    /    "+L.msg("training_desk_stacks")+"   0 – 999",21,CYAN,496)
 	else:
-		var channel := "AG   /   SIM   /   TARGET    %02d  OF  %02d"%[targets.choice+1,targets.Book.ROSTER.size()]
+		var channel := Lex.legend("ag_sim_target_02d_of_02d")%[targets.choice+1,targets.Book.ROSTER.size()]
 		marks.stamp_id(Vector2(0,106),channel,18,DIM)
-	label(976,108,"仅用于练习，不计入航程。",21,DIM,752,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(976,108,Msg.training_desk_practice_runs_do_not_affect_your,21,DIM,752,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _equipment() -> void:
 	for j in 3:
@@ -329,12 +332,12 @@ func _equipment() -> void:
 		marks.edge(Vector2(x,162),Vector2(x+226*light,162),CYAN,2.0)
 		marks.tick(Vector2(x+4,162),3.8,5.6,ICE)
 		marks.flush()
-		label(x,151,["大阵营","小阵营   /   作战","小阵营   /   支援"][j],23,ICE,270)
-		label(x+300,151,"件数",20,DIM,90,HORIZONTAL_ALIGNMENT_CENTER)
-		label(x+424,151,"层数",20,DIM,102,HORIZONTAL_ALIGNMENT_CENTER)
+		label(x,151,[Msg.faction_core,Msg.training_desk_allied_combat,Msg.training_desk_allied_support][j],23,ICE,270)
+		label(x+300,151,Msg.training_desk_count,20,DIM,90,HORIZONTAL_ALIGNMENT_CENTER)
+		label(x+424,151,Msg.training_desk_stacks,20,DIM,102,HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 18: row(i)
-	var limit := L.t("%d 件激活")%build.required(focus)
-	if P.SECOND[focus]: limit += L.t("   %d 件进阶")%build.required(focus,true)
+	var limit := L.msg("training_desk_active_at")%build.required(focus)
+	if P.SECOND[focus]: limit += L.msg("training_desk_upgrade_at")%build.required(focus,true)
 	var tone := Color(EffectText.ACCENT[focus]).lerp(CYAN,0.57)
 	marks.film(Rect2(0,745,1728,143),Color(tone,0.088),Color(tone,0))
 	marks.rule(0,745,1728,marks.EDGE)
@@ -356,7 +359,7 @@ func _footer() -> void:
 		var box := action(i)
 		var lit := box.has_point(mouse-origin)
 		marks.key(box,CYAN,false,lit)
-		label(box.position.x+12,959,["返回标题","全部清空"][i],23,CYAN if lit else ICE,176,HORIZONTAL_ALIGNMENT_CENTER)
+		label(box.position.x+12,959,[Msg.pilot_flow_return,Msg.training_desk_clear_all][i],23,CYAN if lit else ICE,176,HORIZONTAL_ALIGNMENT_CENTER)
 	var count := 0
 	var upgrades := 0
 	for i in P.NAMES.size():
@@ -368,8 +371,8 @@ func _footer() -> void:
 		var stroke := Vector2(2,14 if better else 9)
 		marks.edge(p-stroke,p+stroke,ICE if better else (CYAN if active else marks.EDGE),5)
 	marks.flush()
-	var link := L.t("激活")+"   %02d     /     "%count+L.t("进阶")+"   %02d"%upgrades
+	var link := L.msg("training_desk_active")+"   %02d     /     "%count+L.msg("training_desk_upgraded")+"   %02d"%upgrades
 	label(766,959,link,22,DIM,488)
 	var begin := action(2)
 	marks.release_key(begin,begin.has_point(mouse-origin))
-	label(begin.position.x+94,960,"开始训练",26,ICE,212,HORIZONTAL_ALIGNMENT_CENTER)
+	label(begin.position.x+94,960,Msg.training_desk_start_practice,26,ICE,212,HORIZONTAL_ALIGNMENT_CENTER)

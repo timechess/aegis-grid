@@ -625,7 +625,7 @@ func disrupt(u: Unit, ticks: int) -> void:
 	u.exposed = ticks
 	u.disruption = ticks
 	u.ray = 0
-	style.add("断招",80)
+	style.add(Msg.sector_interrupt,80)
 	style.effect.emit("sever",u.p,u.face)
 	power(4)
 

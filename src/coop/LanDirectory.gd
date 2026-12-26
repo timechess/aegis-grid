@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # Presence only. A browser never probes addresses or opens a peer connection.
 # Use an application-specific, locally scoped group. Separate receive ports
 # let up to four desktop clients on the same machine browse simultaneously.
@@ -90,7 +92,7 @@ func advertise(state: Dictionary,host_port: int,now: int) -> void:
 		term = state.term
 		port = host_port
 		name = str(state.pilots[state.host].name).strip_escapes().strip_edges().left(12)
-		if name.is_empty(): name = "Pilot"
+		if name.is_empty(): name = Lex.line("default_pilot",Lex.english)
 		for net: Dictionary in adapters():
 			for ip: String in net.addresses:
 				if not Radio.valid_host(ip): continue

@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 
 # Read only the demonstration's requested input. Held controls and the short
@@ -75,7 +78,7 @@ func draw(c: Control,stage: int,frame: int,total: int,copy: String) -> void:
 		left += R*(WIDTHS[0]+16)
 	_key(c,first,left,firing if stage==2 else thrust)
 	_key(c,first+1,left+R*(WIDTHS[first]+16),boost if stage!=2 else false,frame-(last_pulse if stage==2 else last_dash))
-	Chart.label(c,base+Vector2(-half+39,56),"操作演示",23,AIR)
+	Chart.label(c,base+Vector2(-half+39,56),Msg.lesson_panel_demo,23,AIR)
 	copy = L.t(copy)
 	var sz := 32
 	while sz>25 and Chart.FONT.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x>half*2-92: sz -= 1
@@ -109,7 +112,7 @@ static func header(c: Control,titles: Array,stage: int,demo: bool) -> void:
 		if lit: Chart.plate(c,box.grow(-3),Color(ink,0.09),Color(ink,0.7),8)
 		Chart.label(c,box.position+D*36,"%02d"%i,22,ink,box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 		if not lit: c.draw_line(box.position+Vector2(9,51),box.end-Vector2(9,5),LINE,2,true)
-	var tip: String = titles[hot] if hot else "Enter    跳过演示"
+	var tip: String = titles[hot] if hot else Msg.lesson_panel_enter_skip
 	Chart.label(c,Vector2(c.size.x-308,64),tip,23,GOLD if hot else DIM,258,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -141,7 +144,7 @@ static func next_target(c: CanvasItem,p: Vector2,pilot: Vector2) -> void:
 		if (p+dir*48).distance_to(pilot)<83: continue
 		c.draw_arc(p,48,a-0.108,a+0.108,5,ink,2.3,true)
 		if i%4==0: c.draw_line(p+dir*39,p+dir*55,ink,2.8,true)
-	Chart.label(c,p+Vector2(-166,8),"下一靶",23,Color("a6dce1"),82,HORIZONTAL_ALIGNMENT_RIGHT)
+	Chart.label(c,p+Vector2(-166,8),Msg.lesson_panel_next,23,Color("a6dce1"),82,HORIZONTAL_ALIGNMENT_RIGHT)
 	c.draw_line(p-R*73,p-R*56,ink,1.8,true)
 
 static func strike_zone(c: CanvasItem,point: Vector2,pilot: Vector2,radius: float) -> void:
@@ -201,13 +204,13 @@ static func ignition(c: CanvasItem,point: Vector2,count: int) -> void:
 # Speed is only the entry condition. Turning, ignition and the actual change
 # in velocity are judged by FlightModel, never by this instrument.
 static func maneuver(ship: Model,precise: bool) -> String:
-	if ship.drift_ready: return "完美漂移" if ship.perfect_turn else "普通漂移"
-	if ship.drift_windup>0: return "蓄势中，继续转向"
-	if ship.sustaining: return L.t("松开 {dash} 再提速" if precise else "按住 {dash} 急转")
-	if not ship.can_ignite(): return "等待点火"
+	if ship.drift_ready: return Msg.pilot_flow_perfect_drift if ship.perfect_turn else Msg.effect_text_normal_drift
+	if ship.drift_windup>0: return Msg.lesson_panel_charging_keep_turning
+	if ship.sustaining: return L.t(Msg.lesson_panel_release_dash_and_accelerate if precise else Msg.lesson_panel_hold_dash_and_turn)
+	if not ship.can_ignite(): return Msg.lesson_panel_wait_for_ignition
 	if ship.vel.length()<(Model.PERFECT_DRIFT_SPEED if precise else Model.DRIFT_SPEED):
-		return L.t("按住 {move_up} 提速")
-	return L.t("急转 70° 以上 + {dash}" if precise else "急转约 60° + {dash}")
+		return L.msg("lesson_panel_hold_move_up_to_accelerate")
+	return L.t(Msg.lesson_panel_turn_and_press_dash if precise else Msg.lesson_panel_turn_and_press_dash_2)
 
 static func turn_meter(c: Control,ship: Model,precise: bool,opacity: float) -> void:
 	var speed := ship.vel.length()
@@ -217,7 +220,7 @@ static func turn_meter(c: Control,ship: Model,precise: bool,opacity: float) -> v
 	var accent := Color(GOLD if ready else AIR,opacity)
 	var p := Vector2(c.size.x/2,119)
 	# Truncate speed so 399.9 never displays as 400 before the cue.
-	var label := L.t("速度  %d")%floori(speed)
+	var label := L.msg("lesson_panel_speed")%floori(speed)
 	if speed<threshold: label += " / %d"%int(threshold)
 	Chart.label(c,p-R*230,label,23,Color(DIM,opacity),204,HORIZONTAL_ALIGNMENT_RIGHT)
 	Chart.label(c,p+R*4,maneuver(ship,precise),24,accent)
@@ -237,13 +240,13 @@ var stamped_at := 0.0
 static func result(lab: Variant) -> String:
 	var s: Variant = lab.duel.style
 	match lab.lesson:
-		1: return L.t("穿屏 %d 次    ·    通过 %d 枚航标    ·    停泊完成")%[lab.crossings,lab.gate-1]
-		2: return L.t("主炮命中 %d 发    ·    其中超频弹 %d 发")%[lab.hits,lab.pulse_hits]
-		3: return L.t("漂移 %d 次    ·    尾迹拦弹 %d 发")%[lab.ship.drift_count,lab.trail.blocks]
-		4: return L.fmt("完美漂移 %d 次    ·    %s",[s.counts.get("完美漂移",0),"彗尾焰流" if lab.flow.flame_example else "双翼尾迹"])
-		5: return L.t("尾迹聚爆 %d 次    ·    2 秒内命中 3 次")%s.counts.get("尾迹聚爆",0)
-		6: return L.t("精准冲撞 %d 次    ·    点火后 0.15 秒内命中")%s.counts.get("精准冲撞",0)
-		7: return L.t("定向弹射 %d 次    ·    最长连撞 %d 段")%[s.counts.get("定向弹射",0),s.peak_chain]
+		1: return L.msg("lesson_panel_wraps_beacons_docked")%[lab.crossings,lab.gate-1]
+		2: return L.msg("lesson_panel_gun_hits_overdrive_hits")%[lab.hits,lab.pulse_hits]
+		3: return L.msg("lesson_panel_drifts_shots_blocked")%[lab.ship.drift_count,lab.trail.blocks]
+		4: return L.fmt(Msg.lesson_panel_perfect_drifts,[s.counts.get(Msg.pilot_flow_perfect_drift,0),Msg.pilot_flow_comet_fire if lab.flow.flame_example else Msg.pilot_flow_twin_trails])
+		5: return L.msg("lesson_panel_bursts_hits_in_s")%s.counts.get(Msg.pilot_flow_trail_burst,0)
+		6: return L.msg("lesson_panel_precision_rams_hit_in_s")%s.counts.get(Msg.pilot_flow_precision_ram,0)
+		7: return L.msg("lesson_panel_relaunches_best_chain")%[s.counts.get(Msg.pilot_flow_relaunch,0),s.peak_chain]
 	return ""
 
 func finish(c: Control,stage: int,title: String,record: String,age: float,shortcuts: String) -> void:
@@ -285,7 +288,7 @@ func finish(c: Control,stage: int,title: String,record: String,age: float,shortc
 	Chart.glow(c,center,Vector2.ONE*45,Color(AIR,0.18+0.35*sin(PI*progress)))
 	Chart.flare(c,center,11,AIR)
 	var left := p-R*360
-	Chart.label(c,left-D*91,"训练完成",48,Chart.WHITE,720,HORIZONTAL_ALIGNMENT_CENTER)
+	Chart.label(c,left-D*91,Msg.lesson_panel_lesson_complete,48,Chart.WHITE,720,HORIZONTAL_ALIGNMENT_CENTER)
 	Chart.label(c,left-D*21,L.fmt("%02d / 07    ·    %s",[stage,title]),30,GOLD,720,HORIZONTAL_ALIGNMENT_CENTER)
 	Chart.label(c,left+D*47,record,27,Chart.WHITE,720,HORIZONTAL_ALIGNMENT_CENTER)
 	Chart.label(c,left+D*224,shortcuts,22,DIM,720,HORIZONTAL_ALIGNMENT_CENTER)

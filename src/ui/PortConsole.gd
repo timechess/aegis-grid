@@ -1,5 +1,7 @@
 extends "DeckArt.gd"
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+
 # The same metal lip, indexed optic and spring-loaded key appear on the
 # manifest, at the strategy station, and on the ship's departure control.
 const Type := preload("bridge/Type.gd")
@@ -83,7 +85,7 @@ func header(view: Rect2,step: int,phase: float) -> void:
 	flush()
 	if step<0: return
 	var start := Vector2(476,61)
-	var codes := ["01  MANIFEST", "02  STRATEGY", "03  BERTH"]
+	var codes := [Lex.legend("tag_01_manifest"), Lex.legend("tag_02_strategy"), Lex.legend("tag_03_berth")]
 	for j in codes.size():
 		var p := start+Vector2(228*j,0)
 		var ink := FROST if j==step else (ACTIVE if j<step else SCALE)

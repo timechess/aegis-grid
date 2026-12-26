@@ -1,5 +1,8 @@
 extends Control
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Party := preload("Party.gd")
 const Room := Party.Room
 const Routes := Room.Rules
@@ -127,7 +130,7 @@ func open(auto_flight := false) -> void:
 	receipt = null
 	clearing = false
 	material = null
-	input_name.text = "Pilot %02d"%randi_range(1,99)
+	input_name.text = Lex.line("default_callsign",Lex.english)%randi_range(1,99)
 	host_port.text = ""
 	input_ip.text = ""
 	join_port.text = ""
@@ -179,10 +182,10 @@ func _fields(value: bool) -> void:
 			box.position = offset+bounds.position+Vector2(18,10)
 			box.size = bounds.size-Vector2(36,20)
 	if value:
-		input_name.placeholder_text = art.tr_("呼号","Callsign")
-		input_ip.placeholder_text = art.tr_("输入 IP 或粘贴 IP:端口","IP or paste IP:port")
-		host_port.placeholder_text = art.tr_("自动分配","Auto")
-		join_port.placeholder_text = art.tr_("端口","Port")
+		input_name.placeholder_text = Lex.line("coop_session_callsign",Lex.english)
+		input_ip.placeholder_text = Lex.line("coop_session_ip_or_paste_ip_port",Lex.english)
+		host_port.placeholder_text = Lex.line("coop_session_auto",Lex.english)
+		join_port.placeholder_text = Lex.line("coop_session_port",Lex.english)
 
 func connect_party(hosting := true) -> void:
 	if party: return
@@ -192,7 +195,7 @@ func connect_party(hosting := true) -> void:
 		if not Party.Radio.valid_host(input_ip.text.strip_edges()):
 			input_ip.grab_focus()
 			input_ip.select_all()
-			_note(art.tr_("请输入房主的 IPv4 地址","Enter the host’s IPv4 address"))
+			_note(Lex.line("coop_session_enter_the_host_s_ipv4_address",Lex.english))
 			return
 	var box := host_port if hosting else join_port
 	var port := Party.Radio.parse_port(box.text)
@@ -200,7 +203,7 @@ func connect_party(hosting := true) -> void:
 	if not port and not (hosting and box.text.strip_edges().is_empty()):
 		box.grab_focus()
 		box.select_all()
-		_note(art.tr_("端口范围为 1024 至 65535","Enter a port from 1024 to 65535"))
+		_note(Lex.line("coop_session_enter_a_port_from_to",Lex.english))
 		return
 	var endpoint := "" if hosting else "%s:%d"%[input_ip.text.strip_edges(),port]
 	directory.close()
@@ -436,7 +439,7 @@ func _transition() -> void:
 			flow.session.profile(lab.campaign.mode).record_team(lab.campaign,state,me)
 		_defeat_boss()
 		if not observer: receipt = flow.last_report
-		if lab.manual: flow.wave_cue.clear_field("航程完成" if state.stage=="end" else "首领击破",true,lab.steady)
+		if lab.manual: flow.wave_cue.clear_field(Msg.pilot_flow_voyage_complete if state.stage=="end" else Msg.pilot_flow_boss_defeated,true,lab.steady)
 		party.watching = 0
 	elif tail_epoch<0:
 		live.reset(0)
@@ -502,7 +505,7 @@ func combat_step(flush := false) -> void:
 	if d.finished:
 		if not d.relay: receipt = flow.last_report
 		if lab.manual and d.armor>0 and not d.boss:
-			var label := "联防成功" if d.relay else "防区肃清"
+			var label := Msg.coop_session_joint_defense_clear if d.relay else Msg.coop_session_lane_clear
 			flow.wave_cue.clear_field(label,false,lab.steady)
 			clearing = true
 		elif not d.boss: flow.dissolve()
@@ -513,13 +516,13 @@ func combat_step(flush := false) -> void:
 func _progress() -> void:
 	if receipts<state.paid.size() and (receipts==0 or clock>toast_until):
 		var payment: Dictionary = state.paid[receipts]
-		var line := art.tr_("%s 完成 %s 的增援    ·    下港赏金 +%d","%s cleared %s's group    ·    +%d at next port")
+		var line := Lex.line("coop_session_cleared_s_group_at_next_port",Lex.english)
 		_note(line%[payment.by,payment["for"],payment.value])
 		toast_until = clock+1.65
 		receipts += 1
 
 func _team_clear() -> void:
-	var label := "联防成功" if state.report.result=="perfect" else "本波肃清"
+	var label := Msg.coop_session_joint_defense_clear if state.report.result=="perfect" else Msg.pilot_flow_wave_clear
 	flow.wave_cue.clear_field(label,false,lab.steady)
 	clearing = true
 
@@ -684,7 +687,7 @@ func execute(key: String) -> void:
 				_return_title()
 		"copy":
 			DisplayServer.clipboard_set(party.radio.invite)
-			_note(art.tr_("已复制 IP 和端口","IP and port copied"))
+			_note(Lex.line("coop_session_ip_and_port_copied",Lex.english))
 		"difficulty":
 			if party and party.captain() and not automatic: party.action("difficulty",[index])
 		"ready": toggle_ready()

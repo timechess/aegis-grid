@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # The UI asks for legal pairs of slot or faction indices. Executing a choice
 # rechecks the same list without ever advancing the random stream on hover.
 const S := preload("res://src/build/Strategies.gd")
@@ -31,7 +34,7 @@ func can_clear() -> bool:
 	return r.strategy!=S.GRADUATE and not assignment().is_empty()
 
 func verb() -> String:
-	return "花 1 点资金发动" if preview().cost else ("确认复制" if r.strategy==S.COPY else "确认指定")
+	return Msg.strategy_orders_spend_credit if preview().cost else (Msg.strategy_orders_confirm_copy if r.strategy==S.COPY else Msg.strategy_orders_set_target)
 
 func battle_hook() -> StringName:
 	var id: int = r.strategy
@@ -39,41 +42,41 @@ func battle_hook() -> StringName:
 
 func status(choices: Array) -> String:
 	var id: int = r.strategy
-	if r.tactics.get("flipped",false): return "战斗生效" if battle(id) else "等待六件"
-	if blocked(id): return "阵营受限"
-	if not S.CARDS[id].active: return "被动策略"
-	if r.locked_port(): return "整备结束"
-	if r.events.get("done",false): return "本港已用"
-	if assignment() in choices: return "已指定"
-	if choices.size(): return "可发动" if id in INSTANT else "可指定"
-	if id==S.GRADUATE and r.tactics.get("graduate",false): return "已结业"
-	if S.CARDS[id].cost>0 and not r.p.funds: return "资金不足"
-	return "暂无目标" if available() else "未到时机"
+	if r.tactics.get("flipped",false): return Msg.strategy_orders_in_combat if battle(id) else Msg.strategy_orders_need_six
+	if blocked(id): return Msg.strategy_orders_restricted
+	if not S.CARDS[id].active: return Msg.strategy_orders_passive
+	if r.locked_port(): return Msg.strategy_orders_prep_ended
+	if r.events.get("done",false): return Msg.strategy_orders_used_here
+	if assignment() in choices: return Msg.strategy_orders_selected
+	if choices.size(): return Msg.strategy_orders_activate if id in INSTANT else Msg.strategy_orders_set_target_2
+	if id==S.GRADUATE and r.tactics.get("graduate",false): return Msg.strategy_orders_graduated
+	if S.CARDS[id].cost>0 and not r.p.funds: return Msg.dock_run_not_enough_credits
+	return Msg.strategy_orders_no_target if available() else Msg.strategy_orders_not_yet
 
 func idle(rows: Array) -> String:
 	if r.tactics.get("flipped",false): return S.CARDS[r.strategy].note
-	if not S.CARDS[r.strategy].active: return "被动策略会在满足条件时自动生效。"
-	if r.locked_port(): return "最终整备期间无法再指定目标。"
-	if r.events.get("done",false): return "本港已发动。"
+	if not S.CARDS[r.strategy].active: return Msg.strategy_orders_passive_strategies_trigger_automatically_when_ready
+	if r.locked_port(): return Msg.strategy_orders_no_target_changes_during_final_preparations
+	if r.events.get("done",false): return Msg.strategy_orders_already_activated_at_this_dock
 	if not available(): return status(rows)
 	match r.strategy:
-		S.TRAIN: return "舰上没有可提高战斗叠层上限的插件。"
-		S.RELAUNCH: return "请先装配离港时叠层的插件。"
-		S.RETEST: return "尚未持有获得时叠层的插件。"
-		S.REMOTE: return "请在两个不同部位各装配一件插件。"
-		S.REQUISITION: return "需要空货舱和可用的战力插件库存。"
-		S.PRISM: return "需要普通插件和同阶折盾工坊库存。"
-	return "暂无可选目标"
+		S.TRAIN: return Msg.strategy_orders_no_fitted_modules_can_gain_a
+		S.RELAUNCH: return Msg.strategy_orders_fit_a_module_that_grants_stacks
+		S.RETEST: return Msg.strategy_orders_no_owned_module_grants_stacks_on
+		S.REMOTE: return Msg.strategy_orders_equip_one_module_in_each_of
+		S.REQUISITION: return Msg.strategy_orders_needs_a_free_cargo_slot_and
+		S.PRISM: return Msg.strategy_orders_needs_a_standard_module_and_a
+	return Msg.strategy_orders_no_valid_target
 
 func forecast(pick: Array) -> Dictionary:
 	var i: int = pick[0]
 	var n: int = r.at(i)
 	match r.strategy:
-		S.REQUISITION: return {"line":"从符合条件的战力插件中随机抽取一件。"}
+		S.REQUISITION: return {"line":Msg.strategy_orders_receive_a_random_eligible_combat_module}
 		S.PRISM: return {"models":prism_candidates(i)}
-		S.TRADE: return {"line":"交换后，原插件将上架出售。"}
-		S.GRADUATE: return {"line":"卸下后进度清零。"}
-		S.VETERANS: return {"line":"仅下次战斗视为精锐。"}
+		S.TRADE: return {"line":Msg.strategy_orders_the_traded_module_goes_on_the}
+		S.GRADUATE: return {"line":Msg.strategy_orders_removing_the_module_resets_progress}
+		S.VETERANS: return {"line":Msg.strategy_orders_elite_for_the_next_battle_only}
 	var q: Variant = r.get_script().new()
 	r.copy_port_to(q)
 	if not q.use_strategy(pick): return {"line":""}
@@ -86,7 +89,7 @@ func forecast(pick: Array) -> Dictionary:
 				if D[model].get("target",0) not in [r.PARTNER_ACTIVE,r.PAIR_ACTIVE,r.PARTNER_MINOR] and model not in [37,70]: continue
 				for tag: int in q.stack_targets(model):
 					if tag not in tags: tags.append(tag)
-			return {"tags":tags} if tags.size() else {"line":"双方保留原搭档。"}
+			return {"tags":tags} if tags.size() else {"line":Msg.strategy_orders_both_keep_their_original_partners}
 		S.RELAUNCH:
 			var base: Variant = r.get_script().new()
 			r.copy_port_to(base)
@@ -148,7 +151,7 @@ func requisition() -> Array:
 	var all := []
 	var active := []
 	for n: int in r.eligible_cards():
-		if D[n].kind!="战力": continue
+		if D[n].kind!=Msg.modules_combat: continue
 		all.append(n)
 		for t: int in D[n].tags:
 			if r.p.active(t):
@@ -255,10 +258,10 @@ func use(a: Array) -> bool:
 		_:
 			r.events.choice = a.duplicate()
 			r.events.models = a.map(func(k: int) -> int: return r.at(k))
-			r.note = "已指定策略目标"
+			r.note = Msg.strategy_orders_strategy_target_set
 			return true
 	r.events.done = true
-	r.note = "策略已发动"
+	r.note = Msg.strategy_orders_strategy_activated
 	return true
 
 func eligible() -> Array:

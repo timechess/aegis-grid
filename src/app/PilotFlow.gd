@@ -1,4 +1,7 @@
 extends Control
+
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
 const Hints := preload("res://src/ui/CombatHints.gd")
 
 const L := preload("res://src/ui/FlightText.gd")
@@ -19,7 +22,7 @@ const MUTED := Color("a2bed6")
 const GOLD := Color("ffc566")
 const BLUE := Color("24dffc")
 const INK := Color("061421")
-const TITLES := ["","航行与穿屏","射击与超频","漂移尾迹","完美漂移","尾迹聚爆","精准冲撞","定向弹射"]
+const TITLES := ["",Msg.pilot_flow_flight_wrapping,Msg.pilot_flow_fire_overdrive,Msg.pilot_flow_drift_trails,Msg.pilot_flow_perfect_drift,Msg.pilot_flow_trail_burst,Msg.pilot_flow_precision_ram,Msg.pilot_flow_relaunch]
 const School := preload("res://src/training/TrickSchool.gd")
 var school := School.new()
 var victory_hold := 0
@@ -45,7 +48,6 @@ var session := preload("CampaignSession.gd").new()
 const Run := preload("res://src/campaign/DockRun.gd")
 const Mode := Run.Mode
 var modes := preload("res://src/ui/ModePanel.gd").new()
-var enemies := preload("res://src/ui/archive/Bestiary.gd").new()
 var records := preload("res://src/ui/archive/ClearRecords.gd").new()
 var book := preload("res://src/ui/Handbook.gd").new()
 var desk := preload("res://src/training/TrainingDesk.gd").new()
@@ -76,7 +78,7 @@ func _ready() -> void:
 	add_child(bridge.shade)
 	bridge.shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bridge)
-	for view: Control in [desk, dock, book, bans, enemies, records, modes, coop, builds, approach, settings]:
+	for view: Control in [desk, dock, book, bans, records, modes, coop, builds, approach, settings]:
 		view.flow = self
 		add_child(view)
 		view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -223,17 +225,7 @@ func route(action: String) -> void:
 		"records":
 			records.open(kind)
 			dissolve()
-		_:
-			if action.begins_with("inspect:"):
-				var key := action.trim_prefix("inspect:")
-				for i in enemies.SECTIONS.size():
-					var j: int = enemies.SECTIONS[i].find(key)
-					if j<0: continue
-					enemies.open()
-					enemies.browse(i,j)
-					dissolve()
-					break
-	if coop.visible or desk.visible or records.visible or enemies.visible:
+	if coop.visible or desk.visible or records.visible:
 		bridge.cover()
 
 func open_radio(automatic: bool) -> void:
@@ -250,7 +242,6 @@ func title() -> void:
 	session.prompt = ""
 	session.requested = Mode.STANDARD
 	modes.hide()
-	enemies.hide()
 	records.hide()
 	bans.hide()
 	book.hide()
@@ -261,7 +252,7 @@ func title() -> void:
 	desk.hide()
 	_start(-1,false)
 	var initial := not bridge.started and get_tree().current_scene==lab
-	bridge.present(initial and not lab.steady and not OS.get_cmdline_user_args().has("--skip-intro"))
+	bridge.present(initial,OS.get_cmdline_user_args().has("--skip-intro"))
 	bridge.panel.status = session.warning()
 
 func _start(stage: int, showing: bool, example := DriftDemo.BOTH) -> void:
@@ -325,7 +316,7 @@ func _example_frame() -> int:
 	return frame-COMET_START if flame_example and drift_demo==DriftDemo.BOTH else frame
 
 func _swap_hint() -> String:
-	return L.t("T    换双翼尾迹" if flame_example else "T    换彗尾焰流")
+	return L.t(Msg.pilot_flow_t_switch_to_twin_trails if flame_example else Msg.pilot_flow_t_switch_to_comet_fire)
 
 func _process(dt: float) -> void:
 	if bridge.visible: bridge.advance(dt)
@@ -334,7 +325,7 @@ func _process(dt: float) -> void:
 	if modes.visible:
 		modes.advance(clock)
 		return
-	if enemies.visible or records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
+	if records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
 	if lab.menu or bridge.departing: return
 	if lab.halted or complete or lab.duel.finished:
 		var mouse := get_local_mouse_position()
@@ -357,8 +348,8 @@ func combat_finished() -> void:
 		if not lab.sector.relay: capture_stacks()
 		if lab.manual and not lab.campaign.cooperative and lab.duel.armor>0:
 			var boss_clear: bool = lab.sector.boss!=null
-			var label := "首领击破" if boss_clear else "本波肃清"
-			if wave_cue.finale(lab.sector.voyage): label = "航程完成"
+			var label := Msg.pilot_flow_boss_defeated if boss_clear else Msg.pilot_flow_wave_clear
+			if wave_cue.finale(lab.sector.voyage): label = Msg.pilot_flow_voyage_complete
 			lab.feedback.finish_delay = wave_cue.clear_field(label,boss_clear,lab.steady,lab.sector.voyage)
 	if not _wave_report(): return
 	# A cursor left over the exit during combat must not steal Enter.
@@ -398,8 +389,8 @@ func _draw_options() -> void:
 	Chart.plate(self,b,Color("143549") if lit else Color("0c1b2c"),ink if lit else Chart.LINE,11)
 	var p := b.position+Vector2(0,b.size.y*0.5)
 	Chart.sliders(self,p+R*34,ink)
-	_label(p+Vector2(74,9),"设置",26,ink)
-	_label(p+Vector2(0,7),"English  /  简体中文" if L.english else "简体中文  /  English",20,ink,b.size.x-59,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(p+Vector2(74,9),Msg.menu_settings,26,ink)
+	_label(p+Vector2(0,7),Lex.line("pilot_flow_language_english",L.english),20,ink,b.size.x-59,HORIZONTAL_ALIGNMENT_RIGHT)
 	Chart.chevron(self,b.end-Vector2(28,b.size.y/2),8,ink,2.5)
 
 func _options_input(event: InputEvent,key: int) -> bool:
@@ -468,9 +459,6 @@ func handle(event: InputEvent) -> bool:
 	if lab.campaign and lab.campaign.endless and lab.duel.finished and lab.duel.armor>0 and not dock.visible: return true
 	if records.visible:
 		records.handle(event)
-		return true
-	if enemies.visible:
-		enemies.handle(event)
 		return true
 	if bans.visible:
 		bans.handle(event)
@@ -675,7 +663,7 @@ func _center(y: float, text: String, height: int, ink: Color) -> void:
 	_label(Vector2(0,y),text,height,ink,size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _next_lesson() -> String:
-	return L.t("下节    ")+L.t(TITLES[lab.lesson+1]) if lab.lesson<TITLES.size()-1 else "休整期教学"
+	return L.msg("pilot_flow_next")+L.t(TITLES[lab.lesson+1]) if lab.lesson<TITLES.size()-1 else Msg.pilot_flow_dock_tutorial
 
 func _button(i: int, text: String) -> void:
 	var box := _button_rect(i)
@@ -704,29 +692,29 @@ func _button(i: int, text: String) -> void:
 func _caption() -> String:
 	match lab.lesson:
 		1:
-			if lab.crossings==0: return "穿屏后，速度和航向不变。"
-			if lab.gate<3: return "松开推进，星舰还会滑行一段。"
-			return "速度低于 35，保持半秒。" if lab.gate==3 else "停泊完成"
+			if lab.crossings==0: return Msg.pilot_flow_wrapping_preserves_your_speed_and_direction
+			if lab.gate<3: return Msg.pilot_flow_your_ship_coasts_when_you_cut
+			return Msg.pilot_flow_stay_below_for_half_a_second if lab.gate==3 else Msg.pilot_flow_docked
 		2:
-			if lab.ship.locked: return "过热时无法超频"
-			if lab.duel.pulse_ticks>0 and lab.duel.pulse==0: return "超频结束"
-			if lab.tick>=DEMO_OVERDRIVE: return "超频 6 秒，开火不积热"
-			if frame<96: return "滑行中也能回身开火。"
-			if lab.duel.charge<100: return "瞄准靶舰前方"
-			return "超频就绪"
+			if lab.ship.locked: return Msg.pilot_flow_overheated_overdrive_offline
+			if lab.duel.pulse_ticks>0 and lab.duel.pulse==0: return Msg.pilot_flow_overdrive_ended
+			if lab.tick>=DEMO_OVERDRIVE: return Msg.pilot_flow_overdrive_s_of_heat_free_fire
+			if frame<96: return Msg.pilot_flow_you_can_turn_and_fire_as
+			if lab.duel.charge<100: return Msg.pilot_flow_lead_the_target
+			return Msg.pilot_flow_overdrive_ready
 		3:
-			if lab.ship.drift_count==0: return "高速急转时点火，双翼蓄势 0.1 秒后释放尾迹。"
-			if frame<270: return "尾迹能挡子弹，也能烧伤敌舰。"
-			if frame<408: return "拦弹和命中都会消耗尾迹耐久。"
-			return "光束能穿过尾迹。"
+			if lab.ship.drift_count==0: return Msg.pilot_flow_dash_into_a_sharp_turn_at
+			if frame<270: return Msg.pilot_flow_trails_block_bullets_and_burn_enemy
+			if frame<408: return Msg.pilot_flow_blocks_and_hits_both_use_up
+			return Msg.pilot_flow_beams_cut_through_trails
 		4:
 			if not school.passed(lab): return School.TIPS[0]
-			if flame_example: return "彗尾航社 3 件    漂移喷焰"
+			if flame_example: return Msg.pilot_flow_comet_drifts_leave_fire
 			return School.NOTES[0]
 		5:
 			return School.NOTES[1] if school.passed(lab) else School.TIPS[1]
 		6,7:
-			if not school.moved and not school.passed(lab): return "破阵舰团    带盾冲撞"
+			if not school.moved and not school.passed(lab): return Msg.pilot_flow_vanguard_shielded_rams
 			if lab.lesson==6: return School.NOTES[2]
 			return School.TIPS[3] if frame<360 else School.NOTES[3]
 	return ""
@@ -737,9 +725,9 @@ func _trail_meter() -> void:
 	if not lab.trail.segments.is_empty(): remaining = lab.trail.segments.back().durability
 	var ink := GREEN if remaining>0 else GOLD
 	if lab.trail.segments.is_empty() and lab.trail.blocks>0:
-		_center(69,L.t("达成    漂移拦截    × %d")%lab.trail.blocks,27,GOLD)
+		_center(69,L.msg("pilot_flow_success_intercepts")%lab.trail.blocks,27,GOLD)
 		return
-	_center(69,L.t("尾迹耐久    %d / %d")%[remaining,TrailRules.DURABILITY],26,ink)
+	_center(69,L.msg("pilot_flow_trail")%[remaining,TrailRules.DURABILITY],26,ink)
 	var start := Vector2(size.x/2-156,87)
 	draw_rect(Rect2(start,Vector2(312,6)),Color("284054"))
 	if remaining>0: draw_rect(Rect2(start,Vector2(312.0*remaining/TrailRules.DURABILITY,6)),ink)
@@ -754,16 +742,16 @@ func _gauges() -> void:
 		var side := signf(diff.x)
 		draw_circle(pos,4,ink)
 		draw_polyline(PackedVector2Array([pos,pos+diff,pos+diff+R*side*105]),ink,1.5,true)
-		_label(pos+diff+Vector2(-102 if side<0 else 4,-12),["热量","燃料","护盾"][i],26,ink)
+		_label(pos+diff+Vector2(-102 if side<0 else 4,-12),[Msg.pilot_flow_heat,Msg.pilot_flow_fuel,Msg.pilot_flow_shields][i],26,ink)
 
 func _training_meter() -> void:
 	var d: Duel = lab.duel
 	var active := d.pulse>0
 	var y := size.y-(253 if lab.demo else 165)
 	var value := d.pulse/float(Duel.PULSE) if active else d.charge/100.0
-	var text := L.t("超频    %d / 100")%d.charge
-	if active: text = L.t("超频    %.1f 秒")%(d.pulse/60.0)
-	elif d.charge==100: text = "冷却后可超频" if lab.ship.locked else "{overdrive}    启动超频"
+	var text := L.msg("pilot_flow_energy")%d.charge
+	if active: text = L.msg("pilot_flow_overdrive_s")%(d.pulse/60.0)
+	elif d.charge==100: text = Msg.pilot_flow_wait_for_cooldown if lab.ship.locked else Msg.pilot_flow_overdrive_overdrive
 	_center(y,text,24,Color("d0b7ff"))
 	var start := Vector2(size.x/2-156,y+16)
 	draw_rect(Rect2(start,Vector2(312,6)),Color("373054"))
@@ -792,52 +780,52 @@ func _training() -> void:
 	var tip := ""
 	match stage:
 		1:
-			goal = L.t("穿过航标    %d / 3")%mini(lab.gate,3)
+			goal = L.msg("pilot_flow_pass_beacons")%mini(lab.gate,3)
 			if lab.crossings==0:
-				goal = "穿过屏幕边界"
-				tip = "鼠标转向    {move_up} 推进    {dash} 冲刺"
+				goal = Msg.pilot_flow_wrap_across_an_edge
+				tip = Msg.pilot_flow_mouse_to_steer_move_up_thrust
 			elif lab.gate>=3:
-				goal = "在停泊圈内停稳"
-				tip = "速度低于 35，保持半秒。"
+				goal = Msg.pilot_flow_stop_inside_the_dock_ring
+				tip = Msg.pilot_flow_stay_below_for_half_a_second
 		2:
-			goal = L.t("超频命中    %d / %d")%[lab.pulse_hits,PULSE_HITS]
-			if lab.ship.locked: tip = "过热时无法超频"
-			elif lab.duel.pulse>0: tip = "超频 6 秒，开火不积热"
-			elif lab.duel.charge<100: tip = "{fire} 主炮    命中充能 +1"
+			goal = L.msg("pilot_flow_overdrive_hits")%[lab.pulse_hits,PULSE_HITS]
+			if lab.ship.locked: tip = Msg.pilot_flow_overheated_overdrive_offline
+			elif lab.duel.pulse>0: tip = Msg.pilot_flow_overdrive_s_of_heat_free_fire
+			elif lab.duel.charge<100: tip = Msg.pilot_flow_fire_gun_charge_on_hit
 		3:
-			goal = L.t("尾迹拦弹    %d / %d")%[lab.trail.blocks,BLOCKS]
+			goal = L.msg("pilot_flow_trail_blocks")%[lab.trail.blocks,BLOCKS]
 		_:
 			goal = School.GOALS[stage-4]
 			tip = School.TIPS[stage-4]
 	if stage in [6,7] and not school.moved and not school.passed(lab):
-		if lab.duel.style.counts.has("冲撞"):
-			goal = "普通冲撞    ·    R 重试"
-			tip = "点火后 0.15 秒内撞中。"
+		if lab.duel.style.counts.has(Msg.pilot_flow_ram):
+			goal = Msg.pilot_flow_normal_ram_r_retry
+			tip = Msg.pilot_flow_ram_within_s_of_dashing
 		elif stage==7:
-			goal = "精准冲撞"
+			goal = Msg.pilot_flow_precision_ram
 			tip = School.TIPS[2]
 	if stage==7 and school.moved and not school.passed(lab):
 		var style: Variant = lab.duel.style
 		if style.returning():
-			goal = "弹射中"
+			goal = Msg.pilot_flow_relaunching
 			tip = ""
 		elif style.redirect<style.now:
-			goal = "连撞中断    ·    R 重试"
+			goal = Msg.pilot_flow_chain_broken_r_retry
 	if stage==4:
-		if flame_example: tip = "彗尾航社 3 件    漂移喷焰"
+		if flame_example: tip = Msg.pilot_flow_comet_drifts_leave_fire
 		if lab.ship.drift_count>0 and not lab.ship.perfect_turn and lab.duel.style.now-lab.duel.style.last_drift<102:
 			tip = School.NOTES[0]
 	if victory_hold==0 and stage in [3,4]:
 		var strip := Rect2(size.x/2-246,90,492,55)
 		LessonPanel.turn_meter(self,lab.ship,stage==4,lab.instruments.visibility_for(strip))
 	if victory_hold>0:
-		goal = L.t("达成    ")+L.t(TITLES[stage])
-		if stage==2: goal = L.t("超频命中    × %d")%lab.pulse_hits
-		if stage==3: goal = L.t("尾迹拦弹    × %d")%lab.trail.blocks
+		goal = L.msg("pilot_flow_done")+L.t(TITLES[stage])
+		if stage==2: goal = L.msg("pilot_flow_overdrive_hits_2")%lab.pulse_hits
+		if stage==3: goal = L.msg("pilot_flow_trail_blocks_2")%lab.trail.blocks
 		tip = ""
 	_center(72,goal,32,GREEN)
 	_center(size.y-87,tip,25,WHITE)
-	_center(size.y-39,"V  演示       R  重试       PgUp / PgDn  换课       Esc  暂停",20,MUTED)
+	_center(size.y-39,Msg.pilot_flow_v_demo_r_retry_pgup_pgdn,20,MUTED)
 
 func capture_stacks() -> void:
 	var run: Run = lab.campaign
@@ -880,13 +868,13 @@ func _coach() -> void:
 	var demo: bool = lab.demo
 	var row := 142 if demo else 162
 	if lab.lesson==5:
-		_label(Vector2(50,row),"彗尾航社 6 件    {dash} 点火喷焰",25,Chart.GOLD)
-		_label(Vector2(50,row+38),"2 秒内命中 3 次聚爆",23,WHITE)
+		_label(Vector2(50,row),Msg.pilot_flow_comet_dash_dash_to_leave_fire,25,Chart.GOLD)
+		_label(Vector2(50,row+38),Msg.pilot_flow_hits_in_s_detonate,23,WHITE)
 		var count := Duel.HeatLoad.HITS if school.passed(lab) else DuelEffects.active_marks(lab.duel.scorch,lab.duel.style.now)
 		LessonPanel.ignition(self,point,count)
 		if demo and lab.tick==0: LessonPanel.target_arrow(self,pilot,point,true)
 	if lab.lesson in [6,7]:
-		if not demo: _label(Vector2(50,row),"破阵舰团    带盾冲撞",25,LessonPanel.AIR)
+		if not demo: _label(Vector2(50,row),Msg.pilot_flow_vanguard_shielded_rams,25,LessonPanel.AIR)
 		if not school.moved and not school.passed(lab):
 			if demo and lab.lesson==7:
 				var ghost: Vector2 = size/2+lab.camera.relative(School.preview(lab.duel.sentry))
@@ -895,17 +883,17 @@ func _coach() -> void:
 		if school.moved and not school.passed(lab) and lab.duel.style.redirect>=lab.duel.style.now:
 			LessonPanel.target_arrow(self,pilot,point,false)
 	if not demo or lab.lesson==4:
-		var meters := L.t("燃料  %d    /    护盾  %d")%[lab.ship.fuel,lab.duel.shield]
-		if demo or lab.lesson!=4: meters = L.t("速度  %d    /    ")%floori(lab.ship.vel.length())+meters
+		var meters := L.msg("pilot_flow_fuel_shields")%[lab.ship.fuel,lab.duel.shield]
+		if demo or lab.lesson!=4: meters = L.msg("pilot_flow_speed")%floori(lab.ship.vel.length())+meters
 		_label(Vector2(50,119),meters,22,MUTED)
 	if not lab.demo:
-		_label(Vector2(size.x-410,66),"半速练习    G 恢复原速" if slow_lesson else "G    切换半速练习",22,GREEN,360,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(Vector2(size.x-410,66),Msg.pilot_flow_half_speed_g_to_resume if slow_lesson else Msg.pilot_flow_g_half_speed,22,GREEN,360,HORIZONTAL_ALIGNMENT_RIGHT)
 	if demo and school.passed(lab):
-		_center(104,L.t("达成    ")+L.t(School.GOALS[lab.lesson-4]),30,GOLD)
+		_center(104,L.msg("pilot_flow_done")+L.t(School.GOALS[lab.lesson-4]),30,GOLD)
 	if lab.lesson==4:
 		var ink := Chart.GOLD if flame_example else LessonPanel.AIR
-		_label(Vector2(50,165),L.t("当前    ")+L.t("彗尾焰流" if flame_example else "双翼尾迹"),26,ink)
-		_label(Vector2(50,205),_swap_hint()+L.t("并重播" if demo else "并重练"),23,WHITE)
+		_label(Vector2(50,165),L.msg("pilot_flow_now")+L.t(Msg.pilot_flow_comet_fire if flame_example else Msg.pilot_flow_twin_trails),26,ink)
+		_label(Vector2(50,205),_swap_hint()+L.t(Msg.pilot_flow_replay if demo else Msg.pilot_flow_retry),23,WHITE)
 
 func _style() -> void:
 	var s: Variant = lab.duel.style
@@ -950,10 +938,10 @@ func _style() -> void:
 			draw_line(at-Vector2(3,-3),at+Vector2(3,-3),INK,7,true)
 			draw_line(at-Vector2(3,-3),at+Vector2(3,-3),ink if s.chain>index else Color(MUTED,0.48),4,true)
 		if not dry and lab.lesson:
-			var cue := "已锁定" if armed else "{dash}  弹射"
+			var cue := Msg.pilot_flow_locked if armed else Msg.pilot_flow_dash_relaunch
 			if lab.lesson==7 and not armed and not school.passed(lab):
 				var tenths := maxi(1,ceili((s.redirect-s.now)/6.0))
-				cue = L.t("再按 {dash}    %.1f 秒")%(tenths*0.1)
+				cue = L.msg("pilot_flow_press_dash_s")%(tenths*0.1)
 			cue = L.t(cue)
 			var width := font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x
 			var at := point+Vector2(-width*0.5,-radius-29)
@@ -1005,43 +993,43 @@ func _grade_text(end: Vector2,msg: String,pt: int,ink: Color) -> void:
 
 func _draw() -> void:
 	if settings.visible or coop.visible or modes.visible or builds.visible: return
-	if enemies.visible or records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
+	if records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
 	if lab.menu: return
 	if lab.duel_mode and lab.lesson!=3: _style()
 	if lab.lesson and not complete and not lab.halted: _training()
 	if lab.duel.finished:
 		if lab.campaign and (lab.campaign.survival or lab.campaign.rush): return
 		if lab.feedback.finish_delay<=0:
-			var primary := "重新对练"
-			if lab.campaign and lab.duel.armor>0: primary = "返回休整港"
+			var primary := Msg.pilot_flow_retry_2
+			if lab.campaign and lab.duel.armor>0: primary = Msg.pilot_flow_returning_to_port
 			if voyage_complete():
-				_button(0,"无尽模式 · 整备")
-				_button(1,"保存并返回标题")
+				_button(0,Msg.pilot_flow_endless_prep)
+				_button(1,Msg.pilot_flow_save_exit_to_title)
 				return
 			if lab.campaign and lab.duel.armor>0 and lab.campaign.burden.required(lab.campaign.wave):
-				primary = "选择苦难奖励"
+				primary = Msg.pilot_flow_pick_an_ordeal
 			if exhausted():
-				_button(0,"返回标题")
-				_button(1,"开始新航程")
+				_button(0,Msg.pilot_flow_return)
+				_button(1,Msg.pilot_flow_new_run)
 				return
 			if lab.campaign and lab.campaign.uses_defense() and lab.duel.armor<=0:
-				primary = "继续无尽" if lab.campaign.endless else "返回休整港"
-			if can_refit(): primary = "立即重试"
+				primary = Msg.pilot_flow_continue_endless if lab.campaign.endless else Msg.pilot_flow_returning_to_port
+			if can_refit(): primary = Msg.pilot_flow_retry_3
 			_button(0,primary)
 			if can_refit():
-				_button(1,"返港改装")
-				_center(size.y/2+(320 if _wave_report() else 218),L.t("两项均消耗 1 次救援    ·    剩余 %d 次")%lab.campaign.rescues,21,MUTED)
-			elif lab.training and lab.sector: _button(1,"重选目标")
-			else: _button(1,"保存并返回标题" if lab.campaign else "返回标题")
+				_button(1,Msg.pilot_flow_refit_at_dock)
+				_center(size.y/2+(320 if _wave_report() else 218),L.msg("pilot_flow_either_costs_rescue_rescues_left")%lab.campaign.rescues,21,MUTED)
+			elif lab.training and lab.sector: _button(1,Msg.pilot_flow_change_target)
+			else: _button(1,Msg.pilot_flow_save_exit_to_title if lab.campaign else Msg.pilot_flow_return)
 		return
 	if lab.halted or complete:
 		draw_rect(Rect2(Z,size),Color(INK,0.78))
 		if complete:
-			var shortcuts := L.t("R    再练一次")
-			if lab.lesson==4: shortcuts += "          "+_swap_hint()+L.t("并重练")
+			var shortcuts := L.msg("pilot_flow_r_retry")
+			if lab.lesson==4: shortcuts += "          "+_swap_hint()+L.msg("pilot_flow_retry")
 			panel.finish(self,lab.lesson,TITLES[lab.lesson],LessonPanel.result(lab),1.0 if lab.steady else clock-panel.stamped_at,shortcuts)
 			_button(0,_next_lesson())
-			_button(1,"返回标题")
+			_button(1,Msg.pilot_flow_return)
 			return
 		var origin := size/2
 		var bounds := Rect2(origin-Vector2(412,207),Vector2(824,480))
@@ -1056,11 +1044,11 @@ func _draw() -> void:
 		elif lab.training and lab.sector:
 			var hint := L.t(Hints.describe(lab.sector))
 			_center(origin.y-150,hint,L.fitted(font,hint,760,21),GOLD)
-		_center(size.y/2-65,"已暂停",62,WHITE)
+		_center(size.y/2-65,Msg.pilot_flow_paused,62,WHITE)
 		_draw_options()
-		var leave := "返回标题"
+		var leave := Msg.pilot_flow_return
 		if lab.campaign and lab.campaign.rush:
-			leave = "结束练习" if lab.campaign.rush.practice else "保存并返回标题"
+			leave = Msg.pilot_flow_end_practice if lab.campaign.rush.practice else Msg.pilot_flow_save_exit_to_title
 		if session.warning()!="": _center(size.y/2+229,session.warning(),21,MUTED)
-		_button(0,"继续")
+		_button(0,Msg.pilot_flow_resume)
 		_button(1,leave)

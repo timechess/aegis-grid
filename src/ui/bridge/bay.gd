@@ -4,17 +4,17 @@ var anim:=0.
 # Chart and route inputs are read from the same session as the combat simulation.
 func window_label() -> void:
 	if page in ["solo","multi"]:
-		tag(118,410,"FLIGHT",18,Dim,156,1,small)
+		tag(118,410,Lex.legend("flight"),18,Dim,156,1,small)
 		for off:int in [-1,1]:
 			line(196+off*49,452,196+off*49,699,Color(Line,.51))
 			dot(Vector2(196+off*49,451),Dim,2.)
 			dot(Vector2(196+off*49,699),Dim,2.)
 		if page=="solo":
-			keycap(120,513,154,"飞行教程","lesson",hot=="lesson",21)
+			keycap(120,513,154,Msg.bay_tutorial,"lesson",hot=="lesson",21)
 		if menu()[chosen][2]!="m4":
-			keycap(120,641 if page=="solo" else 585,154,"通关记录","records",hot=="records",21)
+			keycap(120,641 if page=="solo" else 585,154,Msg.clear_records_records,"records",hot=="records",21)
 	elif page=="db":
-		keycap(119,581,159,"休整教学","book",hot=="book",21)
+		keycap(119,581,159,Msg.bay_port_guide,"book",hot=="book",21)
 	elif page not in ["profile","confirm"]:
 		grip()
 
@@ -23,11 +23,11 @@ func manifest() -> void:
 	var en := Copy.english
 	var subject := MODES[mode][0] as String
 	var info := ""
-	var section := "FLIGHT   /   SAVED"
+	var section := Lex.legend("flight_saved")
 	if page=="confirm" and confirmation=="lesson":
-		subject="首次出击"
-		section="PILOT   /   TRAINING"
-		info="Seven flight lessons" if en else "七课飞行训练"
+		subject=Msg.bay_first_sortie
+		section=Lex.legend("pilot_training")
+		info=Lex.line("bay_seven_flight_lessons",en)
 		hull(0,c-Vector2(0,6),2.52,1.,.12*sin(anim))
 	else:
 		var saved:Dictionary=flow.session.profile(mode).progress
@@ -37,13 +37,13 @@ func manifest() -> void:
 				info=Copy.t(Voyage.LEVELS[saved.difficulty])+"    /    "+info
 			if page=="confirm":
 				if confirmation=="rescue":
-					subject="等待救援"
-					section="RESCUE   /   %02d"%saved.rescues
+					subject=Msg.bay_rescue_pending
+					section=Lex.legend("rescue_02d")%saved.rescues
 				else:
-					subject="覆盖当前进度？"
-					section="FLIGHT   /   REPLACE"
+					subject=Msg.bay_replace_progress
+					section=Lex.legend("flight_replace")
 			elif saved.stop in ["reward","dock","fitting","draft","overtime","battle","interval","breach"]:
-				section="FLIGHT   /   "+str(saved.stop).to_upper()
+				section=Lex.legend("flight_alt")+str(saved.stop).to_upper()
 			var n:int=saved.wave
 			for j in 15:
 				var a:=TAU*j/15.-PI*.5
@@ -57,19 +57,19 @@ func manifest() -> void:
 	label(c.x-229,c.y+197,subject,36,Frost,458,1)
 	label(c.x-218,c.y+246,info,24,Lit,436,1)
 	if page=="confirm" and confirmation=="new":
-		tag(1210,844,"REPLACE    /    "+MODES[mode][1].to_upper(),18,Lit,442,1,mono)
+		tag(1210,844,Lex.legend("replace")+MODES[mode][1].to_upper(),18,Lit,442,1,mono)
 
 func destination() -> void:
 	var x:=1186.
 	planet_map(mode)
-	side_title(MODES[mode][0],"NAV    /    "+MODES[mode][1].to_upper(),x,271)
+	side_title(MODES[mode][0],Lex.legend("nav")+MODES[mode][1].to_upper(),x,271)
 	if mode!=Voyage.Mode.RUSH:
-		label(117,518,"难度",23,Lit,161,1)
+		label(117,518,Msg.bay_level,23,Lit,161,1)
 		tag(109,609,"%02d"%(category+1),67,Frost,178,1,heavy)
-		tag(110,650,"LEVEL",15,Ice,176,1,small)
+		tag(110,650,Lex.legend("level"),15,Ice,176,1,small)
 		quadrant()
 	else:
-		label(1169,497,"航程规则",26,Ice)
+		label(1169,497,Msg.bay_rules,26,Ice)
 		paragraph(1169,578,Copy.t(Modes.COPY[mode]),523,30)
 	var docked:=mode in [Voyage.Mode.STANDARD,Voyage.Mode.AUTO]
-	main_key(x,910,515,"接入航程" if docked else "出击","engage","PREFLIGHT" if docked else "LAUNCH")
+	main_key(x,910,515,Msg.bay_begin_route if docked else Msg.handbook_launch,"engage",Lex.legend("preflight") if docked else Lex.legend("launch"))

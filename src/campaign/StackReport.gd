@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # One read-only receipt for a single attempt. The launch snapshot includes
 # purchases and departure bonuses, so a retry naturally starts at zero.
 const Run := preload("DockRun.gd")
@@ -26,7 +29,7 @@ var factions: Array[Gain] = []
 var modules: Array[Gain] = []
 
 func empty_hint() -> String:
-	return "查看插件的触发条件和层数上限" if equipped else "未装配战斗叠层插件"
+	return Msg.stack_report_check_your_module_triggers_and_stack if equipped else Msg.stack_report_no_modules_equipped_that_earn_stacks
 
 func _init(run: Run) -> void:
 	if not run or run.endless or run.before.is_empty(): return

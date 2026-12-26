@@ -1,5 +1,8 @@
 extends "../ui/DeckArt.gd"
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Chart := preload("res://src/ui/StarChart.gd")
 const Type := preload("res://src/ui/bridge/Type.gd")
 const LOBBY_CHAT := Rect2(108,881,180,62)
@@ -51,4 +54,4 @@ static func chat_button(canvas: CanvasItem,b: Rect2,over: bool,opacity: float) -
 	canvas.draw_polyline(PackedVector2Array([at+Vector2(-6,11),at+Vector2(-16,11),at+Vector2(-16,-8),at+Vector2(-12,-12),at+Vector2(16,-12),at+Vector2(16,8),at+Vector2(12,11),at+Vector2(2,11),at+Vector2(-6,17),at+Vector2(-6,10)]),tint,2,true)
 	for i in 3: canvas.draw_circle(at+Vector2.RIGHT*7*(i-1),2.1,tint)
 	if not small:
-		Chart.L.draw(canvas,Type.body(),at+Vector2(20,8),"舰队通讯",HORIZONTAL_ALIGNMENT_CENTER,b.size.x-65,21,tint)
+		Chart.L.draw(canvas,Type.body(),at+Vector2(20,8),Msg.crew_deck_crew_comms,HORIZONTAL_ALIGNMENT_CENTER,b.size.x-65,21,tint)

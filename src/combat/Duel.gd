@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const Pacts := preload("res://src/build/Pacts.gd")
 const Source := Pacts.Source
 var pacts := Pacts.new()
@@ -89,7 +92,7 @@ func ignition(load_state: HeatLoad, at: Vector2, axis: Vector2) -> bool:
 	if not load_state.feed(style.now):
 		style.effect.emit("heat%d"%load_state.times.size(),at,axis)
 		return false
-	style.add("尾迹聚爆",220)
+	style.add(Msg.pilot_flow_trail_burst,220)
 	style.effect.emit("nova",at,axis)
 	return true
 
@@ -671,7 +674,7 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		near.grazed = true
 		style.last_graze = style.now
 		style.grazes += 1
-		style.add("擦弹",65)
+		style.add(Msg.duel_graze,65)
 		style.effect.emit("graze",graze_pos,near.velocity.normalized())
 		ship.refuel(3)
 		power(2)

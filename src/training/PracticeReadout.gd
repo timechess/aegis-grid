@@ -1,5 +1,8 @@
 extends "res://src/ui/DeckArt.gd"
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 # Same history and damage sources as the meter. All grouping and formatting
 # is display-only, including when practice is paused or the clock is reset.
 const L := preload("res://src/ui/FlightText.gd")
@@ -9,7 +12,7 @@ const Meter := preload("res://src/rules/ShipStats.gd").Meter
 const Field := preload("res://src/training/DrillField.gd")
 const Book := Field.Book
 const Hull := preload("res://src/training/TrialArt.gd")
-const SOURCE := ["主炮","副弹","护盾附伤","尾迹","持续伤害","撞击"]
+const SOURCE := [Msg.practice_readout_fire,Msg.practice_readout_side,Msg.practice_readout_prism,Msg.practice_readout_trail,Msg.practice_readout_dot,Msg.practice_readout_ram]
 const PALETTE := ["81eaff","a7a9ff","41e6c6","ffb05b","b2e38b","f88999"]
 const FONT := Chart.FONT
 const LABEL := Color("adc2d5")
@@ -90,13 +93,13 @@ func live(canvas: Control,m: Meter,hits: int,center: float,top: float,side: floa
 	for i in 2:
 		var tone := Color(GLASS if i==0 else GOLD,top)
 		var left := mid+R*(-278+i*303)
-		_text(left+D*43,"平均秒伤" if not i else "近 3 秒",22,Color(LABEL,top),119)
+		_text(left+D*43,Msg.practice_readout_avg_dps if not i else Msg.practice_readout_s_dps,22,Color(LABEL,top),119)
 		_text(left+Vector2(119,47),"%.1f"%(m.average() if not i else m.recent()),33,tone,140,HORIZONTAL_ALIGNMENT_RIGHT)
 	if m.events:
-		var brief := L.t("累计伤害   %.1f     /     %.2f 秒     /     主炮命中   %d")%[m.total,m.elapsed/60.0,hits]
+		var brief := L.msg("practice_readout_damage_s_gun_hits")%[m.total,m.elapsed/60.0,hits]
 		_text(mid+Vector2(-279,88),brief,21,Color(ICE,top),558,HORIZONTAL_ALIGNMENT_CENTER)
-	else: _text(mid+Vector2(-279,88),"首次命中开始计时",21,Color(ICE,top),558,HORIZONTAL_ALIGNMENT_CENTER)
-	_text(Vector2(47,164),"伤害来源",23,Color(GOLD,side),170)
+	else: _text(mid+Vector2(-279,88),Msg.practice_readout_timer_starts_on_first_hit,21,Color(ICE,top),558,HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Vector2(47,164),Msg.practice_readout_damage,23,Color(GOLD,side),170)
 	for j in 3:
 		var start := Vector2(303+j*10,160)
 		edge(start,start+Vector2(6,-13),Color(GLASS,side*(0.3+0.3*j)),4)
@@ -133,41 +136,41 @@ func _graph(m: Meter) -> void:
 			edge(v-R*5,v+R*5,ICE,2)
 		else: edge(p-R*4,p+R*4,BLUE,3)
 	flush()
-	_text(Vector2(542,251),"每格 0.1 秒",21,LABEL,209)
-	_text(Vector2(752,251),L.t("峰值   %.1f")%peak,21,GOLD,240,HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(542,419),"3 秒前" if m.elapsed>=180 else "",19,LABEL,120)
-	_text(Vector2(847,419),"现在",19,LABEL,145,HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(542,251),Msg.practice_readout_s_per_bar,21,LABEL,209)
+	_text(Vector2(752,251),L.msg("practice_readout_peak")%peak,21,GOLD,240,HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(542,419),Msg.practice_readout_s_ago if m.elapsed>=180 else "",19,LABEL,120)
+	_text(Vector2(847,419),Msg.practice_readout_now,19,LABEL,145,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func meter(canvas: Control,m: Meter,hits: int) -> void:
 	c=canvas
-	_text(Vector2(164,209),"伤害分析",26,ICE,320)
-	_text(Vector2(597,209),L.t("累计   %.1f     /     %.2f 秒")%[m.total,m.elapsed/60.0],22,GLASS,397,HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(164,209),Msg.practice_readout_damage_report,26,ICE,320)
+	_text(Vector2(597,209),L.msg("practice_readout_total_s")%[m.total,m.elapsed/60.0],22,GLASS,397,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 2:
 		var p := Vector2(164,280+i*69)
-		_text(p,"近 3 秒" if i else "平均秒伤",23,LABEL,146)
+		_text(p,Msg.practice_readout_s_dps if i else Msg.practice_readout_avg_dps,23,LABEL,146)
 		_text(p+Vector2(129,5),"%.1f"%(m.recent() if i else m.average()),38,GOLD if i else GLASS,204,HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(164,414),L.t("主炮命中   %d")%hits if m.events else "首次命中开始计时",22,ICE,338)
+	_text(Vector2(164,414),L.msg("practice_readout_gun_hits")%hits if m.events else Msg.practice_readout_timer_starts_on_first_hit,22,ICE,338)
 	_graph(m)
 	rule(164,445,834,Color(COLD,0.41))
 	for i in 6: _source(m,i,Vector2(164+447*(i%2),489+floori(i/2.0)*57),386,1.0,true)
 
 static func state_label(d: Field,u: Field.Unit) -> String:
-	if not u or u.hp<=0: return "已击破"
-	if d.intro>0: return "入场"
+	if not u or u.hp<=0: return Msg.practice_readout_defeated
+	if d.intro>0: return Msg.practice_readout_arriving
 	if u.k=="I" and u.alarm:
-		if u.alarm<=Book.BURST_STEP*2: return "三连射"
-		return "锁定"
+		if u.alarm<=Book.BURST_STEP*2: return Msg.drill_scope_burst_fire
+		return Msg.drill_scope_locked
 	for z in d.zones:
 		if z.owner!=u or z.expired() or z.spent or not z.active(): continue
-		if z.tag=="stamp": return "落锤"
-		if z.tag=="gate": return "闸墙推进"
-		return "飞出" if z.age-z.windup<Book.RETURN_TIME/2.0 else "收回"
-	if u.k=="I" and u.cd<=Book.SCAN: return "扫描"
-	if u.k=="U" and u.cd<=Field.TRACK: return "记录位置" if u.cd>=Book.DISK_DELAY else "等待落锤"
-	if u.k=="F" and u.cd<=Book.READY: return "预告轨迹"
-	if u.k=="W" and u.cd<=Book.READY: return "开启通道"
-	if u.exposed: return "弱点暴露"
-	return "巡航"
+		if z.tag=="stamp": return Msg.drill_scope_striking
+		if z.tag=="gate": return Msg.drill_scope_advancing
+		return Msg.drill_scope_outbound if z.age-z.windup<Book.RETURN_TIME/2.0 else Msg.drill_scope_returning
+	if u.k=="I" and u.cd<=Book.SCAN: return Msg.drill_scope_scanning
+	if u.k=="U" and u.cd<=Field.TRACK: return Msg.drill_scope_marking if u.cd>=Book.DISK_DELAY else Msg.practice_readout_strike_pending
+	if u.k=="F" and u.cd<=Book.READY: return Msg.drill_scope_plotting_course
+	if u.k=="W" and u.cd<=Book.READY: return Msg.drill_scope_opening
+	if u.exposed: return Msg.practice_readout_exposed
+	return Msg.practice_readout_cruising
 
 func _contact(d: Field,k: String,y: float,duo: bool,origin: Vector2) -> void:
 	var id := Book.ROSTER.find(k)
@@ -233,10 +236,10 @@ func _contact(d: Field,k: String,y: float,duo: bool,origin: Vector2) -> void:
 func paused(canvas: Control,d: Field,origin: Vector2,hits: int) -> void:
 	c=canvas
 	var team := d.waves[d.wave]
-	_text(Vector2(164,209),"交战目标",26,ICE,309)
-	var header := L.t("命中 %d 次      受击 %d 次")%[hits,d.taken]
+	_text(Vector2(164,209),Msg.practice_readout_opponents,26,ICE,309)
+	var header := L.msg("practice_readout_hits_hits_taken")%[hits,d.taken]
 	if d.waves.size()>1:
-		header=L.t("第一组" if d.wave==0 else "第二组")+"     /     "+header
+		header=L.t(Msg.drill_scope_flight if d.wave==0 else Msg.drill_scope_flight_2)+"     /     "+header
 	_text(Vector2(493,209),header,22,GLASS,501,HORIZONTAL_ALIGNMENT_RIGHT)
 	if team.length()==1:
 		_contact(d,team,441,false,origin)

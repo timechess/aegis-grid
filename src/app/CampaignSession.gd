@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Msg: Dictionary = Lex.ZH.messages
+
 const L := preload("res://src/ui/FlightText.gd")
 
 # Campaign checkpoints are tied to committed actions, never to a render frame.
@@ -151,12 +154,12 @@ func confirm_exit() -> bool:
 	var dialog := ConfirmationDialog.new()
 	dialog.theme = Theme.new()
 	dialog.theme.default_font = flow.font
-	dialog.title = L.t("进度未保存")
-	dialog.dialog_text = L.t(warning())+"\n"+L.t("直接退出后，未保存的进度将无法恢复。")
-	dialog.ok_button_text = L.t("重试保存并退出")
-	dialog.cancel_button_text = L.t("取消关闭")
+	dialog.title = L.msg("campaign_session_unsaved_progress")
+	dialog.dialog_text = L.t(warning())+"\n"+L.msg("campaign_session_quitting_now_will_lose_unsaved_progress")
+	dialog.ok_button_text = L.msg("campaign_session_retry_save_and_quit")
+	dialog.cancel_button_text = L.msg("campaign_session_cancel")
 	dialog.dialog_hide_on_ok = false
-	dialog.add_button(L.t("不保存并退出"),true,&"discard")
+	dialog.add_button(L.msg("campaign_session_quit_without_saving"),true,&"discard")
 	dialog.confirmed.connect(exit_decided.emit.bind(&"retry"))
 	dialog.canceled.connect(exit_decided.emit.bind(&"cancel"))
 	dialog.custom_action.connect(exit_decided.emit)
@@ -177,7 +180,7 @@ func resume(kind: int = Mode.STANDARD) -> void:
 	var saved := profile(kind)
 	var run := saved.resume()
 	if not run:
-		saved.warning = "当前存档无法恢复"
+		saved.warning = Msg.campaign_session_cannot_restore_this_save
 		return
 	if saved.progress.stop=="rescue" and run.uses_defense():
 		# Older checkpoints did not record a surviving fleet. Replay this wave once.
