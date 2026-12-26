@@ -7,6 +7,7 @@
 """
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
@@ -110,6 +111,16 @@ def prepare_outputs(args, parser):
                 parser.error(f"{option} and {other} require different files.")
         paths[option] = path
         setattr(args, name, path)
+
+
+@contextmanager
+def staged_output(target: Path):
+    # A short write, a full disk or a locked destination must leave the
+    # last complete output intact. Keep the rename on the same volume.
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".aegis-") as folder:
+        incoming = Path(folder) / target.name
+        yield incoming
+        incoming.replace(target)
 
 
 def resolve_godot(value: str) -> str:
@@ -230,7 +241,8 @@ def run_suite(args, work: Path, name: str, path) -> dict:
         if rows != expected:
             raise CheckFailure(name, [f"expected {expected} CSV rows, found {rows}"], lines)
         if args.curve_csv:
-            shutil.copyfile(csv, args.curve_csv)
+            with staged_output(args.curve_csv) as output:
+                shutil.copyfile(csv, output)
         return {"checks": None, "message": summary[0], "rows": rows}
 
     flags = list(PLAN["graphics"]["flags"]) if args.graphics and name in GRAPHICAL else ["--headless"]
@@ -274,7 +286,8 @@ def run_selected(args, suites, report, started):
             result.update(name=name, seconds=round(time.monotonic() - start, 1))
             report["suites"].append(result)
             if name == "Output" and args.damage_log and (work / "Output.log").is_file():
-                shutil.copyfile(work / "Output.log", args.damage_log)
+                with staged_output(args.damage_log) as output:
+                    shutil.copyfile(work / "Output.log", output)
 
 
 def main() -> int:
@@ -308,6 +321,12 @@ def main() -> int:
         return 0
 
     prepare_outputs(args, parser)
+    if args.report:
+        try:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            print(f"Cannot prepare report {args.report}: {error}", file=sys.stderr)
+            return 1
     args.runs = args.runs or 60
     if args.seed is None:
         args.seed = 20261222
@@ -328,15 +347,19 @@ def main() -> int:
         report["launcher"] = CheckFailure("Launcher", [str(error)], []).result()
         print(report["launcher"]["message"], file=sys.stderr)
     report["seconds"] = round(time.monotonic() - started, 1)
+    if args.report:
+        try:
+            with staged_output(args.report) as output:
+                output.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
+        except OSError as error:
+            print(f"Cannot write report {args.report}: {error}", file=sys.stderr)
+            return 1
     failed = report["failed"]
     passed = sum(item["status"] == "pass" for item in report["suites"])
     suites_passed = f"{passed} suite{'s' if passed != 1 else ''}"
     summary = f"{report['total_checks']} checks passed in {suites_passed}" if report["total_checks"] else f"{suites_passed} passed"
     skipped = f", {len(report['skipped'])} skipped" if report["skipped"] else ""
     print(f"{summary}, {failed} failed{skipped} in {report['seconds']}s.")
-    if args.report:
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
     return 1 if failed else 0
 
 

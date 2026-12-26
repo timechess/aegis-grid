@@ -148,6 +148,19 @@ function Invoke-CountedCheck {
     return [int]([regex]::Match(($lines -cmatch $pattern)[0], $pattern)).Groups[1].Value
 }
 
+function Publish-CheckOutput([string]$Source, [string]$Destination) {
+    # The temporary profile and the output can live on different drives.
+    # Complete any cross-volume copy before replacing the previous file.
+    $folder = [IO.Path]::GetDirectoryName($Destination)
+    $incoming = Join-Path $folder ('.aegis-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [IO.File]::Move($Source, $incoming)
+        [IO.File]::Move($incoming, $Destination, $true)
+    } finally {
+        [IO.File]::Delete($incoming)
+    }
+}
+
 try {
     if (-not $SkipImport) {
         # Register the native peer before the first headless editor scan.
@@ -209,10 +222,10 @@ try {
         $flags = @('--headless','--script',"res://tests/$($suites.Curve)",'--',"runs=$Runs","seed=$Seed","out=$csv")
         $null = Invoke-FlightCheck -Label 'Curve' -Flags $flags -Finish '^CURVE complete .+'
         if (([IO.File]::ReadLines($csv) | Measure-Object).Count -ne 1+15*$Runs) { throw 'Incomplete curve data.' }
-        if ($CurveCsv) { [IO.File]::Move($csv,$CurveCsv,$true) }
+        if ($CurveCsv) { Publish-CheckOutput $csv $CurveCsv }
         $count++
     }
-    if ($DamageLog) { [IO.File]::Move("$tempPath/Output.log",$DamageLog,$true) }
+    if ($DamageLog) { Publish-CheckOutput "$tempPath/Output.log" $DamageLog }
     if ($total) { Write-Host "$total checks passed in $count suites." }
     else { Write-Host "$count suites passed." }
 } finally {

@@ -107,6 +107,63 @@ class SuiteChecks(unittest.TestCase):
                     issue = "access denied" if engine else "not found"
                     self.assertIn(issue, report["launcher"]["message"])
 
+    def test_unwritable_report_does_not_announce_success_or_truncate_previous_data(self):
+        original = Path.write_text
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "report.json"
+            dest.write_text("previous", "utf-8")
+
+            def interrupted(path, text, *args, **kwargs):
+                original(path, text[:4], *args, **kwargs)
+                raise OSError("disk full")
+
+            command = ["test.py", "--suite", "Market", "--report", str(dest),
+                       "--skip-import", "--godot", sys.executable]
+            with patch.object(sys, "argv", command), patch.object(Path, "write_text", interrupted), \
+                    patch.object(runner, "run_suite", return_value={"checks": 1, "message": "OK"}), \
+                    patch("sys.stdout", io.StringIO()) as output, patch("sys.stderr", io.StringIO()) as errors:
+                self.assertEqual(runner.main(), 1)
+            self.assertNotIn("0 failed", output.getvalue())
+            self.assertIn("disk full", errors.getvalue())
+            self.assertEqual(dest.read_text("utf-8"), "previous")
+            self.assertEqual(list(dest.parent.iterdir()), [dest])
+
+    def test_file_in_place_of_report_parent_stops_before_running_checks(self):
+        with TemporaryDirectory() as folder:
+            blocked = Path(folder) / "file"
+            blocked.write_text("previous", "utf-8")
+            command = ["test.py", "--suite", "Market", "--report", str(blocked / "report.json"),
+                       "--skip-import", "--godot", sys.executable]
+            with patch.object(sys, "argv", command), patch.object(runner, "run_suite") as run, \
+                    patch("sys.stdout", io.StringIO()) as output, patch("sys.stderr", io.StringIO()):
+                self.assertEqual(runner.main(), 1)
+                run.assert_not_called()
+            self.assertNotIn("0 failed", output.getvalue())
+            self.assertEqual(blocked.read_text("utf-8"), "previous")
+
+    def test_an_interrupted_curve_copy_preserves_the_previous_measurements(self):
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "curve.csv"
+            report = Path(folder) / "status.json"
+            dest.write_bytes(b"previous")
+
+            def generate(args, work, label, flags, finish):
+                (work / "curve.csv").write_bytes(b"row\n" * 16)
+                return [], ["CURVE complete"]
+
+            def interrupted(src, target):
+                target.write_bytes(src.read_bytes()[:4])
+                raise OSError("copy interrupted")
+
+            command = ["test.py", "--suite", "Curve", "--runs", "1", "--curve-csv", str(dest),
+                       "--report", str(report), "--skip-import", "--godot", sys.executable]
+            with patch.object(sys, "argv", command), patch.object(runner, "run_engine", side_effect=generate), \
+                    patch.object(runner.shutil, "copyfile", side_effect=interrupted), \
+                    patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
+                self.assertEqual(runner.main(), 1)
+            self.assertEqual(dest.read_bytes(), b"previous")
+            self.assertEqual(json.loads(report.read_text("utf-8"))["failed"], 1)
+
     def test_import_failure_replaces_a_stale_success_report(self):
         with TemporaryDirectory() as folder:
             dest = Path(folder) / "report.json"
