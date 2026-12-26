@@ -26,13 +26,16 @@ func paint(label: String) -> void:
 	img.resize(672,378,Image.INTERPOLATE_LANCZOS)
 	check(img.save_png(scratch.path_join(label+".png"))==OK,"preview "+label)
 
-func click(at: Vector2) -> void:
-	for down: bool in [true,false]:
-		var e := InputEventMouseButton.new()
-		e.position = at
-		e.pressed = down
-		e.button_index = MOUSE_BUTTON_LEFT
-		lab.flow.handle(e)
+func mouse_button(at: Vector2,down: bool,button := MOUSE_BUTTON_LEFT) -> void:
+	var e := InputEventMouseButton.new()
+	e.position = at
+	e.pressed = down
+	e.button_index = button
+	lab.flow.handle(e)
+
+func click(at: Vector2,button := MOUSE_BUTTON_LEFT) -> void:
+	mouse_button(at,true,button)
+	mouse_button(at,false,button)
 
 func tap(target: String) -> void:
 	var dock := lab.flow.dock
@@ -43,6 +46,15 @@ func tap(target: String) -> void:
 		click(pt+dock.offset)
 		return
 	check(false,"missing interactive target "+target)
+
+func toggle_terms() -> void:
+	var dock := lab.flow.dock
+	var current := dock.dialog.module_id
+	for visible_: bool in [true,false]:
+		tap("terms")
+		await paint("")
+		check(dock.dialog.module_id==current and dock.dialog.show_terms==visible_,
+			"the glossary toggles in place while purchases are disabled")
 
 func offer_widths() -> void:
 	var dock := lab.flow.dock
@@ -202,9 +214,17 @@ func play_through() -> void:
 	tap("reward %d"%index)
 	await paint("archive")
 	check(dock.dialog.kind==dock.Kind.MODULE,"inspect credential")
+	await toggle_terms()
 	dock.execute("close")
 	await paint("")
 	var badge: int = r.burden.choices[index].tag
+	var claim := Vector2(dock.choice_hit(index,3).get_center().x,865)+dock.offset
+	mouse_button(claim,true)
+	check(dock.pressed=="claim %d"%index,"hold a real reward button")
+	strategy_key(KEY_ESCAPE)
+	mouse_button(claim,false)
+	check(r.wave==14 and dock.drafting and r.burden.history.size()==2,"escape cancels the pending reward click")
+	if not dock.drafting: return
 	tap("claim %d"%index)
 	check(not dock.modal_open() and r.slots.slice(8).any(func(item: Dictionary) -> bool: return item.get("badge")==badge),"credential stored without a target prompt")
 	dock.arrival.finish()
@@ -233,6 +253,12 @@ func play_through() -> void:
 	for zone: Array in dock.zones:
 		var key: String = zone[1].get_slice(" ",0)
 		check(key not in ["offer","up","lock","roll","sell","dispatch","ledger"],"market action in fit "+zone[1])
+	click(dock.slot_rect(0).get_center()+dock.offset,MOUSE_BUTTON_RIGHT)
+	await paint("")
+	check(dock.dialog.kind==dock.Kind.MODULE,"inspect installed gear during final fitting")
+	await toggle_terms()
+	dock.execute("close")
+	await paint("")
 	tap("slot 0")
 	await paint("fitpreview")
 	tap("launch")

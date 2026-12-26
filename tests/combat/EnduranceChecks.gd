@@ -165,9 +165,21 @@ func award_ui() -> void:
 		f.rest()
 		if scenario in [0,3]:
 			for i in range(8,18): install(r,i,[1,2,3,5,6,7,8,10,11,14][i-8])
+		if scenario==2:
+			dock.arrival.finish()
+			var hover := InputEventMouseMotion.new()
+			hover.position = dock.offset+Vector2(1600,884)
+			f.handle(hover)
 		dock.execute("launch")
 		lab.sector.finished = true
 		f._choose(0)
+		if scenario==2:
+			check(dock.active_station()==0,"the previous launch position cannot select the third reward")
+			var release := InputEventMouseButton.new()
+			release.position = dock.offset+Vector2(1245,783)
+			release.button_index = MOUSE_BUTTON_LEFT
+			f.handle(release)
+			check(dock.active_station()==0,"a release from the combat report cannot select a reward")
 		var item := r.burden.choices[0]
 		var j: int = item.id
 		var locked := r.offers.duplicate()
@@ -198,9 +210,10 @@ func award_ui() -> void:
 			check(r.wave==4 and r.pending.size() and dock.drafting and r.slots[8].elite,"award can trigger triple discovery")
 			while r.pending.size(): dock.execute("choice 0")
 		else:
+			var expected: int = r.burden.choices[1].id
 			key(KEY_RIGHT)
 			key(KEY_ENTER)
-			check(r.burden.history[0].id!=j,"keyboard claim respects selection")
+			check(r.burden.history[0].id==expected,"right then enter claims the second reward")
 		check(r.wave==5 and r.burden.history.size()==1 and not dock.drafting,"only one port advance")
 	f.title()
 

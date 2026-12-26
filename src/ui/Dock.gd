@@ -102,12 +102,11 @@ func open(run: Run, returning := false) -> void:
 	r.rebuild()
 	selected = -1
 	offer = -1
-	armed_id = 0
 	show_all = false
-	drag_from = -1
 	dialog.close()
 	focus = -1
-	pressed = ""
+	zones.clear()
+	cancel_pointer()
 	# The handbook renders a still example in a one-shot viewport.
 	var animate: bool = flow!=null and flow.dock==self and not flow.lab.steady
 	ship.set_process(not drafting and animate)
@@ -117,7 +116,6 @@ func open(run: Run, returning := false) -> void:
 	else: arrival.begin(r,animate)
 	checkpoint()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-	queue_redraw()
 
 func label(x: float,y: float,s: String,sz := 22,c := TEXT,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Type.display() if sz>=27 else Type.body()
@@ -1409,7 +1407,6 @@ func seal_market() -> void:
 	offer = -1
 	focus = -1
 	r.finish_orders()
-	queue_redraw()
 
 func _locked() -> bool:
 	return read_only or (r and r.cooperative and flow and flow.dock==self and flow.coop.port_locked())
@@ -1420,57 +1417,69 @@ func handle(event: InputEvent) -> void:
 		arrival.handle(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if dialog.kind==Kind.STRATEGY and pressed=="":
-			orders.key(self,event.keycode)
-			return
-		if event.keycode==KEY_ESCAPE and pressed=="" and not modal_open():
-			flow.builds.open()
-			return
-		if not r.pending.is_empty() and pressed=="":
-			var count: int = r.pending.front().choices.size()
-			if count and event.keycode in [KEY_LEFT,KEY_RIGHT]:
-				var step := 1 if event.keycode==KEY_RIGHT else -1
-				if keyboard_choice<0:
-					for j in count:
-						if choice_hit(j,count).has_point(pointer): keyboard_choice = j
-				if keyboard_choice<0: keyboard_choice = 0 if step==1 else count-1
-				else: keyboard_choice = posmod(keyboard_choice+step,count)
-				if flow: flow.lab.audio.notify("ui_detent")
-				queue_redraw()
-				return
-			if event.keycode in [KEY_ENTER,KEY_KP_ENTER] and keyboard_choice>=0 and keyboard_choice<count:
-				execute("choice %d"%keyboard_choice)
-				return
-		if dialog.kind==Kind.FACTIONS and event.keycode in [KEY_LEFT,KEY_RIGHT]:
-			var factions := faction_order(true)
-			execute("tag %d"%factions[posmod(factions.find(focus)+(1 if event.keycode==KEY_RIGHT else -1),factions.size())])
-			return
-		if drafting and not modal_open():
-			if event.keycode in [KEY_LEFT,KEY_RIGHT]:
-				reward_index = posmod(active_station()+(1 if event.keycode==KEY_RIGHT else -1),3)
-				pointer = Vector2.INF
-				flow.lab.audio.notify("ui_detent")
-				queue_redraw()
-			elif event.keycode in [KEY_ENTER,KEY_KP_ENTER]: execute("claim %d"%active_station())
-			return
-		if dialog.kind==Kind.EXIT and event.keycode in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]:
-			execute("close")
-			return
-		if event.keycode==KEY_ESCAPE and pressed!="":
-			pressed = ""
-			drag_from = -1
-			queue_redraw()
-			return
-		if event.keycode==KEY_ESCAPE and not r.pending.is_empty() and r.pending.front().type==59: execute("reselect")
-		elif event.keycode==KEY_ESCAPE and not r.pending.size(): execute("close")
-		elif pressed=="" and not modal_open() and flow:
-			if flow.lab.preferences.matches("roll",event): execute("roll")
-			elif flow.lab.preferences.matches("freeze",event): execute("lock")
+		_key_pressed(event)
+	elif event is InputEventMouse:
+		_pointer_input(event)
+
+func _key_pressed(event: InputEventKey) -> void:
+	var key := event.keycode
+	if pressed!="" or drag_from>=0:
+		if key==KEY_ESCAPE: cancel_pointer()
 		return
-	if event is InputEventMouse:
-		keyboard_choice = -1
-		pointer = event.position-offset
+	if dialog.kind==Kind.STRATEGY:
+		orders.key(self,key)
+		return
+	if key==KEY_ESCAPE and not modal_open():
+		flow.builds.open()
+		return
+	if not r.pending.is_empty() and _choice_key(key): return
+	if dialog.kind==Kind.FACTIONS and key in [KEY_LEFT,KEY_RIGHT]:
+		var factions := faction_order(true)
+		execute("tag %d"%factions[posmod(factions.find(focus)+(1 if key==KEY_RIGHT else -1),factions.size())])
+		return
+	if drafting and not modal_open():
+		if r.burden.choices.is_empty(): return
+		if key in [KEY_LEFT,KEY_RIGHT]:
+			reward_index = posmod(active_station()+(1 if key==KEY_RIGHT else -1),r.burden.choices.size())
+			pointer = Vector2.INF
+			flow.lab.audio.notify("ui_detent")
+			queue_redraw()
+		elif key in [KEY_ENTER,KEY_KP_ENTER]: execute("claim %d"%active_station())
+		return
+	if dialog.kind==Kind.EXIT and key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]:
+		execute("close")
+	elif key==KEY_ESCAPE:
+		if r.pending.is_empty(): execute("close")
+		elif r.pending.front().type==59: execute("reselect")
+	elif not modal_open() and flow:
+		if flow.lab.preferences.matches("roll",event): execute("roll")
+		elif flow.lab.preferences.matches("freeze",event): execute("lock")
+
+func _choice_key(key: Key) -> bool:
+	var count: int = r.pending.front().choices.size()
+	if count and key in [KEY_LEFT,KEY_RIGHT]:
+		var step := 1 if key==KEY_RIGHT else -1
+		if keyboard_choice<0:
+			for j in count:
+				if choice_hit(j,count).has_point(pointer): keyboard_choice = j
+		if keyboard_choice<0: keyboard_choice = 0 if step==1 else count-1
+		else: keyboard_choice = posmod(keyboard_choice+step,count)
+		if flow: flow.lab.audio.notify("ui_detent")
 		queue_redraw()
+		return true
+	if key in [KEY_ENTER,KEY_KP_ENTER] and keyboard_choice>=0 and keyboard_choice<count:
+		execute("choice %d"%keyboard_choice)
+		return true
+	return false
+
+func _pointer_input(event: InputEventMouse) -> void:
+	# A report can open this screen on mouse down. Its release must not
+	# move a keyboard selection or finish an unrelated port gesture.
+	if event is InputEventMouseButton and not event.pressed:
+		if event.button_index!=MOUSE_BUTTON_LEFT or (pressed=="" and drag_from<0): return
+	keyboard_choice = -1
+	pointer = event.position-offset
+	queue_redraw()
 	if event is InputEventMouseMotion and pressed.begins_with("slot ") and pointer.distance_to(origin)>6:
 		var i := pressed.get_slice(" ",1).to_int()
 		if r.at(i): drag_from = i
@@ -1525,16 +1534,18 @@ func _inspect(i: int, fitted: bool) -> bool:
 func execute(key: String) -> void:
 	if _locked(): return
 	var op := key.get_slice(" ",0)
+	if op=="terms":
+		if dialog.kind==Kind.MODULE:
+			dialog.show_terms = not dialog.show_terms
+			flow.lab.audio.notify("ui_detent")
+			queue_redraw()
+		return
 	var j := key.get_slice(" ",1).to_int() if key.contains(" ") else -1
 	if drafting and op not in ["exit","close","title","reward","claim","choice"]: return
 	if r.fitting and op not in ["strategy","exit","close","title","info","model","slot","tag","all","launch","bans"]: return
 	if r.endless and op not in ["exit","close","title","claim","reward"]: return
 	if op=="set" and dialog.kind!=Kind.CONFIGURE: return
 	queue_redraw()
-	if op=="terms" and dialog.kind==Kind.MODULE:
-		dialog.show_terms = not dialog.show_terms
-		flow.lab.audio.notify("ui_detent")
-		return
 	keyboard_choice = -1
 	if op=="strategy" or op.begins_with("order_"):
 		armed_id = 0
