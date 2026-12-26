@@ -28,9 +28,16 @@ func attach(owner_flow: Control) -> void:
 	lab = flow.lab
 	flow.bridge.assistant_chosen.connect(select_voice)
 	flow.bridge.optics_online.connect(greet)
-	lab.audio.silenced.connect(reset_channel)
+	lab.audio.silenced.connect(_scene_audio_stopped)
 	get_window().focus_exited.connect(_focus.bind(false))
 	get_window().focus_entered.connect(_focus.bind(true))
+
+func _scene_audio_stopped() -> void:
+	# Restarting the arena clears its effects, even on a trip to the menu.
+	# Only pending cues belong to that arena. The speaker belongs to the pilot.
+	next = ""
+	departure_line = ""
+	if lab.exiting or (lab.audio.muted and audible_start): reset_channel()
 
 func _focus(value: bool) -> void:
 	focused = value
@@ -64,7 +71,7 @@ func _start() -> void:
 
 func join_crew() -> void:
 	if not enabled: return
-	reset_channel()
+	next = ""
 	reserve("coop",variant("coop",3),CAUTION,"crew",.2,1.,45.)
 
 func _mode() -> String:
@@ -75,7 +82,7 @@ func _alone() -> bool:
 
 func launch(plan: Voyage, first: bool) -> void:
 	if not enabled: return
-	reset_channel()
+	next = ""
 	departure_line = ""
 	if plan.cooperative or not _alone(): return
 	pilot_interval = -1
@@ -145,9 +152,8 @@ func outcome() -> void:
 	var run: Run = lab.campaign
 	var auto := run.mode==Voyage.Mode.AUTO
 	if lab.duel.armor<=0:
-		# A fatal shot takes precedence even if the boss died on that tick.
+		# A fatal shot supersedes a pending kill, never a spoken line.
 		next = ""
-		fade_out()
 		if run.uses_defense():
 			var lost := run.defense<=0
 			var name_ := _mode()+("loss" if lost else "breach")
@@ -261,14 +267,11 @@ func advance(delta: float) -> void:
 	var place := _where()
 	audible = not lab.audio.muted and lab.preferences.levels[0]>0 and lab.preferences.levels[3]>0
 	captions = not lab.preferences.captions_off
-	if place=="" or not (audible or captions):
-		timer += delta
+	# Silent screens forbid new lines, but keep the audio and captions running.
+	if not focused or lab.exiting or not (audible or captions):
 		if active!="" or next!="": reset_channel()
-		departure_line = ""
-		idle_place = ""
-		return
-	if next!="" and not _valid(next_scope,place): next = ""
-	if active!="" and not _valid(scope,place): fade_out()
+		place = ""
+	if next!="" and (place=="" or not _valid(next_scope,place)): next = ""
 	if place=="flight" and _alone():
 		if departure_line!="": _departure()
 		if not flow.bridge.departing: _grade()

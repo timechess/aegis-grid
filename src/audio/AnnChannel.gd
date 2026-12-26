@@ -8,10 +8,8 @@ const Chinese: Dictionary = preload("res://assets/i18n/ann_zh_CN.json").data
 const Text := preload("res://src/ui/FlightText.gd")
 const Faces := preload("res://src/ui/bridge/Type.gd")
 const DIR := "res://assets/audio/ann/"
-# No line can bypass this interval, including a terminal alarm. Closing a
-# screen or cutting a line short starts the same interval as a natural end.
+# Only the end of playback starts the gap, never a screen transition.
 const HARD_GAP := 8.
-const FADE := .105
 const INTRO := 3
 const NOTICE := 4
 const CAUTION := 5
@@ -26,10 +24,8 @@ var warm := false
 var captions := true
 var audible := true
 var active := ""
-var scope := ""
 var timer := 0.
 var played := 0.
-var fading := 0.
 var next := ""
 var next_scope := ""
 var next_priority := 0
@@ -44,7 +40,6 @@ var caption_y := 1005.
 var line_index := -1
 var caption := ""
 var alpha := 0.
-var gain := 0.
 var audible_start := false
 
 func _ready() -> void:
@@ -66,14 +61,9 @@ func _end() -> void:
 	output.stop()
 	output.stream = null
 	active = ""
-	scope = ""
-	fading = 0.
 	line_index = -1
 	caption = ""
 	hide()
-
-func fade_out() -> void:
-	if active!="" and fading==0.: fading = FADE
 
 func variant(event: String, count: int, first := 1) -> int:
 	if count<=1: return first
@@ -98,19 +88,17 @@ func reserve(event: String, number: int, rank: int, context: String, delay: floa
 
 func _start() -> void:
 	active = next
-	scope = next_scope
 	next = ""
 	var group := active.get_slice("_warm_" if warm else "_sys_",0)
 	last[group] = active.right(1).to_int()
 	recent[group] = timer
 	last_at = timer
 	played = 0.
-	gain = Bank[active].gain_db
 	line_index = -1
 	audible_start = audible
 	if audible and not simulate:
 		output.stream = load(file(active)) as AudioStream
-		output.volume_db = gain
+		output.volume_db = Bank[active].gain_db
 		output.play()
 
 func mix(delta: float) -> void:
@@ -122,12 +110,6 @@ func mix(delta: float) -> void:
 	if active=="": return
 	var data: Dictionary = Bank[active]
 	var length: float = data.length
-	if fading>0.:
-		fading -= delta
-		if fading<=0.:
-			_end()
-			return
-		output.volume_db = gain+linear_to_db(maxf(.001,fading/FADE))
 	played += delta
 	# The audio device is authoritative when available. A muted line still
 	# has a timeline so captions remain usable with the voice bus at zero.
@@ -150,7 +132,6 @@ func mix(delta: float) -> void:
 		caption = (English if Text.english else Chinese)[active][part]
 	visible = true
 	alpha = minf(1.,played/.06)*clampf((maxf(1.48,length)-played)/.12,0.,1.)
-	if fading>0.: alpha *= fading/FADE
 	queue_redraw()
 
 func _draw() -> void:

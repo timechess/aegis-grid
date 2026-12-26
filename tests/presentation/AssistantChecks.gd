@@ -134,6 +134,10 @@ func admission() -> void:
 	check(ann.reserve("console",2,Ann.IDLE,"home",0.,1.),"captions without audio")
 	advance(.1)
 	check(not ann.audible_start and ann.visible,"muting voice leaves captions")
+	flow.bridge.panel.page = "settings"
+	advance(.25)
+	check(ann.visible and ann.active=="console_sys_2","settings preserves a captions-only line")
+	flow.bridge.panel.page = "home"
 	lab.preferences.levels[3]=90
 	lab.preview_mix(lab.preferences)
 	lab.preferences.english=false
@@ -178,7 +182,7 @@ func dock_and_sortie() -> void:
 	run.pending.clear()
 	flow.dock.execute("launch")
 	advance(1.)
-	check(ann.active=="" and ann.next=="" and ann.departure_line=="","departing inside the interval never defers speech")
+	check(ann.active=="faction_sys_2" and ann.next=="" and ann.departure_line=="","departure preserves the port line without queuing a greeting")
 	if flow.bridge.departing: flow.bridge.finish_departure(true)
 	check(lab.sector!=null,"voyage reaches live combat")
 
@@ -219,12 +223,18 @@ func incidents() -> void:
 	ann.in_flight(["pulse"])
 	advance(.4)
 	check(ann.active.begins_with("m_drive_sys_"),"confirmed overdrive")
-	var interrupted := ann.timer
+	var drive := ann.active
 	lab.set_halt(true)
-	check(ann.active=="" and ann.quiet_until==interrupted+Ann.HARD_GAP,"pause synchronously interrupts the speaker")
 	advance(.15)
-	check(ann.active=="" and ann.next=="","pause clears speech")
+	check(ann.active==drive and ann.visible and ann.next=="","pause keeps the current line and captions")
 	lab.set_halt(false)
+	duel.pulse = 0
+	advance(.2)
+	check(ann.active==drive,"resume and overdrive ending do not cut off the line")
+	var interrupted := ann.timer
+	lab.toggle_sound()
+	check(ann.active=="" and ann.quiet_until==interrupted+Ann.HARD_GAP,"explicit mute still stops speech")
+	lab.toggle_sound()
 	advance(interrupted+Ann.HARD_GAP-.001-ann.timer)
 	check(not ann.available(),"final millisecond after interruption is silent")
 	ann.destroyed("K",true)
@@ -245,7 +255,7 @@ func incidents() -> void:
 	lab.campaign.defense=1
 	ann.outcome()
 	advance(.8)
-	check(ann.next=="" and ann.active=="","outcome cannot talk over an existing voice")
+	check(ann.next=="" and ann.active.begins_with("m_clear_sys_"),"outcome cannot interrupt an existing voice")
 	silence()
 	ann.outcome()
 	advance(.8)
@@ -256,6 +266,8 @@ func incidents() -> void:
 	advance(.8)
 	check(ann.active.begins_with("m_loss_sys_"),"depleted defense")
 	flow.title()
+	advance(.25)
+	check(ann.active.begins_with("m_loss_sys_") and ann.visible,"loss continues on the bridge")
 	silence()
 	Build.launch(lab,0,2)
 	lab.sector.kill(lab.sector.boss.core)
@@ -305,6 +317,13 @@ func autopilot() -> void:
 	advance(.32)
 	check(ann.active.begins_with("a_hit_warm_"),"autopilot uses the first person")
 	flow.title()
+	advance(.2)
+	check(ann.active.begins_with("a_hit_warm_") and ann.visible,"returning to the console keeps the active voice")
+	flow.open_radio(false)
+	advance(.25)
+	check(ann.active.begins_with("a_hit_warm_") and ann.next=="","joining a crew during speech skips the handoff without cutting the line")
+	flow.coop.leave()
+	flow.title()
 	silence()
 	flow.open_radio(false)
 	advance(.44)
@@ -334,6 +353,44 @@ func autopilot() -> void:
 	check(ann.active.begins_with("manual_hard_sys_"),"boss trial uses the high-threat launch")
 	flow.title()
 
+func challenge_transitions() -> void:
+	lab.audio.music_enabled = false
+	for trial: String in ["rush","practice","survival"]:
+		silence()
+		if trial=="survival": flow.begin_survival(Run.Voyage.NORMAL)
+		else: flow.begin_rush("K" if trial=="practice" else "")
+		var d := lab.sector
+		for batch in 6:
+			if d.finished: break
+			Build.clear_stream(d)
+			d.intro = 0
+			if d.boss: d.boss.phase = d.boss.thresholds.size()+1
+			for unit: Game.Sector.Unit in d.units.duplicate():
+				if d._main(unit) and unit.hp>0: d.kill(unit)
+			lab.advance(Vector2.ZERO,Vector2.RIGHT,false,Vector2.ZERO)
+		for frame in 42:
+			lab._process(1./60.)
+			advance(1./60.)
+		var line := ann.active
+		check(line.begins_with("m_clear_" if trial=="survival" else "m_boss_"),trial+" starts a victory line")
+		for frame in 180:
+			if lab.menu: break
+			lab._process(1./60.)
+			advance(1./60.)
+		var modes := flow.modes
+		var expected: int = {"rush":modes.INTERVAL,"practice":modes.RESULT,"survival":modes.REWARD}[trial]
+		check(modes.visible and modes.page==expected,trial+" reaches the automatic intermission")
+		if line!="":
+			check(ann.active==line and ann.visible and ann.played>.5,trial+" keeps the same line and subtitle")
+			if trial=="rush": modes.choose(0)
+			# Short lines retain their captions for at least 1.48 seconds.
+			var left := maxf(1.48,Ann.Bank[line].length)-ann.played
+			advance(left-.04)
+			check(ann.active==line and ann.visible,trial+" reaches the final syllable")
+			advance(.05)
+			check(ann.active=="" and not ann.visible and absf(ann.quiet_until-ann.timer-Ann.HARD_GAP)<.03,trial+" gap starts at the natural end")
+		flow.title()
+
 func play() -> void:
 	root.add_child(lab)
 	flow=lab.flow
@@ -349,6 +406,7 @@ func play() -> void:
 	dock_and_sortie()
 	incidents()
 	autopilot()
+	challenge_transitions()
 	await lab.audio.shutdown()
 	lab.queue_free()
 	await process_frame
