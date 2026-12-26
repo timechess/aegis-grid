@@ -708,6 +708,12 @@ func dock_packets() -> void:
 	var packet := sender.Wire.pack(["dock_view",5,sample])
 	var decoded := sender.Wire.unpack(packet)
 	check(port.valid(decoded[2]),"round trip dock fields")
+	check(sample[13]==-1 and not sample[1][0][3],"retired dock fields keep their wire positions")
+	var older := sample.duplicate(true)
+	older[13] = 0
+	older[1][0][3] = true
+	older[1][0][4] = 21
+	check(port.valid(older),"existing peers may still populate the unused shelf fields")
 	var invalid := sample.duplicate(true)
 	invalid[0][0][0] = 165
 	check(not port.valid(invalid),"unknown plugin rejected")
@@ -731,6 +737,8 @@ func dock_packets() -> void:
 	check(sender.dock_inbox.is_empty(),"unselected pilot or old wave rejected")
 	sender._message(2,decoded)
 	check(sender.dock_inbox.size()==1,"selected pilot accepted")
+	port.accept(older,sender.room.s,2)
+	check(port.r.offers==run.offers and not port.r.config.has(82),"legacy shelf data cannot reactivate a retired configuration")
 	port.free()
 
 func drift_replay() -> void:

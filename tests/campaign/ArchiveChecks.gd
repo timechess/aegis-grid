@@ -17,10 +17,10 @@ func check(result: bool, detail: String) -> void:
 		if failures<10: push_error(detail)
 		failures += 1
 
-func fresh() -> Run:
+func fresh(bans := [1,3,4,8,9,12,16]) -> Run:
 	var r := Run.new()
 	r.run_id = stamp
-	r.set_bans([1,3,4,8,9,12,16])
+	r.set_bans(bans)
 	r.stock_rng.seed = 538
 	r.fleet_rng.seed = 907
 	return r
@@ -47,15 +47,19 @@ func roundtrip(r: Run, stop: String) -> Run:
 
 func disk_checks() -> void:
 	profile = reload_data()
-	var r := roundtrip(fresh(),"opening")
+	var r := roundtrip(fresh([1,3,4,7,9,12,16]),"opening")
 	r.enter()
 	r.frozen = true
-	r.keep.append(0)
-	r.config[82] = 0
+	r.reward(18)
+	r.dispatch(18,1)
 	r.difficulty = V.NORMAL
 	r.voyage.difficulty = r.difficulty
 	r = roundtrip(r,"dock")
-	check(r.frozen and r.keep==[0] and r.config.get(82)==0,"shelf flags and dispatch")
+	check(r.frozen and r.config.get(18)==1,"shelf flags and dispatch")
+	check(profile.progress.get("keep")==[] and profile.progress.get("orders")==[],"reserve retired fields for existing ruleset readers")
+	var retired := profile.progress.duplicate(true)
+	retired.pending.append({"type":9,"choices":[1,2],"left":1})
+	check(not Snapshot.valid(retired),"an obsolete market task cannot block the port")
 	check(r.difficulty==V.NORMAL and r.voyage.difficulty==V.NORMAL,"new voyage difficulty survives load")
 	var incomplete := profile.progress.duplicate(true)
 	incomplete.erase("difficulty")
@@ -110,7 +114,7 @@ func disk_checks() -> void:
 	check(choices.size()==3 and r.pending[0].choices==choices and r.pending[0].left==2 and r.waiting==[{"id":1,"stock":true}],"remaining picks and reserved cargo")
 	r.pending.clear()
 	r.unpack()
-	check(r.waiting.is_empty() and r.at(8)==1,"reserved cargo is claimed only once after load")
+	check(r.waiting.is_empty() and r.at(8)==18 and r.at(9)==1 and r.normals(1).size()==1,"reserved cargo is claimed only once after load")
 	r.leave()
 	var cash := r.p.funds
 	r = roundtrip(r,"battle")

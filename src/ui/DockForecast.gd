@@ -61,14 +61,9 @@ static func exchange(r: Run,i: int) -> Array:
 	var count := mini(r.trade_candidates(i).size(),r.quality(59))
 	return [L.t(D[n].name),L.msg("dock_forecast_tier_options")%[L.ROMAN[D[n].tier],L.ROMAN[rank],count],lost_badges(r,i)]
 
-static func order(r: Run,n: int,j: int) -> Array:
-	var q := preview(r)
-	var id := r.offers[j] if n==21 else r.at(j)
+static func recast(r: Run,j: int) -> Array:
+	var id := r.at(j)
 	var title := L.t(D[id].name)
-	if n==21:
-		if j not in q.keep: q.toggle_mark(j)
-		q._return_stock(true)
-		return [title,L.msg("dock_forecast_price")%[r.price(j),q.price(j)],L.msg("dock_forecast_held")%[q.receipts.size(),r.quality(21)]]
 	if not Run.Catalog.has_elite(Run.DATA[id]): return [title,L.msg("dock_forecast_consumables_without_an_elite_effect_cannot"),L.msg("dock_forecast_gain_a_standard_copy")]
 	var triple := r.triple_parts(id).size()>=2
 	var supply := L.msg("dock_forecast_tier_discovery")%L.ROMAN[mini(6,r.tier+1)] if triple else L.msg("dock_forecast_standard")%(r.normals(id).size()+1)
@@ -76,7 +71,7 @@ static func order(r: Run,n: int,j: int) -> Array:
 
 static func option(r: Run,n: int,key: String,j: int,offer: int) -> Array:
 	if key=="transfer": return transfer(r,r.slots[offer].badge,j)
-	if key=="recast": return order(r,28,j)
+	if key=="recast": return recast(r,j)
 	if key=="trade": return exchange(r,j)
 	if n==18:
 		return [L.t(Msg.dock_former_partner if j else P.NAMES[P.REPAIR]),L.msg("dock_forecast_sell_a_module_from_last_wave"),L.msg("dock_forecast_stacks_each")%(6 if r.quality(18)==2 else 3) if j else L.msg("dock_forecast_pattern")%r.stack_value(n)]
@@ -96,7 +91,7 @@ static func option(r: Run,n: int,key: String,j: int,offer: int) -> Array:
 		q.config[73] = j
 		q.award(73)
 		return [title,L.msg("dock_forecast_paid_reroll_stacks")%[r.p.layers[j],q.p.layers[j]],L.msg("dock_left_this_dock")%(D[73].cap-int(r.uses.get(73,0)))]
-	return order(r,n,j)
+	return []
 
 static func sale(r: Run,i: int) -> Array:
 	var sources := r.sale_sources(i)
@@ -124,7 +119,6 @@ static func economy(r: Run,n: int) -> String:
 	return ""
 
 static func target_name(r: Run,n: int) -> String:
-	if n==21: return L.msg("dock_forecast_held_2")%r.keep.size() if r.keep.size() else ""
 	var pick: int = r.config.get(n,-1)
 	if n==18: return L.t(Msg.dock_former_partner if pick==1 else Msg.faction_stats_carapace)
 	if n==137 and pick<0: return L.msg("faction_stats_volley")
@@ -141,40 +135,27 @@ static func dispatch_status(r: Run,n: int) -> String:
 		var count := r.dispatch_targets(n).size()
 		if not count:
 			match n:
-				21: return L.msg("dock_forecast_no_stock")
-				28: return L.msg("dock_no_standard_module_to_copy")
 				59:
 					for i in range(8,18):
 						if r.trade_input(i): return L.msg("dock_forecast_no_same_faction_stock")
 					return L.msg("dock_forecast_no_other_standard_cargo")
 				73: return L.msg("dock_forecast_activate_a_stackable_allied_faction")
-				82: return L.msg("dock_forecast_activate_a_faction")
 				137: return L.msg("dock_forecast_requires_partners_of_equal_tier")
-				152: return L.msg("dock_forecast_activate_a_combat_ally")
-		if n in [73,82,152]: return L.msg("dock_forecast_factions")%count
-		return (L.msg("dock_forecast_offers_to_hold") if n==21 else L.msg("dock_forecast_sources"))%count
+		if n==73: return L.msg("dock_forecast_factions")%count
+		return L.msg("dock_forecast_sources")%count
 	if n==137 and r.config.has(n) and r.config[n] not in r.dispatch_targets(n): return target+"    ·    "+L.msg("dock_forecast_requirements_unmet")
-	if n in [73,82,152]:
-		if not r.p.active(r.config[n]): return target+"    ·    "+L.msg("training_desk_inactive")
+	if n==73 and not r.p.active(r.config[n]): return target+"    ·    "+L.msg("training_desk_inactive")
 	return target
 
 static func roll_hint(r: Run) -> String:
 	var parts := [L.msg("dock_forecast_free_reroll")+" ×%d"%r.p.free if r.p.free else L.msg("dock_forecast_roll_costs")]
 	if r.events.get("supply_roll",false): parts.append(L.msg("dock_forecast_expires_on_departure"))
-	if r.keep.size(): parts.append(target_name(r,21))
-	if r.config.is_empty() and r.orders.is_empty(): return "    ·    ".join(parts)
-	# A paid roll grants stacks before held goods are redeemed. Returning stock
-	# can free the last copy, and earlier reservations take shelf space first.
-	var q := preview(r)
-	if not q.p.free and q.config.has(73):
+	if not r.p.free and r.config.has(73) and r.eligible_economy(73):
+		var q := preview(r)
 		var t: int = q.config[73]
 		q.award(73)
 		var gain := q.p.layers[t]-r.p.layers[t]
 		if gain>0: parts.append(target_name(r,73)+L.msg("dock_forecast_pattern")%gain)
-	q._return_stock(true)
-	var queue := q.stock_queue()
-	if queue.size()==1: parts.append(L.msg("dock_order")+"  "+L.t(D[queue[0]].name))
-	elif queue.size()>1: parts.append(L.msg("dock_forecast_orders")%queue.size())
 	return "    ·    ".join(parts)
 
 static func spark_preview(r: Run,elite: bool) -> String:

@@ -191,7 +191,7 @@ static func _valid_market(d: Dictionary) -> bool:
 		if j is not int or j<0 or j>=d.offers.size() or not _valid_item(traded[j]) or d.offers[j]!=traded[j].id: return false
 	for task: Variant in d.pending:
 		if task is not Dictionary: return false
-		if task.get("type") not in [0,4,9,59] or task.get("choices") is not Array: return false
+		if task.get("type") not in [0,4,59] or task.get("choices") is not Array: return false
 		if task.get("left") is not int or task.left<1 or task.left>task.choices.size(): return false
 		for n: Variant in task.choices:
 			if n is not int or not Run.DATA.has(n): return false

@@ -113,9 +113,6 @@ func active_tags(i: int, allowed := COMBAT) -> Array:
 		if t in allowed and r.p.active(t) and not r.excluded_major(t): result.append(t)
 	return result
 
-func can_offer(n: int) -> bool:
-	return r.pool.get(n,0)>0 and n not in r.blocked and not D[n].get("instant",false)
-
 func reset_assignment() -> void:
 	r.events.erase("choice")
 	r.events.erase("models")
@@ -238,7 +235,6 @@ func use(a: Array) -> bool:
 			if item.has("badge"): r.badges[j] = item.badge
 			r.discounts.erase(j)
 			r.receipts.erase(j)
-			r.events.get("frozen",{}).erase(j)
 			r.rebuild()
 			r.receive_offer(incoming,0,i,badge,original)
 			r._check_frequency()
@@ -344,7 +340,7 @@ func discount(n: int) -> int:
 	if before_flip(S.FURNACE) and P.HEAT in D[n].tags and not r.events.get("furnace",false): return 1
 	return 0
 
-func sell_old(_n: int) -> void:
+func sell_old() -> void:
 	if before_flip(S.SALVAGE) and not r.events.get("salvage",false):
 		r.events.salvage = true
 		r.events.salvage_roll = true
@@ -355,7 +351,7 @@ func stock(j: int,tag: int,rank := 0,exclude := 0,price_cut := 0) -> bool:
 		j = r.offers.find(0)
 		if j<0:
 			for k in range(r.offers.size()-1,-1,-1):
-				if k not in r.keep and k not in r.receipts:
+				if k not in r.receipts:
 					j = k
 					break
 	if j<0: return false

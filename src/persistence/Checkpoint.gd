@@ -55,6 +55,9 @@ static func capture(run: Run, stop: String) -> Dictionary:
 			"transition":run.transition.duplicate(true)}
 	assert(stop in Schema.STOPS)
 	var result := Fields.capture(run,Schema.PORT)
+	# Older readers of ruleset 3 require these retired shelf fields.
+	result.keep = []
+	result.orders = []
 	result.stop = stop
 	result.ruleset = RULESET
 	result.strategy = run.strategy

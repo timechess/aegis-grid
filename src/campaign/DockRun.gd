@@ -146,8 +146,6 @@ var offers: Array[int] = []
 # The issued badge belongs to a shelf position, never to the shared catalogue.
 var badges := {}
 var frozen := false
-var keep := []
-var orders := []
 # Transient receipts only. A fresh shelf never promises what's still in stock.
 var receipts := {}
 var echoes := {}
@@ -369,7 +367,7 @@ func strategy_layers(targets: Array,amount: int) -> void:
 		if p.active(t): grants[t] = amount
 	apply_layers(0,grants)
 
-func distribute(n: int,grants: Dictionary,count := 1,again := false,_recipient := -1) -> Dictionary:
+func distribute(n: int,grants: Dictionary,count := 1,again := false) -> Dictionary:
 	var given := {}
 	if p.lock_layers or locked_port() or count<1: return given
 	if DATA[n].get("when","")!="obtain" and not effect_enabled(n): return given
@@ -390,8 +388,7 @@ func award(n: int,times := 1,extra := 0) -> void:
 	var grants := {}
 	for t: int in stack_targets(n): grants[t] = (stack_value(n,t)+extra)*count
 	if n==11 and p.active(P.FUEL): grants[P.FUEL] = 2*quality(n)*count
-	var assist := partner(n) if n in [37,54,57,70,117] else -1
-	distribute(n,grants,count,false,assist)
+	distribute(n,grants,count)
 
 func _obtain(n: int,elite: bool,times := 1,replay := false,prior := -1) -> void:
 	port.obtain(n,elite,times,replay,prior)
@@ -466,33 +463,27 @@ func eligible_cards(rank := 0, include: Array = [], exclude: Array = [], shelf :
 		candidates.append(n)
 	return candidates
 
-func refill(manual: bool, paid := false, directed := -1) -> void:
+func refill(manual: bool, directed := -1) -> void:
 	if locked_port(): return
 	receipts.clear()
 	echoes.clear()
 	frequency.clear()
 	_return_stock(manual)
-	var queue := stock_queue() if manual else []
 	var priority := []
-	var room := offers.count(0)-queue.size()
+	var room := offers.count(0)
 	if room>0 and p.active(P.LUCK) and p.layers[P.LUCK]>=100:
-		var top := eligible_cards(tier,[directed] if directed>=0 else [],queue,true)
-		if top.is_empty(): top = eligible_cards(tier,[],queue,true)
+		var top := eligible_cards(tier,[directed] if directed>=0 else [],[],true)
+		if top.is_empty(): top = eligible_cards(tier,[],[],true)
 		priority = Stock.draw(top,pool,stock_rng,1)
 	if directed>=0 and room>priority.size():
-		priority.append_array(Stock.draw(eligible_cards(0,[directed],queue+priority,true),pool,stock_rng,room-priority.size()))
-	var orders_first := port.priority(queue,paid,priority) if manual else []
+		priority.append_array(Stock.draw(eligible_cards(0,[directed],priority,true),pool,stock_rng,room-priority.size()))
+	var bonuses := port.priority(priority) if manual else []
 	var fresh := []
 	for j in offers.size():
 		if offers[j]: continue
 		var chosen: int = priority.pop_front() if priority.size() else 0
 		if chosen and directed>=0 and directed in available_tags(chosen): receipts[j] = 82
-		if not chosen and queue.size():
-			chosen = queue.pop_front()
-			receipts[j] = 9
-			orders.erase(chosen)
-		if not chosen and orders_first.size():
-			chosen = orders_first.pop_front()
+		if not chosen and bonuses.size(): chosen = bonuses.pop_front()
 		if not chosen:
 			var options := shop_draw(1)
 			if options.is_empty(): continue
@@ -512,24 +503,13 @@ func return_offer(j: int) -> void:
 	traded.erase(j)
 
 func _return_stock(manual: bool) -> void:
-	keep.clear()
 	for j in offers.size():
-		if (manual or not frozen) and j not in keep and offers[j]:
-			events.get("frozen",{}).erase(j)
+		if (manual or not frozen) and offers[j]:
 			return_offer(j)
 			offers[j] = 0
 			badges.erase(j)
 			discounts.erase(j)
 	offers.resize(4+int(tier>=3)+int(tier>=5))
-
-
-func toggle_mark(j: int) -> void:
-	if j not in dispatch_targets(21): return
-	if j in keep: keep.erase(j)
-	else:
-		if keep.size()>=quality(21): keep.pop_front()
-		keep.append(j)
-	note = ""
 
 func can_assign(n: int) -> bool:
 	# Joint Order can be redirected for the next visit even after its last use.
@@ -576,16 +556,6 @@ func recast(j: int,i: int) -> bool:
 	acquire(n,0,j,false)
 	return true
 
-# Work out the exact reservations that fit before rolling for Relic Hunt.
-# Missing stock or an overfull shelf delays a Manifest instead of erasing it.
-func stock_queue() -> Array:
-	var room := offers.count(0)
-	var queue := []
-	for n: int in orders:
-		if queue.size()>=room: break
-		if n not in blocked and pool.get(n,0)>queue.count(n): queue.append(n)
-	return queue
-
 func direct_choices() -> Array:
 	return range(P.NAMES.size()).filter(func(t: int) -> bool: return p.active(t))
 
@@ -594,7 +564,7 @@ func direct_buy(j: int,t: int) -> bool:
 	var paid := price(j)
 	if not pay(paid): return false
 	take_offer(j,paid)
-	refill(true,false,t)
+	refill(true,t)
 	return true
 
 func _reward_refresh(fresh: Array,manual := true) -> void:
@@ -765,7 +735,7 @@ func refresh() -> void:
 			uses[7] = int(uses.get(7,0))+1
 			p.free += 1
 	port.refresh(paid)
-	refill(true,paid)
+	refill(true)
 	unpack()
 	# Receipts and order badges are drawn on the actual goods and modules.
 	note = ""
@@ -846,7 +816,6 @@ func take_offer(j: int, paid: int) -> void:
 	receipts.erase(j)
 	offers[j] = 0
 	badges.erase(j)
-	keep.erase(j)
 	if DATA[n].get("instant",false):
 		pool[n] += 1
 		uses[n] = int(uses.get(n,0))+1
@@ -1063,7 +1032,6 @@ func choose(j: int) -> void:
 				receipts[index] = 4
 				_check_frequency()
 			else: note = Msg.dock_run_no_offer_to_replace
-		9: orders.append(n)
 		59:
 			var k: int = task.slot
 			stock_rng.state = task.get("after_trade",stock_rng.state)
@@ -1079,8 +1047,6 @@ func replace_offer(j: int, n: int) -> void:
 	if n in blocked or pool[n]<=0: return
 	if offers[j]: return_offer(j)
 	receipts.erase(j)
-	events.get("frozen",{}).erase(j)
-	keep.erase(j)
 	discounts.erase(j)
 	offers[j] = n
 	label_offer(j)
@@ -1094,11 +1060,8 @@ func unbind(i: int, merging := false, spent_order := false) -> void:
 	if merging or n not in DIRECTED or owners.get(n,-1)!=i: return
 	if not spent_order:
 		for other in slots.size():
-			if other==i or at(other)!=n: continue
-			if n==21 and not slots[other].elite and keep.size()>1: keep.resize(1)
-			return
+			if other!=i and at(other)==n: return
 	config.erase(n)
-	if n==21: keep.clear()
 
 func exchange(i: int, j: int) -> void:
 	if endless or not burden.choices.is_empty(): return
@@ -1218,7 +1181,7 @@ func begin_fitting() -> void:
 const Fields := preload("res://src/persistence/StateFields.gd")
 # Checkpoints and dock simulations share all persistent transaction fields.
 const PORT_STATE := ["wave","run_id","schedule","fitting","endless","transition","rescues","tier","cost",
-	"upgraded","pool","slots","offers","badges","frozen","keep","orders",
+	"upgraded","pool","slots","offers","badges","frozen",
 	"spent","rolls","triples","discounts","pending","config","uses","progress","note","opening",
 	"receipts","echoes","frequency","changes","shared","gains","income","refunds","paid_rolls"]
 const FORECAST_STATE := PORT_STATE + ["mode","cooperative","strategy","events","tactics","bounty","waiting","bans","blocked"]

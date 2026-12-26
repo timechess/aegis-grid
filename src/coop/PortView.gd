@@ -15,13 +15,14 @@ static func snapshot(run: Run) -> Array:
 	var choices := []
 	if not run.pending.is_empty() and run.pending[0].type==0:
 		choices = [run.pending[0].choices.duplicate(),run.pending[0].left]
+	# Keep the old hold flag and target index reserved on the wire.
 	var market := []
 	for j in run.offers.size():
-		market.append([run.offers[j],run.badges.get(j,-1),run.discounts.get(j,0),j in run.keep,run.receipts.get(j,0)])
+		market.append([run.offers[j],run.badges.get(j,-1),run.discounts.get(j,0),false,run.receipts.get(j,0)])
 	var waiting := []
 	for item in run.waiting: waiting.append(item.id)
 	return [slots,market,choices,Array(run.p.layers),run.p.funds,run.p.free,run.tier,run.cost,
-		run.frozen,run.upgraded,waiting,run.last_discovery,run.config.get(73,-1),run.config.get(82,-1),
+		run.frozen,run.upgraded,waiting,run.last_discovery,run.config.get(73,-1),-1,
 		run.uses.get(73,0),run.progress.get("ledger",0),int(run.progress.get("7:",0))]
 
 static func numbers(items: Variant, low: int, high: int, limit: int) -> bool:
@@ -97,14 +98,12 @@ func accept(a: Array, state: Dictionary, target := 0) -> void:
 	r.badges.clear()
 	r.discounts.clear()
 	r.receipts.clear()
-	r.keep.clear()
 	r.offers.clear()
 	for j: int in a[1].size():
 		var item: Array = a[1][j]
 		r.offers.append(item[0])
 		if item[1]>=0: r.badges[j] = item[1]
 		if item[2]: r.discounts[j] = item[2]
-		if item[3]: r.keep.append(j)
 		if item[4]: r.receipts[j] = item[4]
 	if offer>=0 and (offer>=r.offers.size() or last[1][offer][0]!=r.offers[offer]): offer = -1
 	r.pending.clear()
@@ -122,7 +121,6 @@ func accept(a: Array, state: Dictionary, target := 0) -> void:
 	for n: int in a[10]: r.waiting.append({"id":n})
 	r.config.clear()
 	if a[12]>=0: r.config[73] = a[12]
-	if a[13]>=0: r.config[82] = a[13]
 	r.uses[73] = a[14]
 	r.progress = {"ledger":a[15],"7:":a[16]}
 	r.rebuild()

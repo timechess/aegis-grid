@@ -84,9 +84,8 @@ func check_bans() -> void:
 			run.tier = tier
 			run.enter()
 			check(run.bans==initial and run.offers.size()>=4 and 0 not in run.offers,"same bans and full shop")
-			run.orders.append_array(run.blocked.keys())
 			run.refill(true)
-			check(run.common(run.offers,run.blocked.keys()).is_empty(),"restock and order exclusions")
+			check(run.common(run.offers,run.blocked.keys()).is_empty(),"restocked goods respect bans")
 			run.discover()
 			check(run.pending.size()==1 and run.pending[0].choices.size()==3 and run.common(run.pending[0].choices,run.blocked.keys()).is_empty(),"discovery exclusions")
 			while run.pending.size(): run.choose(0)
@@ -207,8 +206,8 @@ func _ready() -> void:
 		statement.slots[pos] = {}
 		statement.rebuild()
 	ui.r = r
-	for ids: Array in [[38,36,29],[85,86,87,88],[85,86,87,88,89]]:
-		r.pending.append({"type":0 if ids.size()==3 else 9,"choices":ids,"left":1})
+	for ids: Array in [[38,36,29],[85,86]]:
+		r.pending.append({"type":0 if ids.size()==3 else 4,"choices":ids,"left":1})
 		ui.queue_redraw()
 		await snap("choices%d"%ids.size())
 		r.pending.clear()

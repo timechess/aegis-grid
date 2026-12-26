@@ -368,7 +368,7 @@ func dispatch_checks() -> void:
 	var seed_before := r.stock_rng.state
 	var offers := r.offers.duplicate()
 	var slots := r.slots.duplicate(true)
-	Forecast.order(r,56,1)
+	Forecast.recast(r,1)
 	Forecast.transfer(r,P.FUEL,6)
 	check(r.stock_rng.state==seed_before and r.slots==slots and r.offers==offers and inventory(r),"dispatch forecasts do not mutate cards or consume stock")
 	r = port_with({0:85,2:1,9:85},3,false)

@@ -259,7 +259,7 @@ func faction_rows(preview := -1) -> void:
 		var rect := Rect2(48,y,278,step-4)
 		var over := zone(rect,"tag %d"%t)
 		var linked: bool = n>0 and (r.belongs(slot,t) if slot>=0 else t in r.offer_tags(index))
-		if slot>=0 and n in [73,82,152]: linked = t==r.config.get(n,-1)
+		if slot>=0 and n==73: linked = t==r.config.get(n,-1)
 		var accent := Color(EffectText.ACCENT[t])
 		var c := accent if active else DIM
 		hangar.manifest_line(rect,c,over or focus==t,linked)
@@ -334,19 +334,13 @@ func market_gauges() -> void:
 		for i in ticks:
 			draw_rect(Rect2(x+label_span+10*i,647,7,15),YELLOW if i<done else LINE)
 		x += label_span+13+10*ticks
-	for n: int in [73,82,152]:
-		if not r.eligible_economy(n): continue
-		var t: int = r.config.get(n,-1)
-		if t<0: continue
-		var ready := r.p.active(t) and not r.p.free
-		var ink := Color(EffectText.ACCENT[t]) if ready else DIM
+	var t: int = r.config.get(73,-1)
+	if t>=0 and r.eligible_economy(73):
+		var ink := Color(EffectText.ACCENT[t]) if r.p.active(t) and not r.p.free else DIM
 		icon(t,x,641,27,ink)
-		if n==73:
-			for j: int in D[n].cap:
-				var point := Vector2(x+32+9*j,660)
-				draw_line(point,point+Vector2(4,-12),ink if j<D[n].cap-int(r.uses.get(n,0)) else LINE,4,true)
-			x += 32
-		x += 37
+		for j: int in D[73].cap:
+			var point := Vector2(x+32+9*j,660)
+			draw_line(point,point+Vector2(4,-12),ink if j<r.triggers_left(73) else LINE,4,true)
 
 const MONEY := Vector2(1100,654)
 const MARKET_Y := 704.0
@@ -454,16 +448,13 @@ func shelf() -> void:
 		var ink := YELLOW if price<=r.p.funds else DIM
 		var info := ""
 		if traded_elite: info = L.msg("build_panel_elite")
-		elif j in r.keep: info = Msg.dock_keep
-		elif r.receipts.has(j): info = {21:Msg.dock_hold,4:Msg.dock_chart,9:Msg.dock_order,28:Msg.dock_recast,82:Msg.dock_target}[r.receipts[j]]
+		elif r.receipts.has(j): info = {4:Msg.dock_chart,82:Msg.dock_target}.get(r.receipts[j],"")
 		elif r.base_price(n)>price: info = L.msg("dock_pattern_2")%(r.base_price(n)-price)
-		if j in r.keep or r.receipts.get(j,0)==21:
-			draw_line(Vector2(x+w-61,y-10),Vector2(x+w-61,y+11),YELLOW,4.2,true)
-		if r.has(36) and r.echoes.has(n) and r.receipts.get(j,0)!=21:
+		if r.has(36) and r.echoes.has(n):
 			label(x+8,y+100,"%03d"%n,14,AQUA)
 		if r.has(58) and r.frequency.has(d.tier):
 			for p in 3:
-				draw_rect(Rect2(x+w*0.5-13+10*p,y+286,6,5),YELLOW,r.receipts.get(j,0)!=21)
+				draw_rect(Rect2(x+w*0.5-13+10*p,y+286,6,5),YELLOW)
 		if armed:
 			var enough := price<=r.p.funds
 			var band := (YELLOW if own==2 else Plate.MINT) if enough else Color("e0af87")
@@ -596,7 +587,7 @@ func fittings(preview := -1) -> void:
 			mid(x+72,y+39,w-76,d.name,L.fitted(FONT,L.t(d.name),w-76,21),TEXT)
 			strip(n,x+71,y+50,w-79,28,tags)
 			if not r.owns_slot(i): label(x+24,y+86,Msg.build_panel_dupe,15,DIM)
-		if n in [73,82,152] and r.owns_slot(i) and r.config.has(n) and not r.fitting:
+		if n==73 and r.owns_slot(i) and r.config.has(n) and not r.fitting:
 			var t: int = r.config[n]
 			var medallion := Vector2(x+16,y+13)
 			var ready := r.eligible_economy(n) and r.p.active(t)
@@ -797,13 +788,9 @@ func _slot_status(x: float,slot: int,n: int,d: Dictionary) -> void:
 		var target := Forecast.target_name(r,n)
 		var ready := r.can_assign(n) and (target!="" or not r.dispatch_targets(n).is_empty())
 		var inset := 0
-		if target and n in [73,82,152]:
+		if target and n==73:
 			fleet_icon(r.config[n],x,674,34)
 			inset = 43
-		elif target and n==21:
-			for item: int in r.keep:
-				art.paint(self,offset,r.offers[item],Vector2(x+19+inset,692),38,r.offer_tags(item))
-				inset += 46
 		label(x+inset,700,state,19,AQUA if target else DIM,352-inset)
 		if ready:
 			var verb := Msg.dock_pick_target if not target else Msg.dock_change_target
@@ -939,8 +926,8 @@ func configure(n: int) -> void:
 	var targets := r.dispatch_targets(n)
 	var assigned: int = r.config.get(n,-1)
 	# Keep a resting target in the picker so it can still be changed.
-	if r.can_assign(n) and assigned>=0 and assigned not in targets:
-		if (n in [73,82,152] and assigned<P.NAMES.size()): targets.push_front(assigned)
+	if n==73 and r.can_assign(n) and assigned>=0 and assigned<P.NAMES.size() and assigned not in targets:
+		targets.push_front(assigned)
 	if n==137: option(L.msg("faction_stats_volley"),"set -1",137)
 	for j: int in targets:
 		match n:
@@ -948,19 +935,14 @@ func configure(n: int) -> void:
 			137:
 				var id := r.at(j)
 				option(berth(j)+"    "+L.t(D[id].name),"set %d"%j,id)
-			21:
-				var id := r.offers[j]
-				option("%02d    %s"%[j+1,L.t(D[id].name)],"keep "+str(j),id)
 			59:
 				var id := r.at(j)
 				var key := "trade "
 				option(berth(j)+"    "+L.t(D[id].name),key+str(j),id)
 			73: option(L.t(P.NAMES[j])+"    ·    "+L.msg("build_panel_stacks")%r.p.layers[j],"set %d"%j)
-			82,152: option(L.t(P.NAMES[j]),"set %d"%j)
 
 func picked(key: String) -> bool:
 	var j := key.get_slice(" ",1).to_int()
-	if key.begins_with("keep "): return j in r.keep
 	return key.begins_with("set ") and j==r.config.get(current,0 if current==18 else -1)
 
 const CHOICE_BADGE_Y := 465
@@ -1081,14 +1063,14 @@ func discovery(j: int) -> void:
 		else: label(x+inset,746,limits,18,DIM,width)
 	if read_only: return
 	var action := Msg.dock_take if task==0 else Msg.dock_trade
-	if task in [4,9]:
-		action = L.t(Msg.dock_stock if task==4 else Msg.dock_order)+L.msg("dock_est_credits")%r.quoted(n,int(task==4))
+	if task==4:
+		action = L.t(Msg.dock_stock)+L.msg("dock_est_credits")%r.quoted(n,1)
 	award.selector(hit,hot,false)
 	if hot:
 		var span := minf(w*0.84,408)-100
 		var fs := L.fitted(FONT,L.t(action),span,25)
 		mid(mid_x-span/2,815,span,action,fs,BG)
-	elif task in [4,9]: mid(x+5,848,w-10,action,19,DIM)
+	elif task==4: mid(x+5,848,w-10,action,19,DIM)
 	else:
 		var idle := minf(w*0.48,170)
 		draw_rect(Rect2(mid_x-idle*0.5,782,idle,48),Color("0a1117"))
@@ -1116,7 +1098,7 @@ func popup() -> void:
 	var title := modal
 	if choices:
 		var task: Dictionary = r.pending[0]
-		title = {0:Msg.port_view_discovery,4:Msg.dock_star_chart_pick_the_next_offer,9:L.msg("dock_next_reroll_pick_more")%task.left,59:Msg.dock_cargo_trade}[task.type]
+		title = {0:Msg.port_view_discovery,4:Msg.dock_star_chart_pick_the_next_offer,59:Msg.dock_cargo_trade}[task.type]
 		options.clear()
 		for i: int in task.choices.size():
 			var n: int = task.choices[i]
@@ -1184,7 +1166,7 @@ func popup() -> void:
 		return
 	if choices:
 		for j in options.size(): discovery(j)
-		if r.pending[0].type in [4,9]:
+		if r.pending[0].type==4:
 			label(1040,959,L.msg("dock_balance")%r.p.funds,23,YELLOW,726,HORIZONTAL_ALIGNMENT_RIGHT)
 		if r.pending[0].type==59:
 			var idx: int = r.pending[0].slot
@@ -1199,7 +1181,7 @@ func popup() -> void:
 			break
 	for j in options.size():
 		var assigned := picked(options[j][1])
-		if options.size()<=3 or (options.size()==4 and options[j][1].get_slice(" ",0) in ["keep","set"]):
+		if options.size()<=3 or (options.size()==4 and options[j][1].get_slice(" ",0)=="set"):
 			var entry: Array = options[j]
 			var id: int = entry[2]
 			var part: int = entry[1].get_slice(" ",1).to_int()
@@ -1249,15 +1231,16 @@ func popup() -> void:
 			stroke_at(Vector2(end-37,cy),[-4,-8,4,0,-4,8],AQUA)
 
 	var parts: PackedStringArray = options[active][1].split(" ")
-	if parts[0] in ["transfer","recast","trade","set","keep"]:
+	if parts[0] in ["transfer","recast","trade","set"]:
 		var lines := Forecast.option(r,current,parts[0],parts[1].to_int(),selected if parts[0]=="transfer" else offer)
+		if lines.is_empty(): return
 		var frame := Rect2(300,696,1290,234)
 		draw_rect(frame,BG)
 		draw_line(frame.position,frame.position+Vector2(frame.size.x,0),LINE,2)
 		var n: int = options[active][2] if options[active][2] else current
 		var at := Vector2(433,812)
 		var target := parts[1].to_int()
-		var faction := parts[0]=="set" and current in [73,82,152]
+		var faction := parts[0]=="set" and current==73
 		var hue := Color(EffectText.ACCENT[target]) if faction else tint(n)
 		Plate.dial(self,at,73,hue)
 		if faction: icon(target,at.x-46,at.y-46,92,hue)
@@ -1638,9 +1621,9 @@ func execute(key: String) -> void:
 				flow.lab.audio.notify("ui_page")
 			"close","reselect": flow.lab.audio.notify("ui_page",0.86)
 			"slot","all": flow.lab.audio.notify("ui_detent",1.0 if selected>=0 else 0.84)
-			"keep","set": flow.lab.audio.notify("ui_clasp")
+			"set": flow.lab.audio.notify("ui_clasp")
 			"lock": flow.lab.audio.notify("freeze" if r.frozen else "thaw")
-	if visible and key.get_slice(" ",0) in ["offer","direct","claim","set","keep","transfer","choice","trade","reselect","recast","lock","roll","up","sell","order_apply","order_clear"]:
+	if visible and key.get_slice(" ",0) in ["offer","direct","claim","set","transfer","choice","trade","reselect","recast","lock","roll","up","sell","order_apply","order_clear"]:
 		checkpoint()
 
 func _action(key: String) -> void:
@@ -1704,11 +1687,6 @@ func _action(key: String) -> void:
 			r.dispatch(current,j)
 			if r.config.has(current):
 				lights.deliver(slot_rect(r.owners[current]))
-		"keep":
-			r.toggle_mark(j)
-			if r.keep.size()<r.quality(21): configure(current)
-			else:
-				for k: int in r.keep: lights.send(slot_rect(r.owners[21]).get_center(),offer_center(k,r.offers.size()))
 		"trade":
 			r.trade(j)
 			if r.pending.is_empty(): lights.deliver(slot_rect(j))
@@ -1783,9 +1761,6 @@ func _action(key: String) -> void:
 			var prior := r.rolls
 			var coupons := int(r.uses.get(7,0))
 			var awarded := int(r.gains.get(73,0))
-			var stamps := {}
-			for n: int in [21,82]:
-				if r.eligible_economy(n): stamps[n] = slot_rect(r.owners[n]).get_center()
 			r.refresh()
 			if not r.at(selected): selected = -1
 			if r.rolls>prior:
@@ -1794,10 +1769,7 @@ func _action(key: String) -> void:
 				lights.market.elapsed = 1.0
 				flow.lab.audio.notify("ui_ratchet")
 				for k in r.offers.size():
-					var source: int = r.receipts.get(k,0)
-					if stamps.has(source): lights.send(stamps[source],offer_center(k,r.offers.size()),YELLOW)
-					if source==21 or not r.offers[k]: continue
-					lights.stock(offer_rect(k,r.offers.size()))
+					if r.offers[k]: lights.stock(offer_rect(k,r.offers.size()))
 				if r.uses.get(7,0)>coupons: lights.send(Vector2(910,654),Vector2(1417,654),AQUA)
 				if int(r.gains.get(73,0))>awarded:
 					var t: int = r.config[73]

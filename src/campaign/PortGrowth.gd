@@ -20,10 +20,10 @@ func rank(n: int,base: int,elite: int) -> int:
 func value(n: int) -> int:
 	return r.stack_value(n)
 
-func award(n: int,targets: Array,amount: int,assisted := -1) -> void:
+func award(n: int,targets: Array,amount: int) -> void:
 	var grants := {}
 	for t: int in targets: grants[t] = amount
-	r.distribute(n,grants,1,false,assisted)
+	r.distribute(n,grants)
 
 func others(n: int) -> int:
 	var count := 0
@@ -54,12 +54,8 @@ func arrive() -> void:
 	if r.strategy==S.REMOTE:
 		for key: String in ["choice","models"]:
 			if old.has(key): r.events[key] = old[key]
-	if r.frozen:
-		var frozen := {}
-		for j: int in r.offers.size():
-			if r.offers[j]: frozen[j] = r.offers[j]
-		r.events.frozen = frozen
-		if frozen.size() and r.actions.before_flip(S.FORECAST): r.events.forecast = true
+	if r.frozen and r.actions.before_flip(S.FORECAST) and r.offers.count(0)<r.offers.size():
+		r.events.forecast = true
 
 	if r.has(33) and old.get("chronos",false):
 		var gifts := {P.TIME:value(33)}
@@ -76,7 +72,7 @@ func sell(i: int) -> void:
 	if n!=77 and item.get("born",-1)==r.wave: r.award(77)
 	if n!=143 and r.has(143): award(143,[P.PAY],value(143)+(rank(143,2,4) if item.elite else 0))
 	if r.wave<2 or item.get("sortie",-1)!=r.wave-1: return
-	r.actions.sell_old(n)
+	r.actions.sell_old()
 
 	if n!=131 and r.has(131): award(131,[P.RAM],value(131)+(rank(131,2,4) if r.belongs(i,P.RAM) else 0))
 	var pos: int = item.get("position",-1)
@@ -84,12 +80,11 @@ func sell(i: int) -> void:
 	if not r.actions.stayed(mate) or not r.owns_slot(mate): mate = -1
 	if n!=18 and r.has(18):
 		if r.config.get(18,0)==1:
-			award(18,r.actions.active_tags(mate,T.MINOR.filter(func(t: int) -> bool: return t in T.COMBAT)),rank(18,3,6),mate)
+			award(18,r.actions.active_tags(mate,T.MINOR.filter(func(t: int) -> bool: return t in T.COMBAT)),rank(18,3,6))
 		else: r.award(18)
 
 func buy(n: int,j: int) -> void:
 	# Read equipment before replacing a pair with its third copy.
-	r.events.get("frozen",{}).erase(j)
 	if D[n].get("instant",false):
 		r.award(34)
 		return
@@ -117,14 +112,14 @@ func refresh(paid: bool) -> void:
 		r.award(39)
 		r.award(134)
 
-func priority(queue: Array,_paid: bool,other: Array) -> Array:
-	var count: int = r.offers.count(0)-queue.size()-other.size()
+func priority(reserved: Array) -> Array:
+	var count: int = r.offers.count(0)-reserved.size()
 	if count<=0: return []
 	var results := []
 	for entry: Array in [["salvage_roll",P.RAM],["forecast",P.FLAME]]:
 		if not r.events.get(entry[0],false): continue
 		if not count: break
-		var draw: Array = r.sample_cards(1,0,[entry[1]],queue+other+results)
+		var draw: Array = r.sample_cards(1,0,[entry[1]],reserved+results)
 		r.events.erase(entry[0])
 		count -= draw.size()
 		results.append_array(draw)
@@ -138,19 +133,17 @@ func upgraded() -> void:
 func apply_quote(n: int, repeat := false, ceiling := 0) -> Dictionary:
 	var quote := Departure.quote(r,n,repeat,ceiling)
 	if quote.grants.is_empty(): return {}
-	var given: Dictionary = r.distribute(n,quote.grants,quote.uses,repeat,quote.assist)
+	var given: Dictionary = r.distribute(n,quote.grants,quote.uses,repeat)
 	if given.is_empty(): return {}
 	if quote.payment:
 		r.events.balance -= quote.payment
 		r.events.payments[n] = int(r.events.payments.get(n,0))+quote.payment
-	r.p.free -= quote.refreshes
 	return given
 
 func launch(n: int) -> void:
 	if not r.has(n) or r.p.lock_layers or r.locked_port(): return
 	var given := apply_quote(n)
 	if given.is_empty(): return
-	r.events.launch[n] = given
 	if not r.repeatable_launch(n): return
 	for slot: int in r.partners(n):
 		if r.at(slot)==124:
@@ -163,7 +156,6 @@ func settle() -> void:
 	var balance: int = r.p.funds
 	r.events.balance = balance
 	r.events.payments = {}
-	r.events.launch = {}
 	r.actions.prepare()
 	if r.p.active(P.SHARE): r.strategy_layers(range(P.NAMES.size()),r.p.gift_layers())
 	var prior := int(r.gains.get(118,0))

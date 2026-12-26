@@ -9,9 +9,7 @@ static var ORDER := Catalog.departure_order()
 class Quote:
 	var grants := {}
 	var uses := 1
-	var assist := -1
 	var payment := 0
-	var refreshes := 0
 
 static func sort_low(r: Variant,tags: Array) -> void:
 	tags.sort_custom(func(a: int,b: int) -> bool:
@@ -42,11 +40,8 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 	var rank: int = r.quality(n)-1
 	var amount: int = r.stack_value(n)
 	var targets: Array = r.stack_targets(n)
-	var assist := -1
 	var qty := 1
 	match n:
-		3:
-			if r.belongs(r.partner(n),P.TIME): assist = r.partner(n)
 		6:
 			if not r.owns_slot(4) or not r.owns_slot(5): return result
 		22:
@@ -54,7 +49,6 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 			for i in range(8,18):
 				if r.at(i): cargo[r.at(i)] = true
 			if cargo.size()<3: return result
-		37: assist = r.partner(n)
 		38:
 			qty = 0
 			for id: int in r.gains:
@@ -88,8 +82,7 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 		84: qty = mini(3,r.offers.size()-r.offers.count(0)) if r.frozen else 0
 		118: targets = [r.yard_target] if r.yard_target>=0 else []
 		137:
-			assist = r.config.get(n,-1)
-			if assist>=0: amount = 6 if rank else 3
+			if r.config.get(n,-1)>=0: amount = 6 if rank else 3
 		140:
 			if not r.frozen: return result
 		141:
@@ -97,18 +90,13 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 			for i in range(8,18):
 				if not r.at(i): qty += 1
 		159: qty = r.events.get("free_rolls",0)
-		157: assist = 0 if r.at(0) else 1
 	var charge: int = spec.get("payment",0)
-	var cost: int = spec.get("refresh_cost",0)
 	if spec.get("multiple",false):
 		qty = 1 if repeat else r.triggers_left(n)
 	if charge: qty = mini(qty,floori(float(r.events.balance)/charge))
-	if cost: qty = mini(qty,floori(float(r.p.free-r.orders.size())/cost))
 	if qty<=0 or targets.is_empty(): return result
-	result.assist = assist
 	result.uses = qty if spec.get("multiple",false) else 1
 	result.payment = charge*qty
-	result.refreshes = cost*qty
 	for t: int in targets:
 		var amount_for := (8 if rank else 4) if n==157 and t>=6 else amount
 		result.grants[t] = mini(amount_for*qty,ceiling) if ceiling>0 else amount_for*qty
