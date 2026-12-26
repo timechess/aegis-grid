@@ -675,7 +675,7 @@ func execute(key: String) -> void:
 			DisplayServer.clipboard_set(party.radio.invite)
 			_note(art.tr_("已复制 IP 和端口","IP and port copied"))
 		"difficulty":
-			if party and party.captain() and not automatic: party.action("difficulty",[index])
+			if party and party.captain(): party.action("difficulty",[index])
 		"ready": toggle_ready()
 		"start": party.action("start")
 		"pick","inspect":

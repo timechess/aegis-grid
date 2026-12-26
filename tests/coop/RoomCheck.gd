@@ -941,20 +941,28 @@ func temporary_parts() -> void:
 				check(fresh.hp==fresh.cap and fresh.part_slot!=first.part_slot,"no inherited damage on "+part)
 
 func difficulty_checks() -> void:
-	room.create("auto",1,"Test",23,true)
-	check(not room.apply(1,0,1,"difficulty",[Run.Voyage.ACE]),"no high difficulty in auto rooms")
-	for level: int in [Run.Voyage.EXTREME,Run.Voyage.ACE]:
-		start(2,false,level)
-		var scale := 1.5 if level==Run.Voyage.EXTREME else 2.0
-		check(room.s.lanes[1].hull==1.0+(scale-1.0)*0.1 and is_equal_approx(room.s.lanes[1].hit,1.04 if level==Run.Voyage.EXTREME else 1.08),"difficulty applies to each lane")
-		battle(15)
-		var lane: Dictionary = room.s.lanes[1]
-		var plan := Run.Voyage.new(15,room.rng,room.head(),null,0,0,lane)
-		check(is_equal_approx(plan.hit_scale,R.HIT[15]*(1.4 if level==Run.Voyage.EXTREME else 1.8)),"final lane damage")
-		var hp: float = R.Stats.ROWS[room.head()][R.Stats.HP]*29.27*1.4*scale
-		check(plan.difficulty==level and plan.core_hp==roundi(hp*1.5) and plan.part_basis==roundi(hp),"shared HP and parts scale once")
-		check(plan.hp("S")==R.ordinary_hp("S",15,level),"relay HP bound matches combat")
-		check(not room.apply(1,room.s.seq,999,"difficulty",[Run.Voyage.HARD]),"cannot change difficulty in combat")
+	for automatic: bool in [false,true]:
+		room.create("levels",1,"Test",23,automatic)
+		for invalid: int in [-1,3,4]:
+			check(not room.apply(1,0,1,"difficulty",[invalid]),"reject unavailable level")
+		for level in Run.Voyage.LEVELS.size():
+			start(4,automatic,level)
+			var scale: float = Run.Voyage.STRENGTH[level]
+			check(is_equal_approx(room.s.lanes[1].hull,scale*1.08) and is_equal_approx(room.s.lanes[1].hit,scale*1.03),"co-op bonuses on first wave")
+			battle(15)
+			var lane: Dictionary = room.s.lanes[1]
+			var plan := Run.Voyage.new(15,room.rng,room.head(),null,0,0,lane)
+			var solo := Run.Voyage.new(15,room.rng,room.head(),null,0,0,{},level)
+			check(is_equal_approx(plan.hit_scale,solo.hit_scale*1.03) and plan.interval(214)==solo.interval(214),"final lane damage and cadence")
+			check(plan.difficulty==level and plan.core_hp==solo.hp(room.head())*4 and plan.part_basis==solo.hp(room.head()),"shared HP and parts scale once")
+			check(plan.hp("S")==R.ordinary_hp("S",15,level),"relay HP bound matches combat")
+			check(not room.apply(1,room.s.seq,999,"difficulty",[(level+1)%3]),"cannot change difficulty in combat")
+	for level in Run.Voyage.LEVELS.size():
+		for wave: int in R.CORE:
+			for boss: String in R.Stats.BOSSES:
+				var solo := Run.Voyage.new(wave,room.rng,boss,null,0,0,{},level)
+				for pilots in range(1,5):
+					check(R.boss_hp(boss,wave,pilots,level)==solo.hp(boss)*pilots,"exact solo HP per pilot")
 
 func _initialize() -> void:
 	difficulty_checks()

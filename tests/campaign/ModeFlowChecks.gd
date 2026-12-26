@@ -60,7 +60,7 @@ func receipt() -> void:
 	r._obtain(16,false)
 	r.leave()
 	var first := Report.Stacks.new(r)
-	check(first.combat==0 and first.launch==3 and first.modules.is_empty(),"exclude port purchases and separate departure stacks")
+	check(first.combat==0 and first.launch==6 and r.p.layers[14]==3 and first.modules.is_empty(),"exclude port purchases and separate departure stacks")
 	lab.campaign = r
 	flow.launch(r.voyage)
 	flow.gate.finish()
@@ -468,7 +468,9 @@ func wave_titles() -> void:
 	var cue := flow.wave_cue
 	flow.modes.levels(Mode.STANDARD,V.NORMAL)
 	key(KEY_5)
-	check(flow.modes.actions.size()==5 and flow.modes.selected==V.ACE and flow.modes.box(4).end.y<flow.modes.EXIT.position.y,"five manual levels fit above Back")
+	check(flow.modes.actions.size()==3 and flow.modes.selected==V.NORMAL,"retired shortcuts ignored")
+	key(KEY_3)
+	check(flow.modes.selected==V.HARD and flow.modes.box(2).end.y<flow.modes.EXIT.position.y,"three manual levels fit above Back")
 	flow.modes.hide()
 	for mode: int in [Mode.STANDARD,Mode.AUTO]:
 		cue.enter(V.new(15,rng,"R",null,0,0,{},V.HARD,mode),mode==Mode.AUTO)

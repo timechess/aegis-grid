@@ -8,7 +8,7 @@ const OPENING_HITS := 4
 
 static func well_bonus(p: F, rank: int) -> float:
 	var aim := p.active_layers(F.AIM)
-	return 0.60+0.009*aim if rank==2 else 0.38+0.006*aim
+	return 0.50+0.009*aim if rank==2 else 0.32+0.006*aim
 
 static func sparks(layers: int, cost: int) -> int:
 	return mini(8 if cost==45 else 6,1+floori(float(layers)/cost))

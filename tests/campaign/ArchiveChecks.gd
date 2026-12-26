@@ -104,22 +104,23 @@ func disk_checks() -> void:
 	legacy.erase("defense")
 	legacy.stop = "rescue"
 	legacy.rescues = 2
-	legacy.difficulty = V.ACE
+	legacy.difficulty = 4
 	var migrated := Snapshot.restore(legacy)
 	check(migrated!=null and migrated.defense==r.defense_limit() and not migrated.rescues,"legacy rescue gains a defense line")
-	check(is_equal_approx(migrated.voyage.hull_scale,1.1) and migrated.voyage.groups==r.voyage.groups,"restore opening strength without rerolling")
+	check(is_equal_approx(migrated.voyage.hull_scale,1.0) and migrated.voyage.groups==r.voyage.groups,"restore opening strength without rerolling")
 	r.defense -= 3
 	r = roundtrip(r,"breach")
 	check(not r.refit() and r.defense==r.defense_limit()-3 and r.p.funds==cash,"breach persists without a rescue")
 	r = roundtrip(r,"battle")
 	var invalid := profile.progress.duplicate(true)
-	for level: int in [V.EXTREME,V.ACE]:
+	for level: int in [3,4]:
 		invalid.difficulty = level
-		invalid.plan.hit_scale = V.wave_strength(level,1)
+		invalid.plan.hit_scale = 1.08
+		invalid.plan.hull_scale = 1.1
 		var restored := Snapshot.restore(invalid)
-		check(restored!=null and restored.difficulty==level and restored.voyage.difficulty==level,"manual difficulty survives restoration")
-		check(is_equal_approx(restored.voyage.hit_scale,1.04 if level==V.EXTREME else 1.08),"existing saves pick up new damage without changing the wave")
-	invalid.difficulty = V.ACE+1
+		check(restored!=null and restored.difficulty==V.HARD and restored.voyage.difficulty==V.HARD,"retired difficulty resumes on Hard")
+		check(is_equal_approx(restored.voyage.hit_scale,1.0) and restored.voyage.total==r.voyage.total,"restore Hard damage and hull without rerolling")
+	invalid.difficulty = 5
 	check(Snapshot.restore(invalid)==null,"reject invalid difficulty before rendering saved voyages")
 	invalid = profile.progress.duplicate(true)
 	invalid.waiting = [{"id":165,"stock":true}]

@@ -8,28 +8,23 @@ const ENDLESS_PERIOD := 4
 enum Mode { STANDARD, SURVIVAL, AUTO, RUSH }
 const ROUTES := ["单人航程","深空远征","自律航程","王牌试炼"]
 var mode: int = Mode.STANDARD
-enum { EASY, NORMAL, HARD, EXTREME, ACE }
-const LEVELS := ["简单难度","普通难度","困难难度","极限难度","王牌难度"]
-const STRENGTH := [0.80,0.90,1.0,1.5,2.0]
-const FREQUENCY := [0.70,0.85,1.0,1.0,1.0]
+enum { EASY, NORMAL, HARD }
+const LEVELS := ["简单难度","普通难度","困难难度"]
+const STRENGTH := [0.80,0.90,1.0]
+const FREQUENCY := [0.70,0.85,1.0]
 var difficulty := HARD
 
-static func max_level(kind: int) -> int:
-	return ACE if kind==Mode.STANDARD else HARD
+static func max_level(_kind: int) -> int:
+	return HARD
 
-# Threat and score diverge above Hard. Ordeals still apply once.
-static func wave_strength(level: int, wave: int) -> float:
-	if level<=HARD: return STRENGTH[level]
-	var progress := clampf((wave-1)/14.0,0.0,1.0)
-	return lerpf(1.0,STRENGTH[level],0.1+0.9*progress*progress)
+static func wave_strength(level: int, _wave: int) -> float:
+	return STRENGTH[level]
 
-# Apply only 80% of the extra threat above Hard to damage.
 static func wave_damage(level: int, wave: int) -> float:
-	var strength := wave_strength(level,wave)
-	return lerpf(1.0,strength,0.8) if level>HARD else strength
+	return wave_strength(level,wave)
 
 static func score_multiplier(level: int) -> float:
-	return [0.64,0.81,1.0,1.25,1.5][level]
+	return [0.64,0.81,1.0][level]
 
 # Only space out attacks. Keep projectile speed, telegraphs and the
 # duration of an active skill in sync with its original animation.
@@ -120,7 +115,7 @@ func _init(stage: int, rng: RandomNumberGenerator, head := "", burden: Ordeals=n
 		return
 	if not lane.is_empty():
 		cooperative = true
-		difficulty = clampi(lane.get("difficulty",HARD),HARD,max_level(mode))
+		difficulty = clampi(lane.get("difficulty",HARD),EASY,HARD)
 		seat = lane.seat
 		score_rate = 0.0
 		boss_key = head

@@ -65,7 +65,7 @@ func receive(packet: PackedByteArray,source: String,now: int) -> void:
 	var remote_port := Radio.parse_port(fields[2])
 	var seats := fields[3].to_int()
 	var level := fields[4].to_int()
-	if level<Rules.Voyage.HARD or level>(Rules.Voyage.HARD if prefix==AUTO_PREFIX else Rules.Voyage.ACE): return
+	if level<Rules.Voyage.EASY or level>Rules.Voyage.HARD: return
 	var label := fields[5].strip_edges()
 	if generation<1 or not remote_port or seats<0 or seats>Rules.CAPACITY: return
 	if label.is_empty() or label.length()>12 or label!=label.strip_escapes(): return

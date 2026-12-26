@@ -68,7 +68,7 @@ func grade(id: int, card: Dictionary, rank: int) -> void:
 		check(card.per_target_cd and contains_unit(line,seconds," 秒") and contains_unit(english,seconds,"s"),label+" cooldown")
 		check("同一目标" in line and "per target" in english,label+" per target")
 	if not card.has("power"): return
-	var scale := 100 if id in [52,85,87,101,104,106,126,151,164] else 1
+	var scale := 100 if id in [52,85,87,101,104,106,126,150,151,164] else 1
 	var unit := " 枚" if id==41 else (" 秒" if id==86 else "%")
 	check(contains_unit(line,card.power[rank-1]*scale,unit),label+" power")
 	if card.has("per_layer"):

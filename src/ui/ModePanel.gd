@@ -106,7 +106,6 @@ func options(mode: int,focus: StringName = &"") -> void:
 func levels(mode: int,index: int) -> void:
 	kind = mode
 	var choices := [&"easy",&"normal",&"hard"]
-	if mode==Mode.STANDARD: choices.append_array([&"extreme",&"ace"])
 	_screen(LEVELS,choices,clampi(index,0,choices.size()-1))
 
 func return_to_route(mode: int) -> void:
@@ -233,7 +232,6 @@ func box(i: int) -> Rect2:
 		SWAP: return Rect2(137+(i%4)*418,523+(i/4)*222,389,188)
 		INTERVAL: return Rect2(137,554+i*110,704,88)
 		LEVELS:
-			if kind==Mode.STANDARD: return Rect2(137,417+i*96,705,83)
 			return Rect2(137,430+i*129,705,103)
 		_: return Rect2(137,427+i*108,694,86)
 
@@ -433,7 +431,7 @@ func _levels() -> void:
 		var b := box(i)
 		var lit := i==selected
 		var p := b.get_center()-Vector2(b.size.x/2,52)
-		var tint: Color = [Color("7cdac9"),Color("c3d8ee"),Color("f5af72"),Color("ff8178"),Color("ce9aff")][i]
+		var tint: Color = [Color("7cdac9"),Color("c3d8ee"),Color("f5af72")][i]
 		Chart.control(self,b,tint,lit,b.has_point(pointer))
 		for k in actions.size():
 			Chart.chevron(self,p+Vector2(32+k*16,52),13,tint if k<=i else Color(tint,0.17),4.2)

@@ -140,7 +140,9 @@ static func valid(d: Dictionary) -> bool:
 		if survival or not d.has("defense"): return false
 		if not d.endless and d.wave==15 and d.get("berth",{}).is_empty(): return false
 	if not complete(d,["p","fleet","stock","bans","burden","ledger","berth","before","plan"]): return false
-	if d.get("difficulty") is not int or d.difficulty<Plan.EASY or d.difficulty>Plan.max_level(d.get("mode",Plan.Mode.STANDARD)): return false
+	# Standard saves from the former five-level menu are converted on load.
+	var ceiling := 4 if not auto and not survival else Plan.max_level(d.mode)
+	if d.get("difficulty") is not int or d.difficulty<Plan.EASY or d.difficulty>ceiling: return false
 	if d.get("waiting") is not Array: return false
 	for item: Variant in d.waiting:
 		if item is not Dictionary or item.get("stock") is not bool or item.get("id") is not int: return false
@@ -174,9 +176,25 @@ static func valid(d: Dictionary) -> bool:
 		if slot.size() and not Run.DATA.has(slot.get("id",0)): return false
 	return true
 
+# Only call after validation. Keep the original formation, contracts and RNG.
+static func migrate_level(data: Dictionary) -> void:
+	if data.get("mode",Plan.Mode.STANDARD)!=Plan.Mode.STANDARD or data.difficulty<=Plan.HARD: return
+	data.difficulty = Plan.HARD
+	if not data.wave: return
+	var plan := Plan.new(1,RandomNumberGenerator.new())
+	Fields.restore(plan,data.plan,FORMATION)
+	plan.difficulty = Plan.HARD
+	plan.hull_scale = Plan.HULL_CURVE[plan.id]
+	if plan.endless: plan.hull_scale *= 1.0+0.18*plan.cleared+0.012*plan.cleared*plan.cleared
+	plan.hit_scale = plan.campaign_damage()
+	plan.total = 0
+	for group in plan.groups: plan.total += plan.strength(group)
+	data.plan = Fields.capture(plan,FORMATION)
+
 static func restore(saved: Dictionary) -> Run:
 	if not valid(saved): return null
 	var data := saved.duplicate(true)
+	migrate_level(data)
 	var run := Run.new()
 	run.mode = data.get("mode",Plan.Mode.STANDARD)
 	if run.mode==Plan.Mode.RUSH:
@@ -219,15 +237,6 @@ static func restore(saved: Dictionary) -> Run:
 		Fields.restore(run.voyage,data.plan,FORMATION)
 		run.voyage.difficulty = run.difficulty
 		run.voyage.mode = run.mode
-		# Earlier manual checkpoints stored the final difficulty multiplier on every wave.
-		if run.difficulty>Plan.HARD and run.wave<15 and not data.has("defense"):
-			var scale := Plan.wave_strength(run.difficulty,run.wave)
-			run.voyage.hull_scale = Plan.HULL_CURVE[run.wave]*scale
-			run.voyage.total = 0
-			for group in run.voyage.groups: run.voyage.total += run.voyage.strength(group)
-		# Reapply the damage curve without rerolling formations or stacking the reduction.
-		if run.difficulty>Plan.HARD:
-			run.voyage.hit_scale = run.voyage.campaign_damage()
 	rewind_rng(run.stock_rng,data.stock)
 	rewind_rng(run.fleet_rng,data.fleet)
 	run.rebuild()

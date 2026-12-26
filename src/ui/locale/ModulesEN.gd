@@ -17,8 +17,8 @@ const CARDS := {
 		"When the first shot arrived, the field had been waiting all night."],
 	3: [
 		"Twin Clock",
-		"On launch, +3 Chronos. Gain 2 more with a Chronos partner.",
-		"On launch, +6 Chronos. Gain 4 more with a Chronos partner.",
+		"On launch, +3 Chronos and Tides. Gain 2 more of each with a Chronos partner.",
+		"On launch, +6 Chronos and Tides. Gain 4 more of each with a Chronos partner.",
 		"An added Chronos badge counts. Honor does not.",
 		"Sometimes two hearts beat as one. That is when the fleet sets sail."],
 	4: [
@@ -167,8 +167,8 @@ const CARDS := {
 		"Write twice in the same furrow and the thickest plate becomes a sheet of paper."],
 	35: [
 		"Comet Clip",
-		"For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 1 percentage point per Ember stack.",
-		"For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 2 percentage points per Ember stack.",
+		"For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 0.9 percentage points per Ember stack.",
+		"For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 1.7 percentage points per Ember stack.",
 		"Splash radius is 260 px. Hits on parts count. Wrapping or drifting refreshes the window without resetting the cooldown.",
 		"As you turn, load the sparks from the last stretch of your wake back into the gun."],
 	36: [
@@ -257,8 +257,8 @@ const CARDS := {
 		"One beacon, still warm, can turn a line of freighters away from the gate."],
 	51: [
 		"Moonwell",
-		"Raise Prism damage by 38%, plus 0.6 percentage points per Focus stack. Works at zero shields.",
-		"Raise Prism damage by 60%, plus 0.9 percentage points per Focus stack. Works at zero shields.",
+		"Raise Prism damage by 32%, plus 0.6 percentage points per Focus stack. Works at zero shields.",
+		"Raise Prism damage by 50%, plus 0.9 percentage points per Focus stack. Works at zero shields.",
 		"Requires Prism. Bonus damage uses maximum shields.",
 		"The shield went dark. Half a moon still shone at the bottom of the well."],
 	52: [
@@ -539,8 +539,8 @@ const CARDS := {
 		"We caught the first bolt to strike our shield in a mirror and waited for night to let it out."],
 	99: [
 		"Trio",
-		"Every 0.6s of Overdrive fire emits three beams. Each deals 160% gun damage plus 1.5 percentage points per Volley stack.",
-		"Every 0.6s of Overdrive fire emits three beams. Each deals 240% gun damage plus 2.5 percentage points per Volley stack.",
+		"Every 0.6s of Overdrive fire emits three beams. Each deals 160% gun damage plus 1.2 percentage points per active Chronos or Volley stack.",
+		"Every 0.6s of Overdrive fire emits three beams. Each deals 240% gun damage plus 2 percentage points per active Chronos or Volley stack.",
 		"First hit per aim at −0.4s, −0.2s and now. Width grows from 6 to 36 px at 240 Volley stacks.",
 		"Our last three bearings kept a little time each. When they arrived together the enemy heard a chord."],
 	100: [
@@ -827,14 +827,14 @@ const CARDS := {
 		"The envelope still smoldered when the reader saw the light."],
 	150: [
 		"Ice Battery",
-		"With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 500% base gun damage, plus 18 percentage points per Coolant stack.",
-		"With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 750% base gun damage, plus 27 percentage points per Coolant stack.",
+		"With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 600% base gun damage, plus 18 percentage points per Coolant stack.",
+		"With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 900% base gun damage, plus 27 percentage points per Coolant stack.",
 		"Stores 2 rings. One per hit, radius 180. Each Coolant heat waiver counts as 2 heat.",
 		"Even waste heat had a magazine of its own."],
 	151: [
 		"Jet Lance",
-		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 800% base gun damage, plus 30 percentage points per Longburn stack.",
-		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 1200% base gun damage, plus 45 percentage points per Longburn stack.",
+		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 1000% base gun damage, plus 30 percentage points per Longburn stack.",
+		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 1500% base gun damage, plus 45 percentage points per Longburn stack.",
 		"Stores 2 jets. One per dash, range 800. Paid fuel counts at its pre-discount cost. Free ignition, debt and repayment do not count.",
 		"The fuel burned once and lit the way twice."],
 	154: [

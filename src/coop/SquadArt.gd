@@ -136,7 +136,7 @@ static func compass(canvas: CanvasItem, p: Vector2, time: float, crew := true) -
 		crest(canvas,point,1 if side<0 else 2,45,MINT if side<0 else BLUE)
 
 func _entry() -> void:
-	_header(L.t("自律航程" if c.automatic else "联机航程"),tr_("局域网    /    2 至 4 人","LAN    /    2–4 pilots")+"    /    "+(L.t("困难难度") if c.automatic else tr_("房主选择难度","Captain selects difficulty")),"back")
+	_header(L.t("自律航程" if c.automatic else "联机航程"),tr_("局域网    /    2 至 4 人","LAN    /    2–4 pilots")+"    /    "+tr_("房主选择难度","Captain selects difficulty"),"back")
 	deck.terminal()
 	_text(204,273,tr_("舰长呼号","Callsign"),29)
 	var inputs := [c.input_name,c.host_port,c.input_ip,c.join_port]
@@ -244,10 +244,9 @@ func _lobby() -> void:
 	var may_start: bool = s.order.size()>=2 and c.party.room.ready() and linked
 	var note := tr_("至少两人组队，全员准备后由房主开始航程。","At least two pilots. The captain starts once everyone is ready.")
 	if not linked: note = tr_("正在与队友建立直连，请稍候。","Connecting to all pilots…")
-	if host and not c.automatic:
-		for i in 3:
-			var level := Room.Voyage.HARD+i
-			var b := Rect2(146+i*240,789,224,60)
+	if host:
+		for level in Room.Voyage.LEVELS.size():
+			var b := Rect2(146+level*240,789,224,60)
 			var selected: bool = s.difficulty==level
 			_button(b,L.t(Room.Voyage.LEVELS[level]),"difficulty %d"%level,false,GOLD if selected else DIM)
 			if selected: c.draw_rect(Rect2(b.position+Vector2(18,56),Vector2(188,3)),GOLD)

@@ -18,7 +18,7 @@
 
 ## Desktop co-op
 
-In **Co-op voyage**, select **Open to LAN**. Leave the port blank for automatic selection or choose one yourself. Friends can select **Join** in the **LAN games** list or paste `IP:port` into the IP field and select **Join by IP**. Rooms have no password, so use a trusted network. The captain starts once everyone is ready. The captain chooses Hard, Extreme or Ace in the lobby. LAN listings show the selected difficulty. Autopilot co-op stays on Hard. Keep the WebRTC library beside the executable.
+In **Co-op voyage**, select **Open to LAN**. Leave the port blank for automatic selection or choose one yourself. Friends can select **Join** in the **LAN games** list or paste `IP:port` into the IP field and select **Join by IP**. Rooms have no password, so use a trusted network. The captain starts once everyone is ready. In both manual and Autopilot co-op, the captain chooses Easy, Normal or Hard in the lobby. LAN listings show the selected difficulty. Keep the WebRTC library beside the executable.
 
 Fit your own ship and defend your lane. If a pilot goes down, watch the rest of the crew take over in real time. During joint defense, your faction stacks stay active but you can’t earn more. Bosses and their matching parts share health across lanes. The [standings](docs/images/coop-ranking-en.png) show each pilot’s share of the damage alongside your own stack gains. On wave 15, the crew pools its Defense. Each point buys one extra second after the three-minute countdown. See the [flight manual](docs/Play.md) for drafts, defense and co-op controls.
 

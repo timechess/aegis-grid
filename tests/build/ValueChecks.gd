@@ -277,7 +277,7 @@ func triggers(elite: bool) -> void:
 	var zero: Dictionary = fx.fire(Z,R,false,false,false,10.0)
 	d.shield = 0.01
 	var charged: Dictionary = fx.fire(Z,R,false,true,false,10.0)
-	check(is_equal_approx(charged.moon,p.attached*(0.96 if elite else 0.62)),"51 linearly scales with active precision")
+	check(is_equal_approx(charged.moon,p.attached*(0.86 if elite else 0.56)),"51 linearly scales with active precision")
 	d.shield = 0
 	jump(60)
 	check(is_equal_approx(zero.moon,charged.moon) and is_equal_approx(fx.fire(Z,R,false,false,false,10.0).moon,zero.moon),"51 full bonus at zero shield")
@@ -622,6 +622,36 @@ func live_guides() -> void:
 	run.exchange(0,8)
 	check(dock.receivers(1)=="赤线重工（预存）","fixed awards visibly bank before activation")
 
+func terminal_scaling_checks(elite: bool) -> void:
+	var r := port_with({0:35,1:99,2:150,3:151},6,elite)
+	var p := r.p
+	for tag: int in [P.TIME,P.VOLLEY,P.ASH,P.COOL,P.FUEL]:
+		p.pieces[tag] = 0
+		p.layers[tag] = 300
+	check(is_equal_approx(r.magnitude(99),240.0 if elite else 160.0),"99 ignores inactive stacks")
+	check(is_equal_approx(r.magnitude(35),75.0),"35 keeps base splash")
+	for tag: int in [P.TIME,P.VOLLEY,P.ASH,P.COOL,P.FUEL]:
+		p.pieces[tag] = p.required(tag)
+		if tag==P.TIME:
+			check(is_equal_approx(r.magnitude(99),840.0 if elite else 520.0),"99 Chronos alone")
+	check(is_equal_approx(r.magnitude(99),1440.0 if elite else 880.0),"99 both active")
+	p.pieces[P.TIME] = 0
+	check(is_equal_approx(r.magnitude(99),840.0 if elite else 520.0),"99 Volley alone")
+	check(is_equal_approx(r.magnitude(35),585.0 if elite else 345.0),"35 at 300 Ember")
+	check(is_equal_approx(r.magnitude(150),90.0 if elite else 60.0),"150 at 300 Coolant")
+	check(is_equal_approx(r.magnitude(151),150.0 if elite else 100.0),"151 at 300 Longburn")
+
+func transition_checks(elite: bool) -> void:
+	var rank := 2 if elite else 1
+	var r := port_with({0:3},5,elite)
+	var grants := Run.Port.Departure.quote(r,3).grants
+	check(grants=={P.TIME:3*rank,P.WAVE:3*rank} and not r.p.active(P.WAVE),"Twin Clock banks both before activation")
+	r = port_with({0:3,1:95},5,elite)
+	grants = Run.Port.Departure.quote(r,3).grants
+	check(grants=={P.TIME:5*rank,P.WAVE:5*rank} and r.p.active(P.WAVE),"Clock and pulse guard activate Tides")
+	r = port_with({0:91,1:47,4:2},5,elite)
+	check(r.p.active(P.RAM) and r.p.active(P.REPAIR) and P.REPAIR in r.stack_targets(47),"Ram pair can build Carapace without Honor")
+
 func _ready() -> void:
 	add_child(lab)
 	lab.audio.muted = true
@@ -633,6 +663,8 @@ func _ready() -> void:
 	live_guides()
 	audit_samples()
 	for elite: bool in [false,true]:
+		terminal_scaling_checks(elite)
+		transition_checks(elite)
 		relay_opening(elite)
 		market_items(elite)
 		triggers(elite)

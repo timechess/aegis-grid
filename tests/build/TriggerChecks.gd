@@ -1210,7 +1210,7 @@ func finishers() -> void:
 		check(fx.fire(Z,R,false,false,false,10).has("moon"),"51 preserves the bonus at zero shield")
 		d.shield = 20
 		var info: Dictionary = fx.fire(Z,R,false,true,false,10.0)
-		check(is_equal_approx(info.moon,p.attached*(0.60 if elite else 0.38)),"51 multiplies the attachment only")
+		check(is_equal_approx(info.moon,p.attached*(0.50 if elite else 0.32)),"51 multiplies the attachment only")
 		hit(a)
 		check(b.hp==3000-roundi((p.base+p.attached)*(2.8 if elite else 1.4)),"89 reflects shield damage")
 		var before_move := p.attached

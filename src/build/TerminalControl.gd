@@ -207,7 +207,7 @@ func primary(u: Unit,point: Vector2,info: Dictionary,_count: int,shielded: bool)
 	if frost>=30 and p.active(P.COOL) and r.has(150):
 		frost -= 30
 		trigger(150)
-		fx.blast(point,180,p.base*(level(150,5,7.5)+level(150,0.18,0.27)*p.layers[P.COOL]),"97ecff",150,32)
+		fx.blast(point,180,p.base*r.magnitude(150),"97ecff",150,32)
 	if fx.ready(154) and p.active(P.WAVE) and lab.duel.shield>=12 and fx.valid(u):
 		trigger(154)
 		lab.duel.shield -= 6
