@@ -276,8 +276,26 @@ func frame_order() -> void:
 	field.begin(ship,2,false)
 	check(next.age==1 and field.explosions==[{"life":2}],"survivors advance once on the next tick")
 
+func shot_sweep() -> void:
+	var field := Sector.new()
+	var a := field.make("S",Z,100)
+	var b := field.make("S",Z,100)
+	check(field.trace(Z,R)==0.0 and field.picked==a,"overlapping hulls keep the first contact in deployment order")
+	b.hp = 0
+	a.prev = R*120
+	a.p = -R*120
+	check(field.trace(Z,Z)<=1.0 and field.picked==a,"a moving hull can cross a stationary round")
+	a.prev = Z
+	a.p = Z
+	a.radius = 20.511323928833
+	var start := -R*1507.683959960938
+	var end := start+R*1484.169067382813
+	check(field.trace(start,end)==Sector.contact(start,end-start,a.radius+3),"the broad phase preserves high-speed endpoint contacts")
+	check(field.trace(-R*200+Vector2.UP*24,R*200+Vector2.UP*24)==INF and not field.picked,"the broad-phase margin cannot turn a near miss into a hit")
+
 func _ready() -> void:
 	frame_order()
+	shot_sweep()
 	survival_checks()
 	add_child(lab)
 	lab.set_physics_process(false)

@@ -98,6 +98,9 @@ func ignition(load_state: HeatLoad, at: Vector2, axis: Vector2) -> bool:
 const Model := preload("res://src/flight/FlightModel.gd")
 const HIT_RADIUS := Model.Tuning.HIT_RADIUS
 const RAM_RADIUS := Model.Tuning.RAM_RADIUS
+# Broad-phase checks leave one world unit for endpoint rounding. The exact
+# contact radius is unchanged, even for fast, nearly tangent shots.
+const SWEEP_MARGIN := 1.0
 const TARGET := Vector2(300,0)
 const BODY := 42.0
 const HEALTH := 1000

@@ -870,12 +870,20 @@ func trace(start: Vector2, end: Vector2) -> float:
 	picked = null
 	var first := INF
 	if intro>0: return first
+	var step := end-start
 	for u in units:
 		if u.hp<=0 or not u.vulnerable: continue
-		var at := contact(start-u.prev,end-start-(u.p-u.prev),u.radius+3)
+		var prev := u.prev
+		var offset := start-prev
+		var motion := step-(u.p-prev)
+		var radius := u.radius+3
+		var pad := radius+SWEEP_MARGIN
+		if absf(offset.x)>pad+absf(motion.x) or absf(offset.y)>pad+absf(motion.y): continue
+		var at := contact(offset,motion,radius)
 		if at<first:
 			picked = u
 			first = at
+			if at==0.0: break
 	return first
 
 func burn(trail: Trail) -> void:
