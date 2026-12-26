@@ -2,7 +2,6 @@ extends "res://src/ui/bridge/bay.gd"
 var audio_pos:=1.
 var rail_tab:=0
 var pad_focus:=""
-var gain_drag:=false
 func display_values() -> Array[String]:
 	var d:=draft
 	var size:=Pref.SIZES[d.resolution] as Vector2i

@@ -1,7 +1,6 @@
 extends "res://src/ui/bridge/optics.gd"
 # The carriage and index pointer share one angular coordinate. All stops are
 # projected from that angle, across all three difficulty levels.
-var drag_rail:=false
 var launching_at:=-100.
 func stops() -> int:
 	return Voyage.LEVELS.size()
@@ -84,6 +83,7 @@ func quadrant() -> void:
 		for m in j+1:
 			var z0:=b-17.-8.*m
 			line(z0,v-9,z0-5,v+9,ink if on or hi else Line,2.5)
+	var drag_rail:=armed=="lever"
 	draw_set_transform(pos,0,Vector2.ONE*(.96 if drag_rail else 1.))
 	var light_:=Frost if grip or drag_rail else Ice
 	halo(Vector2.ZERO,101,84,Color(iceblue,.28+.2*heat))

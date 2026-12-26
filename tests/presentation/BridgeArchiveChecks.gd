@@ -211,7 +211,7 @@ func check_filters() -> void:
 		move.position = lab.flow.bridge.position+panel.hub+Vector2(0,85)
 		lab._input(move)
 		mouse(panel.hub+Vector2(0,85),false)
-		check(absf(panel.rotate_target)>1.0 and not panel.drag_ship,"drag and release specimen")
+		check(absf(panel.rotate_target)>1.0 and panel.armed.is_empty(),"drag and release specimen")
 	for faction in Run.P.NAMES.size():
 		await press("filter")
 		check(panel.filtering,"expand selector")

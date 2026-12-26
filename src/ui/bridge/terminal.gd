@@ -1,10 +1,8 @@
 extends "res://src/ui/bridge/systems.gd"
 signal look_up
-var drag_ring:=false
 var on_scale:=false
 var touch_angle:=0.
 func engage_crown() -> void:
-	drag_ring=true
 	on_scale=false
 	var n:=menu().size()
 	if n<2:return
@@ -34,8 +32,6 @@ func turn_crown(turn:float) -> void:
 		delta_angle-=step*.262
 var scrubbing:=false
 var drum_distance:=0.
-var drag_handle:=false
-var drag_ship:=false
 var drag_start:=Vector2.ZERO
 var drag_angle:=0.
 var delta_angle:=0.
@@ -102,7 +98,7 @@ func clock(value:float,k:float) -> void:
 	if lift_animate>0. and tick-lift_animate>.14:
 		lift_animate=-100.
 		look_up.emit()
-	if not drag_handle:lift=lerpf(lift,1. if lift_animate>0 else 0.,1.-exp(-22.*dt))
+	if armed!="window":lift=lerpf(lift,1. if lift_animate>0 else 0.,1.-exp(-22.*dt))
 	phase=(1.-smoothstep(.035,.405,u) if u<.405 else smoothstep(.405,.962,u))*entering
 	journey=smoothstep(.015,1.,u)
 	if u>=1.:path_pair=""
@@ -151,7 +147,7 @@ func clock(value:float,k:float) -> void:
 	material.set_shader_parameter("side",dir)
 	material.set_shader_parameter("center",hub)
 	material.set_shader_parameter("radius",radius)
-	if not drag_ship:
+	if armed!="turn":
 		rotate_target+=angular_speed*dt
 		angular_speed*=exp(-5.*dt)
 	rotate_view=rotate_target if quiet else lerpf(rotate_view,rotate_target,1.-exp(-21.*dt))
@@ -173,7 +169,7 @@ func enter_console(t:float) -> void:
 	settle_s=t+.92
 	enter_time=t+.68
 	hot=""
-	armed=""
+	release()
 	lift=.0
 func transfer(dest:String,prev:=false) -> void:
 	if requested!="" or locked:return
@@ -266,7 +262,7 @@ func choose(idx:int) -> void:
 	chosen=idx
 	picked_at=tick
 	trace=tick
-	sfx.play("step",-1. if drag_ring else 0.,1.+.018*idx)
+	sfx.play("step",-1. if armed=="wheel" else 0.,1.+.018*idx)
 func pick_id(id:String) -> void:
 	# The new tray can unfold under the pointer that operated the last one.
 	# Ignore only that overlapping hover while the keys settle. A press always wins.
@@ -275,19 +271,23 @@ func pick_id(id:String) -> void:
 		previous_touch=Vector2.INF
 	if hot==id:return
 	hot=id
+	if not _choose_row(id) and id not in ["","wheel","turn"]:sfx.play("step",-4.)
+
+func _choose_row(id:String) -> bool:
 	var rows:=menu()
 	for i in rows.size():
 		if rows[i][2]==id:
 			choose(i)
-			return
-	if id!="" and id not in ["wheel","turn"]:sfx.play("step",-4.)
+			return true
+	return false
+
 func roll(step:int) -> void:
 	var rows:=menu()
 	if not rows.is_empty():choose(chosen+step)
 	elif page in DB:archive_step(step)
 	elif page=="log":drum_select(item+step)
 	elif page=="settings":
-		if gain_drag or pressed_volume>=0:release()
+		if armed=="gain" or pressed_volume>=0:release()
 		var actions:=["default","back","apply"]
 		var count:=Settings.FIELDS.size() if rail_tab==0 else Settings.ACTIONS.size()
 		var current:=count+actions.find(pad_focus) if pad_focus!="" else digit%Settings.BIND
@@ -464,14 +464,10 @@ func _focus_lost() -> void:
 
 func release() -> void:
 	scrubbing=false
-	gain_drag=false
 	pressed_volume=-1
-	drag_ship=false
-	drag_ring=false
 	on_scale=false
-	drag_handle=false
-	drag_rail=false
 	armed=""
+
 func handle(event:InputEvent) -> void:
 	if locked or not visible or requested!="" or phase<.71 or control_z<.97:
 		if event is InputEventMouseButton and not event.pressed:release()
@@ -489,111 +485,114 @@ func handle(event:InputEvent) -> void:
 	if Settings.ignore_shortcut(event):return
 	if event is InputEventMouse:
 		hovered=(event.position-position)/scale
-		if event is InputEventMouseMotion:
-			if page=="log" and armed.begins_with("note") and drag_start.distance_to(hub)<radius*.83:
-				var finger:=(drag_start.y-hovered.y)/78.
-				if absf(finger)>.16:scrubbing=true
-				if scrubbing:
-					var delta:=roundi(finger-drum_distance)
-					if delta!=0:
-						drum_select(item+delta)
-						drum_distance+=delta
-					return
-			if drag_rail:
-				follow_pointer(hovered)
-				return
-			if gain_drag:
-				turn_dial(hovered)
-				return
-			if pressed_volume>=0 and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
-				act("opt"+str(pressed_volume))
-				return
-			if drag_handle:
-				lift=clampf((drag_start.y-hovered.y)/110.,0.,1.)
-				return
-			if drag_ring or drag_ship:
-				var a:float=(hovered-hub).angle()
-				var turn:=angle_difference(drag_angle,a)
-				drag_angle=a
+		if event is InputEventMouseMotion:_move_pointer(event)
+		elif event is InputEventMouseButton:_pointer_button(event)
+	elif event is InputEventKey and event.pressed:
+		_menu_key(event.keycode)
 
-				if drag_ring:turn_crown(turn)
-				else:
-					rotate_target+=turn
-					angular_speed=clampf(turn*35.,-2.8,2.8)
-					delta_angle+=turn
-					if absf(delta_angle)>.134:
-						sfx.play("tune",-5.5)
-						delta_angle=fmod(delta_angle,.134)
-				return
-			pick_id(point(hovered))
-		if event is InputEventMouseButton:
-			if not event.pressed:
-				if event.button_index==MOUSE_BUTTON_LEFT:
-					if event.is_canceled():
-						release()
-						return
-					var release_over:=point(hovered)
-					var id:="" if armed!=release_over else armed
-					if drag_handle and (lift>.58 or hovered.distance_to(drag_start)<9.):id="window"
-					var direct:=pressed_volume>=0 or gain_drag or drag_rail or scrubbing
-					release()
-					if not direct and id not in ["","wheel","turn"]:act(id,true)
-				return
-			match event.button_index:
-				MOUSE_BUTTON_LEFT:
-					previous_touch=Vector2.INF
-					var id:=point(hovered)
-					if id!=hot and page in NAV:
-						for j in menu().size():
-							if menu()[j][2]==id:choose(j)
-					hot=id
-					armed=id
-					key_down(id)
-					drag_start=hovered
-					drag_angle=(hovered-hub).angle()
-
-					drum_distance=0.
-					delta_angle=0.
-					if id=="gain":
-						pad_focus=""
-						gain_drag=true
-						turn_dial(hovered)
-					elif id=="lever":
-						drag_rail=true
-						follow_pointer(hovered)
-					elif id=="wheel":engage_crown()
-					elif id=="turn":drag_ship=true
-					elif id=="window":drag_handle=true
-					elif id in ["opt5","opt6","opt7","opt8"] and hovered.x>=1440.:act(id)
-				MOUSE_BUTTON_RIGHT:
-					if not previous():act("window")
-				MOUSE_BUTTON_WHEEL_UP:roll(-1)
-				MOUSE_BUTTON_WHEEL_DOWN:roll(1)
-	if event is InputEventKey and event.pressed:
-		var key:Key=event.keycode
-		if page in DB and archive_press(key):return
-		if page=="mission" and mode!=Voyage.Mode.RUSH and key>=KEY_1 and key<KEY_1+stops():
-			detent(key-KEY_1)
+func _move_pointer(event:InputEventMouseMotion) -> void:
+	if page=="log" and armed.begins_with("note") and drag_start.distance_to(hub)<radius*.83:
+		var finger:=(drag_start.y-hovered.y)/78.
+		if absf(finger)>.16:scrubbing=true
+		if scrubbing:
+			var delta:=roundi(finger-drum_distance)
+			if delta!=0:
+				drum_select(item+delta)
+				drum_distance+=delta
 			return
-		if key==KEY_U and page=="home":act("log");return
-		if key==KEY_TAB and page=="home":choose(2 if chosen!=2 else 0);return
-		if page=="settings" and key==KEY_TAB:act("controls" if rail_tab==0 else "av");return
-		match key:
-			KEY_UP:roll(-1)
-			KEY_DOWN:roll(1)
-			KEY_LEFT,KEY_RIGHT:
-				var step:=1 if key==KEY_RIGHT else -1
-				if page in DB:act("next" if step>0 else "prev")
-				elif page=="settings" and pad_focus=="" and digit in [5,6,7,Settings.VOICE]:
-					draft.levels[digit-5]=clampi(draft.levels[digit-5]+5*step,0,100)
-					sfx.play("tune")
-					preview_levels(digit)
-				else:roll(step)
-			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
-				if not menu().is_empty():act(menu()[chosen][2])
-				elif page=="mission":act("engage")
-				elif page=="settings" and digit>=0:act(pad_focus if pad_focus!="" else "opt"+str(digit))
-				elif page in DB and sector>1:act("more")
+	if pressed_volume>=0 and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
+		act("opt"+str(pressed_volume))
+		return
+	match armed:
+		"lever":follow_pointer(hovered)
+		"gain":turn_dial(hovered)
+		"window":lift=clampf((drag_start.y-hovered.y)/110.,0.,1.)
+		"wheel","turn":_rotate_pointer()
+		_:pick_id(point(hovered))
+
+func _rotate_pointer() -> void:
+	var angle:=(hovered-hub).angle()
+	var turn:=angle_difference(drag_angle,angle)
+	drag_angle=angle
+	if armed=="wheel":
+		turn_crown(turn)
+		return
+	rotate_target+=turn
+	angular_speed=clampf(turn*35.,-2.8,2.8)
+	delta_angle+=turn
+	if absf(delta_angle)>.134:
+		sfx.play("tune",-5.5)
+		delta_angle=fmod(delta_angle,.134)
+
+func _pointer_button(event:InputEventMouseButton) -> void:
+	if not event.pressed:
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			if event.is_canceled():release()
+			else:_end_press()
+		return
+	match event.button_index:
+		MOUSE_BUTTON_LEFT:_begin_press()
+		MOUSE_BUTTON_RIGHT:
+			if not previous():act("window")
+		MOUSE_BUTTON_WHEEL_UP:roll(-1)
+		MOUSE_BUTTON_WHEEL_DOWN:roll(1)
+
+func _begin_press() -> void:
+	# A fresh left press always replaces the previous gesture. The armed
+	# control determines which drag to track until release or cancellation.
+	release()
+	previous_touch=Vector2.INF
+	var id:=point(hovered)
+	if id!=hot and page in NAV:_choose_row(id)
+	hot=id
+	armed=id
+	key_down(id)
+	drag_start=hovered
+	drag_angle=(hovered-hub).angle()
+	drum_distance=0.
+	delta_angle=0.
+	match id:
+		"gain":
+			pad_focus=""
+			turn_dial(hovered)
+		"lever":follow_pointer(hovered)
+		"wheel":engage_crown()
+		"opt5","opt6","opt7","opt8":
+			if hovered.x>=1440.:act(id)
+
+func _end_press() -> void:
+	var id:=armed if armed==point(hovered) else ""
+	if armed=="window" and (lift>.58 or hovered.distance_to(drag_start)<9.):id="window"
+	var direct:=pressed_volume>=0 or scrubbing or armed in ["gain","lever","wheel","turn"]
+	release()
+	if not direct and id!="":act(id,true)
+
+func _menu_key(key:Key) -> void:
+	if page in DB and archive_press(key):return
+	if page=="mission" and mode!=Voyage.Mode.RUSH and key>=KEY_1 and key<KEY_1+stops():
+		detent(key-KEY_1)
+		return
+	if key==KEY_U and page=="home":act("log");return
+	if key==KEY_TAB and page=="home":choose(2 if chosen!=2 else 0);return
+	if page=="settings" and key==KEY_TAB:act("controls" if rail_tab==0 else "av");return
+	match key:
+		KEY_UP:roll(-1)
+		KEY_DOWN:roll(1)
+		KEY_LEFT,KEY_RIGHT:
+			var step:=1 if key==KEY_RIGHT else -1
+			if page in DB:act("next" if step>0 else "prev")
+			elif page=="settings" and pad_focus=="" and digit in [5,6,7,Settings.VOICE]:
+				draft.levels[digit-5]=clampi(draft.levels[digit-5]+5*step,0,100)
+				sfx.play("tune")
+				preview_levels(digit)
+			else:roll(step)
+		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
+			var rows:=menu()
+			if not rows.is_empty():act(rows[chosen][2])
+			elif page=="mission":act("engage")
+			elif page=="settings" and digit>=0:act(pad_focus if pad_focus!="" else "opt"+str(digit))
+			elif page in DB and sector>1:act("more")
+
 func key_down(id:String) -> void:
 	if id in ["","wheel","turn","gain","opt5","opt6","opt7","opt8"]:return
 	if id.begins_with("pick") or id.begins_with("note"):return

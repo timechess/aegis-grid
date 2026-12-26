@@ -243,6 +243,12 @@ func settings_gestures() -> void:
 	drag_to(point+Vector2(70,0))
 	check(p.digit==p.Settings.EFFECTS and p.draft.levels[3]==voice,"row navigation ends the previous slider gesture")
 	mouse_at(point,false)
+	# If an earlier release never arrives, a fresh press owns the pointer.
+	mouse_at(point,true)
+	mouse_at(press.position,true)
+	drag_to(point+Vector2(70,0))
+	check(p.armed=="opt0" and p.pressed_volume<0 and p.draft.levels[3]==voice,"a fresh press cannot keep dragging the last slider")
+	mouse_at(point,false)
 	mouse_at(point,true)
 	key(KEY_TAB)
 	drag_to(point+Vector2(70,0))
