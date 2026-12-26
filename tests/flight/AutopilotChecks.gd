@@ -1,6 +1,7 @@
 extends "res://tests/fixtures/TestSuite.gd"
 
 const RangeGame := preload("RangeGame.gd")
+const OutputPaths := preload("res://tests/fixtures/OutputPaths.gd")
 const Field := RangeGame.Field
 const Run := RangeGame.Run
 const V := Run.Voyage
@@ -212,13 +213,10 @@ func _ready() -> void:
 		if arg.begins_with("range-runs="): repeats = maxi(1,arg.get_slice("=",1).to_int())
 		if arg.begins_with("range-output="): paths.output = arg.trim_prefix("range-output=")
 		if arg.begins_with("range-timing="): paths.timing = arg.trim_prefix("range-timing=")
-	if paths.has("output") and paths.has("timing"):
-		var a := ProjectSettings.globalize_path(paths.output).simplify_path()
-		var b := ProjectSettings.globalize_path(paths.timing).simplify_path()
-		if a==b or (OS.get_name()=="Windows" and a.nocasecmp_to(b)==0):
-			push_error("Pilot timing and range reports require different paths")
-			get_tree().quit(1)
-			return
+	if paths.has("output") and paths.has("timing") and OutputPaths.same_file(paths.output,paths.timing):
+		push_error("Pilot timing and range reports require different paths")
+		get_tree().quit(1)
+		return
 	var out := open_report(paths.output) if paths.has("output") else null
 	var timing := open_report(paths.timing) if paths.has("timing") else null
 	if (paths.has("output") and not out) or (paths.has("timing") and not timing):

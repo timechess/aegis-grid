@@ -6,6 +6,7 @@ const Run := Buyer.Run
 const P := Run.P
 const DATA := Run.DATA
 const Output := preload("RouteOutput.gd")
+const OutputPaths := preload("res://tests/fixtures/OutputPaths.gd")
 # Keep earlier shopping and ideal-flight estimates distinct from this model.
 const APPROXIMATION := 2
 
@@ -265,13 +266,10 @@ func _initialize() -> void:
 		printerr("Curve runs must be positive and first must be non-negative")
 		quit(2)
 		return
-	if log_path!="":
-		var csv_path := ProjectSettings.globalize_path(out).simplify_path()
-		var trace_path := ProjectSettings.globalize_path(log_path).simplify_path()
-		if csv_path==trace_path or (OS.get_name()=="Windows" and csv_path.nocasecmp_to(trace_path)==0):
-			printerr("Curve output and trace require different paths")
-			quit(2)
-			return
+	if log_path!="" and OutputPaths.same_file(out,log_path):
+		printerr("Curve output and trace require different paths")
+		quit(2)
+		return
 	for n: int in DATA:
 		if (DATA[n].kind=="叠层")!=(DATA[n].has("target") or DATA[n].has("relay")):
 			printerr("Unclassified growth module ",n)

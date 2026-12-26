@@ -2,6 +2,7 @@ extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Graphical smoke and frame diagnostics. Save only explicitly requested examples.
 const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
+const OutputPaths := preload("res://tests/fixtures/OutputPaths.gd")
 const Lab := preload("res://src/app/Game.gd")
 const Z := Vector2.ZERO
 var lab: Lab
@@ -9,7 +10,6 @@ var sample := 100
 var proofs: Dictionary[String,String] = {}
 
 func _read_proofs(args: PackedStringArray) -> bool:
-	var destinations := {}
 	for i in args.size():
 		var flag := args[i]
 		if flag not in ["--port-proof","--glossary-proof","--return-proof"]: continue
@@ -17,13 +17,11 @@ func _read_proofs(args: PackedStringArray) -> bool:
 		if path.strip_edges().is_empty() or path.begins_with("--") or proofs.has(flag):
 			check(false,"expected one output file for "+flag)
 			return false
-		var key := ProjectSettings.globalize_path(path).simplify_path()
-		if OS.get_name()=="Windows": key = key.to_lower()
-		if destinations.has(key):
-			check(false,flag+" and "+str(destinations[key])+" need different output files")
-			return false
+		for existing: String in proofs:
+			if OutputPaths.same_file(path,proofs[existing]):
+				check(false,flag+" and "+existing+" need different output files")
+				return false
 		proofs[flag] = path
-		destinations[key] = flag
 	return true
 
 func measure(label: String, combat: bool, lock_position := false) -> void:
