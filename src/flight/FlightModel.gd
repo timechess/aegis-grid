@@ -64,7 +64,7 @@ func _rescale_heat(old_limit: float, new_limit: float) -> void:
 	# A coolant stack must not create heat, re-arm a threshold or end overdrive.
 	energy = clampf(energy/old_limit,0.0,1.0)*new_limit
 
-var tune := Tuning.profile(0)
+var tune := Tuning.BASE.duplicate()
 var gun := Vector2.RIGHT
 var buffered := Vector2.ZERO
 var buffer_left := 0

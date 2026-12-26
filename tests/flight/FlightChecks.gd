@@ -28,7 +28,7 @@ func shot_reuse() -> void:
 	lab.restart()
 
 func _ready() -> void:
-	for preset in 2: cruise(preset)
+	cruise()
 	steering()
 	boost()
 	ember_ignition()
@@ -70,10 +70,12 @@ func _ready() -> void:
 	check(lab.bullets[0].pos.x>lab.ship.pos.x+150 and lab.bullets[0].velocity.y==0,"shot clears boosting hull")
 	lab.restart()
 	check(lab.camera.magnification==1.0 and lab.camera.lead==Z,"camera reset")
-	lab.select_preset(0)
-	lab.ship.tune.brake = 1.1
-	lab.select_preset(1)
-	check(is_equal_approx(lab.ship.tune.brake,2.2),"presets independent")
+	lab.training = true
+	lab.restart()
+	check(not lab.ship.tune.recoil and not lab.ship.tune.hitstop,"a dummy range disables recoil and hitstop")
+	lab.training = false
+	lab.restart()
+	check(lab.ship.tune.recoil and lab.ship.tune.hitstop,"the next flight restores normal controls")
 	if DisplayServer.get_name()!="headless":
 		await preview()
 	lab.queue_free()
@@ -81,9 +83,8 @@ func _ready() -> void:
 	print("Flight checks: ",total," failures: ",failures)
 	get_tree().quit(failures)
 
-func cruise(which: int) -> void:
+func cruise() -> void:
 	var m := Model.new()
-	m.tune = Model.Tuning.profile(which)
 	m.vel = R*520
 	for i in 140: m.step(Z,Vector2.UP,false,Z)
 	check(absf(m.pos.x-741.0)<0.2 and m.vel.y==0,"coast independent of heading")
@@ -93,7 +94,7 @@ func cruise(which: int) -> void:
 	while m.vel.x>0 and steps<60:
 		m.step(Vector2.DOWN,R,false,Z)
 		steps += 1
-	check(steps==(11 if which==0 else 9),"brake steps %d preset %d"%[steps,which])
+	check(steps==11,"brake steps %d"%steps)
 
 func steering() -> void:
 	var m := Model.new()

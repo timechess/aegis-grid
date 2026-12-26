@@ -396,7 +396,7 @@ func equipment_routes() -> void:
 	b.pact = Run.P.new()
 	b.rhythm = Auto.Rhythm.new()
 	b.rhythm.grade = Auto.Rhythm.Grade.ACE
-	b.route.tune = Auto.Brain.Model.Tuning.profile(0)
+	b.route.tune = Auto.Brain.Model.Tuning.BASE.duplicate()
 	var v := Sight.new()
 	v.span = Vector2(2200,1200)
 	v.armor = 100
@@ -555,7 +555,7 @@ func crossing_windows() -> void:
 	v.goals = {Goal.DASH_WRAP:true,Goal.FUEL_DRIFT:true,Goal.HOT_WRAP:true,Goal.COOL:true}
 	v.cool = v.heat_max*0.2
 	brain.route.view = v
-	brain.route.tune = Auto.Brain.Model.Tuning.profile(0)
+	brain.route.tune = Auto.Brain.Model.Tuning.BASE.duplicate()
 	brain.route.origin = Vector2(1000,0)
 	brain.route.velocity = Vector2(500,0)
 	var g := brain.growth
@@ -578,7 +578,7 @@ func graze_windows() -> void:
 	var route := Auto.Brain.Route.new()
 	route.view = Sight.new()
 	route.view.span = Vector2(2200,1200)
-	route.tune = Auto.Brain.Model.Tuning.profile(0)
+	route.tune = Auto.Brain.Model.Tuning.BASE.duplicate()
 	route.heading = Vector2.RIGHT
 	route.velocity = Vector2(500,0)
 	route.precise = true
@@ -654,7 +654,7 @@ func handoff() -> void:
 
 func clock_intercept() -> void:
 	var route := Auto.Brain.Route.new()
-	route.tune = Auto.Brain.Model.Tuning.profile(0)
+	route.tune = Auto.Brain.Model.Tuning.BASE.duplicate()
 	route.view = Sight.new()
 	route.velocity = Vector2.RIGHT*600
 	var star := Sight.Shot.new()

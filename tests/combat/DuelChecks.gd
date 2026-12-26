@@ -381,9 +381,11 @@ func check_arena() -> void:
 	lab.duel.spawn(Duel.Kind.DIRECT,Vector2(half.x-4,180),R*1150,10,22,40)
 	play(1,Z,true)
 	check(lab.bullets.is_empty() and lab.duel.active.is_empty(),"both projectile types leave the arena")
-	lab.change_view(true,1440)
-	check(lab.duel.arena_size.y==1440 and lab.halted and lab.tick==0,"arena height restarts safely")
-	lab.change_view(true,1260)
+	lab.arena_height = 1440
+	lab.restart()
+	check(lab.duel.arena_size.y==1440 and lab.tick==0,"restart respects the configured arena height")
+	lab.arena_height = 1260
+	lab.restart()
 
 func mechanic_boundaries() -> void:
 	reset()
@@ -433,7 +435,9 @@ func _ready() -> void:
 	lab = preload("res://src/app/Game.tscn").instantiate()
 	lab.manual = false
 	add_child(lab)
-	check(lab.waiting and lab.duel_mode and lab.profile==0 and lab.ship.tune.speed==800 and lab.ship.tune.wide_view and is_equal_approx(lab.camera.zoom.y,get_viewport().get_visible_rect().size.y/1260.0),"P1 default")
+	check(lab.waiting and lab.duel_mode and lab.ship.tune.speed==800 and lab.ship.tune.wide_view,
+		"duel opens with the standard flight controls")
+	check(is_equal_approx(lab.camera.zoom.y,get_viewport().get_visible_rect().size.y/1260.0),"default arena height")
 	lab.waiting = false
 	lab.ship.vel = R*600
 	lab.advance(Z,Vector2.UP,false,Vector2.UP)

@@ -50,8 +50,6 @@ const AQUA := Color("65f9e0")
 const AMBER := Color("ffbc62")
 const BLUE := Color("7bc5ec")
 const FONT := preload("res://assets/fonts/Dock.otf")
-var presets: Array[Dictionary] = [Tuning.profile(0),Tuning.profile(1)]
-var profile := 0
 var course := true
 var halted := false
 var camera := preload("res://src/render/FlightCamera.gd").new()
@@ -181,14 +179,6 @@ func _warm_up() -> void:
 	layer.add_child(strike)
 	RenderingServer.frame_post_draw.connect(layer.queue_free,CONNECT_ONE_SHOT)
 
-func change_view(use_fixed: bool, height: int) -> void:
-	if not duel_mode: return
-	fixed_view = use_fixed
-	arena_height = height
-	# Changing arena dimensions mid-salvo would move the destination edge.
-	restart()
-	set_halt(true)
-
 func _clip_threats(span := Vector2.ZERO) -> void:
 	# Warnings draw above the HUD. Clip that layer to the same world bounds.
 	threat_clip.clip_contents = span!=Vector2.ZERO
@@ -282,8 +272,8 @@ func restart() -> void:
 	wake.show()
 	if duel_mode: course = false
 	ship = Model.new()
-	ship.tune = presets[profile]
 	duel.dummy = training and not sector
+	_tune_motion()
 	var sortie := campaign
 	if training or (sortie and sector):
 		if sortie and sector:
@@ -300,9 +290,7 @@ func restart() -> void:
 					add_child(clock_show)
 				fx.lance_launched.connect(clock_show.launch)
 		if duel.dummy:
-			ship.tune = ship.tune.duplicate()
 			ship.tune.recoil = false
-			ship.tune.hitstop = false
 	ship.pos = Vector2(-720,200) if course else Vector2.ZERO
 	if duel_mode: ship.pos = Vector2(-300,0)
 	if lesson==2: ship.pos = Vector2(-630,0)
@@ -568,15 +556,15 @@ func set_economy(value: bool) -> void:
 	super.set_economy(value)
 	if flow: flow.coop.live.set_economy(value)
 
+func _tune_motion() -> void:
+	ship.tune.kick = not steady
+	ship.tune.hitstop = not steady and not duel.dummy
+
 func set_steady(value: bool) -> void:
 	steady = value
 	if steady: flow.gate.finish()
 	(incoming.material as ShaderMaterial).set_shader_parameter("steady",steady)
-	for settings in presets:
-		settings.kick = not steady
-		settings.hitstop = not steady
-	ship.tune.kick = not steady
-	ship.tune.hitstop = not steady and not (training and not sector)
+	_tune_motion()
 	slow_frames = 0
 	feedback.reset_motion()
 	camera.motion(Vector2.ZERO,0,0)
@@ -664,11 +652,6 @@ func _press(keys: int) -> void:
 		elif not ship.full_heat():
 			activate = true
 			if duel.pulse==0 and duel.charge>=95: pulse_buffer = 12
-
-func select_preset(which: int) -> void:
-	profile = which
-	ship.tune = presets[which]
-	instruments.queue_redraw()
 
 func _drive() -> Vector2:
 	if block_thrust: return Vector2.ZERO

@@ -34,10 +34,3 @@ static func crossing(at: Vector2, velocity: Vector2, arena: Vector2) -> Vector2:
 		if gap<=0 or outward>maxf(gap*float(BASE.linear),velocity.length()*0.06):
 			jump[axis] = side*(arena[axis]-ENTRY-EXIT)
 	return jump
-
-static func profile(index: int) -> Dictionary:
-	var settings := BASE.duplicate()
-	if index==1:
-		settings.brake = 2.2
-		settings.lateral = 2.2
-	return settings
