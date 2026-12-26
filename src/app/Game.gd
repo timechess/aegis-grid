@@ -1052,8 +1052,12 @@ func _hit_shot(shot: PlayerShot, start: Vector2, t: float) -> void:
 func _keep_outbound_shot(shot: PlayerShot, start: Vector2) -> bool:
 	# A return shot can wrap once. Ordinary rounds keep a small exit margin.
 	if fx and shot.stamp.get("shield",false) and not shot.stamp.has("seam") and fx.ready(100):
-		var span := sector.half_size*2.0
-		var shift := ((shot.pos+sector.half_size)/span).floor()*span
+		var half := sector.half_size
+		var span := half*2.0
+		var shift := ((shot.pos+half)/span).floor()*span
+		# The axis touching an edge stays put when only the other axis crossed.
+		if absf(shot.pos.x)<=half.x: shift.x = 0.0
+		if absf(shot.pos.y)<=half.y: shift.y = 0.0
 		var seam := fx.edge(start,shot.velocity.normalized())
 		shot.stamp.seam = [seam,seam-shift]
 		shot.pos -= shift

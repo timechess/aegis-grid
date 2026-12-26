@@ -620,6 +620,18 @@ func wrapped_projectile() -> void:
 	lab._advance_rounds(Z)
 	check(lab.bullets.is_empty() and lab.flight_log.flying.is_empty() and lab.flight_log.expired.size()==2,
 		"retiring a wrapped round leaves no live segment")
+	var half := lab.sector.half_size
+	for sign_y: int in [-1,1]:
+		for extra: int in [0,1]:
+			var start := Vector2(-half.x+19,sign_y*(half.y-15+extra))
+			var speed := Vector2(-1200,sign_y*900)
+			lab.emit_shot(start,speed,Game.Round.BASIC,10,{"shield":true})
+			lab._advance_rounds(Z)
+			var expected := Vector2(half.x-1,sign_y*(half.y if extra==0 else 1-half.y))
+			check(lab.bullets.size()==1 and lab.bullets[0].pos.is_equal_approx(expected),
+				"wrap only crossed axes at a corner, vertical sign %d overshoot %d"%[sign_y,extra])
+			lab.clear_rounds()
+			lab.tick += 1
 	lab.fx = null
 	lab.clear_rounds()
 
