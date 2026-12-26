@@ -219,6 +219,21 @@ func specialist_ledger() -> void:
 	check(buyer.sales==1 and buyer.journal==[["sell",28,1]] and Study.inspect(r)=="",
 		"only successful sales enter the ledger")
 
+	r = stocked([14],8)
+	r.fitting = true
+	buyer = Specialist.new(r,P.HEAT)
+	check(not buyer.liquidate(8) and not buyer.restock() and not buyer.actions and r.at(8)==14,
+		"a locked port never records a sale or refresh")
+	r = Run.new()
+	r.stock_rng.seed = 2404
+	r.pool[1] = 0
+	r.pending.append({"type":0,"choices":[1],"left":1})
+	buyer = Specialist.new(r,P.HEAT)
+	buyer.trace = true
+	buyer.resolve()
+	check(r.pending.is_empty() and buyer.journal.size()==1 and buyer.journal[0][1]!=1 and r.at(8)==buyer.journal[0][1],
+		"a replacement discovery records only the delivered card")
+
 	r = stocked([1])
 	r.wave = 1
 	r.reward(Run.TRANSFER,true,P.RAM)

@@ -1,7 +1,9 @@
 extends RefCounted
 
 # Sees only current stock and owned cards. All purchases, transfers and
-# upgrades pass through the same public methods as the port UI.
+# upgrades pass through the same public methods as the port UI. Score the
+# observed changes so the same referee can run on versions whose commands
+# returned void as well as on versions with explicit success results.
 const Run := preload("res://src/campaign/DockRun.gd")
 const D := Run.DATA
 const P := Run.P
@@ -359,7 +361,14 @@ func resolve() -> void:
 				best = v
 				pick = j
 		var id: int = options[pick]
-		if not r.choose(pick): return
+		if task.type==0 and r.pool.get(id,0)<=0:
+			# Another discovery consumed the last copy. Refreshing the
+			# options is not itself a successful purchase or delivery.
+			r.refresh_discovery()
+			continue
+		var remaining: int = task.left
+		r.choose(pick)
+		if task.left>=remaining: return
 		record("choice",id)
 		remember()
 
@@ -372,7 +381,9 @@ func configure_orders() -> void:
 
 func liquidate(i: int) -> bool:
 	var n := r.at(i)
-	if not r.sell(i): return false
+	var funds := r.p.funds
+	r.sell(i)
+	if r.p.funds<=funds: return false
 	sales += 1
 	record("sell",n)
 	remember()
@@ -380,17 +391,20 @@ func liquidate(i: int) -> bool:
 
 func restock() -> bool:
 	configure_orders()
-	if not r.refresh(): return false
+	var rolls := r.rolls
+	r.refresh()
+	if r.rolls==rolls: return false
 	record("refresh")
 	remember()
 	return true
 
 func handle_trade() -> void:
-	if not r.has(59) or r.uses.has(59): return
+	if not r.has(59) or r.uses.has(59) or not r.pending.is_empty(): return
 	var slot := trade_slot()
 	if slot<0: return
 	var old := r.at(slot)
-	if r.trade(slot):
+	r.trade(slot)
+	if not r.pending.is_empty() or r.at(slot)!=old:
 		record("trade",old)
 		resolve()
 		fit(false)
@@ -435,7 +449,10 @@ func shop() -> void:
 			var n := r.offers[j]
 			if n and n not in held_names and route in D[n].tags and r.p.funds-r.cost<r.price(j) and r.tier<4:
 				hold = true
-		if not hold and r.upgrade(): record("tier",r.tier)
+		if not hold:
+			var tier := r.tier
+			r.upgrade()
+			if r.tier>tier: record("tier",r.tier)
 	for round_ in 48:
 		if not r.p.free and r.p.funds<1 and all_spares.is_empty(): break
 		var score_floor := 6.8 if r.wave<=3 else (8.1 if r.wave<=7 else 10.0)
@@ -484,7 +501,9 @@ func shop() -> void:
 		var dest := r.space()
 		if id==82:
 			if not r.direct_buy(best,route): break
-		elif not r.buy(best): break
+		else:
+			r.buy(best)
+			if r.offers[best]: break
 		acquired[id] = true
 		purchases += 1
 		record("buy",id)
