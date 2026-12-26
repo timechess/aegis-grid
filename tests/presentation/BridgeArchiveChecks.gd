@@ -154,7 +154,13 @@ func check_filters() -> void:
 	if rendered:
 		await press("more")
 		check(panel.detail==1,"read the module log")
+	var saved := lab.preferences.keys.duplicate()
+	var music := lab.audio.music_enabled
+	lab.preferences.keys[Game.Preferences.ACTIONS.find("freeze")] = KEY_X
+	lab.preferences.keys[Game.Preferences.ACTIONS.find("music")] = KEY_F
 	Console.key(lab,KEY_F)
+	check(panel.filtering and lab.audio.music_enabled==music,"the archive filter owns F when music is rebound")
+	lab.preferences.keys = saved
 	Console.key(lab,KEY_DOWN)
 	Console.key(lab,KEY_ENTER)
 	check(panel.detail==0,"filter resets detail page")

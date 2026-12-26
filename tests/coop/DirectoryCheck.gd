@@ -147,7 +147,15 @@ func _process(_dt: float) -> bool:
 				key.pressed = true
 				key.keycode = KEY_P if ui.party.room.can_pass(ui.me) else KEY_ENTER
 				ui.flow.bans.plans.focus = 18 if ui.me==1 else 13
-				ui.handle(key)
+				if automatic and key.keycode==KEY_P:
+					var mute := Game.Preferences.ACTIONS.find("mute")
+					var previous: int = ui.lab.preferences.keys[mute]
+					ui.lab.preferences.keys[mute] = KEY_P
+					ui.lab._input(key)
+					ui.lab.preferences.keys[mute] = previous
+					if not ui.lab.audio.muted: return fail("global mute consumed strategy pass")
+				else:
+					ui.handle(key)
 			if a.state.stage=="dock" and b.state.stage=="dock" and observer.rooms.is_empty():
 				if not b.directory.senders.is_empty() or not b.party.radio.locked: return fail("open after launch")
 				for ui: Session in [a,b]:

@@ -599,43 +599,40 @@ func toggle_sound() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not manual: return
-	if flow.bridge.visible and (flow.bridge.cold or flow.bridge.closing or flow.bridge.departing or flow.bridge.panel.page=="settings"):
-		flow.bridge.handle(event)
-		return
-	if flow.coop.visible and not flow.coop.party:
-		# Text entry must never trigger a rebound music, mute or flight key.
-		flow.coop.handle(event)
-		return
-	if flow.settings.visible:
-		flow.settings.handle(event)
-		return
+	# Handle releases even if focus, modifiers or the active panel changed
+	# after the press that resumed the flight.
+	if event.is_released():
+		if block_click and preferences.matches("fire",event): block_click = false
+		if block_thrust and preferences.matches("move_up",event): block_thrust = false
+	if flow.capture_input(event): return
 	if event is InputEventKey:
 		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return
-		if event.pressed and not event.echo:
-			if preferences.matches("music",event):
-				audio.toggle_music()
-				preferences.music_off = not audio.music_enabled
-				preferences.save()
-				return
-			if preferences.matches("mute",event):
-				toggle_sound()
-				preferences.muted = audio.muted
-				preferences.save()
-				return
-	if preferences.matches("fire",event) and not event.is_pressed(): block_click = false
+		if event.pressed and not event.echo and not flow.local_shortcut(event.keycode):
+			if _audio_shortcut(event): return
 	var consumed := flow.handle(event)
-	if pilot: return
+	if pilot or not event.is_pressed() or event.is_echo(): return
 	# A button used to resume may also be the pilot's held thrust control.
-	if not event.is_echo() and preferences.matches("move_up",event):
-		block_thrust = consumed and not halted and event.is_pressed()
+	if preferences.matches("move_up",event): block_thrust = consumed and not halted
+	var fire := preferences.matches("fire",event)
 	if consumed:
-		if event.is_pressed() and preferences.matches("fire",event): block_click = true
+		if fire: block_click = true
 		return
 	if campaign and campaign.rush and sector and sector.intro>0: return
-	if halted or duel.finished or not event.is_pressed() or event.is_echo(): return
-	if preferences.matches("fire",event) and not block_click: _press(PilotKey.FIRE)
+	if halted or duel.finished: return
+	if fire and not block_click: _press(PilotKey.FIRE)
 	elif preferences.matches("dash",event): _press(PilotKey.DASH)
 	elif preferences.matches("overdrive",event) and (duel_mode or lesson==2): _press(PilotKey.PULSE)
+
+func _audio_shortcut(event: InputEventKey) -> bool:
+	if preferences.matches("music",event):
+		audio.toggle_music()
+		preferences.music_off = not audio.music_enabled
+	elif preferences.matches("mute",event):
+		toggle_sound()
+		preferences.muted = audio.muted
+	else: return false
+	preferences.save()
+	return true
 
 func _press(keys: int) -> void:
 	if keys & PilotKey.FIRE:

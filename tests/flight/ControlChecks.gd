@@ -215,6 +215,32 @@ func resume_controls() -> void:
 	Input.action_press("move_up")
 	check(lab._drive()==Vector2.UP,"thrust rearmed after releasing Resume")
 	Input.action_release("move_up")
+	# Confirming Resume consumes the space press. A modifier held later
+	# must not hide the release from the flight controls.
+	lab.preferences.keys[2] = KEY_SPACE
+	lab.preferences.keys[3] = KEY_X
+	lab.preferences.apply_controls()
+	key(KEY_ESCAPE)
+	key(KEY_SPACE)
+	check(not lab.halted and lab.block_click and not lab.tap,"resume key cannot fire through the pause panel")
+	var release := InputEventKey.new()
+	release.keycode = KEY_SPACE
+	release.physical_keycode = KEY_SPACE
+	release.ctrl_pressed = true
+	lab._input(release)
+	key(KEY_SPACE)
+	check(not lab.block_click and lab.tap,"a modified release rearms the next fire key")
+	lab.clear_flight_input()
+	lab.preferences.keys[2] = KEY_W
+	lab.preferences.keys[0] = KEY_SPACE
+	lab.preferences.apply_controls()
+	key(KEY_ESCAPE)
+	key(KEY_SPACE)
+	check(not lab.halted and lab.block_thrust,"resume key cannot thrust through the pause panel")
+	release.ctrl_pressed = false
+	release.alt_pressed = true
+	lab._input(release)
+	check(not lab.block_thrust,"a modified release rearms thrust")
 	lab.preferences.keys = Lab.Preferences.DEFAULT.duplicate()
 	lab.preferences.apply_controls()
 	key(KEY_ESCAPE)

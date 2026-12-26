@@ -444,6 +444,21 @@ func _choose(i: int) -> void:
 		lab.set_halt(false)
 		if lab.demo: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
+# Text input, key rebinding and bridge transitions own the entire event,
+# including keys that would normally toggle sound or music.
+func capture_input(event: InputEvent) -> bool:
+	if bridge.visible and (bridge.cold or bridge.closing or bridge.departing or bridge.panel.page=="settings"):
+		bridge.handle(event)
+	elif coop.visible and not coop.party: coop.handle(event)
+	elif settings.visible: settings.handle(event)
+	else: return false
+	return true
+
+func local_shortcut(key: Key) -> bool:
+	if key==KEY_F: return bridge.visible and bridge.panel.page=="plugins"
+	if key!=KEY_P or not coop.visible or not bans.visible or not bans.team or not bans.selecting: return false
+	return not coop.hands_off() and coop.party and not coop.party.paused and coop.party.room.can_pass(coop.me)
+
 func handle(event: InputEvent) -> bool:
 	if bridge.departing or bridge.closing:
 		bridge.handle(event)
