@@ -414,7 +414,14 @@ func other_routes() -> void:
 	flow.title()
 	confirm_chain()
 	Driver.solo(lab,Mode.RUSH)
+	var saved := flow.session.profile(Mode.RUSH).progress
+	check(flow.bridge.panel.page=="profile" and saved.stop=="battle" and not saved.has("wave"),
+		"trial profile uses a boss circuit without a campaign wave")
+	await frame()
 	Driver.choose(lab,"new")
+	check(flow.bridge.panel.page=="confirm" and flow.bridge.panel.confirmation=="new",
+		"the trial overwrite prompt uses the same saved circuit")
+	await frame()
 	Driver.choose(lab,"second")
 	Driver.confirm(lab)
 	check(flow.bridge.departing,"restarting a trial enters the first flyby")
@@ -451,7 +458,7 @@ func play() -> void:
 	in_flight_bindings()
 	settings()
 	await first_flight()
-	other_routes()
+	await other_routes()
 	await lab.audio.shutdown()
 	lab.queue_free()
 	await process_frame

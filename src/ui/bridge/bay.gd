@@ -44,13 +44,13 @@ func manifest() -> void:
 					section=Lex.legend("flight_replace")
 			elif saved.stop in ["reward","dock","fitting","draft","overtime","battle","interval","breach"]:
 				section=Lex.legend("flight_alt")+str(saved.stop).to_upper()
-			var n:int=saved.wave
-			for j in 15:
-				var a:=TAU*j/15.-PI*.5
+			var marks := Modes.progress_marks(saved)
+			for j in marks.y:
+				var a:=TAU*j/marks.y-PI*.5
 				var pt:=c+Vector2.from_angle(a)*128.
-				var lit:=j<n
-				arc(c,128.,a,.34+a,Ice if lit else Line,2.)
-				if j+1 in Voyage.BOSS:diamond(pt,7,Lit if lit else Dim,false)
+				var lit:=j<marks.x
+				arc(c,128.,a,a+.34*15./marks.y,Ice if lit else Line,2.)
+				if mode==Voyage.Mode.RUSH or j+1 in Voyage.BOSS:diamond(pt,7,Lit if lit else Dim,false)
 				else:dot(pt,Lit if lit else Dim,3.2)
 		logo(c,95.,true)
 	tag(c.x-209,c.y-206,section,18,Ice,418,1,mono)

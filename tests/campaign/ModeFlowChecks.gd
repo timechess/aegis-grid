@@ -6,6 +6,7 @@ const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # the next fight, all awards and each checkpoint.
 const Lab := preload("res://src/app/Game.gd")
 const Session := preload("res://src/app/CampaignSession.gd")
+const ModePanel := preload("res://src/ui/ModePanel.gd")
 const Mode := Lab.Run.Mode
 const S := Lab.Run.Survival
 const V := Lab.Run.Voyage
@@ -338,6 +339,8 @@ func rush() -> void:
 	check(lab.menu and not lab.campaign and flow.session.profile(Mode.RUSH).records.is_empty(),"save the opener without scoring a loss")
 	reopen()
 	Console.solo(lab,Mode.RUSH)
+	check(ModePanel.progress_marks(flow.session.profile(Mode.RUSH).progress)==Vector2i(0,first.size()),
+		"a new trial has an unmarked boss circuit")
 	Console.choose(lab,"new")
 	key(KEY_ESCAPE)
 	Console.settle(lab)
@@ -384,6 +387,8 @@ func rush() -> void:
 			key(KEY_2)
 			reopen()
 			Console.solo(lab,Mode.RUSH)
+			check(ModePanel.progress_marks(flow.session.profile(Mode.RUSH).progress)==Vector2i(i+1,first.size()),
+				"the dial shows each win through the end of a full circuit")
 			if not Console.choose(lab,"resume"):
 				check(false,"missing break on disk")
 				return

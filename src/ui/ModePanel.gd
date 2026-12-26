@@ -250,6 +250,13 @@ func _masthead(title: String,section: String,ink: Color) -> void:
 	_text(201,138,section,24,Color("baced8"),405)
 	_text(137,252,title,73,WHITE,731)
 
+# Lit markers and total stops on the bridge's saved-route dial. A trial
+# checkpoint retains the just-finished circuit until the next shuffle.
+static func progress_marks(saved: Dictionary) -> Vector2i:
+	if saved.get("mode")==Mode.RUSH:
+		return Vector2i(saved.losses.size(),saved.order.size())
+	return Vector2i(saved.wave,15)
+
 static func progress(saved: Dictionary) -> String:
 	if saved.get("mode")==Mode.RUSH:
 		return L.msg("mode_panel_streak")%saved.cleared if saved.cleared else L.msg("instruments_round")%1
