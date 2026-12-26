@@ -115,16 +115,19 @@ func _defer_input(id: int, msg: Array) -> void:
 	if count<MAX_PENDING: _frozen_inputs.append([id,msg])
 
 func _apply_frozen(departing := 0) -> void:
-	var kept := 0
-	for item: Array in _frozen_inputs:
+	# Commit through the last command from the departing pilot. Skipping
+	# earlier volleys from other seats would give the wrong pilot a shell break.
+	var through := _frozen_inputs.size()
+	if departing:
+		while through>0 and _frozen_inputs[through-1][0]!=departing:
+			through -= 1
+		if not through: return
+	for i in through:
+		var item := _frozen_inputs[i]
 		var id: int = item[0]
 		var msg: Array = item[1]
-		if departing and departing!=id:
-			_frozen_inputs[kept] = item
-			kept += 1
-			continue
 		if msg[2]==room.s.term: _apply(id,msg[3],msg[4],msg[5],msg[6])
-	_frozen_inputs.resize(kept)
+	_frozen_inputs = _frozen_inputs.slice(through)
 
 func _broadcast(force := false) -> void:
 	if room.s.is_empty() or (not force and sent==room.s.rev): return

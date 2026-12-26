@@ -1016,6 +1016,27 @@ func slow_peer() -> void:
 	check(link.last==["leave"] and party.unsent.is_empty(),"retry guest departure before close")
 	party.close()
 
+func frozen_exit_order() -> void:
+	start(4)
+	battle(4)
+	hit(1,ids(1),false,room.shell_left()-5)
+	hit(2,ids(2))
+	hit(3,ids(3))
+	var host := replica(1)
+	host.paused = host.now
+	host.missing = 4
+	var ack: int = room.s.pilots[2].ack
+	var seq: int = room.s.seq
+	var phase: int = room.s.core.phase
+	for shot: Array in [[2,ack+1,4],[3,room.s.pilots[3].ack+1,5],[2,ack+2,1]]:
+		host._message(shot[0],["input",room.s.id,room.s.term,seq,shot[1],"combat",[[],false,phase,shot[2],{}]])
+	host._message(3,["leave"])
+	var state := host.room.s
+	check(state.core.damage[2]==4 and state.core.damage[3]==1,"leaving cannot move a volley ahead of an earlier shell hit")
+	check(state.pilots[2].ack==ack+1,"only the prefix through the departing pilot is committed during a freeze")
+	host._clear_pause()
+	check(state.pilots[2].ack==ack+2 and state.core.damage[2]==4,"thaw processes the later stale-shell input once")
+
 func bounded_pause() -> void:
 	start(3)
 	battle(4)
@@ -1338,6 +1359,7 @@ func _initialize() -> void:
 	short_disconnect(true)
 	congested_exit()
 	departing_damage()
+	frozen_exit_order()
 	bounded_pause()
 	frozen_handoff()
 	simultaneous_departures()
