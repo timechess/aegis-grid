@@ -72,11 +72,19 @@ function Resolve-CheckOutput([string]$Path) {
     if (-not $Path) { return '' }
     $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
     if ([IO.Directory]::Exists($full)) { throw "Expected an output file, got a directory: $full" }
-    if ([IO.File]::Exists($full)) {
-        $file = Get-Item -LiteralPath $full -Force
-        if ($file.LinkType -eq 'SymbolicLink' -and $file.ResolvedTarget) { return $file.ResolvedTarget }
+    # A new file can already alias another output through a linked directory.
+    $root = [IO.Path]::GetPathRoot($full)
+    $resolved = $root
+    foreach ($part in $full.Substring($root.Length).Split([IO.Path]::DirectorySeparatorChar)) {
+        $resolved = [IO.Path]::Combine($resolved,$part)
+        if ([IO.Directory]::Exists($resolved) -or [IO.File]::Exists($resolved)) {
+            $entry = Get-Item -LiteralPath $resolved -Force
+            if ($entry.LinkType -in 'SymbolicLink','Junction' -and $entry.ResolvedTarget) {
+                $resolved = $entry.ResolvedTarget
+            }
+        }
     }
-    return $full
+    return $resolved
 }
 function Test-OutputContains([string]$Parent, [string]$Child) {
     # Also handles identical names, case folding on Windows and separate drives.
