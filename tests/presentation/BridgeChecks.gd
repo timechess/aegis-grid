@@ -1,0 +1,274 @@
+extends SceneTree
+
+# Exercise the actual PilotFlow, not a duplicate boot or a second simulation.
+# A child Game has no persistent profile. Only the driver advances the clocks.
+const Game := preload("res://src/app/Game.gd")
+const Driver := preload("BridgeDriver.gd")
+const Mode := Game.Run.Mode
+const Type := preload("res://src/ui/bridge/Type.gd")
+var lab := Game.new()
+var flow: Game.Flow
+var checks := 0
+var failures := 0
+var gpu := DisplayServer.get_name()!="headless"
+
+func _initialize() -> void:
+	call_deferred("play")
+
+func check(ok: bool,message: String) -> void:
+	checks += 1
+	if ok: return
+	if failures<8: push_error(message)
+	failures += 1
+
+func key(code: Key) -> void:
+	Driver.key(lab,code)
+
+func back() -> void:
+	key(KEY_ESCAPE)
+	Driver.settle(lab)
+
+func frame() -> void:
+	if gpu: await RenderingServer.frame_post_draw
+	else: await process_frame
+
+func pointer(id: String,drag_away := false) -> void:
+	await frame()
+	var bridge := flow.bridge
+	var dial := bridge.panel
+	for b: Array in dial.buttons:
+		if b[1]!=id: continue
+		var p: Vector2 = bridge.position+dial.position+b[0].get_center()*dial.scale
+		var motion := InputEventMouseMotion.new()
+		motion.position = p
+		lab._input(motion)
+		var button := InputEventMouseButton.new()
+		button.position = p
+		button.button_index = MOUSE_BUTTON_LEFT
+		button.pressed = true
+		lab._input(button)
+		if drag_away: button.position = Vector2.ZERO
+		button.pressed = false
+		lab._input(button)
+		Driver.settle(lab)
+		return
+	check(false,"missing live hit area "+id)
+
+func boot() -> void:
+	var bridge := flow.bridge
+	bridge.present(true)
+	check(bridge.visible and bridge.cold and bridge.silent,"cold start is quiet")
+	Driver.settle(lab,8)
+	check(not bridge.panel.visible and not bridge.stage.visible,"terminal remains below the window")
+	await frame()
+	if gpu:
+		var image := root.get_texture().get_image()
+		for x: int in [0,image.get_width()-1]:
+			for y: int in [0,image.get_height()-1]:
+				check(image.get_pixel(x,y).v<0.04,"no sky at boot edges")
+	Driver.settle(lab,86)
+	check(bridge.silent and bridge.cold,"do not announce the menu before the optic opens")
+	Driver.settle(lab,25)
+	check(not bridge.silent and bridge.cold and bridge.stage.visible and not bridge.panel.visible,"the window waits without showing a console")
+	key(KEY_M)
+	check(not lab.audio.muted and not lab.preferences.muted,"wake key does not toggle audio")
+	Driver.settle(lab,20)
+	var panel := bridge.panel
+	check(panel.page=="home" and panel.phase>0.98 and panel.visible,"instrument settles at the five route keys")
+	check(panel.menu().size()==5 and panel.chosen==0,"home selection")
+	if gpu:
+		check(not panel.sfx.pool.is_empty() and panel.sfx.pool[0].bus==&"Effects","console buttons share one effects bus with gameplay")
+		var cursor := panel.sfx.cursor
+		await pointer("launch",true)
+		check(panel.page=="home" and panel.armed.is_empty(),"release outside cancels the physical key")
+		await pointer("launch")
+		check(panel.page=="launch" and panel.chosen==0,"one click causes exactly one page change")
+		check(panel.sfx.cursor!=cursor and panel.sfx.recent.has("down") and panel.sfx.recent.has("seat"),"physical key press and landing have feedback")
+		back()
+	key(KEY_ESCAPE)
+	Driver.settle(lab,15)
+	check(bridge.cold and bridge.stage.visible and not bridge.panel.visible,"look up without power cycling")
+	key(KEY_K)
+	Driver.settle(lab,16)
+	check(not bridge.cold and panel.visible and panel.page=="home","return to instruments")
+	bridge.present(true)
+	key(KEY_SPACE)
+	check(bridge.cold and bridge.elapsed>=bridge.WAKE,"early access key skips boot only")
+	Driver.wake(lab)
+	check(not bridge.cold and panel.phase>0.98,"second input connects")
+
+func settings() -> void:
+	var p := flow.bridge.panel
+	check(Driver.choose(lab,"settings"),"open console settings")
+	var levels := lab.preferences.levels.duplicate()
+	var music := lab.audio.music_enabled
+	key(KEY_ENTER)
+	check(p.draft.muted and lab.audio.muted and not lab.preferences.muted,"preview the master mute")
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	check(p.draft.music_off==music and lab.audio.music_enabled!=music,"music has a separate switch")
+	key(KEY_UP)
+	key(KEY_LEFT)
+	check(p.draft.levels[0]==levels[0]-5 and lab.preferences.levels==levels,"isolated volume draft")
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	key(KEY_M)
+	check(p.capture==0 and not p.warning.is_empty() and not lab.audio.muted,"duplicate binding cannot leak to global input")
+	key(KEY_ESCAPE)
+	check(p.capture<0 and p.page=="settings","cancel binding only")
+	back()
+	check(p.page=="home" and levels==lab.preferences.levels and lab.audio.music_enabled and not lab.audio.muted,"leaving discards the preview")
+	Driver.choose(lab,"settings")
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	key(KEY_K)
+	check(p.capture<0 and p.draft.keys[0]==KEY_K,"accept new thrust key")
+	key(KEY_TAB)
+	for i in 5: key(KEY_UP)
+	key(KEY_ENTER)
+	key(KEY_UP)
+	check(p.pad_focus=="apply","keyboard reaches apply")
+	Driver.confirm(lab)
+	check(lab.preferences.keys[0]==KEY_K and lab.preferences.english and Game.L.english,"settings applied to live profile")
+	Driver.choose(lab,"log")
+	for i in p.RELEASES.size():
+		check(p.item==i,"revision "+str(i))
+		key(KEY_DOWN)
+	check(p.item==0,"service log wraps")
+	back()
+	Driver.choose(lab,"settings")
+	p.act("default")
+	p.act("opt0")
+	p.act("apply")
+	Driver.settle(lab)
+	check(not Game.L.english and lab.preferences.keys==p.Pref.DEFAULT,"language and default controls restored")
+
+func first_flight() -> void:
+	var b := flow.bridge
+	if gpu:
+		for id: String in ["launch","solo","m0"]: await pointer(id)
+	else: Driver.solo(lab)
+	check(flow.session.prompt=="lesson" and not lab.campaign,"first-run safety prompt")
+	Driver.choose(lab,"second")
+	check(b.panel.page=="mission" and flow.session.prompt=="difficulty","choose the manual flight difficulty")
+	if gpu: await pointer("engage")
+	else: Driver.confirm(lab)
+	if not lab.campaign:
+		check(false,"preflight must create a run")
+		return
+	var run := lab.campaign
+	check(flow.bans.visible and not flow.bans.selecting and run.wave==0 and run.bans.size()==7 and not run.strategy,"show this run's seven exclusions first")
+	check(not b.visible and not b.shade.visible and not flow.dock.visible,"manifest covers the console")
+	var bans := run.bans.duplicate()
+	key(KEY_ENTER)
+	check(flow.bans.selecting and not run.strategy and run.bans==bans,"show strategies for the same pool")
+	key(KEY_RIGHT)
+	key(KEY_ENTER)
+	check(run.strategy==2 and run.wave==1 and flow.dock.visible and flow.dock.arrival.visible,"confirm enters first berth")
+	flow.dock.arrival.finish()
+	var plan := run.voyage
+	await frame()
+	flow.dock.execute("launch")
+	if not b.departing:
+		check(false,"first port starts a flyby")
+		return
+	check(lab.current_plan==plan and lab.sector.voyage==plan and not flow.wave_cue.visible,"flight and next wave use the committed plan")
+	check(is_equal_approx(b.flight.ring.shield_ratio,clampf(lab.duel.shield/lab.ship.pacts.shield,0,1)) and b.flight.fighter.bare==(lab.duel.shield<=0),"takeoff shows the committed shield state")
+	var intro := lab.sector.intro
+	var clock := run.clock_origin
+	var before := run.fleet_rng.state
+	for i in 46:
+		b.advance(.1)
+		lab._physics_process(1./60)
+		if i in [4,18,32,43]: await frame()
+	check(b.departing and lab.tick==0 and lab.sector.intro==intro and clock==run.clock_origin and before==run.fleet_rng.state,"flyby spends no ticks or RNG")
+	check(b.flight.location.distance_to(b.flight.landing)<1.0,"handover matches the pilot")
+	Driver.settle(lab,3)
+	check(not b.visible and not b.shade.visible and not b.departing and flow.wave_cue.visible,"handover releases the overlay")
+	lab._physics_process(1./60)
+	check(lab.tick==1 and lab.sector.intro==intro-1,"first live tick")
+	flow.title()
+	check(not b.cold and b.panel.page=="home","debrief skips POST")
+	Driver.solo(lab)
+	check(b.panel.page=="profile" and b.panel.menu()[0][2]=="resume","saved progress defaults to resume")
+	Driver.choose(lab,"resume")
+	check(lab.campaign and lab.campaign.strategy==2 and lab.campaign.bans==bans and not b.departing and lab.tick==0,"resume in battle avoids a second flyby or reroll")
+
+func confirm_chain() -> void:
+	# A returning pilot can retain an Expedition checkpoint but reset preferences.
+	# "Replace progress" and the first tutorial then use the same instrument.
+	var saved := flow.session.profile(Mode.SURVIVAL).progress.duplicate(true)
+	var previous := flow.session.archive
+	flow.session.archive = flow.session.Archive.new()
+	lab.preferences.tutorial_seen = false
+	var p := flow.bridge.panel
+	Driver.solo(lab,Mode.SURVIVAL)
+	check(p.page=="profile" and not saved.is_empty(),"route checkpoints are independent")
+	Driver.choose(lab,"new")
+	check(p.confirmation=="new" and p.chosen==0,"overwrite begins on keep")
+	Driver.choose(lab,"second")
+	check(p.page=="confirm" and p.confirmation=="lesson" and p.chosen==0,"tutorial replaces confirmation without inheriting destructive selection")
+	back()
+	check(p.page=="profile" and flow.session.profile(Mode.SURVIVAL).progress==saved,"leaving chained prompts keeps the original run")
+	back()
+	check(p.page=="solo" and p.chosen==Mode.SURVIVAL,"return to the selected route")
+	p.choose(4)
+	p.act("records")
+	check(p.page=="solo" and not flow.records.visible,"training cannot open another mode's records")
+	lab.preferences.tutorial_seen = true
+	flow.session.archive = previous
+	flow.title()
+
+func other_routes() -> void:
+	for mode: int in [Mode.SURVIVAL,Mode.RUSH]:
+		flow.title()
+		Driver.solo(lab,mode)
+		Driver.confirm(lab)
+		check(flow.bridge.departing and lab.campaign and lab.campaign.mode==mode,"first challenge departs directly without fabricating a market")
+		lab._lost_focus()
+		check(not flow.bridge.departing and lab.halted and lab.tick==0,"focus loss hands off to a paused battle")
+	flow.title()
+	confirm_chain()
+	Driver.solo(lab,Mode.RUSH)
+	Driver.choose(lab,"new")
+	Driver.choose(lab,"second")
+	Driver.confirm(lab)
+	check(flow.bridge.departing,"restarting a trial enters the first flyby")
+	flow.title()
+	check(not flow.bridge.departing and not flow.bridge.panel.locked and not flow.wave_cue.visible,"discarded departure releases the pilot without announcing a wave")
+	lab.set_steady(true)
+	lab.preferences.steady = true
+	Driver.solo(lab,Mode.AUTO)
+	Driver.confirm(lab)
+	key(KEY_ENTER)
+	key(KEY_ENTER)
+	check(flow.dock.visible and not flow.dock.arrival.visible,"reduced motion still passes through the real opening and dock")
+	flow.dock.execute("launch")
+	check(lab.pilot and not flow.bridge.departing and flow.wave_cue.steady,"reduced motion hands off without flyby")
+	flow.title()
+	flow.bridge.panel.act("quit")
+	flow.bridge.advance(.19)
+	key(KEY_ENTER)
+	check(flow.bridge.closing and flow.bridge.blackout.visible and not lab.exiting and flow.bridge.panel.page=="home","shutdown shutter excludes input")
+	flow.bridge.cancel_shutdown()
+	check(not flow.bridge.closing and not flow.bridge.panel.locked,"failed save may cancel disconnect")
+
+func play() -> void:
+	root.add_child(lab)
+	flow = lab.flow
+	lab.set_process(false)
+	lab.set_physics_process(false)
+	flow.set_process(false)
+	check(lab.preferences.file.is_empty(),"isolated profile")
+	for ch in "星轨协议借时者局前策略限池休整港插件筛选返航":
+		check(Type.BOLD.has_char(ch.unicode_at(0)) and Type.MEDIUM.has_char(ch.unicode_at(0)),"console glyph "+ch)
+	await boot()
+	settings()
+	await first_flight()
+	other_routes()
+	await lab.audio.shutdown()
+	lab.queue_free()
+	await process_frame
+	await process_frame
+	print("Bridge checks: ",checks," failures: ",failures)
+	quit(int(failures>0))

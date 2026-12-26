@@ -31,9 +31,9 @@ GROUPS = {
         "Archive", "Dock", "Market", "ModeFlow", "Modes", "Session", "StrategyRecords",
         "Voyage", "Boss", "Duel", "Endurance", "Fleet", "NewFleet", "Passage", "Sector",
         "BossTrace", "Control", "Flight", "PilotInput", "Rebound", "Style", "Pilot", "Visual", "Signal",
-        "Music", "Interface", "Render", "Shutdown",
+        "Music", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown",
     ],
-    "Coop": ["Feed", "StrategyDraft", "Room", "Peers"],
+    "Coop": ["Feed", "StrategyDraft", "Room", "RelayConsole", "Peers"],
     "AI": ["Autopilot"],
     "Balance": ["Output", "Curve"],
 }
@@ -43,7 +43,11 @@ VIDEO_FLAGS = [
     "--resolution", "1920x1080", "--position", "-3200,-1800", "--disable-vsync",
 ]
 SCRIPT_SUITES = {
-    "Room": ("res://tests/coop/RoomCheck.gd", r"^Room checks: ([1-9][0-9]*) failures: 0$"),
+    "Room": "res://tests/coop/RoomCheck.gd",
+    "RelayConsole": "res://tests/coop/RelayConsoleChecks.gd",
+    "Bridge": "res://tests/presentation/BridgeChecks.gd",
+    "BridgeArchive": "res://tests/presentation/BridgeArchiveChecks.gd",
+    "PortArrival": "res://tests/presentation/PortArrivalChecks.gd",
 }
 UNSUPPORTED = {
     "Session": "two-process save/load check; run tools/Test-FlightLab.ps1 -Suite Session",
@@ -187,20 +191,15 @@ def curve_run(godot: str, args, work: Path) -> dict:
 def run_suite(godot: str, name: str, args, work: Path, suites: dict) -> dict:
     if name == "Curve":
         return curve_run(godot, args, work)
-    pattern = None
     if name in SCRIPT_SUITES:
-        script, pattern = SCRIPT_SUITES[name]
-        flags = ["--headless", "--script", script]
+        backend = VIDEO_FLAGS if args.graphics and name != "Room" else ["--headless"]
+        flags = [*backend, "--quit-after", "3000", "--script", SCRIPT_SUITES[name]]
     else:
         flags = scene_flags(name, suites[name], args.graphics)
     code, elapsed, lines = run_engine(godot, name, flags, work, args.timeout)
     problems = [line for line in lines if PROBLEM.search(line)]
     match = None
-    if pattern is None:
-        pattern = rf"^{re.escape(name)} checks:? ([1-9][0-9]*) failures:? 0$"
-        pattern = re.compile(pattern)
-    else:
-        pattern = re.compile(pattern)
+    pattern = re.compile(rf"^{re.escape(name)} checks:? ([1-9][0-9]*) failures:? 0$")
     for line in lines:
         found = pattern.match(line.strip())
         if found:

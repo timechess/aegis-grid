@@ -21,15 +21,22 @@ $groups = [ordered]@{
         'CombatOrders','Pact','PortRules','RuleSource','TextConsistency','SchemaCoverage','Power','LivePower','Relay','Review','Trigger','Value',
         'Archive','Dock','Market','ModeFlow','Modes','Session','StrategyRecords','Voyage',
         'Boss','Duel','Endurance','Fleet','NewFleet','Passage','Sector','BossTrace',
-        'Control','Flight','PilotInput','Rebound','Style','Pilot','Visual','Signal','Music','Interface','Render','Shutdown'
+        'Control','Flight','PilotInput','Rebound','Style','Pilot','Visual','Signal','Music','Bridge','BridgeArchive','PortArrival','Interface','Render','Shutdown'
     )
-    Coop = 'Feed','StrategyDraft','Room','Peers'
+    Coop = 'Feed','StrategyDraft','Room','RelayConsole','Peers'
     AI = @('Autopilot')
     Balance = 'Output','Curve'
 }
 $gpuOnly = 'Render','Interface','Shutdown'
 $scenes = @(Get-ChildItem -LiteralPath "$base/tests" -Recurse -Filter '*Checks.tscn' -File | Sort-Object FullName)
-$available = @($scenes.BaseName -replace 'Checks$','') + 'BossTrace','Room','Peers','Curve'
+$scripts = [ordered]@{
+    Room = 'res://tests/coop/RoomCheck.gd'
+    RelayConsole = 'res://tests/coop/RelayConsoleChecks.gd'
+    Bridge = 'res://tests/presentation/BridgeChecks.gd'
+    BridgeArchive = 'res://tests/presentation/BridgeArchiveChecks.gd'
+    PortArrival = 'res://tests/presentation/PortArrivalChecks.gd'
+}
+$available = @($scenes.BaseName -replace 'Checks$','') + @($scripts.Keys) + 'BossTrace','Peers','Curve'
 $declared = @($groups.Values | ForEach-Object { $_ })
 $diff = @(Compare-Object $available $declared)
 if ($diff.Count -or ($declared | Group-Object | Where-Object Count -gt 1)) {
@@ -142,9 +149,12 @@ try {
             $total += [int]$summary.Matches[0].Groups[1].Value
         }
     }
-    if ('Room' -in $selected) {
-        $pattern = '^Room checks: ([1-9][0-9]*) failures: 0$'
-        $log = Invoke-FlightCheck -Label 'Room' -Flags @('--headless','--script','res://tests/coop/RoomCheck.gd') -Finish $pattern
+    foreach ($case in $scripts.Keys) {
+        if ($case -notin $selected) { continue }
+        $pattern = '^' + $case + ' checks: ([1-9][0-9]*) failures: 0$'
+        $flags = if ($Graphics -and $case -ne 'Room') { $video } else { @('--headless') }
+        $flags = @($flags) + @('--quit-after','3000','--script',$scripts[$case])
+        $log = Invoke-FlightCheck -Label $case -Flags $flags -Finish $pattern
         $total += [int](Select-String -LiteralPath $log -Pattern $pattern).Matches[0].Groups[1].Value
     }
     if ('Peers' -in $selected) {
