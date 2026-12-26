@@ -255,7 +255,8 @@ func _connect_pilot() -> void:
 	if index==1:
 		if online: connect_relay()
 		else:
-			ui.host_port.text = "27865"
+			# The host publishes its assigned port to this run's room file.
+			ui.host_port.clear()
 			control("host")
 	elif FileAccess.file_exists(dir.path_join("room")) and (index==2 or FileAccess.file_exists(dir.path_join("present-%d"%(index-1)))):
 		var code := FileAccess.get_file_as_string(dir.path_join("room"))
