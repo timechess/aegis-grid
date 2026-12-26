@@ -129,6 +129,7 @@ func flush() -> bool:
 			return write_failed()
 		migrating = false
 	dirty = false
+	recovered = false
 	retry_steps = 0
 	revision = seq
 	warning = ""
@@ -152,7 +153,11 @@ func remember(run: Run, stop: String) -> bool:
 		if stop=="battle":
 			if run.rush.cleared!=0 or run.rush.finished: return false
 		elif stop!="interval" or not run.rush.finished: return false
-	progress = Checkpoint.capture(run,stop)
+	# A second close or focus change can reach the same checkpoint.
+	# Keep the older rollback generation until there is something to write.
+	var next := Checkpoint.capture(run,stop)
+	if not dirty and not migrating and not recovered and progress==next: return true
+	progress = next
 	if run.endless: update_endless(run,false)
 	dirty = true
 	return flush()

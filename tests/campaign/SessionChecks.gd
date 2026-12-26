@@ -118,9 +118,13 @@ func open_run() -> void:
 	check(lab.campaign.strategy==2 and f.dock.visible,"choosing a strategy opens the first dock")
 	var dock := f.dock
 	dock.arrival.finish()
+	var initial := profile.revision
 	dock.execute("offer 0")
+	check(profile.revision==initial,"selecting a card does not replace the previous generation")
 	dock.execute("offer 0")
+	check(profile.revision==initial+1,"purchasing commits exactly once")
 	dock.execute("lock")
+	check(profile.revision==initial+2,"freezing the new shelf commits exactly once")
 	var run := lab.campaign
 	check(run.at(8)>0 and run.frozen,"normal purchase and lock")
 	var funds := run.p.funds

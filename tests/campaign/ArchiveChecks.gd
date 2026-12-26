@@ -70,9 +70,10 @@ func disk_checks() -> void:
 	check(r.offers==twin.offers and r.p.funds==twin.p.funds,"draw sequence persists")
 	r = roundtrip(r,"dock")
 	var stable := profile.revision
+	check(profile.remember(r,"dock") and profile.revision==stable,"an unchanged dock preserves the previous generation")
 	profile.discover("K")
 	profile.discover("mirror")
-	profile.flush()
+	check(profile.remember(r,"dock") and profile.revision==stable+1,"a new sighting still flushes with an unchanged dock")
 	var file := FileAccess.open(profile.path(profile.revision%2),FileAccess.WRITE)
 	file.store_string("interrupted")
 	file.close()
@@ -84,6 +85,7 @@ func disk_checks() -> void:
 	check(profile.flush(),"publish a structurally incomplete generation")
 	profile = reload_data()
 	check(profile.recovered and profile.revision==stable and profile.progress.fleet.size()==2,"reject incomplete generation before selecting the newest save")
+	check(profile.remember(r,"dock") and not profile.recovered and profile.revision==stable+1,"repair an incomplete second generation even when unchanged")
 	var reused := reload_data()
 	reused.records.append({"run_id":"previous"})
 	reused.discover("K")
@@ -321,6 +323,8 @@ func patch_save() -> void:
 	current.version = "0.7.1"
 	current.open(dir)
 	check(current.seen.has("K") and current.progress==old.progress and current.resume().pool==run.pool,"patch reads previous dock and sightings")
+	var first := current.path((current.revision+1)%2)
+	check(current.remember(run,"dock") and not current.migrating and FileAccess.file_exists(first),"even an unchanged migration publishes its first generation")
 	current.discover("D")
 	current.remember(run,"dock")
 	latest = Archive.new()
