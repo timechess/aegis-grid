@@ -69,6 +69,18 @@ func hit(u: Sector.Unit, start := Z) -> void:
 	fx.hit(u,u.etch.stacks,u.p,info)
 
 func thermal() -> void:
+	equip([101,31,164,137,140])
+	p.layers[P.COOL] = 300
+	p.compile_stats()
+	s.energy = p.heat-75.0
+	fx.recovery()
+	fx.terminal.flight_step()
+	check(fx.cooling and fx.terminal.organ_warm and p.heat>300,"both weapons prime at 75 raw heat in a 300-stack tank")
+	s.energy = p.heat-45.0
+	s.cooled = 1.0
+	fx.terminal.flight_step()
+	fx.recovery()
+	check(fx.terminal.organ_rounds==6 and fx.heat.anneal_end==lab.tick+240 and run.gains.get(31,0)==4,"one natural crossing funds growth and both weapons")
 	equip([101,92,31])
 	s.energy = 0
 	s.locked = true
@@ -82,11 +94,19 @@ func thermal() -> void:
 	equip([101,107,113])
 	s.energy = p.heat*0.20
 	fx.recovery()
-	s.energy = p.heat*0.60
-	s.quiet = s.COOL_WAIT
+	s.energy = p.heat-44.0
+	s.quiet = s.COOL_WAIT+3
 	fx.recovery()
-	check(fx.heat.anneal_end<0,"101 demands active cooling")
-	s.quiet += 1
+	check(fx.heat.anneal_end<0 and not fx.cooling,"101 rejects forced vents even after the quiet delay")
+	s.cooled = 1.5
+	s.energy = p.heat-43.0
+	fx.recovery()
+	check(fx.heat.anneal_end<0,"a late natural step cannot recover a forced crossing")
+	s.energy = p.heat-75.0
+	s.cooled = 0
+	fx.recovery()
+	s.energy = p.heat-45.0
+	s.cooled = 0.75
 	fx.recovery()
 	check(fx.heat.anneal_end==lab.tick+240 and p.layers[P.HEAT]==0 and p.layers[P.COOL]==0,"101 primes a shot without stacks")
 	fx.laser(fx.fire(Z,R,false,true,false,10.0))
@@ -232,7 +252,7 @@ func graze() -> void:
 	check(d.shield<=0 and flight.bubbles.size()==3,"112 scattered on break")
 	s.pos = flight.bubbles[0].pos
 	fx.step()
-	check(d.shield==11 and not p.layers[P.FOLD] and flight.bubbles.size()==2,"112 pickup")
+	check(d.shield==16 and not p.layers[P.FOLD] and flight.bubbles.size()==2,"112 pickup")
 	jump(300)
 	fx.step()
 	check(flight.bubbles.is_empty(),"112 expiry")
@@ -263,14 +283,14 @@ func aim_and_etch() -> void:
 	for i in 10: b.etch.apply()
 	var hp := b.hp
 	hit(b)
-	check(b.hp==hp-roundi(p.tick_damage()*40) and b.etch.stacks==10,"116 pays four ticks without spending marks")
+	check(b.hp==hp-roundi(p.tick_damage()*30) and b.etch.stacks==10,"116 pays three ticks without spending marks")
 	check(not flight.eligible(116) and not a.etch.stacks,"116 no spread to a second target")
 	hp = b.hp
 	hit(b)
 	check(b.hp==hp,"116 cooldown")
 	jump(300)
 	hit(b)
-	check(b.hp==hp-roundi(p.tick_damage()*40),"116 recovers and uses the current mark count")
+	check(b.hp==hp-roundi(p.tick_damage()*30),"116 recovers and uses the current mark count")
 	check(flight.eligible(110),"derived splash does not proc break")
 	d.armor -= 28
 	var prior := d.armor
@@ -367,7 +387,7 @@ func hull_modules() -> void:
 	fx.ignite()
 	check(fx.ready(91),"91 does not trigger on a near miss")
 	fx.hurt(30,25,a,true,R)
-	check(not fx.ready(91) and is_equal_approx(fx.rays.back().damage,39.0),"91 uses shield before impact")
+	check(not fx.ready(91) and is_equal_approx(fx.rays.back().damage,54.0),"91 uses shield before impact")
 	equip([108])
 	b.p += U*540
 	fx.ignite(Z)
@@ -434,7 +454,7 @@ func comet_lock() -> void:
 	fx.miss()
 	s.pos = Z
 	fx.step()
-	check(a.hp==first-60 and b.hp==second,"87 targets the nearest hull after a miss")
+	check(a.hp==first-120 and b.hp==second,"87 targets the nearest hull after a miss")
 	equip([1,0,87,104])
 	s.pos = a.p
 	fx.drift(false)
@@ -442,7 +462,7 @@ func comet_lock() -> void:
 	fx.step()
 	s.pos = a.p
 	fx.step()
-	check(a.hp==2940,"87 full damage at the ring center")
+	check(a.hp==2880,"87 full damage at the ring center")
 	equip([105])
 	s.fuel = p.fuel
 	flight.wrap(Z)
@@ -685,7 +705,7 @@ func specialist() -> void:
 		for j in 35: fx.guns.clock(true,true)
 		check(a.hp==3000,"99 no early trigger")
 		fx.guns.clock(true,true)
-		check(d.shield==10 and a.hp==3000-3*roundi(p.base*(1.05 if elite else 0.7)) and b.hp==3000,"99 three beams on the first target")
+		check(d.shield==10 and a.hp==3000-3*roundi(p.base*(2.40 if elite else 1.6)) and b.hp==3000,"99 three beams on the first target")
 		for j in 20: fx.guns.clock(true,true)
 		for j in 31: fx.guns.clock(false,false)
 		check(fx.guns.voices.is_empty(),"99 clears after a half-second gap")
@@ -849,7 +869,7 @@ func slot_effects() -> void:
 		d.shield = 5
 		fx.ignite()
 		fx.ignite()
-		check(p.layers[P.RAM]==(6 if elite else 3) and s.fuel==15+q*10,"2 first dash and 23 cooldown")
+		check(p.layers[P.RAM]==(8 if elite else 4) and s.fuel==15+q*10,"2 first dash and 23 cooldown")
 		check(p.duration==p.BASE_PULSE,"56 leaves duration alone")
 		jump(299)
 		d.pulse = 30
@@ -861,14 +881,14 @@ func slot_effects() -> void:
 		equip([1,85,41],elite)
 		check(fx.drift_rounds()==0,"41 no free projectiles")
 		fx.drift(false)
-		check(fx.drift_rounds()==q*2,"41 drift projectiles")
+		check(fx.drift_rounds()==q+1,"41 drift projectiles")
 		jump(179)
-		check(fx.drift_rounds()==q*2,"41 third second")
+		check(fx.drift_rounds()==q+1,"41 third second")
 		jump(1)
 		check(not fx.drift_rounds(),"41 closes after three seconds")
 		equip([1,85,41,105],elite)
 		fx.drift(false)
-		check(fx.drift_rounds()==q*2 and P.VOLLEY in run.tags(2),"41 works alongside a partner and carries Volley")
+		check(fx.drift_rounds()==q+1 and P.VOLLEY in run.tags(2),"41 works alongside a partner and carries Volley")
 
 func finishers() -> void:
 	for elite: bool in [false,true]:
@@ -1028,7 +1048,7 @@ func finishers() -> void:
 		check(p.etch_limit()==cap,"55 raises the local cap once")
 		for i in 20: a.etch.apply(R,p.etch_limit())
 		check(a.etch.stacks==cap,"55 no spill above the new cap")
-		var mark_scale := 1.0+(0.03 if elite else 0.015)*cap
+		var mark_scale := 1.0+(0.02 if elite else 0.01)*cap
 		var expected := roundi(p.tick_damage()*cap*mark_scale)
 		for step in 600:
 			var tick := a.etch.advance(p)
@@ -1126,12 +1146,12 @@ func finishers() -> void:
 		equip([30,51,89,6],elite)
 		p.layers[P.FOLD] = 100
 		p.compile_stats()
-		check(is_equal_approx(p.attached,p.shield*0.1+30.0),"30 no passive Fold multiplier")
+		check(is_equal_approx(p.attached,p.shield*0.1+65.0),"30 no passive Fold multiplier")
 		d.shield = 0
 		check(fx.fire(Z,R,false,false,false,10).has("moon"),"51 preserves the bonus at zero shield")
 		d.shield = 20
 		var info: Dictionary = fx.fire(Z,R,false,true,false,10.0)
-		check(is_equal_approx(info.moon,p.attached*(0.70 if elite else 0.45)),"51 multiplies the attachment only")
+		check(is_equal_approx(info.moon,p.attached*(0.60 if elite else 0.38)),"51 multiplies the attachment only")
 		hit(a)
 		check(b.hp==3000-roundi((p.base+p.attached)*(2.8 if elite else 1.4)),"89 reflects shield damage")
 		var before_move := p.attached

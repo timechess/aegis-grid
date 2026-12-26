@@ -43,10 +43,10 @@ func _ready() -> void:
 		mix.pieces[t] = 6
 		mix.layers[t] = 100
 	mix.compile_stats()
-	check(is_equal_approx(mix.fire_rate(true)*6,15.76),"volley plus overdrive rate")
+	check(is_equal_approx(mix.fire_rate(true)*6,15.16),"volley plus overdrive rate")
 	check(is_equal_approx(mix.shot(true),30.08),"main, aim and time damage")
-	check(is_equal_approx(mix.fire_rate(true,1.0)*6,21.26) and is_equal_approx(mix.shot(true,1.0),46.704),"heat additive")
-	check(is_equal_approx(mix.fire_rate(true,0.5)*6,18.51) and is_equal_approx(mix.shot(true,0.5),38.392),"half heat bonus stacks additively with overdrive")
+	check(is_equal_approx(mix.fire_rate(true,1.0)*6,20.66) and is_equal_approx(mix.shot(true,1.0),46.704),"heat additive")
+	check(is_equal_approx(mix.fire_rate(true,0.5)*6,17.91) and is_equal_approx(mix.shot(true,0.5),38.392),"half heat bonus stacks additively with overdrive")
 	check(mix.duration==480 and P.new().duration==360,"8s and 6s")
 	var pair := P.new()
 	pair.pieces[P.HEAT] = P.FIRST[P.HEAT]
@@ -216,7 +216,7 @@ func _ready() -> void:
 	for i in 100: lab.advance(Z,turn,false,turn if i==0 else Z,i<8)
 	lab.manual = true
 	check(lab.trail.hits==4 and lab.duel.etch.stacks==4,"nova does not add a fifth mark")
-	check(lab.duel.style.counts.get("尾迹聚爆",0)==1 and is_equal_approx(lab.duel.meter.sources[P.Source.TRAIL],78.44),
+	check(lab.duel.style.counts.get("尾迹聚爆",0)==1 and is_equal_approx(lab.duel.meter.sources[P.Source.TRAIL],103.6),
 		"training preserves the explosion and its damage")
 	b.pieces[P.FLAME] = 6
 	b.pieces[P.ASH] = 3

@@ -6,6 +6,7 @@ const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
 const Mod := preload("res://src/build/ModuleRules.gd")
 const D := Run.DATA
+const Ship := preload("res://src/flight/FlightModel.gd")
 
 # A private transaction for the particular command under the pointer. No
 # voyage, persistence, live card dictionaries or stock RNG are shared.
@@ -198,6 +199,15 @@ static func mode(r: Run,n: int) -> String:
 			return L.t("搭档没有战斗叠层效果")
 		return L.fmt("%s    次数上限 %d → %d",[D[id].name,D[id].cap,r.trigger_limit(id)])
 	match n:
+		31,101,164:
+			if n==164 and not r.p.active(P.VOLLEY): return L.t("需要激活连珠")
+			var target := Ship.ORGAN_AT if n==164 else Ship.ANNEAL_AT
+			return L.t("按当前热量上限，自然散热区间 %.1f%% 至 %.1f%%")%[100*target/r.p.heat,100*Ship.VENT_AT/r.p.heat]
+		87:
+			return L.t("回圈轰击    %.1f 点伤害")%(r.p.trail*r.magnitude(87))
+		151:
+			if not r.p.active(P.FUEL): return L.t("需要激活长燃")
+			return L.t("每束火焰    %.1f 点伤害")%(r.p.base*r.magnitude(151))
 		41:
 			return L.t("漂移后每炮多发 %d 枚副弹")%int(r.magnitude(41)) if r.effect_enabled(41) else L.t("装入引擎位生效")
 		51:

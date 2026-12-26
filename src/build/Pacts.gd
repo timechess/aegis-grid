@@ -15,7 +15,7 @@ func etch_limit() -> int:
 
 func mark_multiplier(stacks: int) -> float:
 	if not lens_rank or not active(ETCH): return 1.0
-	return 1.0+(0.03 if lens_rank==2 else 0.015)*stacks
+	return 1.0+(0.02 if lens_rank==2 else 0.01)*stacks
 
 func snapshot() -> RefCounted:
 	var result: RefCounted = get_script().new()

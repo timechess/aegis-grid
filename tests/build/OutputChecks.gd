@@ -47,8 +47,9 @@ func supply_mix() -> void:
 		else: pure += 1
 	check(finishers==[6,6,6,7,6,5],"combat-only supply after retirement")
 	check(single_minors.size()>=6,"single-badge designs span multiple minor pacts")
-	check(widths==[1,92,54,1],"one dynamic credential, one model with three printed badges")
-	check(pure==69 and early==11 and gain==[107,197],"supply curve")
+	check(widths==[1,88,58,1],"one dynamic credential, one model with three printed badges")
+	check(Run.DATA[87].tags==[P.FUEL,P.ASH],"ring scales with fuel and its trail can earn Ash")
+	check(pure==69 and early==11 and gain==[113,204],"supply curve")
 	var supply := [[2,2,3,2,2,2],[2,2,3,2,2,2],[2,2,2,2,2,2],[2,2,3,3,2,2],[2,3,2,2,2,2],[2,4,1,2,2,2]]
 	for i in matrix.size():
 		check(matrix[i]==supply[i/6][i%6],"faction distribution includes the tier-four Recast")
@@ -145,16 +146,23 @@ func progression() -> void:
 	check(r.gains.is_empty(),"no marks before activation, no sale, no off-position 2, no automatic refresh")
 	r.exchange(8,7)
 	Study.ideal(r)
-	check(r.p.layers[P.ETCH]==19 and r.gains.size()==2 and not r.uses.has(77),"9+10 mark-based awards without a mid-wave bonus")
+	check(r.p.layers[P.ETCH]==22 and r.gains.size()==2 and not r.uses.has(77),"12+10 mark-based awards without a mid-wave bonus")
 	Study.ideal(r)
-	check(r.p.layers[P.ETCH]==19,"reapplying ideal cannot exceed per-wave caps")
+	check(r.p.layers[P.ETCH]==22,"reapplying ideal cannot exceed per-wave caps")
 	r = D.Run.new()
 	r.enter()
 	var neutral := Model.evaluate(r)
 	r.slots[0] = r.card(85)
 	r.rebuild()
 	var line_ := Model.evaluate(r)
-	check(line_[2]<neutral[2] and line_[1]>line_[0],"85 trades single-target cadence for penetration")
+	check(is_equal_approx(line_[2],neutral[2]) and line_[1]>line_[0],"85 preserves base DPS while gaining penetration")
+	r = D.Run.new()
+	r.enter()
+	for i in 3: r.slots[i] = r.card([75,91,2][i])
+	r.rebuild()
+	var shock := Model.impact_wave(r)
+	var ram := Model.evaluate(r)
+	check(shock>0 and is_equal_approx(ram[5],D.rams(r)+shock) and is_equal_approx(ram[1]-ram[0],3*shock),"75 counts one boss, extra victims only in lane DPS")
 	for t in 6:
 		r = D.build(t,200,40)
 		var live := r.p
@@ -165,7 +173,7 @@ func progression() -> void:
 		check(is_equal_approx(result[0],result[2]+result[3]+result[4]+result[5]) and result[1]>=result[0],"DPS components and extra hulls "+str(t))
 		if t==P.ETCH:
 			var marks := r.p.etch_limit()
-			var expected := (r.p.tick_damage()*marks*(2.0+4.0/2.0)+D.FX.Etch.quake_value(r,marks))*r.p.mark_multiplier(marks)
+			var expected := (r.p.tick_damage()*marks*(2.0+3.0/2.0)+D.FX.Etch.quake_value(r,marks))*r.p.mark_multiplier(marks)
 			check(is_equal_approx(result[4],expected),"natural tick and hit-triggered marks counted exactly once")
 
 const Specialist := preload("res://tests/balance/RouteBuyer.gd")

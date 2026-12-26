@@ -147,6 +147,6 @@ func pickup(drops: Array[Dictionary]) -> void:
 	var taken := drops[best]
 	drops.remove_at(best)
 	last_pick = now
-	lab.duel.shield = minf(p.shield,lab.duel.shield+fx.flight.level(112,11,17))
+	lab.duel.shield = minf(p.shield,lab.duel.shield+fx.flight.level(112,16,24))
 	lab.audio.notify("ping",1.1)
 	fx.glow(taken.pos,ship.pos,"87cde8",0,16,112)

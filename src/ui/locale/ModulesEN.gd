@@ -11,14 +11,14 @@ const CARDS := {
 		"Two ticks per shot. The gunner can tell when the dial will roll over with her eyes shut."],
 	2: [
 		"First Light",
-		"In a shield slot, dash with shields to gain 3 Vanguard stacks.",
-		"In a shield slot, dash with shields to gain 6 Vanguard stacks.",
+		"In a shield slot, dash with shields to gain 4 Vanguard stacks.",
+		"In a shield slot, dash with shields to gain 8 Vanguard stacks.",
 		"Shields are checked at ignition. Restoring them mid-dash is too late.",
 		"When the first shot arrived, the field had been waiting all night."],
 	3: [
 		"Twin Clock",
-		"On launch, +3 Chronos. Gain 1 more with a Chronos partner.",
-		"On launch, +6 Chronos. Gain 2 more with a Chronos partner.",
+		"On launch, +3 Chronos. Gain 2 more with a Chronos partner.",
+		"On launch, +6 Chronos. Gain 4 more with a Chronos partner.",
 		"An added Chronos badge counts. Honor does not.",
 		"Sometimes two hearts beat as one. That is when the fleet sets sail."],
 	4: [
@@ -29,8 +29,8 @@ const CARDS := {
 		"Each new route on the chart leads to a freighter waiting to dock."],
 	5: [
 		"Crescent",
-		"Drifting grants +2 Comet.",
-		"Drifting grants +4 Comet.",
+		"Drifting grants +3 Comet.",
+		"Drifting grants +6 Comet.",
 		"Normal and perfect drifts count even when Comet is inactive.",
 		"The first pilots steered by the moon. We draw our own crescent with the engines."],
 	6: [
@@ -143,20 +143,20 @@ const CARDS := {
 		"Half a moon on the shield is enough to light the next round's way."],
 	31: [
 		"Afterglow",
-		"Cool naturally from 75% to 45% heat for +4 Coolant.",
-		"Cool naturally from 75% to 45% heat for +8 Coolant.",
+		"Cool naturally from 75 to 45 heat for +4 Coolant.",
+		"Cool naturally from 75 to 45 heat for +8 Coolant.",
 		"Release fire before overheating and let the gun cool.",
 		"The smith rested a hand on the barrel. “Two more seconds.”"],
 	32: [
 		"Ram Oath",
-		"Graze or block within 0.4s of a shielded dash for +1 to each active badge here.",
 		"Graze or block within 0.4s of a shielded dash for +2 to each active badge here.",
+		"Graze or block within 0.4s of a shielded dash for +4 to each active badge here.",
 		"Once per dash.",
 		"Touch bows. Exchange momentum. The oldest greeting in the Vanguard fleet."],
 	33: [
 		"Late Bell",
-		"Launch with a Chronos partner. Next dock, +6 Chronos and +3 Volley if active.",
-		"Launch with a Chronos partner. Next dock, +12 Chronos and +6 Volley if active.",
+		"Launch with a Chronos partner. Next dock, +6 Chronos and +5 Volley if active.",
+		"Launch with a Chronos partner. Next dock, +12 Chronos and +10 Volley if active.",
 		"Uses the launch partner. You can swap it out on arrival. Requires a next dock.",
 		"Long after Overdrive ended, the station received every letter we had sent in those few seconds."],
 	34: [
@@ -204,7 +204,7 @@ const CARDS := {
 	41: [
 		"Void Drive",
 		"In engines, each salvo fires 2 extra side shots for 3s after drifting.",
-		"In engines, each salvo fires 4 extra side shots for 3s after drifting.",
+		"In engines, each salvo fires 3 extra side shots for 3s after drifting.",
 		"Each side shot deals 40% of that shot’s damage.",
 		"Under the engine cowling sat two rows of tiny barrels."],
 	42: [
@@ -215,8 +215,8 @@ const CARDS := {
 		"We opened the same sealed pod twice. Inside lay two different histories of technology."],
 	43: [
 		"Deep Probe",
-		"When a ship first reaches 6 or 10 marks, +3 to each active faction here.",
-		"When a ship first reaches 6 or 10 marks, +6 to each active faction here.",
+		"When a ship first reaches 6 or 10 marks, +4 to each active faction here.",
+		"When a ship first reaches 6 or 10 marks, +8 to each active faction here.",
 		"Each hull counts separately.",
 		"The probe descends into a bullet hole. A millimeter is a geological age."],
 	44: [
@@ -239,8 +239,8 @@ const CARDS := {
 		"Metal stays hot at the reactor's equator. Each passing link gets a sunrise of its own."],
 	47: [
 		"Resonator",
-		"Chain 2 or 4 rams for +6 Vanguard if active.",
-		"Chain 2 or 4 rams for +12 Vanguard if active.",
+		"Chain 2 or 4 rams for +8 Vanguard if active.",
+		"Chain 2 or 4 rams for +16 Vanguard if active.",
 		"A single chain can trigger at both the second and fourth ram.",
 		"On the second blow to the bow, an empty crate jumped in the stern."],
 	48: [
@@ -257,15 +257,15 @@ const CARDS := {
 		"One beacon, still warm, can turn a line of freighters away from the gate."],
 	51: [
 		"Moonwell",
-		"Raise Prism damage by 45%, plus 0.8 percentage points per Focus stack. Works at zero shields.",
-		"Raise Prism damage by 70%, plus 1.2 percentage points per Focus stack. Works at zero shields.",
+		"Raise Prism damage by 38%, plus 0.6 percentage points per Focus stack. Works at zero shields.",
+		"Raise Prism damage by 60%, plus 0.9 percentage points per Focus stack. Works at zero shields.",
 		"Requires Prism. Bonus damage uses maximum shields.",
 		"The shield went dark. Half a moon still shone at the bottom of the well."],
 	52: [
 		"Binary Clock",
 		"Store a beam per second of Overdrive. On exit, fire guided piercing beams for 200% gun damage plus 5 percentage points per Chronos stack.",
 		"Store a beam per second of Overdrive. On exit, fire guided piercing beams for 400% gun damage plus 5 percentage points per Chronos stack.",
-		"Each beam retargets to pierce more untouched ships. Width starts at 12 px and grows by 1 px per 10 Chronos stacks, up to 36 px. Fire a full bank of 10 to trigger the time-stop effect.",
+		"Retargets every 0.2s to pierce fresh ships. Width 12 px, +9 per 60 Chronos stacks, max 48. A full 10-beam volley stops time.",
 		"The gun deck and the reactor each have a sun. When both rise, every shadow on board disappears."],
 	53: [
 		"Rift Keel",
@@ -281,8 +281,8 @@ const CARDS := {
 		"When the sail opened, our wake showed us the turn we had yet to finish."],
 	55: [
 		"Last Lens",
-		"Raise the mark cap by 4. Each mark increases all damage taken by 1.5%.",
-		"Raise the mark cap by 6. Each mark increases all damage taken by 3%.",
+		"Raise the mark cap by 4. Each mark increases all damage taken by 1%.",
+		"Raise the mark cap by 6. Each mark increases all damage taken by 2%.",
 		"Requires Etch. This stacks additively with Time Seal and applies to mark damage.",
 		"Ten scars, one atop another, polished a lens. Through it we saw the stars behind the hull."],
 	56: [
@@ -461,8 +461,8 @@ const CARDS := {
 		"Astern, a row of cargo lights still burned on the quay."],
 	85: [
 		"Fifth Line",
-		"After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 150% gun damage plus 1.5 percentage points per Focus stack.",
-		"After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 150% gun damage plus 3 percentage points per Focus stack.",
+		"After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 200% gun damage plus 1.5 percentage points per Focus stack.",
+		"After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 200% gun damage plus 3 percentage points per Focus stack.",
 		"An icy glow signals readiness. Each laser pierces all enemies in its path.",
 		"The gunner drew four lines on the chart. The fifth was etched across the enemy hulls as the barrel cooled."],
 	86: [
@@ -473,8 +473,8 @@ const CARDS := {
 		"When the crown broke, each fragment remembered the direction it once guarded."],
 	87: [
 		"Return Arc",
-		"Return to the drift ring within 4s for 600% trail damage plus 6 percentage points per Longburn stack.",
-		"Return to the drift ring within 4s for 900% trail damage plus 12 percentage points per Longburn stack.",
+		"Return to the drift ring within 4s for 1200% trail damage plus 10 percentage points per Longburn stack.",
+		"Return to the drift ring within 4s for 1800% trail damage plus 16 percentage points per Longburn stack.",
 		"Drifting leaves a ring of radius 140 at your position. Blast radius 290.",
 		"The last drop of fuel we lost in the turn took a shortcut through time and met us ahead."],
 	88: [
@@ -497,8 +497,8 @@ const CARDS := {
 		"The tenth mark was too fine to see. You could hear it through the bulkhead."],
 	91: [
 		"Bow Wave",
-		"Ram with shields to send a shockwave dealing 130% of your pre-ram shields.",
-		"Ram with shields to send a shockwave dealing 260% of your pre-ram shields.",
+		"Ram with shields to send a shockwave dealing 180% of your pre-ram shields.",
+		"Ram with shields to send a shockwave dealing 360% of your pre-ram shields.",
 		"The wave travels 260 pixels in the impact direction and pierces ships.",
 		"Before the bow arrived, the dust had already carried the shape of impact down the line."],
 	92: [
@@ -539,20 +539,20 @@ const CARDS := {
 		"We caught the first bolt to strike our shield in a mirror and waited for night to let it out."],
 	99: [
 		"Trio",
-		"Every 0.6s of Overdrive fire emits three beams. Each deals 70% gun damage plus 1 percentage point per Volley stack.",
-		"Every 0.6s of Overdrive fire emits three beams. Each deals 105% gun damage plus 2 percentage points per Volley stack.",
+		"Every 0.6s of Overdrive fire emits three beams. Each deals 160% gun damage plus 1.5 percentage points per Volley stack.",
+		"Every 0.6s of Overdrive fire emits three beams. Each deals 240% gun damage plus 2.5 percentage points per Volley stack.",
 		"Beams follow your aim from 0.4s ago, 0.2s ago and now. Each strikes the first target in its path.",
 		"Our last three bearings kept a little time each. When they arrived together the enemy heard a chord."],
 	100: [
 		"Sun Arrow",
-		"A shielded shot retraces its path 0.4s after impact for 500% gun damage plus 2 percentage points per Carapace stack.",
-		"A shielded shot retraces its path 0.4s after impact for 800% gun damage plus 3 percentage points per Carapace stack.",
+		"A shielded shot retraces its path 0.4s after impact for 500% gun damage plus 7 percentage points per Carapace stack.",
+		"A shielded shot retraces its path 0.4s after impact for 800% gun damage plus 11 percentage points per Carapace stack.",
 		"Checks shields on launch. The return shot pierces ships, crosses arena edges and stops at its firing point.",
 		"The gunner added a column to the firing log for return trips."],
 	101: [
 		"Annealer",
-		"Cool naturally from 75% to 45%, then fire within 4s for 3s of piercing lasers. Each deals 80% gun damage plus 1 percentage point per Coolant stack.",
-		"Cool naturally from 75% to 45%, then fire within 4s for 3s of piercing lasers. Each deals 80% gun damage plus 2 percentage points per Coolant stack.",
+		"Cool naturally from 75 to 45 heat, then fire within 4s for 3s of piercing lasers. Each deals 110% gun damage plus 1 percentage point per Coolant stack.",
+		"Cool naturally from 75 to 45 heat, then fire within 4s for 3s of piercing lasers. Each deals 130% gun damage plus 2 percentage points per Coolant stack.",
 		"Fire when the hull glows blue. Uses normal gun cadence and counts as overload with Redline.",
 		"The smith said the shot really began the instant you let go."],
 	103: [
@@ -587,8 +587,8 @@ const CARDS := {
 		"A furnace full of steel gives you one chance to open the door."],
 	108: [
 		"Tide Anchor",
-		"Shielded rams link your ship to the dash origin for 2s. The tether deals 210% of max shields as damage to ships it touches.",
-		"Shielded rams link your ship to the dash origin for 2s. The tether deals 420% of max shields as damage to ships it touches.",
+		"Shielded rams link your ship to the dash origin for 2s. The tether deals 300% of max shields as damage to ships it touches.",
+		"Shielded rams link your ship to the dash origin for 2s. The tether deals 600% of max shields as damage to ships it touches.",
 		"One end stays at the dash origin. The other follows your ship. Hits each enemy once and breaks on wrap.",
 		"So long as the anchor holds, the whole sea turns with the bow."],
 	109: [
@@ -605,8 +605,8 @@ const CARDS := {
 		"The box recorded only the second the enemy station fell silent."],
 	112: [
 		"Night Buoy",
-		"When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 11 shields.",
-		"When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 17 shields.",
+		"When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 16 shields.",
+		"When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 24 shields.",
 		"Buoys appear 232 pixels away. Move within 92 to collect. Expiring buoys take priority.",
 		"Three lights come on in turn along the darkest lane."],
 	113: [
@@ -629,8 +629,8 @@ const CARDS := {
 		"Sand flows from both ends toward the same second."],
 	116: [
 		"Transcribe",
-		"Gun hits on a target with at least 10 marks trigger 4 extra ticks of mark damage.",
-		"Gun hits on a target with at least 10 marks trigger 8 extra ticks of mark damage.",
+		"Gun hits on a target with at least 10 marks trigger 3 extra ticks of mark damage.",
+		"Gun hits on a target with at least 10 marks trigger 6 extra ticks of mark damage.",
 		"Marks stay in place. Includes the mark from that shot.",
 		"A line of burnt text became a fresh heading on the next page."],
 	117: [
@@ -665,8 +665,8 @@ const CARDS := {
 		"A voyager never cuts down the old flag. She simply raises another alongside it."],
 	122: [
 		"Star Gauge",
-		"On pickup, +3 Focus.",
-		"On pickup, +6 Focus.",
+		"On pickup, +4 Focus.",
+		"On pickup, +8 Focus.",
 		"Stacks on pickup, even in cargo. Moving slots does not trigger it again.",
 		"Out here the shortest distance between two points is a clean hit."],
 	123: [
@@ -689,9 +689,9 @@ const CARDS := {
 		"One spare circuit for that last pulse."],
 	126: [
 		"Star Lance",
-		"Every fifth salvo fires a piercing laser at the nearest enemy for 60% gun damage plus 2 percentage points per Focus or Volley stack.",
-		"Every fifth salvo fires a piercing laser at the nearest enemy for 90% gun damage plus 4 percentage points per Focus or Volley stack.",
-		"Auto-aims at the nearest enemy. Only active factions count. Side shots do not charge it.",
+		"Every fifth salvo fires a piercing laser at the nearest enemy for 60% gun damage plus 1.4 percentage points per Focus or Volley stack.",
+		"Every fifth salvo fires a piercing laser at the nearest enemy for 90% gun damage plus 2.8 percentage points per Focus or Volley stack.",
+		"Only active stacks count. Keeps base gun damage, Focus and the Skybridge bonus, plus half the excess. Side shots do not charge it.",
 		"Five stars aligned. A seam of light split the shipping lane."],
 	127: [
 		"Blackout",
@@ -743,8 +743,8 @@ const CARDS := {
 		"The captain ordered the last of the budget pumped into the shield."],
 	136: [
 		"Double Sight",
-		"Buy a match for a standard module for +4 Focus. Add 2 more if it makes a triple.",
-		"Buy a match for a standard module for +8 Focus. Add 4 more if it makes a triple.",
+		"Buy a match for a standard module for +5 Focus. Add 2 more if it makes a triple.",
+		"Buy a match for a standard module for +10 Focus. Add 4 more if it makes a triple.",
 		"Own the standard copy before buying. Copy effects are not purchases.",
 		"As two stars aligned, the gunner closed both eyes."],
 	137: [
@@ -773,10 +773,10 @@ const CARDS := {
 		"The sign reads, “Please stop opening the door.”"],
 	141: [
 		"Light Tank",
-		"On launch, +1 Longburn per 2 empty cargo slots.",
-		"On launch, +2 Longburn per 2 empty cargo slots.",
+		"On launch, +1 Longburn per empty cargo slot.",
+		"On launch, +2 Longburn per empty cargo slot.",
 		"Counts empty slots on launch.",
-		"Two crates out, one fuel tank in."],
+		"One crate out, one fuel tank in."],
 	142: [
 		"Draw Cup",
 		"Paid rerolls give +3 Fortune.",
@@ -809,20 +809,20 @@ const CARDS := {
 		"After four adjustments only a slit of sky remained."],
 	147: [
 		"Backbeat",
-		"With Volley, every 10 gun shots fire 4 seekers for 130% base gun damage plus 2.5 percentage points per Volley stack each.",
-		"With Volley, every 10 gun shots fire 4 seekers for 190% base gun damage plus 5 percentage points per Volley stack each.",
+		"With Volley, every 10 gun shots fire 4 seekers for 130% base gun damage plus 2 percentage points per Volley stack each.",
+		"With Volley, every 10 gun shots fire 4 seekers for 190% base gun damage plus 4 percentage points per Volley stack each.",
 		"Targets the nearest ship to the firing position.",
 		"The tenth beat is left open for an echo."],
 	148: [
 		"Keel Hammer",
-		"With Carapace, gun hits blast a cone ahead for 35% max armor + 0.7 per stack.",
-		"With Carapace, gun hits blast a cone ahead for 52% max armor + 1.05 per stack.",
+		"With Carapace, gun hits blast a cone ahead for 42% max armor + 2.4 per stack.",
+		"With Carapace, gun hits blast a cone ahead for 62.4% max armor + 3.6 per stack.",
 		"Hits a 120° arc up to 360 pixels ahead. No cooldown without a target.",
 		"Every rib remembered how to pass the impact along."],
 	149: [
 		"Firebird",
-		"With Ember, a trail hit or block fires a seeker for 400% gun damage plus 6 percentage points per Ember stack.",
-		"With Ember, a trail hit or block fires a seeker for 600% gun damage plus 12 percentage points per Ember stack.",
+		"With Ember, a trail hit or block fires a seeker for 400% gun damage plus 15 percentage points per Ember stack.",
+		"With Ember, a trail hit or block fires a seeker for 600% gun damage plus 30 percentage points per Ember stack.",
 		"Once per drift. Seeks the nearest ship. No target, no charge used.",
 		"The envelope still smoldered when the reader saw the light."],
 	150: [
@@ -833,15 +833,15 @@ const CARDS := {
 		"Even waste heat had a magazine of its own."],
 	151: [
 		"Jet Lance",
-		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 500% base gun damage, plus 18 percentage points per Longburn stack.",
-		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 750% base gun damage, plus 27 percentage points per Longburn stack.",
-		"Stores 2 jets. One per dash, range 540. Fuel debt and repayment do not count.",
+		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 800% base gun damage, plus 30 percentage points per Longburn stack.",
+		"With Longburn, spend 20 fuel. The next dash fires a piercing jet for 1200% base gun damage, plus 45 percentage points per Longburn stack.",
+		"Stores 2 jets. One per dash, range 800. Paid fuel counts at its pre-discount cost. Free ignition, debt and repayment do not count.",
 		"The fuel burned once and lit the way twice."],
 	154: [
 		"Tide Spear",
-		"With Tides and 12+ shields, gun hits spend 6 shields on a spear for 60% max shields + 1.2 per stack.",
-		"With Tides and 12+ shields, gun hits spend 6 shields on a spear for 90% max shields + 1.8 per stack.",
-		"Requires 12 shields. The cost counts as neither a hit nor gun spending.",
+		"With Tides and 12+ shields, gun hits spend 6 shields on a spear for 60% max shields + 1.8 per stack.",
+		"With Tides and 12+ shields, gun hits spend 6 shields on a spear for 90% max shields + 2.7 per stack.",
+		"Requires 12 shields. The cost counts as neither a hit nor gun spending and does not interrupt shield regeneration.",
 		"The tide drew back to make room for a second gun."],
 	157: [
 		"Broadside",
@@ -875,8 +875,8 @@ const CARDS := {
 		"The first intercepted shot left a little ring on the shield."],
 	164: [
 		"Steam Organ",
-		"With Volley, cool naturally from 65% to 45%. The next 6 shots fire waves for 240% base gun damage + 8 points per Coolant stack.",
-		"With Volley, cool naturally from 65% to 45%. The next 6 shots fire waves for 360% base gun damage + 12 points per Coolant stack.",
+		"With Volley, cool naturally from 55 to 45 heat. The next 6 shots fire waves for 240% base gun damage + 8 points per Coolant stack.",
+		"With Volley, cool naturally from 55 to 45 heat. The next 6 shots fire waves for 360% base gun damage + 12 points per Coolant stack.",
 		"Heat lock resets the charge. Unused waves expire after 3s.",
 		"The first row of pipes exhaled mist. The next began to sing."],
 	166: [

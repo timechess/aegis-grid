@@ -63,12 +63,12 @@ func loss(broken: bool) -> void:
 	thunder_at = now
 	lab.audio.notify("ping",0.83)
 
-func temperature(fraction: float) -> void:
+func temperature() -> void:
 	# Only a natural cool-down can prime annealing.
 	if lab.duel.pulse or ship.locked:
 		anneal_end = -1
 		anneal_blocked = true
-	elif fraction<0.75:
+	elif ship.heat<Ship.ANNEAL_AT:
 		anneal_blocked = false
 	warm = ship.overloaded()
 	if not warm:

@@ -39,10 +39,11 @@ static func drive(r: Run) -> Dictionary:
 		hot += sustain
 		down = minf(down,maxf(0,HORIZON-ramp-hot))
 	elif not red and r.has(101):
-		# Deliberately stop at 75%, resume at 45%. A locked cooldown
+		# Deliberately stop at 75 heat, resume at 45. A locked cooldown
 		# cannot charge this beam and full-heat effects no longer proc.
-		ramp = (p.heat*0.30/Ship.SHOT_HEAT)/(1.0-p.no_heat)/cold_hz
-		down = Ship.COOL_WAIT/60.0+p.heat*0.30/Ship.COOL_RATE
+		var vent := Ship.ANNEAL_AT-Ship.VENT_AT
+		ramp = (vent/Ship.SHOT_HEAT)/(1.0-p.no_heat)/cold_hz
+		down = Ship.COOL_WAIT/60.0+vent/(Ship.COOL_RATE*(1.0+p.cooling_bonus()))
 		peak = 0.0
 		condensed = 1.0
 	var cycle := ramp+hot+down
@@ -89,7 +90,7 @@ static func guns(r: Run, state: Dictionary) -> Array:
 			if r.effect_enabled(41): mult += p.SIDE_RATIO*r.magnitude(41)*minf(1.0,Run.DATA[41].duration/(60.0*TURN))
 			if hot and r.has(96): mult += r.magnitude(96)*0.01*minf(1.0,1.0/(hz*0.65))
 			if hot and r.has(107): mult += Mod.piston_ratio(r.quality(107))/Mod.PISTON_INTERVAL
-			if r.has(126): direct += share*hz*shot*Mod.lance(r.p,r.quality(126))/Mod.LANCE_INTERVAL
+			if r.has(126): direct += share*hz*Mod.lance_damage(r.p,r.quality(126),shot,p.bridge_power() if rapid else 0.0)/Mod.LANCE_INTERVAL
 			if rapid and r.has(99): mult += r.magnitude(99)*0.05/hz
 			if r.has(74): mult += r.magnitude(74)*0.01*6.0/5.6
 			var shield := p.attached
@@ -113,15 +114,15 @@ static func dots(r: Run, hz: float, wake_hits: float) -> float:
 	if r.has(71): stamps += 8*r.quality(71)*stacks*minf(wake_hits,1/cd(71))
 	return p.tick_damage()*(stacks*60.0/P.BASE_INTERVAL+stamps)+quake
 
-static func rams(r: Run) -> float:
+static func impact_wave(r: Run) -> float:
 	var p := r.p
-	if not p.active(P.RAM): return 0.0
-	var output := Budget.rams(r)
-	if r.has(75):
-		# The first hit procs the wave. Count one direct victim and three neighbours.
-		var first := p.ram(p.shield,Style.impact_scale(1000,true,1,false))
-		output += first*Mod.impact_ratio(r.quality(75))*4.0/maxf(Budget.chain_time(r),cd(75))
-	return output
+	if not r.has(75) or not p.active(P.RAM): return 0.0
+	var first := p.ram(p.shield,Style.impact_scale(1000,true,1,false))
+	return first*Mod.impact_ratio(r.quality(75))/maxf(Budget.chain_time(r),cd(75))
+
+static func rams(r: Run) -> float:
+	if not r.p.active(P.RAM): return 0.0
+	return Budget.rams(r)+impact_wave(r)
 
 static func evaluate(r: Run) -> Array:
 	var p := r.p
@@ -142,7 +143,9 @@ static func evaluate(r: Run) -> Array:
 	var dot := dots(r,hz,wake_hits)
 	var contacts := rams(r)
 	var solo: float = main[0]+stream+dot+contacts
-	var extra: float = main[1]
+	# Single-target damage includes the victim once. Three neighbours
+	# only contribute to the lane estimate.
+	var extra: float = main[1]+3.0*impact_wave(r)
 	if r.has(108): extra += p.shield*Mod.anchor_ratio(r.quality(108))/maxf(cd(108),Budget.chain_time(r))
 	if r.has(98): extra += p.shield*Mod.thunder_ratio(r.quality(98))*5/cd(98)
 	var amp := 1.0

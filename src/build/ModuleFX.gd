@@ -441,7 +441,7 @@ func fire(a: Vector2, dir: Vector2, rapid: bool, shield: bool, hot: bool, main: 
 	if r.tick(126,Mod.LANCE_INTERVAL):
 		var target := nearest(a)
 		if target:
-			beam(a,edge(a,a.direction_to(target.p)),info.main*Mod.lance(r.p,r.quality(126)),"a2f6fc",false,null,6,126)
+			beam(a,edge(a,a.direction_to(target.p)),Mod.lance_damage(r.p,r.quality(126),info.main,r.p.bridge_power() if info.rapid else 0.0),"a2f6fc",false,null,6,126)
 			lab.audio.notify("ping",1.28)
 	return info
 
@@ -527,16 +527,16 @@ func recovery() -> void:
 	if ratio>=0.90:
 		low = 1
 	var fraction := ship.heat/p.heat
-	heat.temperature(fraction)
-	if fraction>=0.75: cooling = true
+	heat.temperature()
+	if ship.heat>=Ship.ANNEAL_AT: cooling = true
 	if heat.anneal_blocked: cooling = false
 	if fraction<=0.50 and hot_peak:
 		hot_peak = false
-	if fraction<=0.45:
-		if cooling and ship.quiet>ship.COOL_WAIT:
+	if cooling and ship.heat<=Ship.VENT_AT:
+		cooling = false
+		if ship.natural_vent():
 			growth.record(Event.ANNEAL)
 			heat.anneal()
-			cooling = false
 
 # The luminous core is a capsule. The diffuse bloom outside it is cosmetic.
 func lance_power() -> float:

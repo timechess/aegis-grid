@@ -97,7 +97,7 @@ func pools() -> void:
 					return
 	check(largest==11 and 360.0/largest>=30,"densest minor exclusion list fits the panel")
 	check(combinations==4200 and carry>0,"all choices of three majors and four minors")
-	check(minimum==79 and maximum==93,"restricted major supply preserved")
+	check(minimum==80 and maximum==93,"restricted major supply preserved")
 	print("Market pools ",combinations," inventories, ",minimum,"..",maximum," models, ",carry," retained restricted minors")
 
 # Advance all fifteen ports with active major and Share badges. Earn nothing

@@ -1,6 +1,7 @@
 extends "BossFlight.gd"
 
 # A swimming glass bell and its school. The pupil stays amber on the real bell.
+const SHADE_DAMAGE_SCALE := 0.10
 var center := Z
 var bearing := 0.0
 var destination := Z
@@ -85,7 +86,7 @@ func next_skill(d: Variant) -> void:
 	destination = inside(core.p+gate.orthogonal()*turn*365-gate*140,230)
 	match key:
 		"veil":
-			cast(key,"千灯幻海","金色双瞳是真身，击破幻灯可反噬",82,270 if phase==1 else 241)
+			cast(key,"千灯幻海","金瞳是真身，幻灯弹只有一成伤害",82,270 if phase==1 else 241)
 			var n := 3 if phase==1 else 4
 			var best := -INF
 			for i in n:
@@ -164,7 +165,7 @@ func execute(d: Variant, _ship: Model) -> void:
 						for i in 9:
 							var v := Vector2.from_angle(i*TAU/9+time*0.009)
 							d.round_at(u.p+v*67,v,430,d.Path.ARC,0.009*turn)
-					else: fan(d,u.p,dir,3,0.29,448)
+					else: fan(d,u.p,dir,3,0.29,448,0.0,SHADE_DAMAGE_SCALE)
 				if t>0: d.cue_at("lantern_jet",core.p)
 		"tide":
 			if t in [12,63,137]:

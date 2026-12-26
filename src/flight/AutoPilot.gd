@@ -25,11 +25,14 @@ var history: Array[Dictionary] = []
 var course := Vector2.RIGHT
 var decision_pivot: Vector2
 var active := false
+var maneuver: Variant = null
 
 func _init(run: Run,tune: Dictionary,start: Vector2) -> void:
 	rhythm.seed_value = run.stock_rng.seed if run.cooperative else run.run_id.hash()
 	rhythm.start = run.pilot_since
 	brain.setup(run,tune)
+	if not run.cooperative and (brain.profile_ram or brain.pact.active(Brain.P.FLAME)):
+		maneuver = preload("Specialist.gd").new()
 	cursor = start
 
 func release() -> void:
@@ -68,6 +71,7 @@ func _think(frame: int,pivot: Vector2,sector: Sight.Sector) -> int:
 	# Read our last displayed gauges without giving the pilot a newer target.
 	var gauges := view if view.precise else observations.back() as Sight
 	brain.decide(view,frame,history,cursor-pivot,rhythm,gauges)
+	if maneuver: maneuver.decide(brain,view,gauges,frame,history)
 	seen = view.frame
 	active = true
 	course = brain.direction

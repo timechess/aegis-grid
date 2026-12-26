@@ -156,6 +156,19 @@ var pulse_barrage := false
 var anneal := false
 var organ := false
 var organ_warm := false
+var organ_due := false
+var jet_ready := false
+var ring := Vector2.INF
+var ring_until := -1
+var buoy := Vector2.INF
+var buoy_until := -1
+var chord := false
+var hammer := false
+var sand := false
+var lens := false
+var clock_full := false
+var shield_due := false
+var colony := false
 var cooling := false
 var first_after_lock := false
 var recovered := false
@@ -198,6 +211,18 @@ func _equipment(d: Sector, ship: Sector.Model) -> void:
 	anneal = effects.r.has(101)
 	organ = effects.r.has(164) and d.pacts.active(Sector.Pacts.VOLLEY)
 	organ_warm = effects.terminal.organ_warm
+	organ_due = organ and effects.ready(164)
+	jet_ready = effects.terminal.jet_ready()
+	chord = shield_max-shield>=12 and effects.flight.eligible(81)
+	hammer = effects.ready(148) and d.pacts.active(Sector.Pacts.REPAIR)
+	sand = shield<shield_max*0.5 and effects.flight.eligible(115)
+	lens = effects.r.has(106)
+	clock_full = rapid and effects.pulse_age>=600 and effects.r.has(52)
+	shield_due = effects.ready(154) and d.pacts.active(Sector.Pacts.WAVE) and shield>=12
+	colony = effects.r.has(71) and d.pacts.active(Sector.Pacts.ETCH)
+	# Save only visible, live markers. An unexited orbit cannot pay out.
+	if not effects.exhaust.rings.is_empty() or not effects.flight.bubbles.is_empty():
+		_markers(effects.exhaust.rings,effects.flight.bubbles)
 	cooling = effects.cooling
 	first_after_lock = effects.growth.recovery_shot
 	recovered = effects.r.gains.get(68,0)>0
@@ -214,6 +239,25 @@ func _equipment(d: Sector, ship: Sector.Model) -> void:
 	drifted = frame-effects.last_drift<=120
 	recovering = wants(Goal.RECOVER) and effects.depleted
 	focus = effects.same
+
+func _markers(rings: Array,buoys: Array) -> void:
+	var nearest := 550.0*550.0
+	for item: Dictionary in rings:
+		if item.left<0 or item.end<=frame: continue
+		var dist := pos.distance_squared_to(item.pos)
+		if dist>=nearest: continue
+		ring = item.pos
+		ring_until = item.end
+		nearest = dist
+	if shield_max-shield<8: return
+	nearest = 390.0*390.0
+	for item: Dictionary in buoys:
+		if item.expires<=frame: continue
+		var dist := pos.distance_squared_to(item.pos)
+		if dist>=nearest: continue
+		buoy = item.pos
+		buoy_until = item.expires
+		nearest = dist
 
 func _estimate(previous: RefCounted,key: int,where: Vector2,limit: float) -> Vector2:
 	tracks[key] = where

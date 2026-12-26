@@ -67,7 +67,7 @@ static func stack_value(r: Run,n: int,t := -1) -> int:
 	if n==61 and t>=6: return 8 if elite else 4
 	if n==16: return (2+r.tier)*(2 if elite else 1)
 	var value := int(card_data.get("elite_amount",card_data.amount+1)) if elite else int(card_data.amount)
-	if n==3 and r.partner_has(n,P.TIME): value += r.quality(n)
+	if n==3 and r.partner_has(n,P.TIME): value += 2*r.quality(n)
 	return value
 
 static func bonus_triggers(r: Run,n: int) -> int:

@@ -31,7 +31,8 @@ func can_clear() -> bool:
 	return r.strategy!=S.GRADUATE and not assignment().is_empty()
 
 func verb() -> String:
-	return "花 1 点资金发动" if preview().cost else ("确认复制" if r.strategy==S.COPY else "确认指定")
+	var cost: int = preview().cost
+	return "花 %d 点资金发动"%cost if cost else ("确认复制" if r.strategy==S.COPY else "确认指定")
 
 func battle_hook() -> StringName:
 	var id: int = r.strategy
@@ -47,7 +48,8 @@ func status(choices: Array) -> String:
 	if assignment() in choices: return "已指定"
 	if choices.size(): return "可发动" if id in INSTANT else "可指定"
 	if id==S.GRADUATE and r.tactics.get("graduate",false): return "已结业"
-	if S.CARDS[id].cost>0 and not r.p.funds: return "资金不足"
+	if id==S.PRISM and r.wave%2==1: return "未到时机"
+	if r.p.funds<S.CARDS[id].cost: return "资金不足"
 	return "暂无目标" if available() else "未到时机"
 
 func idle(rows: Array) -> String:
@@ -138,10 +140,10 @@ func available() -> bool:
 	if r.tactics.get("flipped",false) or r.events.get("done",false) or r.pending.size(): return false
 	match id:
 		S.RELAUNCH: return r.wave>=3 and r.wave%2==1
-		S.RETEST: return r.wave%2==0 and r.p.funds>=S.CARDS[id].cost
+		S.RETEST,S.PRISM: return r.wave%2==0 and r.p.funds>=S.CARDS[id].cost
 		S.REQUISITION: return r.wave%3==0 and r.p.funds>=S.CARDS[id].cost and r.space()>=8
 		S.GRADUATE: return not r.tactics.get("graduate",false) and not r.slots.any(func(item: Dictionary) -> bool: return item.get("pupil",false))
-		S.PRISM,S.VETERANS: return r.p.funds>=S.CARDS[id].cost
+		S.VETERANS: return r.p.funds>=S.CARDS[id].cost
 	return true
 
 func requisition() -> Array:
@@ -295,21 +297,24 @@ func before_flip(id: int) -> bool:
 
 func update_stats() -> void:
 	var bonus := 0.0
+	var hull := 0.0
 	match r.strategy:
 		S.CROSS:
 			for i in range(0,8,2):
 				var left := active_tags(i,range(6))
 				var right := active_tags(i+1,range(6))
-				if left.size() and right.size() and (left[0]!=right[0] or left.size()>1 or right.size()>1): bonus += 0.20
+				if left.size() and right.size() and (left[0]!=right[0] or left.size()>1 or right.size()>1):
+					bonus += 0.25
+					hull += 0.12
 		S.FIREPOWER:
 			var count := 0
 			for t: int in COMBAT:
 				if r.p.active(t): count += 1
-			bonus = 0.1*floori(count/2.0)
+			bonus = 0.16*floori(count/2.0)
 		S.BARRIER:
 			for i in 8:
-				if r.slots[i].get("elite",false) and D[r.at(i)].tier<=3: bonus += 0.15
-	var hull := bonus if r.strategy==S.BARRIER else 0.0
+				if r.slots[i].get("elite",false) and D[r.at(i)].tier<=3: bonus += 0.09
+			hull = bonus
 	if bonus!=r.p.cannon_bonus or hull!=r.p.hull_bonus:
 		r.p.cannon_bonus = bonus
 		r.p.hull_bonus = hull

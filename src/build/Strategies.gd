@@ -23,10 +23,10 @@ const CARDS := [
 	{"id": VETERANS, "targets": &"slot", "hook": &"veterans", "cost": 1,
 		"note": "不会永久变为精锐。", "name": "临战授勋", "active": true, "defense": 24, "effect": "每港可花 1 点资金，选一件已装配的普通插件。下次战斗中，它视为精锐。", "upgrade": ""},
 	{"id": CROSS, "targets": &"none", "hook": &"cross", "cost": 0,
-		"note": "同一部位的两件插件互为搭档。", "name": "交叉编队", "active": false, "defense": 29, "effect": "每有一对搭档分属两个已激活的大阵营，基础主炮伤害提高 20%。", "upgrade": ""},
+		"note": "同一部位的两件插件互为搭档。", "name": "交叉编队", "active": false, "defense": 29, "effect": "每有一对搭档分属两个已激活的大阵营，基础主炮伤害提高 25%，护甲和护盾上限各提高 12%。", "upgrade": ""},
 	{},
 	{"id": FIREPOWER, "targets": &"none", "hook": &"firepower", "cost": 0,
-		"note": "共研、幸运签、分红、独行和荣誉席位不计入。", "name": "联合火力", "active": false, "defense": 26, "effect": "每激活 2 个战斗阵营，基础主炮伤害提高 10%。", "upgrade": ""},
+		"note": "共研、幸运签、分红、独行和荣誉席位不计入。", "name": "联合火力", "active": false, "defense": 26, "effect": "每激活 2 个战斗阵营，基础主炮伤害提高 16%。", "upgrade": ""},
 	{"id": FOCUS, "targets": &"slot", "hook": &"focus", "cost": 0,
 		"note": "离港前可改选，只结算最后选定的插件。", "name": "重点培养", "active": true, "defense": 29, "effect": "每港选一件已装配的插件，离港时为它已激活的战斗阵营各叠 5 层。", "upgrade": ""},
 	{"id": REQUISITION, "targets": &"procure", "hook": &"requisition", "cost": 1,
@@ -42,19 +42,19 @@ const CARDS := [
 		"note": "存入货舱，不占用商店库存。", "name": "双份样品", "active": false, "defense": 25, "effect": "第 5、10 港各获得一枚复铸令。", "upgrade": ""},
 	{},
 	{"id": BARRIER, "targets": &"none", "hook": &"barrier", "cost": 0,
-		"note": "护甲和护盾的加成与同类加成相加，不改变基础值。", "name": "精锐骨干", "active": false, "defense": 32, "effect": "每装配一件 3 阶及以下的精锐插件，基础主炮伤害、护甲上限和护盾上限各提高 15%。", "upgrade": ""},
+		"note": "护甲和护盾的加成与同类加成相加，不改变基础值。", "name": "精锐骨干", "active": false, "defense": 32, "effect": "每装配一件 3 阶及以下的精锐插件，基础主炮伤害、护甲上限和护盾上限各提高 9%。", "upgrade": ""},
 	{"id": FURNACE, "targets": &"none", "hook": &"furnace", "cost": 0,
-		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "炉前学徒", "active": false, "defense": 26, "effect": "每港首次购买赤线重工插件时，售价降低 1 点。", "upgrade": "过载时主炮直击伤害提高 25%。"},
+		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "炉前学徒", "active": false, "defense": 26, "effect": "每港首次购买赤线重工插件时，售价降低 1 点。", "upgrade": "过载时主炮直击伤害提高 45%。"},
 	{"id": SALVAGE, "targets": &"none", "hook": &"salvage", "cost": 0,
 		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "拆船回扣", "active": false, "defense": 27, "effect": "每港首次卖出上波出战的插件，送一次免费刷新，优先上架一件破阵舰团插件。", "upgrade": "精准冲撞额外造成 50% 冲撞伤害。"},
 	{"id": DELIVERY, "targets": &"none", "hook": &"delivery", "cost": 0,
-		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "定时到货", "active": false, "defense": 25, "effect": "商店每次升阶，都补一件借时者插件。", "upgrade": "超频时间额外延长 2 秒。"},
+		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "定时到货", "active": false, "defense": 25, "effect": "商店每次升阶，都补一件借时者插件。", "upgrade": "超频时间额外延长 2 秒，开启时恢复 8 点护盾。"},
 	{"id": ANALYSIS, "targets": &"none", "hook": &"analysis", "cost": 0,
-		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "留样分析", "active": false, "defense": 26, "effect": "每港首次买入蚀刻学会插件，原货位补一件同阶插件，售价降低 1 点。", "upgrade": "主炮直击刻痕已满的敌舰，额外结算 2 次刻痕伤害。"},
+		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "留样分析", "active": false, "defense": 26, "effect": "每港首次买入蚀刻学会插件，原货位补一件同阶插件，售价降低 1 点。", "upgrade": "主炮直击刻痕已满的敌舰，额外造成当前刻痕每跳伤害的 65%。"},
 	{"id": FORECAST, "targets": &"none", "hook": &"forecast", "cost": 0,
 		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "追星预报", "active": false, "defense": 27, "effect": "整排冻结后，下港首次手动刷新优先上架一件彗尾航社插件。", "upgrade": "完美漂移留下的焰流伤害提高 50%。"},
-	{"id": PRISM, "targets": &"owned", "hook": &"prism", "cost": 1,
-		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "棱镜置换", "active": true, "defense": 24, "effect": "每港可花 1 点资金，将一件普通插件随机换成同阶折盾工坊插件。", "upgrade": "带盾时主炮每直击 6 次，追加一次折盾工坊附伤，恢复 4 点护盾。"}
+	{"id": PRISM, "targets": &"owned", "hook": &"prism", "cost": 2,
+		"note": "战斗效果取代初始效果。少于 6 件时暂停生效。", "name": "棱镜置换", "active": true, "defense": 24, "effect": "偶数港可花 2 点资金，将一件普通插件随机换成同阶折盾工坊插件。", "upgrade": "带盾时主炮每直击 8 次，追加一次折盾工坊附伤，恢复 4 点护盾。"}
 ]
 const DRAFT_MS := 30000
 const MAX_DEFENSE := 32

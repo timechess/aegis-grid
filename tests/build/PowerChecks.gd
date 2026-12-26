@@ -35,7 +35,7 @@ func neutral_hull() -> void:
 		a.cd = 800
 		b.cd = 800
 		for frame in 60: lab.advance(Z,R,false,Z)
-		var total := 2*roundi(10.0*(0.07+0.005*350)*1.30*10*(1.30 if elite else 1.15))
+		var total := 2*roundi(10.0*(0.07+0.005*350)*1.30*10*(1.20 if elite else 1.10))
 		check(a.hp==3000-total and d.dealt[P.Source.DOT]==total,"350 etch, full shield, no extra transcription while idle")
 
 func lines() -> void:
@@ -51,7 +51,7 @@ func lines() -> void:
 			var other := b.hp
 			info = fx.fire(Z,R,false,true,false,100.0)
 			fx.laser(info)
-			var raw := 150.0+stacks*(3.0 if elite else 1.5)
+			var raw := 200.0+stacks*(3.0 if elite else 1.5)
 			check(base-a.hp==roundi(raw) and other-b.hp==roundi(raw),"85 pierces both hulls at "+str(stacks))
 			jump(60)
 		check(not fx.fire(Z,R,false,true,false,100.0).has("laser"),"85 returns to ordinary fire after five seconds")
@@ -116,8 +116,8 @@ func full_heat_combo() -> void:
 	for i in 600:
 		heat_step(false)
 		fx.recovery()
-		if s.heat<=p.heat*0.45: break
-	check(fx.heat.anneal_end>lab.tick and run.gains.get(68,0)==5 and run.gains.get(19,0)==5,"a natural cooldown through 60% and 45% pays 19 and primes 101 once")
+		if s.heat<=s.VENT_AT: break
+	check(fx.heat.anneal_end>lab.tick and run.gains.get(68,0)==5 and run.gains.get(19,0)==5,"a natural cooldown through 60% and 45 heat pays 19 and primes 101 once")
 	fx.laser(fx.fire(Z,R,false,true,false,10))
 	check(a.hp<3000 and b.hp<3000 and fx.heat.anneal_end<0,"101 pierces after a natural cooling cycle")
 	var cuts := PackedVector2Array()
@@ -157,7 +157,7 @@ func costs() -> void:
 	lab._press(lab.PilotKey.PULSE)
 	check(not lab.activate and not lab.pulse_buffer,"overheat does not queue an overdrive key")
 	for i in 420: heat_step(true,i>=360)
-	check(s.full_heat() and not d.pulse and d.charge==100 and is_equal_approx(d.shield,15) and d.safe_ticks==0,"paid fire rejects overdrive without spending charge")
+	check(s.full_heat() and not d.pulse and d.charge==100 and is_equal_approx(d.shield,50-7*P.HEAT_DRAIN) and d.safe_ticks==0,"paid fire rejects overdrive without spending charge")
 	var left := d.shield
 	heat_step(false)
 	check(s.locked and s.quiet==1 and d.shield==left and s.spent==0,"first release immediately stops the drain")
@@ -246,21 +246,21 @@ func costs() -> void:
 	d.borrowed_ticks = P.TIME_LIMIT-1
 	d.shield = 20
 	d._timers(s,false)
-	check(d.sustaining_time and is_equal_approx(d.shield,20-10.0/60),"last paid tick")
+	check(d.sustaining_time and is_equal_approx(d.shield,20-P.TIME_DRAIN/60),"last paid tick")
 	d._timers(s,false)
-	check(not d.pulse and not d.sustaining_time and is_equal_approx(d.shield,20-10.0/60),"maximum three seconds even when shielded")
+	check(not d.pulse and not d.sustaining_time and is_equal_approx(d.shield,20-P.TIME_DRAIN/60),"maximum three seconds even when shielded")
 
 func ribbons() -> void:
 	equip([66,39,5,35,18,78,97,29])
 	fx.drift(false)
 	for i in 4: fx.block(Z,1,R,false)
-	check(p.layers[P.FLAME]==2 and run.gains[5]==2 and not run.uses.has(66),"66 and 39 reject ignition-only jets")
+	check(p.layers[P.FLAME]==3 and run.gains[5]==3 and not run.uses.has(66),"66 and 39 reject ignition-only jets")
 	for i in 2:
 		fx.block(Z,2,R,true)
 		fx.block(Z,3,R,true)
-	check(p.layers[P.FLAME]==6 and not run.uses.has(66),"66 separates consecutive drifts")
+	check(p.layers[P.FLAME]==7 and not run.uses.has(66),"66 separates consecutive drifts")
 	fx.block(Z,3,R,true)
-	check(p.layers[P.FLAME]==6 and p.layers[P.REPAIR]==4 and p.layers[P.WAVE]==4 and run.gains[66]==8 and run.uses[66]==1,"66 pays for the third interception from one drift")
+	check(p.layers[P.FLAME]==7 and p.layers[P.REPAIR]==4 and p.layers[P.WAVE]==4 and run.gains[66]==8 and run.uses[66]==1,"66 pays for the third interception from one drift")
 	equip([96,85,19,1])
 	p.layers[P.AIM] = 40
 	p.compile_stats()
@@ -315,7 +315,7 @@ func ribbons() -> void:
 		for i in 8:
 			fx.laser(fx.fire(Z,R,false,true,false,10))
 			jump(15)
-		check(a.hp==3000-8*8 and not fx.fire(Z,R,false,true,false,10).has("laser"),"101 eight shots before the three second window expires")
+		check(a.hp==3000-8*(13 if elite else 11) and not fx.fire(Z,R,false,true,false,10).has("laser"),"101 eight shots before the three second window expires")
 
 func jobs() -> void:
 	equip([24,30,57,84,113,86,92,89])
@@ -348,8 +348,8 @@ func jobs() -> void:
 		lab.advance(Z,R,true,Z)
 	# The primary hit itself moves the ship from nine to ten marks.
 	check(a.etch.stacks==10 and not fx.ready(90) and fx.etch.hub==a,"90 tracks the hit target")
-	var extra := roundi(4.0*10*p.tick_damage())
-	check(not flight.eligible(116) and a.hp==3000-roundi(p.base)-extra,"116 immediately pays four ticks without consuming marks")
+	var extra := roundi(3.0*10*p.tick_damage())
+	check(not flight.eligible(116) and a.hp==3000-roundi(p.base)-extra,"116 immediately pays three ticks without consuming marks")
 	var before := p.layers[P.ETCH]
 	fx.damage(a,5000,Z)
 	fx.damage(a,5000,Z)

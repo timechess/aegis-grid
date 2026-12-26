@@ -6,21 +6,21 @@ const EN := preload("res://src/ui/locale/English.gd").MESSAGES
 const CARDS := preload("res://src/ui/locale/ModulesEN.gd").CARDS
 # Per-card exceptions for amounts implemented inline in orders and combat controllers.
 const INLINE := {
-	S.TRAIN:[1], S.RELAUNCH:[3], S.RETEST:[1], S.VETERANS:[1], S.CROSS:[20],
-	S.FIREPOWER:[2,10], S.FOCUS:[5], S.REQUISITION:[3,1], S.RELIEF:[4,8,12],
-	S.GRADUATE:[3], S.COPY:[5,10], S.BARRIER:[3,15], S.SALVAGE:[50],
-	S.FURNACE:[1,25], S.DELIVERY:[2], S.ANALYSIS:[1,2], S.FORECAST:[50], S.PRISM:[1,6,4]
+	S.TRAIN:[1], S.RELAUNCH:[3], S.RETEST:[1], S.VETERANS:[1], S.CROSS:[25,12],
+	S.FIREPOWER:[2,16], S.FOCUS:[5], S.REQUISITION:[3,1], S.RELIEF:[4,8,12],
+	S.GRADUATE:[3], S.COPY:[5,10], S.BARRIER:[3,9], S.SALVAGE:[50],
+	S.FURNACE:[1,45], S.DELIVERY:[2,8], S.ANALYSIS:[1,65], S.FORECAST:[50], S.PRISM:[2,8,4]
 }
 # English spells out the ordinal, or expresses a fraction as a percentage.
-const TRANSLATED := {S.FIREPOWER:[10,2]}
+const TRANSLATED := {S.FIREPOWER:[16,2]}
 # Distances, thresholds and timings not stored in the module catalogue.
 const NOTES := {
-	4:[1],35:[260],39:[1],41:[40],46:[60],47:[2,4],50:[1],52:[10],
+	4:[1],35:[260],39:[1],41:[40],46:[60],47:[2,4],50:[1],52:[0.2,12,60,9,48,10],
 	59:[6],60:[2],62:[1,2],72:[12,0.25],74:[3,0.2],79:[1],81:[220],87:[140,290],
 	88:[4],89:[360],90:[10,180],91:[260],96:[1],97:[165],98:[0.4],99:[0.4,0.2],
 	101:[4],106:[400,800],107:[220],109:[230],112:[232,92],115:[0.4,1,6,9],
 	118:[4],119:[1],120:[0.3],125:[5],128:[75],148:[120,360],150:[2,1,180],
-	151:[2,1,540],154:[12],164:[3]
+	151:[2,1,800],154:[12],164:[3]
 }
 var number := RegEx.new()
 var grant := RegEx.new()
@@ -68,7 +68,7 @@ func grade(id: int, card: Dictionary, rank: int) -> void:
 		check(card.per_target_cd and contains_unit(line,seconds," 秒") and contains_unit(english,seconds,"s"),label+" cooldown")
 		check("同一目标" in line and "per target" in english,label+" per target")
 	if not card.has("power"): return
-	var scale := 100 if id in [52,85,87,101,104,106,126] else 1
+	var scale := 100 if id in [52,85,87,101,104,106,126,151,164] else 1
 	var unit := " 枚" if id==41 else (" 秒" if id==86 else "%")
 	check(contains_unit(line,card.power[rank-1]*scale,unit),label+" power")
 	if card.has("per_layer"):

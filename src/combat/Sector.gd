@@ -639,9 +639,9 @@ func steer_rounds(target := Vector2.ZERO) -> void:
 		b.age += 1
 		b.velocity = steered(b,b.age,b.velocity)
 
-func round_at(p: Vector2, dir: Vector2, speed: float, path: int, turn:=0.0) -> void:
+func round_at(p: Vector2, dir: Vector2, speed: float, path: int, turn:=0.0, damage_scale:=1.0) -> void:
 	if not inside_arena(p,0): return
-	var b := spawn(Kind.ROW,p,dir*speed,9,shot*0.78,254,false,TRAIL_COST[path])
+	var b := spawn(Kind.ROW,p,dir*speed,9,shot*0.78*damage_scale,254,false,TRAIL_COST[path])
 	b.pattern = path
 	b.motif = salvo_motif
 	b.curve = turn

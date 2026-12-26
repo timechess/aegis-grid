@@ -27,10 +27,10 @@ var pieces := PackedInt32Array()
 var layers := PackedInt32Array()
 var rng := RandomNumberGenerator.new()
 const TIME_PULSE := 8*60
-const TIME_DRAIN := 10.0
+const TIME_DRAIN := 8.0
 const TIME_MIN := 25.0
 const TIME_LIMIT := 3*60
-const HEAT_DRAIN := 5.0
+const HEAT_DRAIN := 4.0
 const REDLINE_PEAK := 1.30
 var funds := 0
 var free := 0
@@ -73,6 +73,9 @@ func active_layers(i: int) -> int:
 func ram_resistance() -> float:
 	return minf(0.85,0.30+0.0022*layers[RAM])
 
+func cooling_bonus() -> float:
+	return 0.0025*active_layers(COOL)
+
 func spark_ratio() -> float:
 	return 0.12+0.0025*active_layers(COOL)
 
@@ -97,7 +100,7 @@ func compile_stats() -> void:
 	if active(FOLD): shield += 5+0.225*layers[FOLD]
 	# The shield already grows with Fold. A flat layer bonus keeps its
 	# own contribution linear, even with auxiliary shield or armor bonuses.
-	attached = shield*FOLD_RATIO+0.30*layers[FOLD] if active(FOLD) else 0.0
+	attached = shield*FOLD_RATIO+0.65*layers[FOLD] if active(FOLD) else 0.0
 	var old_heat := heat
 	heat = HEAT_CAPACITY*(1.08+0.008*layers[COOL]) if active(COOL) else HEAT_CAPACITY
 	if old_heat!=heat: heat_resized.emit(old_heat,heat)
@@ -108,14 +111,14 @@ func compile_stats() -> void:
 	base = neutral+CANNON*cannon_bonus
 	bonus = 0.06+0.009*layers[AIM] if active(AIM) else 0.0
 	crit = minf(1.0,0.04+0.0032*layers[AIM]) if advanced(AIM) else 0.0
-	rate = 1.06+0.0065*layers[VOLLEY] if active(VOLLEY) else 1.0
+	rate = 1.06+0.0055*layers[VOLLEY] if active(VOLLEY) else 1.0
 	extra = mini(VOLLEY_MAX,layers[VOLLEY]/VOLLEY_STEP) if advanced(VOLLEY) else 0
 	duration = TIME_PULSE if active(TIME) else BASE_PULSE
 	trail = neutral*(1.06+0.009*layers[ASH]) if active(ASH) else neutral
 	durability = roundi(65+0.65*layers[ASH]) if active(ASH) else TRAIL_HP
 	life = TRAIL_TICKS
 	if active(FLAME):
-		trail *= (1.06+1.72*major_scale(FLAME))*(1.30 if advanced(FLAME) else 1.0)
+		trail *= (1.40+2.45*major_scale(FLAME))*(1.30 if advanced(FLAME) else 1.0)
 
 func free_ignition(rapid: bool) -> bool:
 	return rapid and advanced(ASH)
@@ -157,7 +160,7 @@ const PRECISE_REPAIR := 0.05
 
 func ram_base(value: float) -> float:
 	if not active(RAM) or value<=0: return 0.0
-	return (shield*0.4+value*0.6)*(0.68+2.05*major_scale(RAM))
+	return (shield*0.4+value*0.6)*(0.95+2.60*major_scale(RAM))
 
 # The shard pays once per direct contact, after momentum and chain bonuses.
 func roll(p: float) -> bool:

@@ -63,7 +63,7 @@ func layout() -> void:
 	var prior := r.p.layers[P.TIME]
 	check(r.use_strategy([6]),"mark clock for replay")
 	r.leave()
-	check(r.p.layers[P.TIME]==prior+49 and r.gains.get(33)==9,"five clocks and replay")
+	check(r.p.layers[P.TIME]==prior+50 and r.gains.get(33)==11,"five clocks and replay")
 	check(r.gains.get(38)==24 and r.gains.get(48)==9 and r.gains.get(64)==12,"clock model and bay caps")
 	var saved := r.p.layers.duplicate()
 	r.reset_battle()
@@ -92,8 +92,14 @@ func layout() -> void:
 	r.exchange(0,8)
 	r.leave()
 	check(r.gains.get(45)==8 and r.gains.get(6)==4,"held shield slots and full bays")
-	r = sample([6,0,0,0,1,2],S.PRISM)
-	check(r.use_strategy([4]) and r.belongs(4,P.FOLD) and r.p.funds==39 and not r.events.has("sold"),"swap with stock, no sale")
+	r = sample([6,0,0,0,1,2],S.PRISM,3)
+	check(not r.use_strategy([4]) and r.p.funds==40 and r.at(4)==1,"odd docks cannot swap")
+	r = sample([6,0,0,0,1,2],S.PRISM,4)
+	r.p.funds = 1
+	check(r.actions.status(r.actions.options())=="资金不足" and not r.use_strategy([4]),"one credit cannot buy a prism")
+	r.p.funds = 40
+	check(r.actions.verb()=="花 2 点资金发动","prism label reflects the real cost")
+	check(r.use_strategy([4]) and r.belongs(4,P.FOLD) and r.p.funds==38 and not r.events.has("sold"),"swap with stock, no sale")
 	r = sample([1],S.RELIEF,3)
 	r.enter()
 	check(r.at(8)==Run.TRANSFER and r.pending.is_empty(),"strategy grants a stored token without a choice")
@@ -215,6 +221,9 @@ func layers_and_costs() -> void:
 			r.leave()
 			check(r.p.free==1 and r.p.layers[P.LUCK]==prior+rolls*(8 if repeat else 4),"counts used free refreshes without spending the remainder")
 			check(predicted.p.free==r.p.free and predicted.gains==r.gains,"forecast and launch agree")
+	var tank := sample([141,23,0,0,0,0,0,0,15])
+	tank.settle()
+	check(tank.p.layers[P.FUEL]==9,"Light Tank counts each empty slot including an odd one")
 	var blocked := sample([135])
 	blocked.p.layers[P.FOLD] = 999
 	blocked.settle()
@@ -251,7 +260,7 @@ func strategy_orders() -> void:
 		S.VETERANS:[2,[24,51]],S.TRADE:[2,[3,103]],S.FOCUS:[2,[24,51,30]],
 		S.REQUISITION:[12,[24,51,30]],
 		S.REMOTE:[2,[37,3,90,149,15]],S.GRADUATE:[3,[90,149]],
-		S.PRISM:[3,[0,0,0,0,3]]}
+		S.PRISM:[4,[0,0,0,0,3]]}
 	for id in range(1,S.CARDS.size()):
 		if not S.valid(id): continue
 		var fixture: Array = samples.get(id,[3,[]])

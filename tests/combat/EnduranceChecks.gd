@@ -355,6 +355,9 @@ func endless() -> void:
 	first.face = R
 	var hp := first.hp
 	for i in 3: lab.fx.block(Z,i,R,true)
+	check(first.hp==hp and not lab.fx.exhaust.ember.is_empty(),"the third block arms the delayed beam")
+	lab.tick += lab.fx.exhaust.WINDUP
+	lab.fx.exhaust.step()
 	check(first.hp<hp and r.ledger.extra_dealt>0 and r.ledger.dealt==741+r.ledger.extra_dealt,"live interception attack and ledger")
 	check(r.p.layers==layers and lab.fx.gains.is_empty(),"interceptions do not give layers")
 	var random_bosses := {}
