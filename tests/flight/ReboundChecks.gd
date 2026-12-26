@@ -182,7 +182,23 @@ func boundaries() -> void:
 		last = ship.vel.length()
 	check(last<0.01,"reflected kick decays completely")
 
+func target_history() -> void:
+	var style := D.new().style
+	var pilot := Model.new()
+	style.now = style.CHAIN_GAP*2-1
+	style.targets[1] = style.now-style.CHAIN_GAP
+	style.targets[2] = style.now-style.CHAIN_GAP+1
+	style.targets[3] = style.now
+	style.begin(pilot,Z)
+	check(not style.targets.has(1) and style.targets.has(2),"expire old hulls strictly after the chain window")
+	check(not style.can_hit(3) and style.can_hit(2),"pruning retains the separate short impact cooldown")
+	for i in 10*style.CHAIN_GAP:
+		style.targets[100+i] = style.now
+		style.begin(pilot,Z)
+	check(style.targets.size()<=style.CHAIN_GAP,"old impact ids do not accumulate across endless encounters")
+
 func _ready() -> void:
+	target_history()
 	add_child(lab)
 	lab.audio.muted = true
 	lab.manual = false

@@ -83,6 +83,11 @@ func begin(ship: Variant, push: Vector2, shielded := true, rapid := false) -> Ve
 		rank = 0
 		streak = 0
 	if now-last_ram>CHAIN_GAP: chain = 0
+	# Keep the inclusive chain window and the shorter re-hit cooldown.
+	# Instance ids from earlier endless encounters cannot affect either.
+	if now%CHAIN_GAP==0 and not targets.is_empty():
+		for id: int in targets.keys():
+			if now-targets[id]>CHAIN_GAP: targets.erase(id)
 	if not shielded:
 		cancel_redirect()
 		return push
