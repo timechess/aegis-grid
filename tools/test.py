@@ -95,6 +95,12 @@ def select(args, suites: dict) -> list:
     return sorted(selected)
 
 
+def check_output_type(path: Path) -> None:
+    # Publishing a staged file must never replace a pipe, socket or device.
+    if path.exists() and not path.is_file():
+        raise OSError(f"expected a regular file: {path}")
+
+
 def prepare_outputs(args, parser):
     paths = {}
     for name in ("report", "damage_log", "curve_csv"):
@@ -102,9 +108,11 @@ def prepare_outputs(args, parser):
         if not value:
             continue
         option = "--" + name.replace("_", "-")
-        path = Path(value).resolve()
-        if path.is_dir():
-            parser.error(f"{option} must name a file: {path}")
+        try:
+            path = Path(value).resolve()
+            check_output_type(path)
+        except OSError as error:
+            parser.error(f"{option}: {error}")
         for other, dest in paths.items():
             if (path.is_relative_to(dest) or dest.is_relative_to(path) or
                     path.exists() and dest.exists() and path.samefile(dest)):
@@ -120,6 +128,7 @@ def staged_output(target: Path):
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".aegis-") as folder:
         incoming = Path(folder) / target.name
         yield incoming
+        check_output_type(target)
         incoming.replace(target)
 
 

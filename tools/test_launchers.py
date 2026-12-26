@@ -1,6 +1,7 @@
 """Regression checks for the suite and multiplayer launchers."""
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -106,6 +107,24 @@ class SuiteChecks(unittest.TestCase):
                     self.assertEqual(report["skipped"], ["Market", "Session"])
                     issue = "access denied" if engine else "not found"
                     self.assertIn(issue, report["launcher"]["message"])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires POSIX named pipes")
+    def test_a_report_cannot_replace_a_named_pipe(self):
+        with TemporaryDirectory() as folder:
+            pipe = Path(folder) / "output"
+            # A destination can change type while the suites run.
+            with self.assertRaisesRegex(OSError, "regular file"):
+                with runner.staged_output(pipe) as staged:
+                    staged.write_bytes(b"result")
+                    os.mkfifo(pipe)
+            self.assertTrue(pipe.is_fifo())
+            command = ["test.py", "--report", str(pipe), "--suite", "Market"]
+            with patch.object(sys, "argv", command), patch("sys.stderr", io.StringIO()) as errors, \
+                    patch.object(runner, "resolve_godot", side_effect=AssertionError("started a run")):
+                with self.assertRaises(SystemExit):
+                    runner.main()
+                self.assertIn("regular file", errors.getvalue())
+            self.assertTrue(pipe.is_fifo())
 
     def test_unwritable_report_does_not_announce_success_or_truncate_previous_data(self):
         original = Path.write_text
