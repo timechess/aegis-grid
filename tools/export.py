@@ -88,9 +88,10 @@ def add_documents(folder, version, args):
     for name in ("GODOT_LICENSE.txt", "GODOT_COPYRIGHT.txt"):
         shutil.copyfile(ROOT / "docs/licenses" / name, folder / name)
     ofl = (ROOT / "assets/fonts/OFL.txt").read_text("utf-8-sig")
-    (folder / "OFL.txt").write_text(
-        "Flight Lab CN is a renamed subset of Source Han Sans CN Medium 2.005.\n" + ofl,
-        encoding="utf-8")
+    notices = ["Flight Lab CN is a renamed subset of Source Han Sans CN Medium 2.005.\n" + ofl]
+    for notice in sorted((ROOT / "assets/bridge/type").glob("*/OFL.txt")):
+        notices.append(notice.read_text("utf-8-sig"))
+    (folder / "OFL.txt").write_text("\n\n".join(notices), encoding="utf-8")
 
 
 def package(folder, path, binary):

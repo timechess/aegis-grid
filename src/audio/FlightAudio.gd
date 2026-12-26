@@ -1,5 +1,8 @@
 extends Node
 
+# Menu players share the mute and mixer-drain lifecycle with combat.
+signal silenced
+
 const Pacts := preload("res://src/build/Pacts.gd")
 const RATE := 22050
 const Bank := preload("CombatBank.gd")
@@ -536,6 +539,7 @@ func clear_combat() -> void:
 		if SIGNALS[id][0]>=Bank.FIRST: deadlines.erase(id)
 
 func silence() -> void:
+	silenced.emit()
 	bank.clear()
 	_hold_accents(false)
 	stop_engines()

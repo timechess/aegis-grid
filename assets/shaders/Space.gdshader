@@ -393,5 +393,5 @@ void fragment(){
 		float core = smoothstep(0.976,1.0,edge_dist.x);
 		sky += vec3(0.48,0.075,0.031)*reactor*ends*available*(glow*glow*0.64+core*0.54);
 	}
-	COLOR = vec4(sky,1.0);
+	COLOR = vec4(sky,COLOR.a);
 }
