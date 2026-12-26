@@ -337,7 +337,7 @@ static func capture(lab: Variant, epoch: int, stamp_ms: int, counts := PackedByt
 			arrivals.append([lead.fleet_id,lead.k,lead.prize,flight.state()])
 	var body := [epoch,lab.tick,stamp_ms,d.arena_size,d.level,d.intro,_sample(d,DUEL),
 		_sample(craft_,SHIP),_motion(craft_.tune),entities,hazards,Ordnance.threats(d),
-		Ordnance.shots(logbook,lab.tick,lab.details),_trail(lab.trail,d.units),fx,_pose(d),
+		Ordnance.shots(logbook,lab.tick),_trail(lab.trail,d.units),fx,_pose(d),
 		_sample(lab.rings,RING_FIELDS),pose,input,
 		lab.weapons.shot_color(d.pacts).to_rgba32(),flags,ViewEffects.capture(lab.feedback),beams_,lab.aim_distance(),
 		logbook.impacts(lab.tick) if logbook else {},counts,arrivals]

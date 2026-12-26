@@ -602,8 +602,8 @@ func top_tier() -> void:
 			guns.clock(false,false)
 			jump(1)
 		var value := p.base*(0.5 if elite else 0.35)
-		check(lab.bullets.size()==36 and lab.details.size()==36 and not guns.stars,"74 three wings emit eighteen pairs")
-		check(lab.rounds[0]==lab.Round.STAR and is_equal_approx(lab.shot_values[0],value) and lab.speeds[0].x>0 and lab.speeds[7].y<0,"74 turns only new stars")
+		check(lab.bullets.size()==36 and lab.bullets.all(func(shot: Lab.PlayerShot) -> bool: return shot.stamp.is_empty()) and not guns.stars,"74 three wings emit eighteen pairs")
+		check(lab.bullets[0].kind==lab.Round.STAR and is_equal_approx(lab.bullets[0].damage,value) and lab.bullets[0].velocity.x>0 and lab.bullets[7].velocity.y<0,"74 turns only new stars")
 		a.cd = 600
 		b.cd = 600
 		for i in 32: lab.advance(Z,R,false,Z)
@@ -1228,7 +1228,7 @@ func entry_lance() -> void:
 	d.intro = 2
 	for i in 4: fx.fire(Z,R,false,true,false,10)
 	lab.advance(Z,R,true,Z)
-	check(d.intro==1 and not lab.details[0].has("guide") and lab.bullets.size()==1,
+	check(d.intro==1 and not lab.bullets[0].stamp.has("guide") and lab.bullets.size()==1,
 		"pre-fire still launches without automatic steering")
 	check(fx.rays.is_empty() and is_zero_approx(run.progress["126:"]),
 		"the early fifth shot spends its beam without marking a contact")
@@ -1257,7 +1257,7 @@ func entry_shield() -> void:
 			lab.emit_shot(muzzle,dir*1500,Lab.Round.BASIC,10,info)
 			for frame in 4: lab.advance(Z,R,false,Z,false)
 			var point := cruiser.p+dir*5
-			check(cruiser.hp==cruiser.cap and lab.bullets[0].is_equal_approx(point),
+			check(cruiser.hp==cruiser.cap and lab.bullets[0].pos.is_equal_approx(point),
 				"pre-fired round passes the center without hitting during entry")
 			lab.advance(Z,R,false,Z,false)
 			check(cruiser.load==int(dir==R) and cruiser.cap-cruiser.hp==(1 if dir==R else 10)

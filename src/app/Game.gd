@@ -28,7 +28,6 @@ const SECTOR_SHOT_TICKS := 130
 const ClockShow := preload("res://src/render/ClockVolley.gd")
 var clock_show: ClockShow
 var fx: ModuleFX
-var details: Array[Dictionary] = []
 var fixed: bool:
 	get: return menu or lesson>0 or (duel_mode and fixed_view)
 var sector: Sector
@@ -41,9 +40,10 @@ var activate := false
 const Pacts := preload("res://src/build/Pacts.gd")
 var loadout := Pacts.new()
 var training := false
-var shot_values: Array[float] = []
 const Round := Weapon.Round
-var rounds: Array[int] = []
+const PlayerShot := preload("res://src/combat/PlayerShot.gd")
+var bullets: Array[PlayerShot] = []
+var _spent_shots: Array[PlayerShot] = []
 const Instruments := preload("res://src/ui/Instruments.gd")
 const GATES := [Vector2(-400,120),Vector2(-40,-120),Vector2(430,50),Vector2(-180,260)]
 const AQUA := Color("65f9e0")
@@ -70,9 +70,6 @@ var pulse_hits := 0
 var hit := 0
 var target := Vector2.ZERO
 var pending := Vector2.ZERO
-var bullets: Array[Vector2] = []
-var speeds: Array[Vector2] = []
-var ages: Array[int] = []
 var block_click := false
 var block_thrust := false
 var tap := false
@@ -846,36 +843,28 @@ func _rebase() -> void:
 	trail.rebase(delta)
 	duel.rebase(delta)
 	target -= delta
-	for i in bullets.size(): bullets[i] -= delta
+	for shot in bullets: shot.pos -= delta
 	for event in feedback.events: event.origin -= delta
 	for alert in audio.alerts: alert.global_position -= delta
 
-# A side shot has an empty module stamp. Drop stamps and projectiles
-# together so that a later main round always finds its own firing context.
 func _expired_enemy_shot(id: int) -> void:
 	if flight_log: flight_log.expire(id,tick)
 
 func clear_rounds() -> void:
-	if flight_log:
-		flight_log.flying.clear()
-		flight_log.expired.clear()
-		flight_log.intercepts.clear()
-		flight_log.controls.clear()
+	if flight_log: flight_log.clear()
 	bullets.clear()
-	speeds.clear()
-	ages.clear()
-	rounds.clear()
-	shot_values.clear()
-	details.clear()
+	_spent_shots.clear()
 
-func emit_shot(at: Vector2, velocity: Vector2, kind: int, amount: float, info: Dictionary = {}) -> void:
-	if flight_log: flight_log.launch(tick,at,velocity,kind)
-	bullets.append(at)
-	speeds.append(velocity)
-	ages.append(SECTOR_SHOT_TICKS if sector else 60)
-	rounds.append(kind)
-	shot_values.append(amount)
-	details.append(info)
+func emit_shot(at: Vector2, velocity: Vector2, kind: int, amount: float, info: Dictionary = PlayerShot.UNSTAMPED) -> void:
+	var shot: PlayerShot = _spent_shots.pop_back() if not _spent_shots.is_empty() else PlayerShot.new()
+	shot.pos = at
+	shot.velocity = velocity
+	shot.kind = kind
+	shot.damage = amount
+	shot.remaining = SECTOR_SHOT_TICKS if sector else 60
+	shot.stamp = info
+	bullets.append(shot)
+	if flight_log: flight_log.launch(shot,tick)
 
 func star_pair(value: float,depth: int) -> void:
 	for side: int in [-1,1]:
@@ -1049,72 +1038,90 @@ func _move_target() -> Vector2:
 	else: target.x = -250 + pingpong(tick*2.0,600.0)-origin.x
 	return old_target
 
+func _hit_shot(shot: PlayerShot, start: Vector2, t: float) -> void:
+	hit = 8
+	var kind := Pacts.Source.SIDE if shot.kind>=Round.SIDE else Pacts.Source.MAIN
+	var contact := start.lerp(shot.pos,t)
+	var impact := -shot.velocity.normalized()
+	var scored := true
+	if sector:
+		var victim := sector.picked
+		var extra := 0.0
+		var muzzle := Vector2.INF
+		if fx and kind==Pacts.Source.MAIN: extra = shot.stamp.get("moon",0.0)
+		if t==0 and sector.battle==0 and kind==Pacts.Source.MAIN:
+			# Unstamped rounds travel at their original velocity.
+			if fx: muzzle = shot.stamp.get("start",Vector2.INF)
+			else: muzzle = shot.pos-shot.velocity*Model.DT*(SECTOR_SHOT_TICKS-shot.remaining)
+		var damage := shot.damage
+		if fx and kind==Pacts.Source.MAIN: damage *= fx.guns.distance_bonus(victim.p)
+		scored = sector.hit_unit(victim,contact,impact,shot.kind==Round.PULSE,damage,
+			kind,shot.kind==Round.STAR,extra,false,muzzle)
+		if fx and kind==Pacts.Source.MAIN:
+			if scored and sector._main(victim): fx.hit(victim,victim.etch.stacks,contact,shot.stamp)
+			elif scored and (victim.owner or victim.parent): fx.part_hit(victim,victim.etch.stacks,contact,shot.stamp)
+			else: fx.miss()
+	elif duel_mode: duel.queue_strike(t,contact,impact,shot.kind==Round.PULSE,shot.damage,kind)
+	else:
+		if lesson==2:
+			if shot.kind==Round.PULSE: pulse_hits += 1
+			else: duel.power(Duel.HIT_CHARGE)
+		_present("hit",contact,impact,shot.kind==Round.PULSE)
+	if scored and kind==Pacts.Source.MAIN: hits += 1
+	if duel_mode and scored and kind==Pacts.Source.MAIN and tick-duel.style.last_attack>=30:
+		duel.style.last_attack = tick
+		duel.style.add(Msg.game_gun_hit,18)
+
+func _keep_outbound_shot(shot: PlayerShot, start: Vector2) -> bool:
+	# A return shot can wrap once. Ordinary rounds keep a small exit margin.
+	if fx and shot.stamp.get("shield",false) and not shot.stamp.has("seam") and fx.ready(100):
+		var span := sector.half_size*2.0
+		var shift := ((shot.pos+sector.half_size)/span).floor()*span
+		var seam := fx.edge(start,shot.velocity.normalized())
+		shot.stamp.seam = [seam,seam-shift]
+		shot.pos -= shift
+		return true
+	return duel.inside_arena(shot.pos,12)
+
+func _retire_shot(shot: PlayerShot, start: Vector2, t: float) -> void:
+	if flight_log: flight_log.retire(shot,tick)
+	if fx:
+		var info := shot.stamp
+		if info.size():
+			if t>1: fx.miss()
+			if info.has("path"):
+				var end := start.lerp(shot.pos,t) if t<=1 else fx.edge(info.start,info.dir)
+				fx.heat.trace(info,end)
+	shot.stamp = PlayerShot.UNSTAMPED
+	_spent_shots.append(shot)
+
 func _advance_rounds(old_target: Vector2) -> void:
+	if bullets.is_empty(): return
+	var clipped := fixed
+	var target_move := target-old_target
+	var radius := Duel.BODY+3 if duel_mode else 36.0
+	var pad := radius+Duel.SWEEP_MARGIN
+	var interactive := course or duel_mode or lesson==2
 	var i := 0
 	while i<bullets.size():
-		var start := bullets[i]
-		bullets[i] += speeds[i]*Model.DT
-		ages[i] -= 1
-		var t := sector.trace(start,bullets[i]) if sector else Duel.contact(start-old_target,bullets[i]-start-(target-old_target),Duel.BODY+3 if duel_mode else 36)
-		if (course or duel_mode or lesson==2) and t<=1:
-			hit = 8
-			var kind := Pacts.Source.SIDE if rounds[i]>=Round.SIDE else Pacts.Source.MAIN
-			var contact := start.lerp(bullets[i],t)
-			var impact := -speeds[i].normalized()
-			var scored := true
-			if sector:
-				var victim := sector.picked
-				var extra := 0.0
-				var muzzle := Vector2.INF
-				if fx and kind==Pacts.Source.MAIN: extra = details[i].get("moon",0.0)
-				if t==0 and sector.battle==0 and kind==Pacts.Source.MAIN:
-					# Unstamped rounds travel at their original velocity.
-					if fx: muzzle = details[i].get("start",Vector2.INF)
-					else: muzzle = bullets[i]-speeds[i]*Model.DT*(SECTOR_SHOT_TICKS-ages[i])
-				var damage := shot_values[i]
-				if fx and kind==Pacts.Source.MAIN: damage *= fx.guns.distance_bonus(victim.p)
-				var success := sector.hit_unit(victim,contact,impact,rounds[i]==Round.PULSE,damage,
-					kind,rounds[i]==Round.STAR,extra,false,muzzle)
-				scored = success
-				if fx and kind==Pacts.Source.MAIN:
-					if success and sector._main(victim): fx.hit(victim,victim.etch.stacks,contact,details[i])
-					elif success and (victim.owner or victim.parent): fx.part_hit(victim,victim.etch.stacks,contact,details[i])
-					else: fx.miss()
-			elif duel_mode: duel.queue_strike(t,contact,impact,rounds[i]==Round.PULSE,shot_values[i],kind)
-			else:
-				if lesson==2:
-					if rounds[i]==Round.PULSE: pulse_hits += 1
-					else: duel.power(Duel.HIT_CHARGE)
-				_present("hit",contact,impact,rounds[i]==Round.PULSE)
-			if scored and kind==Pacts.Source.MAIN: hits += 1
-			if duel_mode and scored and kind==Pacts.Source.MAIN and tick-duel.style.last_attack>=30:
-				duel.style.last_attack = tick
-				duel.style.add(Msg.game_gun_hit,18)
-		elif fx and ages[i]>0 and fixed and fx.ready(100) and details[i].get("shield",false) and not details[i].has("seam") and not duel.inside_arena(bullets[i],0):
-			var span := sector.half_size*2.0
-			var shift := ((bullets[i]+sector.half_size)/span).floor()*span
-			var seam := fx.edge(start,speeds[i].normalized())
-			details[i].seam = [seam,seam-shift]
-			bullets[i] -= shift
+		var shot := bullets[i]
+		var start := shot.advance()
+		var at := shot.pos
+		var t := INF
+		if sector:
+			t = sector.trace(start,at)
+		else:
+			var offset := start-old_target
+			var motion := at-start-target_move
+			if absf(offset.x)<=pad+absf(motion.x) and absf(offset.y)<=pad+absf(motion.y):
+				t = Duel.contact(offset,motion,radius)
+		if interactive and t<=1:
+			_hit_shot(shot,start,t)
+		elif shot.remaining>0 and (not clipped or duel.inside_arena(at,0) or _keep_outbound_shot(shot,start)):
 			i += 1
 			continue
-		elif ages[i]>0 and (not fixed or duel.inside_arena(bullets[i],12)):
-			i += 1
-			continue
-		if flight_log: flight_log.retire(i,tick,details[i])
-		if fx:
-			var info := details[i]
-			if info.size():
-				if t>1: fx.miss()
-				if info.has("path"):
-					var end := start.lerp(bullets[i],t) if t<=1 else fx.edge(info.start,info.dir)
-					fx.heat.trace(info,end)
-		details.remove_at(i)
+		_retire_shot(shot,start,t)
 		bullets.remove_at(i)
-		speeds.remove_at(i)
-		ages.remove_at(i)
-		rounds.remove_at(i)
-		shot_values.remove_at(i)
 
 func _resolve_combat(pre: Vector2,fire: bool) -> void:
 	# Resolve the real short displacement first. Never sweep the return
@@ -1282,14 +1289,14 @@ func _draw_ordnance() -> void:
 	factions.c = ordnance
 	var tint := weapons.shot_color(duel.pacts)
 	var visible_area := visible_rounds()
-	for i in bullets.size():
-		var p := bullets[i]-speeds[i]*(Model.DT*(1.0-fraction))
+	for shot in bullets:
+		var p := shot.pos-shot.velocity*(Model.DT*(1.0-fraction))
 		if not visible_area.has_point(p): continue
-		var axis := speeds[i].normalized()
-		weapons.projectile(rounds[i],p,axis,tint)
-		if rounds[i]<Round.SIDE and (fx or details[i].get("hot",false)):
-			weapons.casing(p,axis,details[i],hull.redline_growth,(SECTOR_SHOT_TICKS if sector else 60)-ages[i]-1+fraction,steady)
-		if rounds[i]<Round.SIDE: factions.round_fx(p,axis,rounds[i]==Round.PULSE,steady)
+		var axis := shot.velocity.normalized()
+		weapons.projectile(shot.kind,p,axis,tint)
+		if shot.kind<Round.SIDE and (fx or shot.stamp.get("hot",false)):
+			weapons.casing(p,axis,shot.stamp,hull.redline_growth,(SECTOR_SHOT_TICKS if sector else 60)-shot.remaining-1+fraction,steady)
+		if shot.kind<Round.SIDE: factions.round_fx(p,axis,shot.kind==Round.PULSE,steady)
 	weapons.flush()
 	factions.flush()
 	if duel.armor<=0 or menu: return

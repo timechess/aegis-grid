@@ -8,7 +8,7 @@ const THREAT := 25
 const SEEKING := 0x80
 const SHOT := 20
 const MAX_THREATS := 512
-const MAX_SHOTS := 208
+const MAX_SHOTS := FlightLog.MAX_FLYING+FlightLog.MAX_RETIRED
 
 static func put_vec(bytes: PackedByteArray, i: int, v: Vector2, factor := 8.0) -> void:
 	bytes.encode_s16(i,clampi(roundi(v.x*factor),-32768,32767))
@@ -69,10 +69,10 @@ static func restore_threats(data: PackedByteArray, d: Sector, index: Dictionary)
 		index[b.id] = b
 	return true
 
-static func shots(logbook: FlightLog, tick: int, details: Array) -> PackedByteArray:
+static func shots(logbook: FlightLog, tick: int) -> PackedByteArray:
 	var bytes := PackedByteArray()
 	if not logbook: return bytes
-	var records := logbook.projectiles(tick,details)
+	var records := logbook.projectiles(tick)
 	bytes.resize(records.size()*SHOT)
 	var i := 0
 	for shot: Array in records:

@@ -3,11 +3,14 @@ extends RefCounted
 # Small rolling history of physics input. A spectator can start on any
 # anchor, run FlightModel between anchors and recover two missing datagrams.
 const Model := preload("res://src/flight/FlightModel.gd")
+const PlayerShot := preload("res://src/combat/PlayerShot.gd")
 const HISTORY := 12
+const MAX_FLYING := 144
+const MAX_RETIRED := 64
 const STRIDE := 13
 const CASING := ["rail","pressure","glass","ember","moon","guide","hot","white_core"]
 var controls := PackedByteArray()
-var flying := []
+var flying: Dictionary[PlayerShot,Array] = {}
 var expired := []
 var intercepts := {}
 var serial := 0
@@ -56,15 +59,17 @@ static func replay(m: Model, data: PackedByteArray, at: int) -> void:
 	m.locked = bool(f&128)
 	m.burst = data[at+12]/255.0
 
-func launch(tick: int, muzzle: Vector2, velocity: Vector2, kind: int) -> void:
-	serial += 1
-	flying.append([serial,tick,0,muzzle,velocity,kind,0])
+func clear() -> void:
+	flying.clear()
+	expired.clear()
+	intercepts.clear()
+	controls.clear()
 
-# Preserve the original packet size. The chord velocity reaches the exact
-# current point from the original muzzle at the snapshot tick.
-func steer(i: int,tick: int,pos: Vector2) -> void:
-	var shot: Array = flying[i]
-	shot[4] = (pos-shot[3])*(60.0/(tick-shot[1]+1))
+# Store the original trajectory in launch order. Pool reuse starts a new
+# record, even when the previous shot is still in the replay window.
+func launch(projectile: PlayerShot, tick: int) -> void:
+	serial += 1
+	flying[projectile] = [serial,tick,0,projectile.pos,projectile.velocity,projectile.kind,0]
 
 static func mask(info: Dictionary) -> int:
 	var flags := 0
@@ -72,13 +77,14 @@ static func mask(info: Dictionary) -> int:
 		if info.get(CASING[i],false): flags |= 1<<i
 	return flags
 
-func retire(i: int, tick: int, info: Dictionary) -> void:
-	if i>=flying.size(): return
-	var shot: Array = flying.pop_at(i)
+func retire(projectile: PlayerShot, tick: int) -> void:
+	if not flying.has(projectile): return
+	var shot: Array = flying[projectile]
+	flying.erase(projectile)
 	shot[2] = tick
-	shot[6] = mask(info)
+	shot[6] = mask(projectile.stamp)
 	expired.append(shot)
-	while expired.size()>64 or expired[0][2]<tick-HISTORY: expired.pop_front()
+	while expired.size()>MAX_RETIRED or expired[0][2]<tick-HISTORY: expired.pop_front()
 
 func expire(id: int, tick: int) -> void:
 	intercepts[id] = tick
@@ -90,11 +96,12 @@ func impacts(tick: int) -> Dictionary:
 		intercepts.erase(id)
 	return intercepts
 
-func projectiles(tick: int, details: Array) -> Array:
+func projectiles(tick: int) -> Array:
 	var result := []
-	for i in mini(flying.size(),144):
-		var shot: Array = flying[i]
-		if i<details.size(): shot[6] = mask(details[i])
+	for projectile: PlayerShot in flying:
+		if result.size()>=MAX_FLYING: break
+		var shot: Array = flying[projectile]
+		shot[6] = mask(projectile.stamp)
 		result.append(shot)
 	for shot: Array in expired:
 		if shot[2]>=tick-HISTORY: result.append(shot)

@@ -339,7 +339,7 @@ func enter(now: int) -> void:
 				if lab.campaign.p.layers!=stacks or not lab.fx.growth.opportunities().is_empty():
 					end(false,"joint defense granted stacks")
 					return
-			if s.pilot==index and (not lab.details.is_empty() or not lab.bullets.is_empty()):
+			if s.pilot==index and not lab.bullets.is_empty():
 				end(false,"projectiles carried over to relay")
 				return
 			relay_waves.append(s.wave)

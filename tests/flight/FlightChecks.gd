@@ -13,6 +13,20 @@ func check(ok: bool, title: String) -> void:
 		failures += 1
 		push_error(title)
 
+func shot_reuse() -> void:
+	lab.clear_rounds()
+	lab.target = Vector2.DOWN*500
+	for i in 3: lab.emit_shot(Z,R,Lab.Round.BASIC,12,{"order":i})
+	var middle := lab.bullets[1]
+	middle.remaining = 1
+	lab._advance_rounds(lab.target)
+	check(lab.bullets.size()==2 and lab.bullets[0].stamp.order==0 and lab.bullets[1].stamp.order==2,"removing a middle shot preserves the other firing contexts")
+	lab.emit_shot(R,-R,Lab.Round.SIDE,4)
+	var side := lab.bullets.back() as Lab.PlayerShot
+	check(side==middle and side.stamp.is_empty() and side.kind==Lab.Round.SIDE and side.damage==4,"a reused side shot starts without the prior module stamp")
+	check(side.pos==R and side.velocity==-R and side.remaining==60,"reuse restores position, velocity and lifetime")
+	lab.restart()
+
 func _ready() -> void:
 	for preset in 2: cruise(preset)
 	steering()
@@ -23,6 +37,7 @@ func _ready() -> void:
 	lab = Lab.new()
 	lab.manual = false
 	add_child(lab)
+	shot_reuse()
 	Input.action_press("move_up")
 	Input.action_press("move_right")
 	check(lab._drive()==Vector2.UP,"forward-only ignores lateral input")
@@ -52,7 +67,7 @@ func _ready() -> void:
 	check(lab.camera.magnification<0.95 and lab.camera.position.x>lab.ship.pos.x,"fast camera look-ahead and zoom")
 	lab.advance(Z,R,true,Z,true)
 	for j in 30: lab.advance(Z,R,false,Z,true)
-	check(lab.bullets[0].x>lab.ship.pos.x+150 and lab.speeds[0].y==0,"shot clears boosting hull")
+	check(lab.bullets[0].pos.x>lab.ship.pos.x+150 and lab.bullets[0].velocity.y==0,"shot clears boosting hull")
 	lab.restart()
 	check(lab.camera.magnification==1.0 and lab.camera.lead==Z,"camera reset")
 	lab.select_preset(0)

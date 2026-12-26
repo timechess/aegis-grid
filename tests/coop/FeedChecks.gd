@@ -464,6 +464,37 @@ func inbound_anchor() -> void:
 	view.reset(4)
 	check(not view.sector.relief and not view.span,"handoff clears pilot-specific states")
 
+func projectile_history() -> void:
+	const Log := Live.Frame.FlightLog
+	const Shots := Live.Frame.Ordnance
+	var logbook := Log.new()
+	var projectile := Log.PlayerShot.new()
+	projectile.velocity = Vector2.RIGHT
+	projectile.stamp = {"hot":true,"rail":true}
+	logbook.launch(projectile,19)
+	projectile.stamp.white_core = true
+	var shots := Shots.shots(logbook,19)
+	var index := {}
+	check(Shots.restore_shots(shots,19,index) and index[1].info.has_all(["white_core","hot","rail"]),"white core preserves other casing flags")
+	logbook.retire(projectile,20)
+	projectile.stamp = {}
+	projectile.pos = Vector2(30,40)
+	logbook.launch(projectile,21)
+	index.clear()
+	shots = Shots.shots(logbook,21)
+	check(Shots.restore_shots(shots,21,index) and index.size()==2
+		and index[1].stop==20 and index[1].info.has("hot") and not index[2].info.has("hot")
+		and index[2].p==projectile.pos,"new launches do not change the history of a pooled shot")
+	logbook.clear()
+	for i in Log.MAX_RETIRED+1:
+		logbook.launch(projectile,22)
+		logbook.retire(projectile,22)
+	for i in Log.MAX_FLYING+1: logbook.launch(Log.PlayerShot.new(),22)
+	index.clear()
+	shots = Shots.shots(logbook,22)
+	check(shots.size()==Shots.SHOT*Shots.MAX_SHOTS and Shots.restore_shots(shots,22,index),"bounded shot history fits the wire decoder")
+	check(logbook.projectiles(22+Log.HISTORY+1).size()==Log.MAX_FLYING,"retired rounds age out of the replay window")
+
 func sonic_anchor() -> void:
 	var p := lab.ship.pacts
 	var saved := p.pieces.duplicate()
@@ -477,11 +508,6 @@ func sonic_anchor() -> void:
 	var data := Live.Wire.unpack(Live.capture(lab,704,22100),true)
 	check(frame.decode(data,704),"sonic view anchor")
 	check(((frame.options>>Live.Frame.HEAT_SHIFT)&255)==177,"radiator growth survives simultaneous sonic wake")
-	var logbook := Live.Frame.FlightLog.new()
-	logbook.launch(19,Vector2.ZERO,Vector2.RIGHT,0)
-	var shots := Live.Frame.Ordnance.shots(logbook,19,[{"white_core":true,"hot":true,"rail":true}])
-	var index := {}
-	check(Live.Frame.Ordnance.restore_shots(shots,19,index) and index[1].info.has("white_core") and index[1].info.has("hot") and index[1].info.has("rail"),"white core preserves other casing flags")
 	var code := frame.sonic_state()
 	check((code&255)==241 and (code&Live.Sonic.MIXED)!=0 and (code&Live.Sonic.ADVANCED)!=0,"preserve sonic layers and mixed build across wire")
 	p.pieces[ram] = 0
@@ -775,6 +801,7 @@ func hunter_rounds() -> void:
 
 func _ready() -> void:
 	hunter_rounds()
+	projectile_history()
 	drift_replay()
 	dock_packets()
 	graphical = DisplayServer.get_name()!="headless"
