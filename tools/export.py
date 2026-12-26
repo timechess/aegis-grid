@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_ENGINE = os.environ.get("GODOT") or ("Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot")
+PROJECT_DIRS = (".git", ".github", ".godot", ".local", "src", "assets", "addons", "tests", "tools", "docs")
 RTC = ROOT / "addons/webrtc_native"
 ROOM_LIBRARY = {
     "windows": "libwebrtc_native.windows.template_release.x86_64.dll",
@@ -23,6 +25,27 @@ TARGETS = {
     "linux": ("Linux", "AegisGrid.x86_64", "Linux-x86_64"),
     "web": ("Web", "index.html", "Web"),
 }
+
+
+def check_engine(editor):
+    version = subprocess.check_output([editor, "--version"], text=True, timeout=30).strip()
+    if not version.startswith("4.8.stable."):
+        raise SystemExit(f"Expected Godot 4.8 stable, got {version}")
+
+
+def project_version(directory):
+    project = (directory / "project.godot").read_text(encoding="utf-8-sig")
+    match = re.search(r'^config/version="(\d+\.\d+\.\d+)"$', project, re.M)
+    if not match:
+        raise SystemExit("Expected a numeric project version (X.Y.Z) in project.godot")
+    return match[1]
+
+
+def output_directory(path):
+    out = path.expanduser().resolve()
+    if out == ROOT or any(out.is_relative_to(ROOT / name) for name in PROJECT_DIRS):
+        raise SystemExit(f"Use a separate export folder outside project sources, got {out}")
+    return out
 
 
 def sha256(stream):
@@ -116,6 +139,30 @@ def package(folder, path, binary):
     print(f"{path.name} verified", flush=True)
 
 
+def publish(archives, out):
+    """Stage and verify all packages before replacing any previous build."""
+    out.mkdir(parents=True, exist_ok=True)
+    if out.is_relative_to(ROOT / "build"):
+        (ROOT / "build/.gdignore").touch()
+    with TemporaryDirectory(prefix=".packages-", dir=out) as temp:
+        staged = Path(temp)
+        checksums = []
+        for archive in archives:
+            with archive.open("rb") as src:
+                expected = sha256(src)
+            copy = shutil.copyfile(archive, staged / archive.name)
+            with copy.open("rb") as stream:
+                if sha256(stream) != expected:
+                    raise SystemExit(f"Copy failed for {archive.name}")
+            checksums.append(f"{expected}  {archive.name}\n")
+        manifest = staged / "SHA256SUMS.txt"
+        manifest.write_bytes("".join(checksums).encode("ascii"))
+        for archive in archives:
+            (staged / archive.name).replace(out / archive.name)
+        manifest.replace(out / manifest.name)
+    print(f"Packages in {out}")
+
+
 def check_native(target, entry):
     library = entry.with_suffix(".dll") if target == "windows" else Path(str(entry) + ".so")
     for required in (library, entry.with_suffix(".pck")):
@@ -154,17 +201,14 @@ def check_export(target, entry, work):
 
 
 def stage_game(args, stage, desktop):
+    check_engine(args.godot)
     stage.mkdir()
-    version_line = subprocess.check_output([args.godot, "--version"], text=True).strip()
-    if not version_line.startswith("4.8.stable."):
-        raise SystemExit(f"Expected Godot 4.8 stable, got {version_line.strip()}")
     for name in ("src", "assets"):
         shutil.copytree(ROOT / name, stage / name)
     for name in ("project.godot", "default_bus_layout.tres", "export_presets.cfg",
                  "ship_icon.png", "ship_icon.png.import"):
         shutil.copyfile(ROOT / name, stage / name)
-    version = re.search(r'^config/version="(\d+\.\d+\.\d+)"$',
-                        (stage / "project.godot").read_text("utf-8"), re.M)[1]
+    version = project_version(stage)
     if desktop:
         addon = Path(os.environ.get("GDNC_ADDON", ROOT / ".local/gdnc/addons/gdnc"))
         if not (addon / "gdnc.gdextension").is_file():
@@ -182,10 +226,11 @@ def stage_game(args, stage, desktop):
 
 
 def build(args, work):
+    out = output_directory(args.output)
     targets = list(dict.fromkeys(args.platforms))
     # Web never scans or embeds a desktop GDExtension descriptor.
     stages = {}
-    sums = []
+    archives = []
     for target in targets:
         desktop = target in ROOM_LIBRARY
         if desktop not in stages:
@@ -207,25 +252,13 @@ def build(args, work):
         add_documents(folder, version, args)
         archive = work / f"{prefix}-{suffix}.zip"
         package(folder, archive, entry if target != "web" else None)
-        with archive.open("rb") as stream:
-            sums.append((sha256(stream), archive))
-    out = args.output.resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    if out == ROOT / "build" or ROOT / "build" in out.parents:
-        (ROOT / "build/.gdignore").touch()
-    for expected, archive in sums:
-        copy = shutil.copyfile(archive, out / archive.name)
-        with copy.open("rb") as stream:
-            if sha256(stream) != expected:
-                raise SystemExit(f"Copy failed for {archive.name}")
-    (out / "SHA256SUMS.txt").write_bytes(
-        "".join(f"{digest}  {file.name}\n" for digest, file in sums).encode("ascii"))
-    print(f"Packages in {out}")
+        archives.append(archive)
+    publish(archives, out)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--godot", default="Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot")
+    parser.add_argument("--godot", default=DEFAULT_ENGINE)
     parser.add_argument("--platforms", nargs="+", choices=TARGETS, type=str.lower, default=list(TARGETS))
     parser.add_argument("--output", type=Path, default=ROOT / "build")
     parser.add_argument("--source-url")
