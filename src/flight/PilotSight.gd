@@ -60,8 +60,9 @@ class Contact:
 				path.append((point+drift*clampi(STRIDE*k-wait,0,duration)).clamp(-edge,edge))
 		elif kind in ["S","E","L","V"] and speed.length_squared()>1:
 			var limit := maxi(0,u.cd-(116 if kind=="E" else (118 if kind=="L" else 54)))
+			var rate := speed.length()
 			for k in HORIZON+3:
-				path.append(point.move_toward(u.home,speed.length()*mini(k*STRIDE,limit)/60.0))
+				path.append(point.move_toward(u.home,rate*mini(k*STRIDE,limit)/60.0))
 
 class Shot:
 	var point: Vector2
@@ -79,14 +80,18 @@ class Shot:
 		if not b.seeking and b.pattern==Sector.Path.STRAIGHT: return
 		var at := point
 		var v := speed
-		path.append(at)
-		for n in range(1,HORIZON*STRIDE+1):
-			if b.seeking:
-				v = Sector.pursuit(v,target+motion*(n/60.0)-at,b.age+n)
-			else:
-				v = Sector.steered(b,b.age+n,v)
-			at += v/60.0
-			if n%STRIDE==0: path.append(at)
+		path.resize(HORIZON+1)
+		path[0] = at
+		var tick := 0
+		for k in range(1,HORIZON+1):
+			for step in STRIDE:
+				tick += 1
+				if b.seeking:
+					v = Sector.pursuit(v,target+motion*(tick/60.0)-at,b.age+tick)
+				else:
+					v = Sector.steered(b,b.age+tick,v)
+				at += v/60.0
+			path[k] = at
 
 class Warning:
 	var shape: int
@@ -232,7 +237,7 @@ func _equipment(d: Sector, ship: Sector.Model) -> void:
 	goals = effects.growth.opportunities()
 	if goals.is_empty(): return
 	graze_window = wants(Goal.HOT_GRAZE) and effects.growth.graze_heat() and effects.ready(130) and shield>=20
-	tricks = effects.flight.actions.duplicate()
+	if wants(Goal.TRICK): tricks = effects.flight.actions.duplicate()
 	trail = effects.lab.trail.live()
 	wrapped = frame-effects.wrapped<=120
 	rammed = frame-effects.after_impact<=180

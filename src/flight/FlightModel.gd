@@ -81,7 +81,6 @@ var exhaust_dir := Vector2.LEFT
 var reversing := false
 var boost_dir := Vector2.ZERO
 var sustaining := false
-var paid_thrust := false
 var boost_cd := 0
 var fuel_delay := 0
 var fuel := Pacts.TANK
@@ -96,8 +95,6 @@ var drift_left := 0
 var drift_count := 0
 var turns: Array[float] = []
 var powered_entries: Array[Vector2] = []
-var locked_ticks := 0
-var dry_ticks := 0
 var fire_cd := 0
 var quiet := 0
 var locked := false
@@ -189,15 +186,14 @@ func _ignition(impulse: Vector2, held: bool, rapid: bool) -> void:
 			sustaining = held and fuel>0
 		else:
 			buffer_left -= 1
-	paid_thrust = false
 	burst = 1.0 if boosted else 0.0
 	if sustaining:
 		if not boosted: boost_dir = aim
-		var cost := minf(fuel,HOLD_DRAIN*fuel_cost()*DT)
+		var full_cost := HOLD_DRAIN*fuel_cost()*DT
+		var cost := minf(fuel,full_cost)
 		fuel_spent += cost
 		fuel -= cost
-		paid_thrust = cost>0
-		burst = cost/(HOLD_DRAIN*fuel_cost()*DT)
+		burst = cost/full_cost
 	if sustaining or boosted: fuel_delay = REFUEL_WAIT
 	elif fuel_delay>0: fuel_delay -= 1
 	else:
@@ -256,8 +252,9 @@ func _drift(before: Vector2, turn: float) -> void:
 		for angle in turns: rotation += angle
 		if absf(rotation)>=deg_to_rad(30):
 			for entry in powered_entries:
-				if entry.length()<DRIFT_SPEED or absf(entry.angle_to(vel))<deg_to_rad(24): continue
-				perfect_turn = absf(rotation)>=deg_to_rad(70) and entry.length()>=PERFECT_DRIFT_SPEED
+				var entry_speed := entry.length()
+				if entry_speed<DRIFT_SPEED or absf(entry.angle_to(vel))<deg_to_rad(24): continue
+				perfect_turn = absf(rotation)>=deg_to_rad(70) and entry_speed>=PERFECT_DRIFT_SPEED
 				drift_left = DRIFT_STEPS
 				drift_count += 1
 				_clear_turn()
@@ -327,8 +324,6 @@ func natural_vent() -> bool:
 
 func _cool(trigger: bool, rapid: bool) -> void:
 	quiet = 0 if shot else quiet+1
-	if locked: locked_ticks += 1
-	if not ignition_funded(rapid): dry_ticks += 1
 	if holds_heat(rapid):
 		quiet = 0
 		return

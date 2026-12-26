@@ -71,6 +71,7 @@ func thrust(speed: Vector2,drive: Vector2,boost: Vector2,dt: float) -> Vector2:
 	var v := speed.length()
 	var drag := float(tune.linear)+float(tune.quadratic)*v
 	var result := speed*(1.0-drag*dt)
+	if drive==Z and boost==Z: return result
 	var base := float(tune.accel)
 	var along := speed.normalized()
 	if drive!=Z:
@@ -114,21 +115,25 @@ func threats() -> void:
 	var ranked: Array[float] = []
 	var end := origin+velocity*0.63
 	var jump := end-bounds(end,velocity) if not view.mirror else Z
+	var speed := velocity.length()
+	var travel := velocity*DT
 	for b in view.shots:
 		var offset := b.point+b.speed*delay-origin
-		var envelope := 480.0+0.7*(velocity.length()+b.speed.length())
+		var envelope := 480.0+0.7*(speed+b.speed.length())
 		if jump!=Z and (offset+jump).length_squared()<offset.length_squared(): offset += jump
-		if offset.length_squared()>envelope*envelope: continue
+		var distance_sq := offset.length_squared()
+		if distance_sq>envelope*envelope: continue
 		var risk := nearest(offset,(b.speed-velocity)*0.63)
 		if not b.path.is_empty():
 			for k in HORIZON:
 				var relative := b.path[k]-origin-velocity*(k*DT)
-				risk = minf(risk,nearest(relative,b.path[k+1]-b.path[k]-velocity*DT))
+				risk = minf(risk,nearest(relative,b.path[k+1]-b.path[k]-travel))
 		if risk<190.0*190.0: nearby += 1
 		if risk>510.0*510.0: continue
-		var index := ranked.bsearch(risk+0.07*offset.length_squared())
+		var score := risk+0.07*distance_sq
+		var index := ranked.bsearch(score)
 		if index>=MAX_SHOTS: continue
-		ranked.insert(index,risk+0.07*offset.length_squared())
+		ranked.insert(index,score)
 		shots.insert(index,b)
 		if shots.size()>MAX_SHOTS:
 			shots.pop_back()
@@ -199,7 +204,6 @@ func blocked(aim: Vector2,ram_target: Sight.Contact) -> bool:
 # Approximate signed distance to the displayed boundary. Positive is safe.
 static func clearance(z: Sight.Warning,p: Vector2,time := 0.0) -> float:
 	var q := p-z.a
-	var radius := q.length()
 	match z.shape:
 		Shape.RAIL:
 			if z.flight and time>=z.onset:
@@ -210,29 +214,30 @@ static func clearance(z: Sight.Warning,p: Vector2,time := 0.0) -> float:
 				var from := z.a.lerp(z.b,clampf(head-DT/duration,0,1))
 				var to := z.a.lerp(z.b,minf(1,head))
 				return p.distance_to(Geometry2D.get_closest_point_to_segment(p,from,to))-z.width
-			var dt := maxf(0.0,minf(time,z.end-1.0/60)-maxf(0.0,z.onset))
 			# Undo the hand's rotation or the gate's sweep in the hazard frame.
-			if z.spin: p = z.pivot+(p-z.pivot).rotated(-z.spin*dt)
-			else: p -= z.slide*dt
+			if z.spin or z.slide!=Z:
+				var dt := maxf(0.0,minf(time,z.end-1.0/60)-maxf(0.0,z.onset))
+				if z.spin: p = z.pivot+(p-z.pivot).rotated(-z.spin*dt)
+				else: p -= z.slide*dt
 			return p.distance_to(Geometry2D.get_closest_point_to_segment(p,z.a,z.b))-z.width
 		Shape.DISK:
-			if not z.echo.is_empty():
-				var i := clampi(roundi(time*120.0/STRIDE),0,z.echo.size()-1)
-				radius = p.distance_to(z.echo[i])
-			return radius-z.width
+			if z.echo.is_empty(): return q.length()-z.width
+			var i := clampi(roundi(time*120.0/STRIDE),0,z.echo.size()-1)
+			return p.distance_to(z.echo[i])-z.width
 		Shape.LANE: return z.reach-absf(q.dot(z.b))
 		Shape.PRESS:
 			var excess := Vector2(absf(q.dot(z.b))-z.reach,absf(q.cross(z.b))-z.gap)
 			return excess.max(Vector2.ZERO).length()+minf(0,maxf(excess.x,excess.y))
-		Shape.SHELTERS: return z.reach-minf(radius,p.distance_to(z.b))
-		Shape.BAND: return z.gap-absf(radius-z.reach)
+		Shape.SHELTERS: return z.reach-minf(q.length(),p.distance_to(z.b))
+		Shape.BAND: return z.gap-absf(q.length()-z.reach)
 		Shape.SHUTTER:
+			var radius := q.length()
 			var opening := z.gap-absf(z.b.angle_to(q))
 			return maxf(radius-z.reach,radius*sin(clampf(opening,-1.57,1.57)))
 		Shape.RIPPLE:
 			var ring := z.radius+z.radial*maxf(0.0,time-maxf(0.0,z.onset))
 			var angle := z.b.angle_to(q)
-			if absf(angle)>=z.gap: return absf(radius-ring)-z.width
+			if absf(angle)>=z.gap: return absf(q.length()-ring)-z.width
 			return q.distance_to(z.b.rotated(z.gap if angle>=0 else -z.gap)*ring)-z.width
 	return INF
 
@@ -248,21 +253,23 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 	if ram and boost: budget += RAM_BONUS
 	var close := INF
 	var hit := false
-	var turned := false
 	var previous := pos
 	var elapsed := delay
 	var seen := 0
-	var burning := false
+	var limit_x := view.span.x*0.5+55
+	var limit_y := view.span.y*0.5+55
 	for i in HORIZON:
-		var angle := face.angle_to(dir)
-		turned = absf(angle)<1.20
-		var old_face := face
-		face = face.rotated(clampf(angle,-0.46 if i==0 else -0.94,0.46 if i==0 else 0.94))
-		burning = boost and i==lag
+		var drive := Z
+		if move and i<3:
+			var angle := face.angle_to(dir)
+			var turn := 0.46 if i==0 else 0.94
+			var old_face := face
+			face = face.rotated(clampf(angle,-turn,turn))
+			if absf(angle)<1.20: drive = old_face.slerp(face,0.5)
+		var burning := boost and i==lag
 		if burning:
 			if return_left>lag*STRIDE: vel = dir*float(tune.boost_speed)
 			else: vel += dir*float(tune.impulse)
-		var drive := old_face.slerp(face,0.5) if move and turned and i<3 else Z
 		var prior_vel := vel
 		vel = thrust(vel,drive,dir if burning else Z,DT)
 		var travel := prior_vel.lerp(vel,0.58)*DT
@@ -275,15 +282,19 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 		for j in shots.size():
 			if seen & (1<<j): continue
 			var b := shots[j]
-			var point := b.point+b.speed*elapsed
-			var step := b.speed*DT
-			if not b.path.is_empty():
+			var point: Vector2
+			var step: Vector2
+			if b.path.is_empty():
+				point = b.point+b.speed*elapsed
+				step = b.speed*DT
+			else:
 				point = b.path[i]
 				step = b.path[i+1]-point
 			var gap := point-previous
 			if not jump and gap.length_squared()>440.0*440.0: continue
-			if absf(point.x)>view.span.x*0.5+55 or absf(point.y)>view.span.y*0.5+55: continue
-			var distance := nearest(gap,step-travel)
+			if absf(point.x)>limit_x or absf(point.y)>limit_y: continue
+			var relative := step-travel
+			var distance := nearest(gap,relative)
 			if jump: distance = minf(distance,pos.distance_squared_to(point+step))
 			if distance>154.0*154.0: continue
 			if intercept and b==star_goal and b.catch_in<=(i+1)*STRIDE and b.catch_left>i*STRIDE:
@@ -297,7 +308,7 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 			# Never reduce the penalty for a near collision.
 			if view.graze_window and not view.urgent and b.blockable and i<3 and not jump \
 					and margin>=19 and margin<31 and vel.length_squared()>300*300 \
-					and gap.dot(step-travel)<0 and (gap+step-travel).dot(step-travel)>=0:
+					and gap.dot(relative)<0 and (gap+step-travel).dot(relative)>=0:
 				penalty = 0.0
 			if precise and margin<12: penalty += 18.0
 			danger += penalty*trust
@@ -324,8 +335,9 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 			if c.arming>(i+1)*STRIDE: continue
 			if ram and burning and c.kind in Sight.Sector.Light.TYPES: continue
 			var center := c.at(elapsed) if not c.path.is_empty() else c.point+c.speed*minf(0.52,elapsed)
-			var dist := pos.distance_to(center)-c.radius-BODY
-			if not jump:
+			var dist: float
+			if jump: dist = pos.distance_to(center)-c.radius-BODY
+			else:
 				var prior := c.at(elapsed-DT) if not c.path.is_empty() else c.point+c.speed*minf(0.52,elapsed-DT)
 				dist = sqrt(nearest(prior-previous,center-prior-travel))-c.radius-BODY
 			if precise and c.kind=="well" and pos.distance_squared_to(center)<Sight.Sector.WELL_RANGE*Sight.Sector.WELL_RANGE:

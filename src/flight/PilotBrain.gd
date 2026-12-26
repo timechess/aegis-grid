@@ -74,6 +74,7 @@ func _select() -> Sight.Contact:
 		if c.guarded or c.kind in Sight.Sector.Light.TYPES: continue
 		var delta := c.point-at
 		var dist := delta.length()
+		if dist>475 and c.kind in ["mine","well","mote","knot"]: continue
 		var value := float(Priority.get(c.kind,0.0))+growth.preference(route.view,c)
 		# A novice follows the easy, visible hull and is reluctant to give
 		# up a chase. Important interrupts and mandatory cover stay available.
@@ -97,7 +98,6 @@ func _select() -> Sight.Contact:
 					if q.dot(axis)>dist and absf(q.cross(axis))<other.radius:
 						value += 1.7
 						break
-		if c.kind in ["mine","well","mote","knot"] and dist>475: continue
 		if c.kind in ["mine","well"] and dist<235: value += 4.0
 		if c.weak: value += 3.2
 		if advanced_ram and route.view.shield>4:
@@ -114,10 +114,12 @@ func _select() -> Sight.Contact:
 		value -= dist/530.0+absf(route.heading.angle_to(delta))*0.75
 		# Prefer a clear shot over dumping more heat into an intervening hull.
 		if c.main:
+			var line := delta.normalized()
 			for other in route.view.ships:
 				if other==c or not other.main: continue
-				var along := (other.point-at).dot(delta.normalized())
-				if along>0 and along<dist and absf(delta.normalized().cross(other.point-at))<other.radius:
+				var offset := other.point-at
+				var along := offset.dot(line)
+				if along>0 and along<dist and absf(line.cross(offset))<other.radius:
 					value -= 1.9
 					break
 		if value>high:
@@ -151,12 +153,13 @@ func lead(shooter: Vector2,time: float) -> Vector2:
 	if rhythm.grade==Grade.ROOKIE and rhythm.slip==1 and rhythm.age<96: drift *= 0.32
 	var travel := 0.0
 	var cap := route.view.span*0.5
+	var horizon := 0.60 if target.path.is_empty() else 0.96
 	for n in 3:
 		var face := shooter.direction_to(pt)
 		var muzzle := Model.MUZZLE_SPEED+Model.INHERIT*maxf(0,v.dot(face))
 		if route.precise:
 			travel = clampf((shooter.distance_to(pt)-32.0)/muzzle,0,0.91)
-			pt = target.at(minf(0.96,time+travel)) if not target.path.is_empty() else target.at(minf(0.60,time+travel))
+			pt = target.at(minf(horizon,time+travel))
 		else:
 			travel = clampf((shooter.distance_to(pt)-target.radius-32.0)/muzzle,0,0.76)
 			pt = target.point+drift*minf(0.68,time+travel)
@@ -203,20 +206,20 @@ func _try(action: String,dir: Vector2,move: bool,dash: bool,bias: float) -> void
 func _shelter() -> void:
 	var delta := route.goal-route.origin
 	var dist := delta.length()
-	var speed := route.velocity
-	var aim := (delta-speed*0.42).normalized()
-	var brake := -speed.normalized()
+	var speed := route.velocity.length()
+	var aim := (delta-route.velocity*0.42).normalized()
+	var brake := -route.velocity.normalized()
 	var margin := Route.clearance(route.shelter,route.origin)-Route.BODY
 	# Start turning to counter drift even if thrust would overshoot.
 	_try("align",aim,false,false,-1.65)
-	if margin>18 and speed.length()<65:
+	if margin>18 and speed<65:
 		_try("wait",gun_line,false,false,-5.0)
 		return
 	_try("cover",aim,true,false,-1.6)
 	_try("cut",delta.normalized(),true,false,-0.9)
-	if speed.length()>135: _try("brake",brake,true,false,-1.0)
+	if speed>135: _try("brake",brake,true,false,-1.0)
 	if dist>460 and margin<0: _try("escape",aim,false,true,-1.5)
-	if speed.length()>540 and dist<speed.length()*0.40: _try("stop",brake,false,true,-0.7)
+	if speed>540 and dist<speed*0.40: _try("stop",brake,false,true,-0.7)
 
 func threatened_soon() -> bool:
 	return route.nearby>0 or not route.view.warnings.is_empty()
