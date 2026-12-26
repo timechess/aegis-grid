@@ -182,6 +182,17 @@ class SuiteChecks(unittest.TestCase):
 
 
 class LauncherChecks(unittest.TestCase):
+    def test_missing_beacon_stops_before_creating_seats_or_building_the_game(self):
+        with TemporaryDirectory() as folder:
+            absent = str(Path(folder) / "missing-service")
+            for tool in ("test_coop", "test_desktop"):
+                with self.subTest(tool=tool):
+                    result = subprocess.run([sys.executable, "-m", f"tools.{tool}", "--signal-bin", absent,
+                                             "--godot", "unused-editor"], cwd=runner.ROOT, capture_output=True,
+                                            encoding="utf-8", errors="replace", timeout=10)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("--signal-bin must name", result.stderr)
+
     def test_child_profiles_do_not_use_the_desktop_user_directory(self):
         with patch.object(sys, "platform", "darwin"):
             for key in ("HOME", "APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):

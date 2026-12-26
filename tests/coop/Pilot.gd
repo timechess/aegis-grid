@@ -129,7 +129,9 @@ func snap(key: String) -> void:
 	if not visual or shot_names.has(key): return
 	shot_names[key] = true
 	await RenderingServer.frame_post_draw
-	get_tree().root.get_texture().get_image().save_png(dir.path_join("%d-%s.png"%[index,key]))
+	var path := dir.path_join("%d-%s.png"%[index,key])
+	if get_tree().root.get_texture().get_image().save_png(path)!=OK:
+		end(false,"could not write "+path)
 
 func click_at(point: Vector2) -> void:
 	for pressed: bool in [true,false]:

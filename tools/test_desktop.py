@@ -92,19 +92,14 @@ def run_desktops(args, tmp, binaries):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--godot", default=export.DEFAULT_ENGINE)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="For Linux seats on WSL2 NAT, use --short-code alone or select a Linux --signal-bin. "
+               "A Windows service on 127.0.0.1 cannot be reached from a NAT guest.")
     parser.add_argument("--wsl", default="Ubuntu")
     parser.add_argument("--seats", nargs="+", default=["WL", "LW", "WLLW"])
-    parser.add_argument("--short-code", action="store_true")
-    parser.add_argument("--autopilot", action="store_true")
-    parser.add_argument("--signal-bin", type=Path)
-    parser.add_argument("--attrition", action="store_true")
-    parser.add_argument("--final-loss", action="store_true")
     parser.set_defaults(visual=False, verbose=False)
-    config = parser.parse_args()
-    if config.signal_bin:
-        config.short_code = True
+    config = test_coop.parse_voyage_options(parser)
     if any(not 2 <= len(s) <= 4 or set(s) - set("WL") for s in config.seats):
         parser.error("Use two to four W or L seats per configuration.")
     with TemporaryDirectory(prefix="Aegis-Desktop-") as folder:

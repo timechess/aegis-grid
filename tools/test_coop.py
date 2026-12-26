@@ -163,22 +163,30 @@ def run_crew(args, work, launcher, signal):
         (work / "room").unlink(missing_ok=True)
 
 
-def main():
-    parser = argparse.ArgumentParser()
+def parse_voyage_options(parser):
+    """Keep editor runs and native QA builds on the same scenario flags."""
     parser.add_argument("--godot", default=DEFAULT_ENGINE)
-    parser.add_argument("--players", type=int, choices=[2, 3, 4], default=2)
-    parser.add_argument("--out", type=Path)
-    parser.add_argument("--visual", action="store_true")
     parser.add_argument("--short-code", action="store_true", help="Start the local signaling service and use a short invite")
     parser.add_argument("--signal-bin", type=Path, help="Use an exported service instead of the Godot editor")
     parser.add_argument("--attrition", action="store_true",
                         help="Eliminate the captain, spectate, transfer and finish with fewer pilots")
     parser.add_argument("--autopilot", action="store_true", help="Enter co-op through the Autopilot route")
     parser.add_argument("--final-loss", action="store_true", help="Lose all ships before overtime and check terminal standings")
-    parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     if args.signal_bin:
+        if not args.signal_bin.is_file():
+            parser.error(f"--signal-bin must name an existing service executable: {args.signal_bin}")
         args.short_code = True
+    return args
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--players", type=int, choices=[2, 3, 4], default=2)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--visual", action="store_true")
+    parser.add_argument("--verbose", action="store_true")
+    args = parse_voyage_options(parser)
     if args.out:
         args.out.mkdir(parents=True, exist_ok=False)
         run(args, args.out.resolve())
