@@ -41,12 +41,6 @@ static func snapshot(value: Dictionary) -> Dictionary:
 	out.p = pack_pacts(value.p)
 	return out
 
-static func rollback(data: Dictionary) -> Dictionary:
-	if data.is_empty(): return {}
-	var out := data.duplicate(true)
-	out.p = restore_pacts(data.p)
-	return out
-
 static func capture(run: Run, stop: String) -> Dictionary:
 	if run.rush:
 		assert(not run.rush.practice and stop==("interval" if run.rush.finished else "battle"))
@@ -136,8 +130,12 @@ static func restore(saved: Dictionary) -> Run:
 	Fields.restore(run.burden,data.burden,Schema.CONTRACT)
 	Fields.restore(run.ledger,data.ledger,Schema.LOGBOOK)
 	run.p = restore_pacts(data.p)
-	run.berth = rollback(data.berth)
-	run.before = rollback(data.before)
+	# The whole checkpoint was detached before migration. Rehydrate the
+	# two rollback snapshots in that private copy, including their RNGs.
+	run.berth = data.berth
+	run.before = data.before
+	if not run.berth.is_empty(): run.berth.p = restore_pacts(run.berth.p)
+	if not run.before.is_empty(): run.before.p = restore_pacts(run.before.p)
 	if data.wave:
 		# No calls into either live generator when rebuilding a saved wave.
 		run.voyage = Plan.new(1,RandomNumberGenerator.new())

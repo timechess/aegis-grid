@@ -142,6 +142,20 @@ func disk_checks() -> void:
 	invalid.slots.pop_back()
 	check(Snapshot.restore(invalid)==null,"reject incomplete slots")
 
+func independent_restores() -> void:
+	var original := fresh()
+	original.enter()
+	original.leave()
+	var saved: Dictionary = bytes_to_var(var_to_bytes(Snapshot.capture(original,"battle")))
+	var first := Snapshot.restore(saved)
+	first.before.p.layers[0] += 5
+	first.berth.pool[1] = 0
+	first.berth.slots[0] = first.card(1)
+	first.berth.p.funds += 1
+	var second := Snapshot.restore(saved)
+	check(saved==Snapshot.capture(original,"battle"),"playing a restored voyage leaves the source checkpoint unchanged")
+	check(second!=null and Snapshot.capture(second,"battle")==saved,"two restores have independent flight and dock rollbacks")
+
 func invalid_snapshots() -> void:
 	var r := fresh()
 	r.enter()
@@ -493,6 +507,7 @@ func _ready() -> void:
 	catalogue_checks()
 	patch_save()
 	allowance_checks()
+	independent_restores()
 	invalid_snapshots()
 	disk_checks()
 	score_checks()
