@@ -19,6 +19,27 @@ func shot_reuse() -> void:
 	check(side.pos==R and side.velocity==-R and side.remaining==60,"reuse restores position, velocity and lifetime")
 	lab.restart()
 
+func shot_bounds() -> void:
+	lab.duel_mode = true
+	lab.duel.arena_size = Vector2(2240,1260)
+	lab.target = Vector2.DOWN*500
+	lab.flight_log = Lab.FlightLog.new()
+	for x: int in [1133,1120,-1132,30,0,-1133,1132]:
+		lab.emit_shot(R*(x-1),R*60,Lab.Round.SIDE,4)
+	lab.bullets[3].remaining = 1
+	lab._advance_rounds(lab.target)
+	var kept := PackedFloat32Array()
+	for shot in lab.bullets: kept.append(shot.pos.x)
+	check(kept==PackedFloat32Array([1120,-1132,0,1132]),
+		"mixed expiry and exits preserve launch order including both exact margins")
+	check(lab.flight_log.flying.keys()==lab.bullets and lab.flight_log.expired.size()==3,
+		"spectators retain exactly the surviving shots in the same order")
+	lab.duel_mode = false
+	lab.emit_shot(R*3000,R*60,Lab.Round.SIDE,4)
+	lab._advance_rounds(lab.target)
+	check(lab.bullets.size()==5 and lab.bullets[-1].pos==R*3001,"free flight has no fixed exit margin")
+	lab.restart()
+
 func _ready() -> void:
 	cruise()
 	steering()
@@ -30,6 +51,7 @@ func _ready() -> void:
 	lab.manual = false
 	add_child(lab)
 	shot_reuse()
+	shot_bounds()
 	Input.action_press("move_up")
 	Input.action_press("move_right")
 	check(lab._drive()==Vector2.UP,"forward-only ignores lateral input")

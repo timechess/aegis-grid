@@ -1074,14 +1074,16 @@ func _retire_shot(shot: PlayerShot, start: Vector2, t: float) -> void:
 
 func _advance_rounds(old_target: Vector2) -> void:
 	if bullets.is_empty(): return
-	var clipped := fixed
+	# Both edges are inclusive. Only outbound shots need the wrap or exit margin.
+	var edge := duel.arena_size*0.5 if fixed else Vector2.INF
 	var target_move := target-old_target
 	var radius := Duel.BODY+3 if duel_mode else 36.0
 	var pad := radius+Duel.SWEEP_MARGIN
 	var interactive := course or duel_mode or lesson==2
-	var i := 0
-	while i<bullets.size():
-		var shot := bullets[i]
+	# Resolve a salvo in launch order, then truncate the retired tail once.
+	var write := 0
+	var retired := false
+	for shot in bullets:
 		var start := shot.advance()
 		var at := shot.pos
 		var t := INF
@@ -1094,11 +1096,13 @@ func _advance_rounds(old_target: Vector2) -> void:
 				t = Duel.contact(offset,motion,radius)
 		if interactive and t<=1:
 			_hit_shot(shot,start,t)
-		elif shot.remaining>0 and (not clipped or duel.inside_arena(at,0) or _keep_outbound_shot(shot,start)):
-			i += 1
+		elif shot.remaining>0 and (at==at.clamp(-edge,edge) or _keep_outbound_shot(shot,start)):
+			if retired: bullets[write] = shot
+			write += 1
 			continue
 		_retire_shot(shot,start,t)
-		bullets.remove_at(i)
+		retired = true
+	if retired: bullets.resize(write)
 
 func _resolve_combat(pre: Vector2,fire: bool) -> void:
 	# Resolve the real short displacement first. Never sweep the return
