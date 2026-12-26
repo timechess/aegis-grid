@@ -560,19 +560,19 @@ func _ready() -> void:
 	lab.restart()
 	check(lab.duel.active.is_empty() and lab.bullets.is_empty() and lab.duel.shield==50 and lab.duel.charge==0 and lab.tick==0 and lab.feedback.events.is_empty() and not lab.feedback.stopped() and lab.hull.visible,"clean reset")
 	if DisplayServer.get_name()!="headless":
-		await snap("intro")
+		await capture_frame("Duel-intro")
 		lab.waiting = false
 		play(72)
-		await snap("incoming")
+		await capture_frame("Duel-incoming")
 		play(2)
 		play(12,R)
-		await snap("boost_hit")
+		await capture_frame("Duel-boost_hit")
 		play(75)
-		await snap("lock")
+		await capture_frame("Duel-lock")
 		lab.duel.power(100)
 		lab.activate = true
 		play(26,Z,true)
-		await snap("pulse")
+		await capture_frame("Duel-pulse")
 		# Move the world origin out of view. A valid instance count alone
 		# cannot catch a whole batch being culled by the 2D canvas.
 		lab.restart()
@@ -589,13 +589,7 @@ func _ready() -> void:
 		var screen := get_viewport().get_stretch_transform()*lab.incoming.get_global_transform_with_canvas()
 		var color := image.get_pixelv(Vector2i(screen*lab.duel.active[0].pos))
 		check(color.r>0.8 and color.g>0.65,"gold row visible beyond origin")
+	await lab.audio.shutdown()
 	lab.queue_free()
-	for j in 6: await get_tree().process_frame
-	finish_suite()
-
-func snap(id: String) -> void:
 	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	var path := OS.get_environment("TEMP").path_join("AgeisLab-"+id+".png")
-	check(img.save_png(path)==OK,"preview "+id)
+	finish_suite()

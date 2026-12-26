@@ -90,10 +90,10 @@ func _ready() -> void:
 	lab.training = false
 	lab.restart()
 	check(lab.ship.tune.recoil and lab.ship.tune.hitstop,"the next flight restores normal controls")
-	if DisplayServer.get_name()!="headless":
-		await preview()
+	await flight_sequence()
+	await lab.audio.shutdown()
 	lab.queue_free()
-	for j in 6: await get_tree().process_frame
+	await get_tree().process_frame
 	finish_suite()
 
 func cruise() -> void:
@@ -309,23 +309,23 @@ func drift_checks() -> void:
 	for i in 12: m.step(Z,up,false,up if i==0 else Z,true)
 	check(m.drift_count==1,"held boost accumulates deflection")
 
-func preview() -> void:
+func flight_sequence() -> void:
 	lab.restart()
-	await snap("course")
+	await capture_frame("Flight-course")
 	lab.course = false
 	lab.restart()
 	for i in 72:
 		var v := R.rotated(-0.011*i)
 		lab.advance(Vector2.UP,v,false,Z)
-	await snap("thrust")
+	await capture_frame("Flight-thrust")
 	for i in 20:
 		var v := R.rotated(-0.92)
 		lab.advance(Vector2.UP,v,false,v if i==0 else Z)
-	await snap("boost")
+	await capture_frame("Flight-boost")
 	for i in 23: lab.advance(Z,Vector2.UP,false,Z)
-	await snap("glide")
+	await capture_frame("Flight-glide")
 	lab.set_halt(true)
-	await snap("panel")
+	await capture_frame("Flight-panel")
 	lab.set_halt(false)
 	lab.restart()
 	lab.ship.vel = R*720
@@ -333,15 +333,4 @@ func preview() -> void:
 		var aim := R.rotated(-1.4-i*0.028)
 		lab.advance(Z,aim,false,aim if i==0 else Z,i<21)
 	check(lab.trail.clouds.size()==36,"visible drift path")
-	await snap("drift")
-
-func snap(id: String) -> void:
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	if get_viewport().use_hdr_2d:
-		img.convert(Image.FORMAT_RGBA8)
-		img.linear_to_srgb()
-	var path := OS.get_environment("TEMP").path_join("AgeisLab-"+id+".png")
-	check(img.save_png(path)==OK,"save screenshot")
-	print(path)
+	await capture_frame("Flight-drift")

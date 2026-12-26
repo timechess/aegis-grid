@@ -4,13 +4,7 @@ const Z := Vector2.ZERO
 var lab := preload("res://src/app/Game.gd").new()
 
 func snap(id: String) -> void:
-	if DisplayServer.get_name()=="headless" or not OS.has_environment("AGEIS_TEST_CAPTURE"): return
-	lab._display(1.0)
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	img.save_png(OS.get_environment("TEMP").path_join("Sector-"+id+".png"))
-
+	await capture_frame("Sector-"+id,lab._display.bind(1.0))
 
 const Sector := preload("res://src/combat/Sector.gd")
 func fly(n: int, shoot:=false) -> void:
@@ -312,6 +306,7 @@ func plume_bounds() -> void:
 	trail.free()
 
 func _ready() -> void:
+	if capture_dir.is_empty() and OS.has_environment("AGEIS_TEST_CAPTURE"): capture_dir = OS.get_environment("TEMP")
 	frame_order()
 	shot_sweep()
 	plume_bounds()

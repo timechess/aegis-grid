@@ -5,12 +5,7 @@ const Z := Vector2.ZERO
 var lab := preload("res://src/app/Game.gd").new()
 
 func snap(id: String) -> void:
-	if DisplayServer.get_name()=="headless" or "--pilot-captures" not in OS.get_cmdline_user_args(): return
-	lab._display(1.0)
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	img.save_png(OS.get_environment("TEMP").path_join("Pilot-"+id+".png"))
+	await capture_frame("Pilot-"+id,lab._display.bind(1.0))
 
 func check_result(stage: int) -> void:
 	var flow := lab.flow
@@ -222,6 +217,7 @@ func training() -> void:
 	key(KEY_ENTER)
 
 func _ready() -> void:
+	if capture_dir.is_empty() and "--pilot-captures" in OS.get_cmdline_user_args(): capture_dir = OS.get_environment("TEMP")
 	add_child(lab)
 	lab.set_physics_process(false)
 	var flow := lab.flow

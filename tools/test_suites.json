@@ -15,7 +15,8 @@
   "default": ["Core", "Coop", "AI"],
   "graphics": {
     "required": ["ImpactPixels", "Interface", "Render", "Shutdown"],
-    "optional": ["Dock", "Pilot", "Signal", "Feed", "RelayConsole", "Assistant", "Bridge", "BridgeArchive", "PortArrival"],
+    "optional": ["Dock", "Duel", "Flight", "Pact", "Sector", "Pilot", "Signal", "Feed", "RelayConsole",
+                 "Assistant", "Bridge", "BridgeArchive", "PortArrival"],
     "flags": [
       "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
       "--resolution", "1920x1080", "--position", "-3200,-1800", "--disable-vsync"

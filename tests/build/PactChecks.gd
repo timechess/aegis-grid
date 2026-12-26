@@ -22,13 +22,6 @@ func key(code: Key) -> void:
 	e.pressed = true
 	lab._input(e)
 
-func snap(id: String) -> void:
-	if DisplayServer.get_name()=="headless": return
-	lab._display(1)
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(OS.get_environment("TEMP").path_join("Pacts-"+id+".png"))
-
 const Report := preload("res://src/training/PracticeReadout.gd")
 
 func graph() -> void:
@@ -95,7 +88,7 @@ func _ready() -> void:
 	for t: int in [P.AIM,P.VOLLEY,P.COOL]:
 		lab.loadout.pieces[t] = 3
 		lab.loadout.layers[t] = 250
-	await snap("desk")
+	await capture_frame("Pacts-desk",lab._display.bind(1.0))
 	for t: int in [P.SEAT,P.SOLO]:
 		var locked := desk.origin+desk.tile(t).position+Vector2(472,40)
 		click(locked)
@@ -141,12 +134,12 @@ func _ready() -> void:
 	check(m.average()>0 and m.events>4,"training meter receives primary and side rounds")
 	check(m.sources[1]>0 and m.sources[0]>0 and is_equal_approx(m.total,m.sources[0]+m.sources[1]),"breakdown")
 	check(not lab.duel.finished and lab.duel.sentry==D.TARGET and lab.duel.active.is_empty(),"stationary")
-	await snap("range")
+	await capture_frame("Pacts-range",lab._display.bind(1.0))
 	key(KEY_ESCAPE)
 	var stamp := m.elapsed
 	lab.advance(Z,R,true,Z)
 	check(m.elapsed==stamp,"paused")
-	await snap("range-history")
+	await capture_frame("Pacts-range-history",lab._display.bind(1.0))
 	key(KEY_ESCAPE)
 	for i in 300: lab.advance(Z,R,false,Z)
 	check(m.recent()<0.01,"rolling expiration")
@@ -272,4 +265,5 @@ func _ready() -> void:
 	lab.flow.title()
 	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(1))
 	check(not lab.campaign and lab.duel.pacts.extra==0,"no leak")
+	await lab.audio.shutdown()
 	finish_suite()

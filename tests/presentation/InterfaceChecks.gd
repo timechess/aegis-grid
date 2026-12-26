@@ -12,7 +12,6 @@ const S := Lab.Sector
 const V := Run.Voyage
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var scratch := OS.get_environment("AGEIS_UI_QA")
 
 func paint(label: String) -> void:
 	lab.flow.queue_redraw()
@@ -21,10 +20,7 @@ func paint(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	check(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)>0,"canvas "+label)
-	if scratch.is_empty() or label.is_empty(): return
-	var img := get_viewport().get_texture().get_image()
-	img.resize(672,378,Image.INTERPOLATE_LANCZOS)
-	check(img.save_png(scratch.path_join(label+".png"))==OK,"preview "+label)
+	save_frame(label,Vector2i(672,378))
 
 func mouse_button(at: Vector2,down: bool,button := MOUSE_BUTTON_LEFT) -> void:
 	var e := InputEventMouseButton.new()
@@ -780,6 +776,7 @@ func crew_controls() -> void:
 	f.title()
 
 func _ready() -> void:
+	if capture_dir.is_empty(): capture_dir = OS.get_environment("AGEIS_UI_QA")
 	add_child(lab)
 	lab.set_physics_process(false)
 	lab.manual = false
