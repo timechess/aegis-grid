@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -139,6 +139,46 @@ def package(folder, path, binary):
     print(f"{path.name} verified", flush=True)
 
 
+def install_packages(files, out):
+    """Replace verified files in order, restoring the prior set on failure."""
+    targets = [(src, out / src.name) for src in files]
+    for _, dest in targets:
+        if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+            raise SystemExit(f"Expected a regular output file at {dest}")
+
+    # Keep each old package accessible until its replacement succeeds. Hard
+    # links avoid another large copy on the same volume when supported.
+    backup = Path(mkdtemp(prefix=".previous-", dir=out))
+    installed = []
+    errors = []
+    try:
+        for _, dest in targets:
+            if dest.exists():
+                try:
+                    os.link(dest, backup / dest.name)
+                except OSError:
+                    shutil.copy2(dest, backup / dest.name)
+        for src, dest in targets:
+            src.replace(dest)
+            installed.append(dest)
+    except BaseException as failure:
+        for dest in reversed(installed):
+            previous = backup / dest.name
+            try:
+                if previous.exists():
+                    previous.replace(dest)
+                else:
+                    dest.unlink(missing_ok=True)
+            except OSError as error:
+                errors.append(str(error))
+        if errors:
+            raise OSError(f"Recovery incomplete. Previous files retained in {backup}. {' '.join(errors)}") from failure
+        raise
+    finally:
+        if not errors:
+            shutil.rmtree(backup)
+
+
 def publish(archives, out):
     """Stage and verify all packages before replacing any previous build."""
     out.mkdir(parents=True, exist_ok=True)
@@ -146,6 +186,7 @@ def publish(archives, out):
         (ROOT / "build/.gdignore").touch()
     with TemporaryDirectory(prefix=".packages-", dir=out) as temp:
         staged = Path(temp)
+        packages = []
         checksums = []
         for archive in archives:
             with archive.open("rb") as src:
@@ -154,12 +195,11 @@ def publish(archives, out):
             with copy.open("rb") as stream:
                 if sha256(stream) != expected:
                     raise SystemExit(f"Copy failed for {archive.name}")
+            packages.append(copy)
             checksums.append(f"{expected}  {archive.name}\n")
         manifest = staged / "SHA256SUMS.txt"
         manifest.write_bytes("".join(checksums).encode("ascii"))
-        for archive in archives:
-            (staged / archive.name).replace(out / archive.name)
-        manifest.replace(out / manifest.name)
+        install_packages([*packages, manifest], out)
     print(f"Packages in {out}")
 
 

@@ -60,6 +60,60 @@ class ExportChecks(unittest.TestCase):
         self.assertEqual({p.name for p in out.iterdir()}, {"first.zip", "second.zip", "SHA256SUMS.txt"})
         self.assertTrue(all(p.read_bytes() == b"previous" for p in out.iterdir()))
 
+    def test_failed_install_restores_the_entire_previous_release(self):
+        files = [self.root / name for name in ("first.zip", "second.zip")]
+        for src in files:
+            src.write_bytes(b"new")
+        original = Path.replace
+        for blocked in ("second.zip", "SHA256SUMS.txt"):
+            with self.subTest(blocked=blocked):
+                out = self.root / ("failed-" + blocked)
+                out.mkdir()
+                previous = {"first.zip": b"previous", "SHA256SUMS.txt": b"old list", "notes": b"untouched"}
+                for name, data in previous.items():
+                    (out / name).write_bytes(data)
+
+                def refuse_one(src, dest):
+                    if dest == out / blocked:
+                        raise PermissionError("file is in use")
+                    return original(src, dest)
+
+                with patch.object(Path, "replace", refuse_one), self.assertRaises(PermissionError):
+                    export.publish(files, out)
+                self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, previous)
+
+    def test_directory_in_place_of_an_archive_is_rejected_before_install(self):
+        out = self.root / "dist"
+        (out / "second.zip").mkdir(parents=True)
+        files = [self.root / name for name in ("first.zip", "second.zip")]
+        for src in files:
+            src.write_bytes(b"new")
+        with patch.object(Path, "replace", side_effect=AssertionError("started installing")):
+            with self.assertRaisesRegex(SystemExit, "second.zip"):
+                export.publish(files, out)
+        self.assertEqual(list(out.iterdir()), [out / "second.zip"])
+
+    def test_unrestorable_backup_survives_cleanup_even_without_hard_links(self):
+        out = self.root / "dist"
+        out.mkdir()
+        archive = self.root / "first.zip"
+        archive.write_bytes(b"new")
+        (out / archive.name).write_bytes(b"previous")
+        original = Path.replace
+
+        def lock_after_first_install(src, dest):
+            if dest.name == "SHA256SUMS.txt" or dest.exists() and dest.read_bytes() == b"new":
+                raise PermissionError("file is in use")
+            return original(src, dest)
+
+        with patch.object(export.os, "link", side_effect=OSError("not supported")), \
+                patch.object(Path, "replace", lock_after_first_install), \
+                self.assertRaisesRegex(OSError, "Recovery incomplete") as failure:
+            export.publish([archive], out)
+        backup, = out.glob(".previous-*")
+        self.assertIn(str(backup), str(failure.exception))
+        self.assertEqual((backup / archive.name).read_bytes(), b"previous")
+
 
 if __name__ == "__main__":
     unittest.main()

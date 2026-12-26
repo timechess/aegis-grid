@@ -44,6 +44,9 @@ jobs:
           }
           "tag=$tag" >> $env:GITHUB_OUTPUT
 
+      - name: Check test launchers and package publication
+        run: python -m unittest discover -s tools -p "test_*.py"
+
       - name: Install verified Godot editor and release templates
         run: |
           $engine = ./.github/scripts/Install-Godot.ps1 -Directory $env:RUNNER_TEMP
