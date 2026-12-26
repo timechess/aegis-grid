@@ -1118,11 +1118,13 @@ func sell(i: int) -> bool:
 func leave() -> void:
 	if locked_port(): return
 	expire_rewards()
-	# Only these values may be mutated by settlement or combat. Keep the
-	# same stocked goods, bans, upgrade state, pending orders and formation.
-	berth = {"slots":slots.duplicate(true),"tactics":tactics.duplicate(true),"events":events.duplicate(true),
-		"shared":shared.duplicate(),"p":p.snapshot(),"funds":p.funds,"free":p.free,"pay":p.pay_this_wave,
-		"uses":uses.duplicate(),"gains":gains.duplicate(),"progress":progress.duplicate(),"pool":pool.duplicate()}
+	# Only the final solo port can be reopened. Older ruleset 3 readers
+	# also recover banked refreshes from this snapshot on the next arrival.
+	berth.clear()
+	if (wave==15 and not cooperative) or p.free>0:
+		berth = {"slots":slots.duplicate(true),"tactics":tactics.duplicate(true),"events":events.duplicate(true),
+			"shared":shared.duplicate(),"p":p.snapshot(),"funds":p.funds,"free":p.free,"pay":p.pay_this_wave,
+			"uses":uses.duplicate(),"gains":gains.duplicate(),"progress":progress.duplicate(),"pool":pool.duplicate()}
 	settle()
 
 func redeem() -> bool:

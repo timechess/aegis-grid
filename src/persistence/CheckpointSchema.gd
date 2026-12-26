@@ -183,9 +183,9 @@ static func _valid_mode(d: Dictionary, survival: bool) -> bool:
 	if d.has("defense"):
 		if survival or d.defense is not int or d.defense<1 or d.defense>Run.Strategy.limit(id): return false
 		if d.stop=="rescue" or d.rescues!=0: return false
-	if d.stop=="breach":
-		if survival or not d.has("defense"): return false
-		if not d.endless and d.wave==15 and d.berth.is_empty(): return false
+	if d.stop=="breach" and (survival or not d.has("defense")): return false
+	# A loss in the last campaign battle must restore the very same shop.
+	if not survival and not d.endless and d.wave==15 and d.stop in ["battle","breach"] and d.berth.is_empty(): return false
 	# Standard saves from the former five-level menu are converted on load.
 	var ceiling := 4 if not auto and not survival else Plan.max_level(d.mode)
 	if d.get("difficulty") is not int or d.difficulty<Plan.EASY or d.difficulty>ceiling: return false

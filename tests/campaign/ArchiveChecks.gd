@@ -107,6 +107,8 @@ func disk_checks() -> void:
 	r.pending.clear()
 	r.unpack()
 	check(r.waiting.is_empty() and r.at(8)==18 and r.at(9)==1 and r.normals(1).size()==1,"reserved cargo is claimed only once after load")
+	# The legacy rescue record below must include a full port snapshot.
+	r.p.free = 1
 	r.leave()
 	var cash := r.p.funds
 	r = roundtrip(r,"battle")
@@ -142,10 +144,25 @@ func disk_checks() -> void:
 	invalid.slots.pop_back()
 	check(Snapshot.restore(invalid)==null,"reject incomplete slots")
 
+func final_departure() -> Run:
+	var r := fresh()
+	r.wave = 14
+	r.defense = r.defense_limit()
+	r.enter()
+	r.leave()
+	return r
+
 func independent_restores() -> void:
-	var original := fresh()
-	original.enter()
-	original.leave()
+	var regular := fresh()
+	regular.enter()
+	regular.leave()
+	var flight := Snapshot.capture(regular,"battle")
+	check(flight.berth.is_empty() and not flight.before.is_empty(),"an ordinary flight needs only its launch state")
+	var next := Snapshot.restore(flight)
+	next.reset_battle()
+	next.enter()
+	check(next.wave==2 and next.p.free==0,"an empty rollback cannot create a free refresh")
+	var original := final_departure()
 	var saved: Dictionary = bytes_to_var(var_to_bytes(Snapshot.capture(original,"battle")))
 	var first := Snapshot.restore(saved)
 	first.before.p.layers[0] += 5
@@ -155,12 +172,14 @@ func independent_restores() -> void:
 	var second := Snapshot.restore(saved)
 	check(saved==Snapshot.capture(original,"battle"),"playing a restored voyage leaves the source checkpoint unchanged")
 	check(second!=null and Snapshot.capture(second,"battle")==saved,"two restores have independent flight and dock rollbacks")
+	check(second.regroup() and second.wave==15 and second.offers==original.offers,"the final flight still has its port to return to")
 
 func invalid_snapshots() -> void:
-	var r := fresh()
-	r.enter()
-	r.leave()
+	var r := final_departure()
 	var saved := Snapshot.capture(r,"battle")
+	var stranded := saved.duplicate(true)
+	stranded.berth = {}
+	check(not Snapshot.valid(stranded),"a final battle needs a way back to port after a breach")
 	for key: String in ["fleet","stock"]:
 		var d := saved.duplicate(true)
 		d[key] = [1]
