@@ -71,7 +71,7 @@ func small_pacts() -> void:
 		check(fx.terminal.frost==30,"coolant waiver counts twice")
 		p.layers[P.COOL] = 20
 		hit(a)
-		check(is_equal_approx(a.hp,3000-roundi(p.base*(12.9 if elite else 8.6))) and b.hp==3000,"explosion has a radius")
+		check(is_equal_approx(a.hp,3000-roundi(p.base*(14.4 if elite else 9.6))) and b.hp==3000,"explosion has a radius")
 		s.cooled = 100
 		fx.terminal.flight_step()
 		hit(a)
@@ -84,7 +84,7 @@ func small_pacts() -> void:
 		check(a.hp==3000 and fx.terminal.reserve==40,"a thrust cannot pay for itself")
 		p.layers[P.FUEL] = 10
 		fx.terminal.ignition()
-		check(is_equal_approx(a.hp,3000-roundi(p.base*(16.5 if elite else 11.0))) and a.hp==b.hp and fx.terminal.reserve==20,"fuel jet length and cost")
+		check(is_equal_approx(a.hp,3000-roundi(p.base*(19.5 if elite else 13.0))) and a.hp==b.hp and fx.terminal.reserve==20,"fuel jet length and cost")
 		b.p = R*940
 		var distant_hp := b.hp
 		fx.terminal.ignition()
