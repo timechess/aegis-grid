@@ -89,10 +89,10 @@ var voice := 0
 var source_pos := Vector2.ZERO
 var alerts: Array[AudioStreamPlayer2D] = []
 
-const BUSES := ["Master","Score","Effects"]
+const BUSES := ["Master","Score","Effects","Voice"]
 
 func set_levels(levels: Array) -> void:
-	for i in BUSES.size():
+	for i in mini(BUSES.size(),levels.size()):
 		var bus := AudioServer.get_bus_index(BUSES[i])
 		var gain := float(levels[i])/100
 		AudioServer.set_bus_mute(bus,gain==0)

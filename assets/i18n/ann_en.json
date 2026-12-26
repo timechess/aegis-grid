@@ -1,0 +1,479 @@
+{
+	"first_link_sys_1": [
+		"Neural link established.",
+		"All systems online.",
+		"Welcome to Aegis Grid, Captain.",
+		"I am Ann, your flight assistant."
+	],
+	"first_link_warm_1": [
+		"Neural link established.",
+		"Welcome to Aegis Grid, Captain.",
+		"I'm Ann, your flight assistant.",
+		"Give your eyes a moment to adjust."
+	],
+	"link_sys_2": [
+		"Connection established. Visual feed online."
+	],
+	"link_warm_2": [
+		"There you are, Captain.",
+		"The link is steady.",
+		"Can you see the stars?"
+	],
+	"link_sys_3": [
+		"Shipboard unit linked. Receiving neural signals."
+	],
+	"link_warm_3": [
+		"We're connected.",
+		"I always know when you're here.",
+		"The stars become more than coordinates."
+	],
+	"link_sys_4": [
+		"Optical feed synchronized. Link confirmed."
+	],
+	"link_warm_4": [
+		"Link established.",
+		"Welcome back, Captain.",
+		"That starlight's been traveling a long time to reach us."
+	],
+	"link_sys_5": [
+		"Neural link online."
+	],
+	"link_warm_5": [
+		"Welcome back.",
+		"The link is stable.",
+		"Shall we give the sky another minute?"
+	],
+	"window_sys_1": [
+		"Visual feed stable. No input required."
+	],
+	"window_warm_1": [
+		"Look just to the side of the faintest star you can see.",
+		"There… a few more.",
+		"Some stars are a little shy."
+	],
+	"window_sys_2": [
+		"Neural signal stable."
+	],
+	"window_warm_2": [
+		"I can tell you how far away a star is.",
+		"I'd rather know which one you noticed first."
+	],
+	"window_sys_3": [
+		"External view active. Console on standby."
+	],
+	"window_warm_3": [
+		"I wonder what shape we'd get if we joined up all the stars we've looked at together."
+	],
+	"console_sys_1": [
+		"Console idle. Awaiting selection."
+	],
+	"console_warm_1": [
+		"I like this moment, just before you choose a course.",
+		"For a little while, we could still go anywhere."
+	],
+	"console_sys_2": [
+		"Awaiting flight mode selection."
+	],
+	"console_warm_2": [
+		"Take your time. I'll watch the console.",
+		"Rest your eyes if you like."
+	],
+	"catalog_sys_1": [
+		"Catalog open. Awaiting input."
+	],
+	"catalog_warm_1": [
+		"Funny how much a name can hold.",
+		"Sometimes I read one and hear the whole flight again, right down to the last shot."
+	],
+	"catalog_sys_2": [
+		"Catalog ready. Current page retained."
+	],
+	"catalog_warm_2": [
+		"If I could write in the margins, I'd put a little star beside the ones that brought us home."
+	],
+	"manual_easy_sys_1": [
+		"Manual flight selected. Controls are yours."
+	],
+	"manual_easy_warm_1": [
+		"You have the helm, Captain. I'll keep an eye on the instruments."
+	],
+	"manual_easy_sys_2": [
+		"Manual controls ready for launch."
+	],
+	"manual_easy_warm_2": [
+		"You set the pace, Captain. I'll let you know if anything changes."
+	],
+	"manual_hard_sys_1": [
+		"Manual flight confirmed. Threat level high."
+	],
+	"manual_hard_warm_1": [
+		"This won't be an easy flight. I'll keep my calls short."
+	],
+	"manual_hard_sys_2": [
+		"High threat level. Captain in control."
+	],
+	"manual_hard_warm_2": [
+		"Save a little fuel.",
+		"A way out is worth more than a perfect turn."
+	],
+	"auto_launch_sys_1": [
+		"Autopilot engaged. Flight controls transferred."
+	],
+	"auto_launch_warm_1": [
+		"I have the helm.",
+		"This time, you can watch a star drift all the way across the window."
+	],
+	"auto_launch_sys_2": [
+		"Control transferred. Launching."
+	],
+	"auto_launch_warm_2": [
+		"I'll fly.",
+		"I've always wondered what it feels like to take a turn the way you do."
+	],
+	"auto_launch_sys_3": [
+		"Autopilot has control."
+	],
+	"auto_launch_warm_3": [
+		"Let me fly this one. You can sit back and enjoy the view."
+	],
+	"dock_sys_1": [
+		"Docked. Awaiting launch order."
+	],
+	"dock_warm_1": [
+		"I can hear the ship ticking as it cools.",
+		"It always sounds a little like rain."
+	],
+	"dock_sys_2": [
+		"Fitted modules ready for inspection."
+	],
+	"dock_warm_2": [
+		"From out there, the port is just another point of light.",
+		"It takes a long flight to know which one means home."
+	],
+	"triple_sys_1": [
+		"Merge complete. Elite module ready."
+	],
+	"triple_warm_1": [
+		"There's the third one.",
+		"We've got an elite module now."
+	],
+	"triple_sys_2": [
+		"Merge complete. Discovery ready."
+	],
+	"triple_warm_2": [
+		"Three into one. Let's see what we can choose from."
+	],
+	"faction_sys_1": [
+		"Faction bonus active."
+	],
+	"faction_warm_1": [
+		"There we go. The faction bonus just kicked in."
+	],
+	"faction_sys_2": [
+		"Stack count increased significantly."
+	],
+	"faction_warm_2": [
+		"That's quite a few stacks in one go."
+	],
+	"m_elite_sys_1": [
+		"Elite target destroyed."
+	],
+	"m_elite_warm_1": [
+		"Elite down. Nicely done."
+	],
+	"m_elite_sys_2": [
+		"High-threat unit eliminated."
+	],
+	"m_elite_warm_2": [
+		"You got the elite."
+	],
+	"m_elite_sys_3": [
+		"Elite kill confirmed."
+	],
+	"m_elite_warm_3": [
+		"One less threat to worry about."
+	],
+	"m_hit_sys_1": [
+		"Impact detected."
+	],
+	"m_hit_warm_1": [
+		"We took a hit."
+	],
+	"m_hit_sys_2": [
+		"Ship hit."
+	],
+	"m_hit_warm_2": [
+		"We're hit. Steady now."
+	],
+	"m_hit_sys_3": [
+		"We've taken a hit."
+	],
+	"m_hit_warm_3": [
+		"That one got through."
+	],
+	"m_shield_sys_1": [
+		"Shields down."
+	],
+	"m_shield_warm_1": [
+		"Shields down. Keep moving."
+	],
+	"m_shield_sys_2": [
+		"Shields depleted. Evade."
+	],
+	"m_shield_warm_2": [
+		"Shields down. Make some space."
+	],
+	"m_drive_sys_1": [
+		"Overdrive active."
+	],
+	"m_drive_warm_1": [
+		"Overdrive's on. Let loose."
+	],
+	"m_drive_sys_2": [
+		"Overdrive engaged. Heat levels stable."
+	],
+	"m_drive_warm_2": [
+		"Heat's steady. Keep firing."
+	],
+	"m_drive_sys_3": [
+		"Overdrive active. No heat buildup."
+	],
+	"m_drive_warm_3": [
+		"Keep firing. You won't build up heat."
+	],
+	"m_armor_sys_1": [
+		"Armor critical."
+	],
+	"m_armor_warm_1": [
+		"Armor's low. Pull back."
+	],
+	"m_armor_sys_2": [
+		"Low armor. Evade."
+	],
+	"m_armor_warm_2": [
+		"Armor's low, Captain. Keep your distance."
+	],
+	"m_clear_sys_1": [
+		"Sector clear."
+	],
+	"m_clear_warm_1": [
+		"All clear. You can breathe now."
+	],
+	"m_clear_sys_2": [
+		"All targets eliminated."
+	],
+	"m_clear_warm_2": [
+		"You got them all. Listen… just the engines."
+	],
+	"m_breach_sys_1": [
+		"Wave lost. Defense still holding."
+	],
+	"m_breach_warm_1": [
+		"They got past us that time. The line's still holding."
+	],
+	"m_breach_sys_2": [
+		"Defense reduced. Voyage continues."
+	],
+	"m_breach_warm_2": [
+		"The line held. Let's see what we can adjust at the dock."
+	],
+	"m_boss_sys_1": [
+		"Primary threat eliminated."
+	],
+	"m_boss_warm_1": [
+		"You brought it down, Captain."
+	],
+	"m_boss_sys_2": [
+		"Boss kill confirmed."
+	],
+	"m_boss_warm_2": [
+		"It's down. You made that look easy."
+	],
+	"m_boss_sys_3": [
+		"Primary target down."
+	],
+	"m_boss_warm_3": [
+		"It's down.",
+		"For a moment there, I lost track of time."
+	],
+	"m_loss_sys_1": [
+		"Defense depleted. Voyage terminated."
+	],
+	"m_loss_warm_1": [
+		"We lost the line.",
+		"I'll keep the flight log. It can wait."
+	],
+	"m_loss_sys_2": [
+		"Defense at zero. Flight terminated."
+	],
+	"m_loss_warm_2": [
+		"The flight's over, Captain.",
+		"We can stay by the window a while, if you like."
+	],
+	"a_elite_sys_1": [
+		"Elite unit eliminated."
+	],
+	"a_elite_warm_1": [
+		"I got the elite."
+	],
+	"a_elite_sys_2": [
+		"Autopilot confirms an elite kill."
+	],
+	"a_elite_warm_2": [
+		"That's one less threat in our way."
+	],
+	"a_hit_sys_1": [
+		"Impact detected. Control retained."
+	],
+	"a_hit_warm_1": [
+		"I took a hit."
+	],
+	"a_hit_sys_2": [
+		"Impact registered."
+	],
+	"a_hit_warm_2": [
+		"We've been hit. Changing course."
+	],
+	"a_shield_sys_1": [
+		"Shields offline. Evading."
+	],
+	"a_shield_warm_1": [
+		"Shields down. I'll keep us moving."
+	],
+	"a_shield_sys_2": [
+		"Shield lost. Evasive action in progress."
+	],
+	"a_shield_warm_2": [
+		"No shields. I'll keep my distance."
+	],
+	"a_armor_sys_1": [
+		"Armor critical. Prioritizing evasion."
+	],
+	"a_armor_warm_1": [
+		"Armor's low. I'll be careful."
+	],
+	"a_armor_sys_2": [
+		"Low armor."
+	],
+	"a_armor_warm_2": [
+		"Not much armor left. I'll keep us clear."
+	],
+	"a_drive_sys_1": [
+		"Engaging overdrive."
+	],
+	"a_drive_warm_1": [
+		"I've engaged overdrive."
+	],
+	"a_drive_sys_2": [
+		"Overdrive online. Heat stable."
+	],
+	"a_drive_warm_2": [
+		"Heat's steady. I'll keep firing."
+	],
+	"a_ace_sys_1": [
+		"All enemy movements accounted for."
+	],
+	"a_ace_warm_1": [
+		"I know where they'll be before they get there."
+	],
+	"a_ace_sys_2": [
+		"Enemy movements match predictions."
+	],
+	"a_ace_warm_2": [
+		"Leave this to me, Captain. I can read them now."
+	],
+	"a_regular_sys_1": [
+		"Response times within tolerance."
+	],
+	"a_regular_warm_1": [
+		"There. I've found my rhythm."
+	],
+	"a_regular_sys_2": [
+		"Flight path stable."
+	],
+	"a_regular_warm_2": [
+		"This pace feels right."
+	],
+	"a_rookie_sys_1": [
+		"Response lag detected."
+	],
+	"a_rookie_warm_1": [
+		"I'm half a beat behind."
+	],
+	"a_rookie_sys_2": [
+		"Tracking error increasing."
+	],
+	"a_rookie_warm_2": [
+		"My timing's a little off. Give me a moment."
+	],
+	"a_clear_sys_1": [
+		"All targets cleared."
+	],
+	"a_clear_warm_1": [
+		"I got the last one. All clear."
+	],
+	"a_clear_sys_2": [
+		"No hostiles remaining."
+	],
+	"a_clear_warm_2": [
+		"We have the sky to ourselves again."
+	],
+	"a_breach_sys_1": [
+		"Wave lost. Defense remains."
+	],
+	"a_breach_warm_1": [
+		"They slipped past me, but the line held."
+	],
+	"a_breach_sys_2": [
+		"Defense reduced. Continuing on autopilot."
+	],
+	"a_breach_warm_2": [
+		"I couldn't stop them all. We still have a chance."
+	],
+	"a_boss_sys_1": [
+		"Primary threat neutralized."
+	],
+	"a_boss_warm_1": [
+		"I got it, Captain. The threat's gone."
+	],
+	"a_boss_sys_2": [
+		"Primary target destroyed."
+	],
+	"a_boss_warm_2": [
+		"It's down. I can hear the ship again."
+	],
+	"a_loss_sys_1": [
+		"Defense depleted. Autopilot disengaged."
+	],
+	"a_loss_warm_1": [
+		"I couldn't hold the line. I'm sorry, Captain."
+	],
+	"a_loss_sys_2": [
+		"Defense at zero. Autonomous flight terminated."
+	],
+	"a_loss_warm_2": [
+		"We lost the line.",
+		"When you're ready, I'll show you where I went wrong."
+	],
+	"coop_sys_1": [
+		"Joining co-op. Flight assistant going offline."
+	],
+	"coop_warm_1": [
+		"I'll be offline while you fly together.",
+		"Look after each other."
+	],
+	"coop_sys_2": [
+		"Flight assistant unavailable in co-op."
+	],
+	"coop_warm_2": [
+		"Your crew has the channel.",
+		"I'll be offline for this flight. Take care, Captain."
+	],
+	"coop_sys_3": [
+		"Co-op selected. Closing assistant channel."
+	],
+	"coop_warm_3": [
+		"I'm going offline now.",
+		"When you're back, tell me what the sky looked like from their side."
+	]
+}
