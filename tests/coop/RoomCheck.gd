@@ -688,6 +688,46 @@ class Congested extends "res://src/coop/Radio.gd":
 		last = preload("res://src/coop/Wire.gd").unpack(packet)
 		return k!=blocked
 
+class TestLink extends Congested:
+	func poll(_now: int) -> void:
+		pass
+
+func short_disconnect() -> void:
+	start(3)
+	battle(1)
+	var host := Party.new()
+	var link := TestLink.new()
+	host.room = room
+	host.self_id = 1
+	host.radio = link
+	host.last_watch = 0
+	host.last_beat = 100
+	host.now = 100
+	host.sent = room.s.rev
+	link.blocked = 3
+	link.links[2] = {"open":true,"heard":100}
+	var guest := Party.new()
+	var channel := Congested.new()
+	guest.radio = channel
+	guest.self_id = 2
+	guest.serial = room.s.pilots[2].ack
+	guest.now = host.now
+	guest.room.restore(room.s.duplicate(true),room.remaining(),guest.now)
+	check(guest.action("combat",[ids(2),false,0,0,{}]),"send the last kills before hearing about the freeze")
+	host.pump(110)
+	host._message(2,channel.last)
+	check(host.missing==3 and not ids(2).is_empty(),"captain defers input during a freeze")
+	check(not link.last.is_empty() and link.last[3]==3,"announce a freeze before the next heartbeat")
+	if link.last.is_empty(): return
+	guest._state(1,link.last)
+	link.links[3] = {"open":true,"heard":120}
+	link.blocked = 0
+	host.pump(120)
+	guest._state(1,link.last)
+	check(not guest.paused and channel.attempts==[1,1],"a short freeze still replays the pending command")
+	host._message(2,channel.last)
+	check(ids(2).is_empty(),"all deferred kills reach the captain")
+
 func slow_peer() -> void:
 	start(3)
 	var party := Party.new()
@@ -1011,6 +1051,7 @@ func _initialize() -> void:
 	sealed_port()
 	temporary_parts()
 	death_report()
+	short_disconnect()
 	slow_peer()
 	boss_batches()
 	shared_parts()

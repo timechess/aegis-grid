@@ -204,10 +204,11 @@ func _state(k: int, msg: Array) -> void:
 		radio.captain = next.host
 		_send(k,["handoff",next.term])
 		if next.stage=="lobby" and captain(): radio.relocate(next.order,now)
-	if handoff or (was_paused and not paused): _resend()
+	if pending.is_empty(): return
 	for n: int in pending.keys():
 		if n<=next.pilots[self_id].ack or pending[n][3]!=next.seq: pending.erase(n)
 	if pending.is_empty(): _retry_from(0)
+	elif not paused and (handoff or was_paused): _resend()
 
 # Reactions travel directly between seats. They never take a command
 # number, advance a stage, or get replayed with a captain's snapshot.
@@ -337,7 +338,7 @@ func _pulse() -> void:
 	var epoch: int = room.s.seq if joined() and room.s.stage=="dock" else -1
 	for k: int in radio.links:
 		if not radio.retired.has(k): _send(k,["watch",watching,epoch])
-	if heartbeat and captain() and not holding_damage() and (paused or now-last_state>=HEARTBEAT): _broadcast(true)
+	if heartbeat and captain() and not holding_damage() and now-last_state>=HEARTBEAT: _broadcast(true)
 
 func pump(at: int) -> void:
 	if closed or problem!="": return
@@ -379,7 +380,9 @@ func pump(at: int) -> void:
 		for id: int in emotes.keys():
 			if not room.s.pilots.has(id) or now-emotes[id].at>=EMOTE_MS: emotes.erase(id)
 	if captain():
-		_broadcast()
+		# Guests replay unacknowledged input when a freeze ends. Publish
+		# its start even if the link recovers before the next heartbeat.
+		_broadcast(not frozen and paused!=0)
 		if not unsent.is_empty() and now>=retry_state_at and not holding_damage(): _deliver()
 	_pulse()
 

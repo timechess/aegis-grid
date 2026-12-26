@@ -10,7 +10,6 @@ const Beacon := preload("Beacon.gd")
 const PROTOCOL := Beacon.PROTOCOL
 const AUTO_PROTOCOL := Beacon.AUTO_PROTOCOL
 const CAPACITY := Beacon.CAPACITY
-const RESCUE := 30
 const Relay := preload("res://src/enemies/RelayWing.gd")
 const LIMIT := Relay.LIMIT
 const PORT_MS := 90000
