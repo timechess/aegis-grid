@@ -749,9 +749,9 @@ func drift_replay() -> void:
 	b.tick = 4
 	var span := Live.Span.new(a,b)
 	var observer := Live.Frame.Model.new()
-	check(span.pilot(observer,1)==6 and not observer.drift_ready,"spectator sees windup before a trail")
-	check(span.pilot(observer,3)==31 and observer.drift_ready,"spectator sees immediate gold release")
-	check(span.pilot(observer,4)==30,"anchor retains the fading gold flare")
+	check(span.pilot(observer,1)==9 and observer.drift_ready,"spectator sees an immediate ordinary drift")
+	check(span.pilot(observer,3)==7 and observer.drift_ready,"later steering cannot change the flare grade")
+	check(span.pilot(observer,4)==6,"anchor retains the fading flare")
 	check(b.controls.size()==4*logbook.STRIDE,"drift lights fit the existing input history")
 
 func hunter_rounds() -> void:

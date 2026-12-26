@@ -35,7 +35,6 @@ class Cloud:
 	var segment: Segment
 	var through := false
 
-var primed: Array[Cloud] = []
 var prior_count := 0
 var clouds: Array[Cloud] = []
 var segments: Array[Segment] = []
@@ -58,7 +57,6 @@ var ages: Array[int] = []
 
 func clear() -> void:
 	prior_count = 0
-	primed.clear()
 	clouds.clear()
 	segments.clear()
 	last_drift = -1
@@ -77,7 +75,6 @@ func live() -> bool:
 	return false
 
 func rebase(delta: Vector2) -> void:
-	for c in primed: c.center -= delta
 	for c in clouds: c.center -= delta
 	for i in flashes.size(): flashes[i] -= delta
 
@@ -127,13 +124,6 @@ func advance(ship: Model, duel: Duel, tick: int) -> void:
 	if ignition and fresh: flame_ticks = 40 if drift else 24
 	var emitting := flame_ticks>0 if ignition else ship.drift_ready
 	flame_ticks = maxi(0,flame_ticks-1)
-	# Only the wing ribbon remembers the bend. It has no hitbox until
-	# release, and shares one segment and durability pool with the live trail.
-	if not flame and ship.drift_windup>0:
-		if ship.drift_windup==Model.DRIFT_WINDUP: primed.clear()
-		primed.append(_sample_cloud(ship,tick))
-	elif not drift or flame:
-		primed.clear()
 	if clouds.is_empty() and not emitting: return
 	if fresh:
 		last_drift = tick if ignition else ship.drift_count
@@ -150,10 +140,6 @@ func advance(ship: Model, duel: Duel, tick: int) -> void:
 			if segment.perfect and duel.mods and duel.mods.terminal.is_forecast: segment.power *= 1.5
 			segment.width = 1.28 if ship.perfect_turn else 1.0
 		segments.append(segment)
-		for c in primed:
-			c.segment = segment
-			if duel.arena_size==Vector2.ZERO or duel.inside_arena(c.center,c.radius): clouds.append(c)
-		primed.clear()
 		if segments.size()>MAX_SEGMENTS:
 			segments[segments.size()-MAX_SEGMENTS-1].fade = FADE_TICKS
 	for segment in segments:
