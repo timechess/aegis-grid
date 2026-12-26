@@ -14,6 +14,15 @@ func key(code: Key, repeat := false) -> void:
 	e.echo = repeat
 	lab._input(e)
 
+func physical(code: Key,down: bool,ctrl := false) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	e.ctrl_pressed = ctrl
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
 func press(held: bool,at := Vector2(500,210)) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
@@ -164,11 +173,12 @@ func cancel() -> void:
 	key(KEY_ESCAPE)
 	key(KEY_SHIFT)
 	lab._notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-	check(lab.halted and lab.pending==Z and lab.flow.selected==0,"window focus also clears queued ignition")
-	lab.flow.selected = 1
+	var panel := lab.flow.builds
+	check(lab.halted and lab.pending==Z and panel.visible and panel.choice==0,"window focus also clears queued ignition")
+	key(KEY_RIGHT)
 	lab._lost_focus()
-	check(lab.flow.selected==1,"repeat blur event does not change menu choice")
-	lab.flow._choose(1)
+	check(panel.choice==1,"repeat blur event does not change the visible pause choice")
+	key(KEY_ENTER)
 	check(lab.menu and lab.flow.bridge.visible,"return home")
 
 func resume_controls() -> void:
@@ -250,6 +260,41 @@ func resume_controls() -> void:
 	check(lab._drive()==Vector2.UP,"Escape resumes with independently held thrust")
 	Input.action_release("move_up")
 	lab.set_steady(false)
+	lab.flow.title()
+
+func modified_controls() -> void:
+	lab.preferences.keys[2] = KEY_J
+	lab.preferences.apply_controls()
+	lab.flow._start(0,false)
+	lab.waiting = false
+	physical(KEY_W,true,true)
+	physical(KEY_J,true,true)
+	check(Input.is_action_pressed("move_up") and Input.is_action_pressed("fire"),
+		"the engine reports loosely matched physical keys even with Ctrl held")
+	step()
+	check(lab._drive()==Z and not lab.ship.shot and lab.bullets.is_empty(),
+		"held actions cannot bypass captured keyboard shortcuts")
+	physical(KEY_W,false,true)
+	physical(KEY_J,false)
+	physical(KEY_W,true)
+	physical(KEY_J,true)
+	step()
+	check(lab._drive()==Vector2.UP and lab.ship.shot,"release restores unmodified thrust and fire")
+	physical(KEY_W,false)
+	physical(KEY_J,false)
+	lab.preferences.keys = Lab.Preferences.DEFAULT.duplicate()
+	lab.preferences.apply_controls()
+	lab.flow.title()
+
+func lesson_motion() -> void:
+	lab.flow._start(6,false)
+	check(lab.duel.dummy and lab.ship.tune.hitstop,"a scripted lesson retains its normal timing")
+	lab.set_steady(true)
+	check(not lab.ship.tune.hitstop,"steady mode disables lesson hitstop")
+	lab.set_steady(false)
+	check(lab.ship.tune.hitstop,"leaving steady mode restores the lesson timing")
+	key(KEY_R)
+	check(lab.ship.tune.hitstop,"restart uses the same timing as the active lesson")
 	lab.flow.title()
 
 func result_focus() -> void:
@@ -482,6 +527,11 @@ func crew_palette() -> void:
 	crew.party.room.create("test",1,"North",41)
 	panel._process(0)
 	check(panel.atlas and panel.atlas.get_size()==Vector2(panel.COLS*panel.CELL,3*panel.CELL),"the lobby has all eighteen stickers")
+	physical(KEY_T,true)
+	check(panel.picking and panel.pressed_at>=0,"holding T opens the palette")
+	crew.party.now += panel.HOLD_MS
+	physical(KEY_T,false,true)
+	check(not panel.picking and panel.pressed_at<0,"Ctrl held at release still closes a held palette")
 	key(KEY_T)
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
@@ -496,6 +546,8 @@ func _ready() -> void:
 	timing()
 	cancel()
 	resume_controls()
+	modified_controls()
+	lesson_motion()
 	result_focus()
 	battle_clock()
 	resize_battle()

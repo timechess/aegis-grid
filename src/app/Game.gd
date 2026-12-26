@@ -556,7 +556,8 @@ func set_economy(value: bool) -> void:
 
 func _tune_motion() -> void:
 	ship.tune.kick = not steady
-	ship.tune.hitstop = not steady and not duel.dummy
+	# Scripted lessons also set duel.dummy, but only the training range disables hitstop.
+	ship.tune.hitstop = not steady and not (training and not sector)
 
 func set_steady(value: bool) -> void:
 	steady = value
@@ -604,11 +605,11 @@ func _input(event: InputEvent) -> void:
 	if event.is_released():
 		if block_click and preferences.matches("fire",event): block_click = false
 		if block_thrust and preferences.matches("move_up",event): block_thrust = false
-	var destination := flow.handle(event)
-	if destination==Flow.InputTarget.CAPTURED or pilot or not event.is_pressed() or event.is_echo(): return
-	var consumed := destination==Flow.InputTarget.PANEL
-	# A button used to resume may also be the pilot's held thrust control.
-	if preferences.matches("move_up",event): block_thrust = consumed and not halted
+	var consumed := flow.handle(event)
+	if pilot or not event.is_pressed() or event.is_echo(): return
+	# InputMap still reports a held action when its press was consumed
+	# by a panel or a modified shortcut. Block only that physical control.
+	if preferences.matches("move_up",event): block_thrust = consumed
 	var fire := preferences.matches("fire",event)
 	if consumed:
 		if fire: block_click = true

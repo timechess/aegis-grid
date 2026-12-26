@@ -428,26 +428,23 @@ func _choose(i: int) -> void:
 		lab.set_halt(false)
 		if lab.demo: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
-# Captured events (text, rebinding, transitions and global shortcuts)
-# must not arm flight controls. A panel press may resume a held control,
-# so Game blocks that particular key until it is released.
-enum InputTarget { CAPTURED, PANEL, FLIGHT }
-
-func handle(event: InputEvent) -> InputTarget:
+# Every handled press belongs to the UI, including global shortcuts.
+# Releases still reach the active panel if the modifiers have changed.
+func handle(event: InputEvent) -> bool:
 	if bridge.visible and (bridge.cold or bridge.closing or bridge.departing or bridge.panel.page=="settings"):
 		bridge.handle(event)
-		return InputTarget.CAPTURED
+		return true
 	if coop.visible and not coop.party:
 		coop.handle(event)
-		return InputTarget.CAPTURED
+		return true
 	if settings.visible:
 		settings.handle(event)
-		return InputTarget.CAPTURED
-	if event is InputEventKey:
-		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return InputTarget.CAPTURED
-		if event.pressed and not event.echo and not _local_shortcut(event.keycode) and lab.audio_shortcut(event):
-			return InputTarget.CAPTURED
-	return InputTarget.PANEL if _panel_input(event) else InputTarget.FLIGHT
+		return true
+	if event is InputEventKey and event.pressed:
+		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return true
+		if not event.echo and not _local_shortcut(event.keycode) and lab.audio_shortcut(event):
+			return true
+	return _panel_input(event)
 
 func _local_shortcut(key: Key) -> bool:
 	if key==KEY_F: return bridge.visible and bridge.panel.page=="plugins"
