@@ -51,11 +51,15 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 			broken = true
 			continue
 		if data.seq>best.get("seq",-1): best = data
-	if best.size():
-		revision = best.seq
-		progress = best.progress
-		records.assign(best.records)
-		seen = best.seen
+	# Opening a different profile replaces all in-memory state, even if
+	# neither generation exists. Never flush a previous run to a new path.
+	revision = best.get("seq",0)
+	progress = best.get("progress",{})
+	records.assign(best.get("records",[]))
+	seen = best.get("seen",{})
+	dirty = false
+	retry_steps = 0
+	warning = ""
 	migrating = source!=version and not best.is_empty()
 	recovered = broken and not best.is_empty()
 	if broken: warning = Msg.voyage_archive_recovered_the_last_valid_save if recovered else Msg.voyage_archive_damaged_save_could_not_load_progress
@@ -81,6 +85,8 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 	if payload.get("schema")!=SCHEMA or payload.get("version")!=expected_version: return {}
 	if not payload.get("seq") is int or payload.seq<1: return {}
 	if not payload.get("progress") is Dictionary or not payload.get("records") is Array or not payload.get("seen") is Dictionary: return {}
+	for row: Variant in payload.records:
+		if row is not Dictionary or row.get("run_id","") is not String: return {}
 	if not payload.progress.is_empty():
 		if payload.progress.get("mode",Run.Mode.STANDARD)!=mode: return {}
 		var rules: Variant = payload.progress.get("ruleset",1)
@@ -165,7 +171,7 @@ func record_clear(run: Run) -> void:
 	if run.run_id=="" or run.mode!=mode or run.survival or run.rush or run.wave!=15 or run.endless or not run.ledger.awards.size(): return
 	if run.ledger.awards[-1].wave!=15: return
 	for record in records:
-		if record.run_id==run.run_id: return
+		if record.get("run_id")==run.run_id: return
 	# Freeze this exact victory build. Refit and overtime update a distinct view.
 	records.push_front({"run_id":run.run_id,"date":Time.get_datetime_string_from_system(false,true),
 		"version":version,"difficulty":run.difficulty,"bans":run.bans.duplicate(),"bosses":run.schedule.duplicate(),
@@ -183,7 +189,7 @@ func record_team(run: Run,state: Dictionary,me: int) -> bool:
 	if not state.pilots.has(me) or not Run.Strategy.valid(run.strategy) or state.pilots[me].strategy!=run.strategy: return false
 	var key: String = "crew-"+state.id
 	for row: Dictionary in records:
-		if row.run_id==key: return false
+		if row.get("run_id")==key: return false
 	var members := []
 	for id: int in state.order:
 		var pilot: Dictionary = state.pilots[id]
@@ -231,7 +237,7 @@ static func build_of(run: Run) -> Dictionary:
 
 func update_endless(run: Run, ended: bool) -> void:
 	for record in records:
-		if record.run_id!=run.run_id: continue
+		if record.get("run_id")!=run.run_id: continue
 		record.endless = {"wave":run.voyage.endless,"bosses":run.ledger.extra_bosses,
 			"score":run.ledger.score,"dealt":run.ledger.extra_dealt,"taken":run.ledger.extra_taken,
 			"history":run.burden.history.slice(record.history.size(),run.burden.history.size(),1,true),

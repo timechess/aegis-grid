@@ -1,5 +1,18 @@
 extends RefCounted
 
+static func types_of(obj: Object, names: Array) -> Dictionary:
+	var types := {}
+	for key: String in names: types[key] = typeof(obj.get(key))
+	return types
+
+static func matches(data: Variant, types: Dictionary) -> bool:
+	if data is not Dictionary: return false
+	for key: String in types:
+		var value: Variant = data.get(key)
+		if typeof(value)!=types[key]: return false
+		if value is float and not is_finite(value): return false
+	return true
+
 # Copy an explicit list of plain values, preserving typed arrays on restore.
 static func capture(obj: Object, names: Array) -> Dictionary:
 	var d := {}

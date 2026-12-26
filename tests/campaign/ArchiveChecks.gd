@@ -78,6 +78,19 @@ func disk_checks() -> void:
 	file.close()
 	profile = reload_data()
 	check(profile.recovered and profile.revision==stable and profile.resume().wave==1,"recover previous intact generation")
+	# A write may have a valid checksum but an incomplete nested payload.
+	profile.progress.fleet = []
+	profile.dirty = true
+	check(profile.flush(),"publish a structurally incomplete generation")
+	profile = reload_data()
+	check(profile.recovered and profile.revision==stable and profile.progress.fleet.size()==2,"reject incomplete generation before selecting the newest save")
+	var reused := reload_data()
+	reused.records.append({"run_id":"previous"})
+	reused.discover("K")
+	reused.write_failed()
+	reused.open("user://",Run.Mode.AUTO)
+	check(reused.progress.is_empty() and reused.revision==0 and reused.records.is_empty() and reused.seen.is_empty(),"opening an empty mode forgets the previous archive")
+	check(not reused.dirty and not reused.recovered and not reused.retry_steps and reused.warning.is_empty(),"no stale warnings or background writes across profiles")
 	profile.discover("S")
 	profile.discover("mirror")
 	profile.flush()
@@ -131,6 +144,47 @@ func disk_checks() -> void:
 	invalid.slots.pop_back()
 	check(Snapshot.restore(invalid)==null,"reject incomplete slots")
 
+func invalid_snapshots() -> void:
+	var r := fresh()
+	r.enter()
+	r.leave()
+	var saved := Snapshot.capture(r,"battle")
+	for key: String in ["fleet","stock"]:
+		var d := saved.duplicate(true)
+		d[key] = [1]
+		check(not Snapshot.valid(d),"require both random generator values for "+key)
+	for layer: String in ["before","berth"]:
+		var d := saved.duplicate(true)
+		d[layer].p.erase("random")
+		check(not Snapshot.valid(d),"validate nested generator in "+layer)
+		d = saved.duplicate(true)
+		d[layer].erase("shared")
+		check(not Snapshot.valid(d),"validate restoration fields in "+layer)
+	for stock: Dictionary in [saved.pool,saved.berth.pool]:
+		var previous: int = stock[1]
+		stock.erase(1)
+		check(not Snapshot.valid(saved),"a draw needs every active stock entry")
+		stock[1] = previous
+	var bad := saved.duplicate(true)
+	bad.slots[8] = {"id":1}
+	check(not Snapshot.valid(bad),"a known module still needs a rank")
+	bad = saved.duplicate(true)
+	bad.slots[0] = r.card(1)
+	bad.slots[0].added = [P.NAMES.size()]
+	check(not Snapshot.valid(bad),"an attached badge must name an existing faction")
+	bad = saved.duplicate(true)
+	bad.plan.groups = PackedStringArray(["?"])
+	check(not Snapshot.valid(bad),"reject an unknown hull before restoring a formation")
+	bad = saved.duplicate(true)
+	bad.p = {}
+	check(not Snapshot.valid(bad),"check the pact container before accessing its layers")
+	bad = saved.duplicate(true)
+	bad.ledger.awards.append({})
+	check(not Snapshot.valid(bad),"incomplete receipts cannot be scored twice")
+	bad = saved.duplicate(true)
+	bad.burden.history.append({})
+	check(not Snapshot.valid(bad),"incomplete contracts cannot be checked for repeats")
+
 func score_checks() -> void:
 	var r := fresh()
 	var expected := 0
@@ -153,6 +207,11 @@ func score_checks() -> void:
 		if w in [4,8,14]:
 			check(r.burden.offer(r),"draft offered")
 			var options := r.burden.choices.duplicate(true)
+			var malformed := Snapshot.capture(r,"draft")
+			malformed.burden.choices[0].erase("tag")
+			check(not Snapshot.valid(malformed),"validate contract data before the port reads it")
+			malformed.burden.choices.pop_front()
+			check(not Snapshot.valid(malformed),"a draft needs all three choices")
 			r = roundtrip(r,"draft")
 			check(r.burden.offer(r) and r.burden.choices==options,"cannot reroll on load")
 			var pick := -1
@@ -171,8 +230,13 @@ func score_checks() -> void:
 	profile.record_clear(r)
 	check(profile.records.size()==1,"deduplicate final victory")
 	var saved: Dictionary = profile.records[0].duplicate(true)
-	r.transition = {"armor":83.0}
-	r.fitting = true
+	var duel := preload("res://src/combat/Duel.gd").new()
+	duel.finished = true
+	duel.armor = 83
+	check(r.final_fit(duel.Model.new(),duel),"enter fitting from a completed battle")
+	var partial := Snapshot.capture(r,"fitting")
+	partial.transition.erase("energy")
+	check(not Snapshot.valid(partial),"a refit must retain the heat fraction")
 	r = roundtrip(r,"fitting")
 	for i in 4: r.slots[i] = r.card([1,19,68,85][i])
 	r.rebuild()
@@ -386,6 +450,7 @@ func _ready() -> void:
 	catalogue_checks()
 	patch_save()
 	allowance_checks()
+	invalid_snapshots()
 	disk_checks()
 	score_checks()
 	for index in 2:

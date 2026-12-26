@@ -2,6 +2,7 @@ extends Node
 
 const Save := preload("res://src/persistence/Checkpoint.gd")
 const Fields := Save.Fields
+const Schema := Save.Schema
 const Run := Save.Run
 const SPECIAL := ["difficulty","survival","rush","pilot_ticks","pilot_since","defense",
 	"fleet_rng","stock_rng","p","voyage","burden","ledger","before","berth"]
@@ -48,28 +49,43 @@ func verify(source: Object, target: Object, keys: Array, exceptions: Array) -> v
 	for key: String in keys:
 		check(source.get(key)==target.get(key),"Round trip " + key)
 
+func verify_types(saved: Dictionary, fields: Dictionary, keys: Array, group: String) -> void:
+	for key: String in keys:
+		var original: Variant = fields[key]
+		fields[key] = null
+		check(not Save.valid(saved),"Reject invalid " + group + "." + key)
+		fields[key] = original
+
 func _ready() -> void:
 	rng.seed = 20261222
 	var r := Run.new()
 	r.set_bans([0,1,2]+Run.Stock.DRAWABLE_MINORS.slice(0,4))
 	r.choose_strategy(1)
 	r.wave = 1
-	r.schedule = [1,2,3,4]
+	r.schedule = Save.Plan.draw_bosses(rng)
 	r.voyage = Save.Plan.new(1,rng)
 	r.spent = rng.randi_range(1,100)
 	r.p.funds = rng.randi_range(1,100)
 	r.ledger.score = rng.randi_range(1,100)
 	r.burden.hull = rng.randf_range(1,2)
 	var saved := Save.capture(r,"dock")
+	verify_types(saved,saved,Schema.PORT,"port")
+	verify_types(saved,saved.p,Schema.FACTIONS+["cannon_bonus","hull_bonus"],"pacts")
+	verify_types(saved,saved.burden,Schema.CONTRACT,"contracts")
+	verify_types(saved,saved.ledger,Schema.LOGBOOK,"logbook")
+	verify_types(saved,saved.plan,Schema.FORMATION,"formation")
+	saved.plan.hit_scale = NAN
+	check(not Save.valid(saved),"Reject non-finite combat scaling")
+	saved.plan.hit_scale = r.voyage.hit_scale
 	var restored := Save.restore(bytes_to_var(var_to_bytes(saved)))
 	check(restored!=null and Save.capture(restored,"dock")==saved,"Checkpoint round trip")
-	check(Run.FORECAST_STATE==Save.PORT+["mode","cooperative","strategy","events","tactics","bounty","waiting","bans","blocked"],"Forecast scope")
+	check(Run.FORECAST_STATE==Schema.PORT+["mode","cooperative","strategy","events","tactics","bounty","waiting","bans","blocked"],"Forecast scope")
 	var other := Run.new()
 	verify(r.port,other.port,[],["_host","r"])
-	verify(r.p,other.p,Save.FACTIONS,DERIVED+["rng","cannon_bonus","hull_bonus"])
-	verify(r.burden,other.burden,Save.CONTRACT,[])
-	verify(r.ledger,other.ledger,Save.LOGBOOK,["audit"])
-	verify(r.voyage,Save.Plan.new(1,rng),Save.FORMATION,
+	verify(r.p,other.p,Schema.FACTIONS,DERIVED+["rng","cannon_bonus","hull_bonus"])
+	verify(r.burden,other.burden,Schema.CONTRACT,[])
+	verify(r.ledger,other.ledger,Schema.LOGBOOK,["audit"])
+	verify(r.voyage,Save.Plan.new(1,rng),Schema.FORMATION,
 		["mode","difficulty","cooperative","seat","core_hp","part_basis","bounty","extra"])
 	verify(r,other,Run.FORECAST_STATE,SPECIAL+TRANSIENT)
 	print("SchemaCoverage checks: ",count," failures: ",failures)
