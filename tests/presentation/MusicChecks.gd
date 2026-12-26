@@ -4,12 +4,6 @@ const Music := preload("res://src/audio/FlightMusic.gd")
 const Cue := Music.Cue
 var lab := preload("res://src/app/Game.gd").new()
 
-func key(code: Key) -> void:
-	var event := InputEventKey.new()
-	event.keycode = code
-	event.pressed = true
-	lab._input(event)
-
 func effects_at(slider: int) -> bool:
 	var level := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Effects"))
 	return is_equal_approx(level,linear_to_db(pow(slider/100.0,2)))
@@ -331,14 +325,14 @@ func _ready() -> void:
 		check(group.get_sync_stream_volume(3)==0 and music.duck_db==2,"duck")
 		await get_tree().process_frame
 	lab._process(1.0)
-	key(KEY_B)
+	Console.key(lab,KEY_B)
 	check(not music.active.playing and not music.outgoing.playing,"music off in menu")
-	key(KEY_B)
+	Console.key(lab,KEY_B)
 	lab._process(1.0)
 	check(music.active.playing,"music on")
-	key(KEY_M)
+	Console.key(lab,KEY_M)
 	check(lab.audio.muted and not music.active.playing,"all off")
-	key(KEY_M)
+	Console.key(lab,KEY_M)
 	lab._process(1.0)
 	check(not lab.audio.muted and music.active.playing,"all on")
 	flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(1))
