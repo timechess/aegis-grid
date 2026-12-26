@@ -200,7 +200,7 @@ func play_through() -> void:
 	if index<0: return
 	tap("reward %d"%index)
 	await paint("archive")
-	check(dock.modal=="插件档案","inspect credential")
+	check(dock.dialog.kind==dock.Kind.MODULE,"inspect credential")
 	dock.execute("close")
 	await paint("")
 	var badge: int = r.burden.choices[index].tag
@@ -486,10 +486,10 @@ func strategy_controls() -> void:
 			var stock := r.pool.duplicate()
 			tap("strategy")
 			await paint("")
-			check(dock.modal=="局前策略","flag opens dock strategy")
+			check(dock.dialog.kind==dock.Kind.STRATEGY,"flag opens dock strategy")
 			if not card.active:
 				strategy_key(KEY_ESCAPE)
-				check(dock.modal.is_empty(),"close passive strategy")
+				check(dock.dialog.kind==dock.Kind.NONE,"close passive strategy")
 				continue
 			var options := r.actions.options()
 			check(options.size()>0,"legal order %d"%id)
@@ -507,7 +507,7 @@ func strategy_controls() -> void:
 			if id==Sg.TRAIN: strategy_key(KEY_ENTER)
 			else: tap("order_apply")
 			await paint("")
-			check(dock.modal.is_empty() and r.note.contains(Lab.L.t(card.name)),"apply on the real canvas %d"%id)
+			check(dock.dialog.kind==dock.Kind.NONE and r.note.contains(Lab.L.t(card.name)),"apply on the real canvas %d"%id)
 			check(r.p.funds==balance-card.cost,"only instant paid orders cost a credit")
 			if id in Run.Orders.INSTANT or id==Sg.GRADUATE:
 				check(not r.actions.available() and not r.use_strategy(options[0]),"no repeat after confirmation")
@@ -516,7 +516,7 @@ func strategy_controls() -> void:
 				tap("strategy")
 				await paint("")
 				tap("order_clear")
-				check(r.actions.assignment().is_empty() and dock.modal.is_empty(),"clear target")
+				check(r.actions.assignment().is_empty() and dock.dialog.kind==dock.Kind.NONE,"clear target")
 	flow.title()
 	Lab.L.english = original
 
@@ -580,7 +580,7 @@ func passage() -> void:
 	await paint("dock-review")
 	tap("receipt")
 	await paint("previous-sources")
-	check(dock.modal=="战斗回顾" and f.last_report.wave==1 and f.last_report.modules[0].total==2,"review survives next port, with trigger count")
+	check(dock.dialog.kind==dock.Kind.REPORT and f.last_report.wave==1 and f.last_report.modules[0].total==2,"review survives next port, with trigger count")
 	strategy_key(KEY_ESCAPE)
 	check(dock.visible and not dock.modal_open(),"review closes without leaving port")
 	await paint("")
@@ -699,7 +699,7 @@ func crew_controls() -> void:
 	ui.queue_redraw()
 	await paint("crew-dock")
 	tap("receipt")
-	check(dock.modal=="战斗回顾","time-limited team result can be reopened at port")
+	check(dock.dialog.kind==dock.Kind.REPORT,"time-limited team result can be reopened at port")
 	strategy_key(KEY_ESCAPE)
 	dock.hide()
 	room.s.wave = 4

@@ -53,17 +53,17 @@ var pointer := Vector2.ZERO
 var selected := -1
 var offer := -1
 var focus := -1
-var options := []
-var modal := ""
-var current := 0
-var archive_tags := []
+const Dialog := preload("DockDialog.gd")
+const Kind := Dialog.Kind
+var dialog := Dialog.new()
+var modal: String:
+	get: return dialog.title()
 var pressed := ""
 var drag_from := -1
 var drag_badge := Control.new()
 var origin := Vector2.ZERO
 var armed_id := 0
 var show_all := false
-var show_terms := false
 const Effects := preload("PactEffects.gd")
 const Atlas := preload("PactAtlas.gd")
 var offset := Vector2.ZERO
@@ -104,11 +104,9 @@ func open(run: Run, returning := false) -> void:
 	offer = -1
 	armed_id = 0
 	show_all = false
-	show_terms = false
 	drag_from = -1
-	modal = ""
+	dialog.close()
 	focus = -1
-	options.clear()
 	pressed = ""
 	# The handbook renders a still example in a one-shot viewport.
 	var animate: bool = flow!=null and flow.dock==self and not flow.lab.steady
@@ -782,7 +780,7 @@ func _slot_status(x: float,slot: int,n: int,d: Dictionary) -> void:
 	elif d.get("when","")=="obtain":
 		label(x,717,CampaignText.trigger_status(r,n),19,TEXT,352)
 	elif owner>=0 and owner!=slot:
-		label(x,717,L.fmt(Msg.dock_active_copy,[berth(owner)]),19,AQUA,352)
+		label(x,717,L.fmt(Msg.dock_active_copy,[Dialog.berth(owner)]),19,AQUA,352)
 	elif n in DIRECTED and drag_from<0:
 		var state := Forecast.dispatch_status(r,n)
 		var target := Forecast.target_name(r,n)
@@ -827,38 +825,7 @@ func effect_text(x: float,y: float,w: float,n: int,elite: bool,sz: int,measure :
 	return y+9
 
 func modal_open() -> bool:
-	return modal!="" or r.pending.size()>0
-
-func option(text: String, key: String, n := 0) -> void:
-	options.append([text,key,n])
-
-func select_transfer(j: int) -> void:
-	var targets := r.transfer_targets(j)
-	if targets.is_empty():
-		r.note = Msg.dock_no_fitted_module_can_take_this
-		return
-	current = Run.TRANSFER
-	options.clear()
-	var t: int = r.slots[j].badge
-	modal = L.fmt(Msg.dock_add_pick_a_fitted_module,[P.NAMES[t]])
-	for i: int in targets:
-		var id := r.at(i)
-		var text := berth(i)+"    "+L.t(D[id].name)
-		if r.slots[i].elite: text += "    ·    "+L.msg("build_panel_elite")
-		if not r.owns_slot(i): text += L.msg("dock_dupe")
-		option(text,"transfer %d"%i,id)
-
-func select_recast(j: int) -> void:
-	var targets := r.recast_targets()
-	if targets.is_empty():
-		r.note = Msg.dock_no_standard_module_to_copy
-		return
-	current = 28
-	options.clear()
-	modal = L.msg("dock_recast_order_choose_a_standard_module")
-	for i: int in targets:
-		var id := r.at(i)
-		option(berth(i)+"    "+L.t(D[id].name),"recast %d"%i,id)
+	return dialog.kind!=Kind.NONE or not r.pending.is_empty()
 
 const DIRECTED := Run.DIRECTED
 
@@ -911,39 +878,14 @@ func protocols() -> void:
 
 func no_target() -> void:
 	var line := ""
-	if current in DIRECTED and modal==D[current].name:
+	var current := dialog.module_id
+	if dialog.kind==Kind.CONFIGURE and current in DIRECTED:
 		var card: Dictionary = D[current]
 		var center := Vector2(960,410)
 		Plate.dial(self,center,115,art.fleet(card.tags,art.NEUTRAL))
 		art.paint(self,offset,current,center,163,card.tags)
 		line = Forecast.dispatch_status(r,current)
 	mid(295,669,1320,line if line else Msg.strategy_orders_no_valid_target,30,TEXT)
-
-func configure(n: int) -> void:
-	current = n
-	options.clear()
-	modal = D[absi(n)].name
-	var targets := r.dispatch_targets(n)
-	var assigned: int = r.config.get(n,-1)
-	# Keep a resting target in the picker so it can still be changed.
-	if n==73 and r.can_assign(n) and assigned>=0 and assigned<P.NAMES.size() and assigned not in targets:
-		targets.push_front(assigned)
-	if n==137: option(L.msg("faction_stats_volley"),"set -1",137)
-	for j: int in targets:
-		match n:
-			18: option(L.t(Msg.faction_stats_carapace if j==0 else Msg.dock_former_partner),"set %d"%j,n)
-			137:
-				var id := r.at(j)
-				option(berth(j)+"    "+L.t(D[id].name),"set %d"%j,id)
-			59:
-				var id := r.at(j)
-				var key := "trade "
-				option(berth(j)+"    "+L.t(D[id].name),key+str(j),id)
-			73: option(L.t(P.NAMES[j])+"    ·    "+L.msg("build_panel_stacks")%r.p.layers[j],"set %d"%j)
-
-func picked(key: String) -> bool:
-	var j := key.get_slice(" ",1).to_int()
-	return key.begins_with("set ") and j==r.config.get(current,0 if current==18 else -1)
 
 const CHOICE_BADGE_Y := 465
 const CHOICE_BADGE_SIZE := 34
@@ -1022,22 +964,22 @@ func reward_badges(n: int,x: float,y: float,w: float) -> void:
 		label(left+42,y+24,labels[j],size_px,TEXT if active else Color("bed1e1"))
 		left += width+8
 
-func discovery(j: int) -> void:
-	var hit := choice_hit(j,options.size())
+func discovery(j: int, choices: Array) -> void:
+	var hit := choice_hit(j,choices.size())
 	var x := hit.position.x
 	var w := hit.size.x
 	var mid_x := hit.get_center().x
 	var task: int = r.pending[0].type
-	var n: int = options[j][2]
+	var n: int = choices[j]
 	var d: Dictionary = D[n]
-	var wide := options.size()<=3
-	var over := zone(hit,options[j][1])
+	var wide := choices.size()<=3
+	var over := zone(hit,"choice %d"%j)
 	var hot := keyboard_choice==j if keyboard_choice>=0 else over
 	var age := maxf(0,sparkle-j*0.057) if lights.is_processing() else 1.0
 	var lift := smoothstep(0.0,1.0,hover_lift[j]) if j<hover_lift.size() else float(hot)
 	var center := Vector2(mid_x,273-lift*14+21*(1.0-smoothstep(0,0.35,age)))
 	var ink := YELLOW if hot else DIM
-	var inset := choice_inset(options.size())
+	var inset := choice_inset(choices.size())
 	var width := w-2*inset
 	if j>0:
 		draw_line(Vector2(x-9,459),Vector2(x-9,748),LINE,1.5)
@@ -1050,7 +992,7 @@ func discovery(j: int) -> void:
 	reward_badges(n,x,CHOICE_BADGE_Y,w)
 	draw_line(Vector2(x+inset,519),Vector2(hit.end.x-inset,519),LINE,1.5)
 	if hot: draw_line(Vector2(mid_x-42,519),Vector2(mid_x+42,519),YELLOW,3)
-	var sz := choice_size(options.size(),n)
+	var sz := choice_size(choices.size(),n)
 	# A single baseline across the bay makes different lengths comparable.
 	effect_text(x+inset,choice_baseline(sz),width,n,false,sz)
 	var use := EffectText.usage(d)
@@ -1088,127 +1030,121 @@ func discovery_header(title: String,task: int) -> void:
 		label(645,66,L.msg("dock_picks_remaining")%left,24,YELLOW,575)
 	if task==59: btn(1550,26,213,54,Msg.relay_console_back,"reselect",DIM)
 	if task==0 and promotion_slot>=0 and r.slots[promotion_slot].get("elite",false):
-		var promoted := L.fmt(Msg.dock_promoted_to_elite,[D[r.at(promotion_slot)].name,berth(promotion_slot)])
+		var promoted := L.fmt(Msg.dock_promoted_to_elite,[D[r.at(promotion_slot)].name,Dialog.berth(promotion_slot)])
 		label(953,959,promoted,22,YELLOW,812,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func popup() -> void:
 	zones.clear()
-	var choices := r.pending.size()>0
-	if not choices: draw_rect(Rect2(-offset,size),Color(BG,0.94))
-	var title := modal
-	if choices:
-		var task: Dictionary = r.pending[0]
-		title = {0:Msg.port_view_discovery,4:Msg.dock_star_chart_pick_the_next_offer,59:Msg.dock_cargo_trade}[task.type]
-		options.clear()
-		for i: int in task.choices.size():
-			var n: int = task.choices[i]
-			option(D[n].name,"choice %d"%i,n)
-		discovery_header(title,task.type)
+	if not r.pending.is_empty():
+		_discovery_panel()
+		return
+	draw_rect(Rect2(-offset,size),Color(BG,0.94))
+	if dialog.kind==Kind.REPORT and flow.last_report:
+		_report_panel(modal)
+		return
+	Chart.console(self,Rect2(238,99,1444,882),103)
+	label(295,174,modal,34,AQUA)
+	btn(1450,130,163,54,Msg.relay_console_back if focus>=0 else Msg.ban_panel_close,"close")
+	match dialog.kind:
+		Kind.STRATEGY: orders.draw(self)
+		Kind.ORDERS: protocols()
+		Kind.LEDGER: ledger()
+		Kind.MODULE: _module_panel(dialog.module_id)
+		Kind.CONFIGURE,Kind.TRANSFER,Kind.RECAST,Kind.DIRECT: _target_panel()
+
+func _discovery_panel() -> void:
+	var task: Dictionary = r.pending[0]
+	var title: String = {0:Msg.port_view_discovery,4:Msg.dock_star_chart_pick_the_next_offer,59:Msg.dock_cargo_trade}[task.type]
+	discovery_header(title,task.type)
+	var choices: Array = task.choices
+	for j in choices.size(): discovery(j,choices)
+	if task.type==4:
+		label(1040,959,L.msg("dock_balance")%r.p.funds,23,YELLOW,726,HORIZONTAL_ALIGNMENT_RIGHT)
+	if task.type==59:
+		var idx: int = task.slot
+		var spent := L.msg("dock_remove")+L.t(D[r.at(idx)].name)
+		var badges := Forecast.lost_badges(r,idx)
+		label(933,959,spent+("    ·    "+badges if badges else ""),21,YELLOW,833,HORIZONTAL_ALIGNMENT_RIGHT)
+
+func _report_panel(title: String) -> void:
+	var data: StackTable.Stacks = flow.last_report
+	var lines := maxi(data.modules.size(),data.factions.size())
+	var height := clampf(138.0+lines*60,325,667)
+	var y := 540-(height+179)*0.5
+	Chart.console(self,Rect2(238,y,1444,height+179),103)
+	label(295,y+73,title,34,AQUA,310)
+	label(670,y+72,L.msg("port_view_wave")%data.wave,26,DIM,720,HORIZONTAL_ALIGNMENT_RIGHT)
+	btn(1450,y+27,163,54,Msg.ban_panel_close,"close")
+	StackTable.paint(self,Rect2(281,y+141,1358,height),data)
+
+func _module_panel(current: int) -> void:
+	var d: Dictionary = D[current]
+	var shown: Array = dialog.tags if dialog.tags.size() else d.tags
+	Plate.dial(self,Vector2(416,370),111,tint(current,shown))
+	art.paint(self,offset,current,Vector2(416,370),171,shown)
+	mid(270,555,292,d.name,38)
+	strip(current,270,588,292,49,shown)
+	label(601,253,EffectText.limits(d) if (not Run.Catalog.has_elite(d)) else L.msg("dock_standard")+EffectText.limits(d),23,DIM)
+	effect_text(601,300,970,current,false,23)
+	if Run.Catalog.has_elite(d):
+		label(601,453,Msg.build_panel_elite,23,YELLOW)
+		if d.has("elite_cd") or d.has("elite_cap"): label(700,453,EffectText.limits(d,-1,true),23,DIM)
+		effect_text(601,500,970,current,true,23)
+	elif current==Run.TRANSFER and shown.size():
+		label(601,453,L.t(Msg.dock_possible if focus>=0 else Msg.dock_added)+L.t(P.NAMES[shown[0]]),23,YELLOW)
+	var names := EffectText.terms(d)
+	if names.size():
+		btn(309,685,216,52,Msg.dock_notes if dialog.show_terms else Msg.dock_glossary,"terms",AQUA,dialog.show_terms)
+	if dialog.show_terms:
+		for i in names.size():
+			label(601,696+i*33,names[i],21,AQUA,129)
+			label(735,696+i*33,EffectText.TERMS[names[i]],21,TEXT,830)
 	else:
-		if modal==Msg.dock_battle_report and flow.last_report:
-			var data: StackTable.Stacks = flow.last_report
-			var lines := maxi(data.modules.size(),data.factions.size())
-			var height := clampf(138.0+lines*60,325,667)
-			var y := 540-(height+179)*0.5
-			Chart.console(self,Rect2(238,y,1444,height+179),103)
-			label(295,y+73,title,34,AQUA,310)
-			label(670,y+72,L.msg("port_view_wave")%data.wave,26,DIM,720,HORIZONTAL_ALIGNMENT_RIGHT)
-			btn(1450,y+27,163,54,Msg.ban_panel_close,"close")
-			StackTable.paint(self,Rect2(281,y+141,1358,height),data)
-			return
-		Chart.console(self,Rect2(238,99,1444,882),103)
-		label(295,174,title,34,AQUA)
-		btn(1450,130,163,54,Msg.relay_console_back if focus>=0 else Msg.ban_panel_close,"close")
-	if modal==Msg.dock_strategy:
-		orders.draw(self)
-		return
-	if modal==Msg.dock_orders:
-		protocols()
-		return
-	if modal==Msg.dock_ledger:
-		ledger()
-		return
-	if modal==Msg.port_view_module_file:
-		var d: Dictionary = D[current]
-		var shown: Array = archive_tags if archive_tags.size() else d.tags
-		Plate.dial(self,Vector2(416,370),111,tint(current,shown))
-		art.paint(self,offset,current,Vector2(416,370),171,shown)
-		mid(270,555,292,d.name,38)
-		strip(current,270,588,292,49,shown)
-		label(601,253,EffectText.limits(d) if (not Run.Catalog.has_elite(d)) else L.msg("dock_standard")+EffectText.limits(d),23,DIM)
-		effect_text(601,300,970,current,false,23)
-		if Run.Catalog.has_elite(d):
-			label(601,453,Msg.build_panel_elite,23,YELLOW)
-			if d.has("elite_cd") or d.has("elite_cap"): label(700,453,EffectText.limits(d,-1,true),23,DIM)
-			effect_text(601,500,970,current,true,23)
-		elif current==Run.TRANSFER and shown.size():
-			label(601,453,L.t(Msg.dock_possible if focus>=0 else Msg.dock_added)+L.t(P.NAMES[shown[0]]),23,YELLOW)
-		var names := EffectText.terms(d)
-		if names.size():
-			btn(309,685,216,52,Msg.dock_notes if show_terms else Msg.dock_glossary,"terms",AQUA,show_terms)
-		if show_terms:
-			for i in names.size():
-				label(601,696+i*33,names[i],21,AQUA,129)
-				label(735,696+i*33,EffectText.TERMS[names[i]],21,TEXT,830)
-		else:
-			label(601,642,Msg.dock_notes,22,AQUA)
-			draw_line(Vector2(679,634),Vector2(1574,634),LINE,1.4)
-			var notes := EffectText.effect_lines(EffectText.rule_text(current),970,21)
-			for i in notes.size(): label(601,686+i*31,notes[i],21,TEXT)
-			var status := Forecast.mode(r,current)
-			if current==72 and not r.has(72): status = Forecast.spark_preview(r,false)
-			if status and not r.fitting:
-				label(601,699+notes.size()*31,status,20,DIM,970)
-		para(300,871,1270,L.module_text(current,"story"),23,AQUA)
-		return
+		label(601,642,Msg.dock_notes,22,AQUA)
+		draw_line(Vector2(679,634),Vector2(1574,634),LINE,1.4)
+		var notes := EffectText.effect_lines(EffectText.rule_text(current),970,21)
+		for i in notes.size(): label(601,686+i*31,notes[i],21,TEXT)
+		var status := Forecast.mode(r,current)
+		if current==72 and not r.has(72): status = Forecast.spark_preview(r,false)
+		if status and not r.fitting:
+			label(601,699+notes.size()*31,status,20,DIM,970)
+	para(300,871,1270,L.module_text(current,"story"),23,AQUA)
+
+func _target_panel() -> void:
+	var options := dialog.options
 	if options.is_empty():
 		no_target()
 		return
-	if choices:
-		for j in options.size(): discovery(j)
-		if r.pending[0].type==4:
-			label(1040,959,L.msg("dock_balance")%r.p.funds,23,YELLOW,726,HORIZONTAL_ALIGNMENT_RIGHT)
-		if r.pending[0].type==59:
-			var idx: int = r.pending[0].slot
-			var spent := L.msg("dock_remove")+L.t(D[r.at(idx)].name)
-			var badges := Forecast.lost_badges(r,idx)
-			label(933,959,spent+("    ·    "+badges if badges else ""),21,YELLOW,833,HORIZONTAL_ALIGNMENT_RIGHT)
-		return
-	var active := 0
+	var current := dialog.module_id
+	var chosen := dialog.assigned_index(r)
+	var active := maxi(0,chosen)
 	for j in options.size():
-		if picked(options[j][1]):
-			active = j
-			break
-	for j in options.size():
-		var assigned := picked(options[j][1])
-		if options.size()<=3 or (options.size()==4 and options[j][1].get_slice(" ",0)=="set"):
-			var entry: Array = options[j]
-			var id: int = entry[2]
-			var part: int = entry[1].get_slice(" ",1).to_int()
+		var entry := options[j]
+		var id := entry.module_id
+		var part := entry.target
+		var assigned := j==chosen
+		if options.size()<=3 or (options.size()==4 and entry.action=="set"):
 			var width := minf(598,1315.0/options.size())
 			var tile := Rect2(960+(j-0.5*options.size())*width+12,249,width-24,389)
 			var hue := tint(id) if id else Color(EffectText.ACCENT[part])
-			var over := zone(tile,entry[1])
+			var over := zone(tile,entry.key)
 			if over: active = j
 			Chart.row(self,tile,YELLOW if assigned else AQUA,assigned,over)
 			var center := tile.get_center()-Vector2(0,41)
 			Plate.dial(self,center,86 if options.size()==4 else 111,hue)
 			if id: art.paint(self,offset,id,center,164,r.offer_tags(part) if id==Run.TRANSFER else r.available_tags(id))
 			else: icon(part,center.x-65,center.y-65,130,hue)
-			mid(tile.position.x+9,562,tile.size.x-18,entry[0],22 if options.size()==4 else 24,TEXT)
+			mid(tile.position.x+9,562,tile.size.x-18,entry.label,22 if options.size()==4 else 24,TEXT)
 			var action := (Msg.dock_clear if over else Msg.strategy_orders_selected) if assigned else Msg.dock_pick_target
 			if assigned and ((current==137 and part==-1) or (current==18 and part==0)): action = Msg.dock_default
-			if entry[1].begins_with("trade"): action = Msg.dock_view_options
-			if entry[1].begins_with("direct"): action = Msg.dock_reroll_now
+			if entry.action=="trade": action = Msg.dock_view_options
+			if entry.action=="direct": action = Msg.dock_reroll_now
 			if over or assigned: mid(tile.position.x,606,tile.size.x,action,20,YELLOW if assigned else hue)
 			continue
-		var entry: Array = options[j]
-		var id: int = entry[2]
-		var part: int = entry[1].get_slice(" ",1).to_int()
 		var rows := ceili(options.size()/2.0)
 		var step := 445.0/rows
 		var tile := Rect2(300+666*(j%2),225+(j>>1)*step,624,step-15)
-		var over := zone(tile,entry[1])
+		var over := zone(tile,entry.key)
 		if over: active = j
 		var shown: Array = r.offer_tags(part) if id==Run.TRANSFER else (D[id].tags if id else [])
 		var hue := tint(id,shown) if id else Color(EffectText.ACCENT[part])
@@ -1223,40 +1159,42 @@ func popup() -> void:
 		var x := center.x+side*0.94+14
 		var end := tile.end.x
 		var tag := L.msg("dock_clear") if assigned and over else ""
-		label(x,cy+8,entry[0],24 if side>72 else 21,TEXT,end-x-(116 if tag else 50))
+		label(x,cy+8,entry.label,24 if side>72 else 21,TEXT,end-x-(116 if tag else 50))
 		if assigned:
 			if tag: label(end-130,cy+7,tag,17,YELLOW,111,HORIZONTAL_ALIGNMENT_RIGHT)
 			else: Plate.seal(self,Vector2(end-36,cy),Msg.modules_utility,YELLOW)
 		elif over:
 			stroke_at(Vector2(end-37,cy),[-4,-8,4,0,-4,8],AQUA)
 
-	var parts: PackedStringArray = options[active][1].split(" ")
-	if parts[0] in ["transfer","recast","trade","set"]:
-		var lines := Forecast.option(r,current,parts[0],parts[1].to_int(),selected if parts[0]=="transfer" else offer)
-		if lines.is_empty(): return
-		var frame := Rect2(300,696,1290,234)
-		draw_rect(frame,BG)
-		draw_line(frame.position,frame.position+Vector2(frame.size.x,0),LINE,2)
-		var n: int = options[active][2] if options[active][2] else current
-		var at := Vector2(433,812)
-		var target := parts[1].to_int()
-		var faction := parts[0]=="set" and current==73
-		var hue := Color(EffectText.ACCENT[target]) if faction else tint(n)
-		Plate.dial(self,at,73,hue)
-		if faction: icon(target,at.x-46,at.y-46,92,hue)
-		else: art.paint(self,offset,n,at,104,r.offer_tags(target) if n==Run.TRANSFER else r.available_tags(n))
-		if parts[0]!="transfer" or EffectText.text_width(lines[1],26)<508:
-			label(590,824,lines[0],31,TEXT,372)
-			if not lines[1] and not lines[2]: return
-			draw_line(Vector2(987,754),Vector2(987,872),Color(hue,0.53),1.5)
-			label(1035,806 if lines[2] else 822,lines[1],26,hue,524)
-			if lines[2]: label(1035,856,lines[2],22,YELLOW,524)
-			return
-		for k in 3:
-			var sz := 28 if k==0 else 22
-			var rows := EffectText.effect_lines(lines[k],973,sz)
-			for idx in rows.size():
-				label(553,758+63*k+idx*28,rows[idx],sz,[AQUA,TEXT,YELLOW][k])
+	_preview_target(options[active],current)
+
+func _preview_target(entry: Dialog.Option, current: int) -> void:
+	if entry.action=="direct": return
+	var lines := Forecast.option(r,current,entry.action,entry.target,selected if entry.action=="transfer" else offer)
+	if lines.is_empty(): return
+	var frame := Rect2(300,696,1290,234)
+	draw_rect(frame,BG)
+	draw_line(frame.position,frame.position+Vector2(frame.size.x,0),LINE,2)
+	var n: int = entry.module_id if entry.module_id else current
+	var at := Vector2(433,812)
+	var target := entry.target
+	var faction := entry.action=="set" and current==73
+	var hue := Color(EffectText.ACCENT[target]) if faction else tint(n)
+	Plate.dial(self,at,73,hue)
+	if faction: icon(target,at.x-46,at.y-46,92,hue)
+	else: art.paint(self,offset,n,at,104,r.offer_tags(target) if n==Run.TRANSFER else r.available_tags(n))
+	if entry.action!="transfer" or EffectText.text_width(lines[1],26)<508:
+		label(590,824,lines[0],31,TEXT,372)
+		if not lines[1] and not lines[2]: return
+		draw_line(Vector2(987,754),Vector2(987,872),Color(hue,0.53),1.5)
+		label(1035,806 if lines[2] else 822,lines[1],26,hue,524)
+		if lines[2]: label(1035,856,lines[2],22,YELLOW,524)
+		return
+	for k in 3:
+		var sz := 28 if k==0 else 22
+		var rows := EffectText.effect_lines(lines[k],973,sz)
+		for idx in rows.size():
+			label(553,758+63*k+idx*28,rows[idx],sz,[AQUA,TEXT,YELLOW][k])
 
 func _draw() -> void:
 	if not visible or not r: return
@@ -1290,7 +1228,7 @@ func _draw() -> void:
 			insignia.flush()
 		if r.endless: challenges()
 		else: ordeals()
-		if modal==Msg.build_panel_exit_run: exit_popup()
+		if dialog.kind==Kind.EXIT: exit_popup()
 		elif modal_open(): popup()
 		return
 	label(83,61,Msg.dock_final_refit if r.fitting else Msg.port_view_port,29 if r.fitting else 33)
@@ -1348,8 +1286,8 @@ func _draw() -> void:
 				draw_line(life+v*6,life+v*15,AQUA,5,true)
 			for i in Run.RESCUES:
 				draw_rect(Rect2(1677+i*31,1003,24,14),AQUA if i<r.rescues else LINE)
-	if modal==Msg.dock_factions: faction_popup()
-	elif modal==Msg.build_panel_exit_run: exit_popup()
+	if dialog.kind==Kind.FACTIONS: faction_popup()
+	elif dialog.kind==Kind.EXIT: exit_popup()
 	elif modal_open(): popup()
 
 # The sector chart and the statement share the same ordered receipt.
@@ -1464,8 +1402,7 @@ func cancel_pointer() -> void:
 func seal_market() -> void:
 	# Discard half a click or drag. Only committed orders travel with the ship.
 	arrival.finish()
-	modal = ""
-	options.clear()
+	dialog.close()
 	cancel_pointer()
 	keyboard_choice = -1
 	selected = -1
@@ -1483,7 +1420,7 @@ func handle(event: InputEvent) -> void:
 		arrival.handle(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if modal==Msg.dock_strategy and pressed=="":
+		if dialog.kind==Kind.STRATEGY and pressed=="":
 			orders.key(self,event.keycode)
 			return
 		if event.keycode==KEY_ESCAPE and pressed=="" and not modal_open():
@@ -1504,7 +1441,7 @@ func handle(event: InputEvent) -> void:
 			if event.keycode in [KEY_ENTER,KEY_KP_ENTER] and keyboard_choice>=0 and keyboard_choice<count:
 				execute("choice %d"%keyboard_choice)
 				return
-		if modal==Msg.dock_factions and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+		if dialog.kind==Kind.FACTIONS and event.keycode in [KEY_LEFT,KEY_RIGHT]:
 			var factions := faction_order(true)
 			execute("tag %d"%factions[posmod(factions.find(focus)+(1 if event.keycode==KEY_RIGHT else -1),factions.size())])
 			return
@@ -1516,7 +1453,7 @@ func handle(event: InputEvent) -> void:
 				queue_redraw()
 			elif event.keycode in [KEY_ENTER,KEY_KP_ENTER]: execute("claim %d"%active_station())
 			return
-		if modal==Msg.build_panel_exit_run and event.keycode in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]:
+		if dialog.kind==Kind.EXIT and event.keycode in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]:
 			execute("close")
 			return
 		if event.keycode==KEY_ESCAPE and pressed!="":
@@ -1542,16 +1479,12 @@ func handle(event: InputEvent) -> void:
 	if event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and not modal_open():
 		if pressed!="" or drag_from>=0: return
 		armed_id = 0
-		show_terms = false
 		if key.begins_with("reward "):
 			execute(key)
 			return
 		if key.begins_with("slot ") or key.begins_with("offer "):
 			var i := key.get_slice(" ",1).to_int()
-			current = r.at(i) if key.begins_with("slot ") else r.offers[i]
-			archive_tags = r.tags(i) if key.begins_with("slot ") else r.offer_tags(i)
-			if current:
-				modal = Msg.port_view_module_file
+			if _inspect(i,key.begins_with("slot ")):
 				flow.lab.audio.notify("ui_page")
 		return
 	if event.button_index!=MOUSE_BUTTON_LEFT: return
@@ -1582,8 +1515,12 @@ func checkpoint() -> void:
 		if r.cooperative: flow.coop.publish_port()
 		else: flow.session.dock_changed()
 
-static func berth(i: int) -> String:
-	return L.fmt("%s %d",[Run.PART[i>>1],i%2+1]) if i<8 else L.msg("dock_cargo_2")%(i-7)
+func _inspect(i: int, fitted: bool) -> bool:
+	if i<0 or i>=(r.slots.size() if fitted else r.offers.size()): return false
+	var n := r.at(i) if fitted else r.offers[i]
+	if not n: return false
+	dialog.open(Kind.MODULE,n,r.tags(i) if fitted else r.offer_tags(i))
+	return true
 
 func execute(key: String) -> void:
 	if _locked(): return
@@ -1592,12 +1529,12 @@ func execute(key: String) -> void:
 	if drafting and op not in ["exit","close","title","reward","claim","choice"]: return
 	if r.fitting and op not in ["strategy","exit","close","title","info","model","slot","tag","all","launch","bans"]: return
 	if r.endless and op not in ["exit","close","title","claim","reward"]: return
+	if op=="set" and dialog.kind!=Kind.CONFIGURE: return
 	queue_redraw()
-	if op=="terms" and modal==Msg.port_view_module_file:
-		show_terms = not show_terms
+	if op=="terms" and dialog.kind==Kind.MODULE:
+		dialog.show_terms = not dialog.show_terms
 		flow.lab.audio.notify("ui_detent")
 		return
-	show_terms = false
 	keyboard_choice = -1
 	if op=="strategy" or op.begins_with("order_"):
 		armed_id = 0
@@ -1605,11 +1542,12 @@ func execute(key: String) -> void:
 		if op in ["order_clear","order_apply"]: _commit(op,j)
 		else: orders.action(self,op,j)
 		return
-	if op=="close" and modal==Msg.port_view_module_file and focus>=0:
-		modal = Msg.dock_factions
+	if op=="close" and dialog.kind==Kind.MODULE and focus>=0:
+		dialog.open(Kind.FACTIONS)
 		flow.lab.audio.notify("ui_page",0.86)
 		return
-	modal = ""
+	var source := dialog.module_id
+	dialog.close()
 	if op!="offer": armed_id = 0
 	match op:
 		"reward":
@@ -1617,11 +1555,10 @@ func execute(key: String) -> void:
 			reward_index = j
 			if r.endless: return
 			if not drafting: return
-			current = r.burden.choices[j].id
-			archive_tags = draft_tags(r.burden.choices[j])
-			modal = Msg.port_view_module_file
+			var reward: Dictionary = r.burden.choices[j]
+			dialog.open(Kind.MODULE,reward.id,draft_tags(reward))
 		"exit":
-			modal = Msg.build_panel_exit_run
+			dialog.open(Kind.EXIT)
 		"bans":
 			if not r.cooperative: flow.dissolve(0.14)
 			flow.bans.open(r)
@@ -1629,28 +1566,21 @@ func execute(key: String) -> void:
 			if r.cooperative: flow.coop.leave()
 			else: flow.title()
 			return
-		"ledger": modal = Msg.dock_ledger
-		"receipt": modal = Msg.dock_battle_report
-		"dispatch": modal = Msg.dock_orders
-		"config": configure(j)
+		"ledger": dialog.open(Kind.LEDGER)
+		"receipt": dialog.open(Kind.REPORT)
+		"dispatch": dialog.open(Kind.ORDERS)
+		"config": dialog.configure(r,j)
 		"model":
 			if focus<0: return
-			current = j
-			archive_tags = [focus] if j==Run.TRANSFER else r.available_tags(j)
-			modal = Msg.port_view_module_file
+			if not D.has(j): return
+			dialog.open(Kind.MODULE,j,[focus] if j==Run.TRANSFER else r.available_tags(j))
 		"info":
-			if selected<0 and (offer<0 or offer>=r.offers.size()): return
-			current = r.at(selected) if selected>=0 else r.offers[offer]
-			if not current: return
-			archive_tags = r.tags(selected) if selected>=0 else r.offer_tags(offer)
-			modal = Msg.port_view_module_file
-		"use_token":
-			if r.at(selected)==Run.TRANSFER: select_transfer(selected)
-			elif r.at(selected)==28: select_recast(selected)
+			if not _inspect(selected if selected>=0 else offer,selected>=0): return
+		"use_token": dialog.use_token(r,selected)
 		"all": show_all = not show_all
 		"tag":
 			focus = j
-			modal = Msg.dock_factions
+			dialog.open(Kind.FACTIONS)
 		"close":
 			focus = -1
 		"slot":
@@ -1670,7 +1600,7 @@ func execute(key: String) -> void:
 			hide()
 			flow.launch(r.voyage,true)
 			return
-		_: _commit(op,j)
+		_: _commit(op,j,source)
 	if not visible or not flow: return
 	match op:
 		"ledger","receipt","dispatch","bans","info","model","config","tag","reward","trade": flow.lab.audio.notify("ui_page")
@@ -1690,24 +1620,20 @@ func _select_offer(j: int) -> void:
 		return
 	armed_id = 0
 	if r.offers[j]==82:
-		current = 82
-		options.clear()
-		for t: int in r.direct_choices(): option(L.t(P.NAMES[t]),"direct %d"%t)
-		if options.size(): modal = L.msg("dock_relic_hunt_choose_a_faction_to")
-		else: r.note = Msg.dock_activate_a_faction_first
+		dialog.direct(r)
 		return
 	offer = -1
 	_commit("offer",j)
 
 # Navigation never copies the loadout, rebuilds stats or publishes a checkpoint.
 # Only a successful transaction can change the assistant or promotion display.
-func _commit(op: String,j: int) -> void:
+func _commit(op: String,j: int,source := 0) -> void:
 	var wave := r.wave
 	var before := r.triples
 	var previous: Array = flow.assistant.port_state(r) if flow and flow.dock==self else []
 	var slots := r.slots.duplicate()
 	var discovery: bool = op=="choice" and not r.pending.is_empty() and r.pending[0].type==0
-	if not _change(op,j): return
+	if not _change(op,j,source): return
 	# Opening the next dock or launching combat publishes its own checkpoint.
 	if not visible or r.wave!=wave: return
 	if not previous.is_empty(): flow.assistant.port_change(r,previous)
@@ -1729,7 +1655,7 @@ func _commit(op: String,j: int) -> void:
 				break
 	checkpoint()
 
-func _change(op: String,j: int) -> bool:
+func _change(op: String,j: int,source: int) -> bool:
 	match op:
 		"order_clear","order_apply": return orders.action(self,op,j)
 		"offer":
@@ -1746,14 +1672,14 @@ func _change(op: String,j: int) -> bool:
 				flow.launch(r.voyage)
 			else: return begin_claim(j)
 		"set":
-			if not r.dispatch(current,j): return false
-			if r.config.has(current): lights.deliver(slot_rect(r.owners[current]))
+			if not r.dispatch(source,j): return false
+			if r.config.has(source): lights.deliver(slot_rect(r.owners[source]))
 		"trade":
 			if not r.trade(j): return false
 			if r.pending.is_empty(): lights.deliver(slot_rect(j))
 		"reselect":
 			if not r.back_from_trade(): return false
-			configure(59)
+			dialog.configure(r,59)
 		"direct":
 			if not r.direct_buy(offer,j): return false
 			offer = -1
@@ -1927,7 +1853,6 @@ func begin_claim(i: int) -> bool:
 	if not r.burden.accept(r,i): return false
 	reward_index = i
 	flow.lab.audio.notify("upgrade")
-	options.clear()
 	finish_draft()
 	return true
 

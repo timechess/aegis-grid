@@ -185,6 +185,17 @@ func _ready() -> void:
 		statement.slots[pos] = statement.card(n)
 		statement.rebuild()
 		check(ui.unavailable(n).is_empty(),"enabled protocol %d"%n)
+		if n==18:
+			ui.execute("config 18")
+			var panel := ui.dialog
+			check(panel.kind==ui.Kind.CONFIGURE and panel.module_id==18 and panel.options.size()==2,"dispatch panel retains its source and both targets")
+			check(panel.assigned_index(statement)==0 and panel.options[1].key=="set 1","default order and alternate target")
+			ui.execute(panel.options[1].key)
+			check(statement.config.get(18)==1 and not ui.modal_open() and panel.options.is_empty(),"commit the selected order before discarding dialog state")
+			ui.execute("config 18")
+			check(panel.assigned_index(statement)==1,"reopen on the assigned target")
+			ui.execute("set 0")
+			check(not statement.config.has(18),"default order resets the assignment")
 		statement.uses[n] = protocol.cap
 		if n==73:
 			check(ui.unavailable(n).is_empty() and not statement.eligible_economy(n),"can edit the next order without refreshing this dock's allowance")
@@ -376,7 +387,7 @@ func _ready() -> void:
 		check(ui.keyboard_choice==-1 and not r.pending.size(),"confirm once and release the keyboard selector")
 		check(r.at(8)==chosen and ui.lights.delivered==ui.slot_rect(8) and ui.lights.delivery_time==0,"trace the claimed item separately from the merged slot")
 		check(r.note.is_empty(),"merge and claim use slot glints, no persistent banner")
-		check(ui.berth(7)=="核心 2" and ui.berth(17)=="货舱 10","end positions use their physical labels")
+		check(ui.Dialog.berth(7)=="核心 2" and ui.Dialog.berth(17)=="货舱 10","end positions use their physical labels")
 		ui.lights.pulse(ui.slot_rect(2),Color.WHITE)
 		check(ui.lights.delivery_time>1.4,"cancel the claim glint on equipment change")
 	r.slots[8] = {}
@@ -402,7 +413,7 @@ func _ready() -> void:
 	await snap("active")
 	ui.execute("model 1")
 	ui.execute("close")
-	check(ui.focus==0 and ui.modal=="协议","model archive returns to the same pact")
+	check(ui.focus==0 and ui.dialog.kind==ui.Kind.FACTIONS,"model archive returns to the same pact")
 	ui.execute("close")
 	ui.execute("tag 2")
 	var old := r.p.layers[2]

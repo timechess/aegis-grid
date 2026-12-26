@@ -150,9 +150,9 @@ func market_items(elite: bool) -> void:
 	var copies: int = r.pool[80]
 	var before_trade := r.stock_rng.state
 	r.pool[80] = 0
-	desk.configure(59)
+	desk.execute("config 59")
 	desk.execute("trade 9")
-	check(desk.options.is_empty() and r.pending.is_empty() and r.has(59) and r.stock_rng.state==before_trade,"59 omits out-of-stock targets without consuming or rolling")
+	check(desk.dialog.options.is_empty() and r.pending.is_empty() and r.has(59) and r.stock_rng.state==before_trade,"59 omits out-of-stock targets without consuming or rolling")
 	r.pool[80] = copies
 	desk.execute("trade 9")
 	if elite: r.choose(0)
@@ -381,7 +381,7 @@ func dispatch_checks() -> void:
 	check(r.at(8)==28 and not desk.modal_open(),"28 bought into cargo")
 	desk.execute("slot 8")
 	desk.execute("use_token")
-	check(desk.options.size()==3,"28 shows targets only on request")
+	check(desk.dialog.options.size()==3,"28 shows targets only on request")
 	check(r.recast_targets()==[0,2,9],"28 lists both fitted and stored normal copies")
 	var balance := r.p.funds
 	desk.execute("recast 0")
@@ -484,7 +484,7 @@ func transfers() -> void:
 	check(not desk.modal_open() and r.at(8)==121 and r.p.funds==31,"121 pays once and waits in cargo")
 	desk.execute("slot 8")
 	desk.execute("use_token")
-	check(desk.modal_open() and desk.options.size()==2,"121 only prompts on use")
+	check(desk.modal_open() and desk.dialog.options.size()==2,"121 only prompts on use")
 	desk.execute("close")
 	check(not desk.modal_open() and r.at(8)==Run.TRANSFER and r.p.funds==31 and inventory(r),"121 cancel preserves card and funds")
 	if desk.selected!=8: desk.execute("slot 8")

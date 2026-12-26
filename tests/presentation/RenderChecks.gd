@@ -345,7 +345,7 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	dock.execute("info")
 	await RenderingServer.frame_post_draw
-	check(dock.archive_tags==[Lab.Pacts.ETCH],"real issued badge in credential archive")
+	check(dock.dialog.tags==[Lab.Pacts.ETCH],"real issued badge in credential archive")
 	dock.execute("close")
 	dock.execute("offer 0")
 	dock.execute("offer 0")
@@ -354,13 +354,13 @@ func _ready() -> void:
 	dock.execute("slot 8")
 	dock.execute("use_token")
 	await RenderingServer.frame_post_draw
-	check(dock.options.size()==1 and dock.modal_open(),"credential fit selection on use")
+	check(dock.dialog.options.size()==1 and dock.modal_open(),"credential fit selection on use")
 	dock.execute("transfer 0")
 	await RenderingServer.frame_post_draw
 	check(custom.tags(0)==[0,7,3] and dock.selected==0,"issued badge on fitted card")
 	dock.execute("info")
 	await RenderingServer.frame_post_draw
-	check(dock.archive_tags==[0,7,3],"fitted card archive")
+	check(dock.dialog.tags==[0,7,3],"fitted card archive")
 	dock.execute("close")
 	lab.flow.bans.open(custom)
 	await measure("pool",false)

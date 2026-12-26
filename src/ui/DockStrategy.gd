@@ -5,6 +5,8 @@ const Msg: Dictionary = Lex.ZH.messages
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
 const L := preload("FlightText.gd")
+const Dialog := preload("DockDialog.gd")
+const Kind := Dialog.Kind
 const Chart := preload("StarChart.gd")
 const Crest := preload("StrategyMarks.gd")
 const Forecast := preload("DockForecast.gd")
@@ -147,8 +149,9 @@ func action(c: Variant,op: String,j: int) -> bool:
 	if r.actions.preview().is_empty() or c.read_only or not r.pending.is_empty(): return false
 	if op=="strategy":
 		open(r)
+		c.dialog.open(Kind.STRATEGY)
 		c.flow.lab.audio.notify("ui_page")
-	elif c.modal!=Msg.dock_strategy: return false
+	elif c.dialog.kind!=Kind.STRATEGY: return false
 	else:
 		match op:
 			"order_pick":
@@ -167,15 +170,14 @@ func action(c: Variant,op: String,j: int) -> bool:
 				if not r.events.has("choice"): return false
 				r.actions.reset_assignment()
 				r.note = L.msg("dock_strategy_target_cleared")
-				c.modal = ""
+				c.dialog.close()
 				return true
 			"order_apply":
 				if _fire(c):
-					c.modal = ""
+					c.dialog.close()
 					return true
 				open(r)
 				return false
-	c.modal = Msg.dock_strategy
 	return false
 
 func _status(r: Run) -> String:
@@ -315,7 +317,7 @@ func _row(c: Variant,r: Run,j: int) -> void:
 		var n := r.at(slot)
 		c.art.paint(c,c.offset,n,center,64,r.tags(slot))
 		title = L.t(D[n].name)
-		desc = c.berth(slot)+"    ·    "+(L.msg("build_panel_elite") if r.slots[slot].elite else L.msg("build_panel_tier")%L.ROMAN[D[n].tier])
+		desc = Dialog.berth(slot)+"    ·    "+(L.msg("build_panel_elite") if r.slots[slot].elite else L.msg("build_panel_tier")%L.ROMAN[D[n].tier])
 	var w := box.end.x-center.x-68
 	c.label(center.x+47,center.y-5,title,22,WHITE,w)
 	c.label(center.x+47,center.y+26,desc,18,hue if selected else DIM,w)

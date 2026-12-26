@@ -177,7 +177,7 @@ func award_ui() -> void:
 		dock.execute("launch")
 		check(dock.drafting and locked==r.offers and r.frozen==frozen and r.wave==4,"no market while selecting")
 		dock.execute("reward 0")
-		check(dock.modal=="插件档案" and dock.current==j,"reward inspection")
+		check(dock.dialog.kind==dock.Kind.MODULE and dock.dialog.module_id==j,"reward inspection")
 		key(KEY_ESCAPE)
 		if scenario in [0,3]:
 			var old := r.slots.duplicate(true)
