@@ -526,6 +526,9 @@ func contact_radius(rush: bool) -> float:
 
 func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	ramming = rushing(ship)
+	# Sector has already resolved fleet collisions. An empty projectile
+	# pass still needs to settle the final win or loss.
+	if not single_hull and active.is_empty() and strikes.is_empty() and armor>0 and health>0: return
 	var motion := ship.pos-start
 	var first := INF
 	var source := Kind.CONTACT

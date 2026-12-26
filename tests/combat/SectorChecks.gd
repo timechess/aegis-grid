@@ -293,9 +293,37 @@ func shot_sweep() -> void:
 	check(field.trace(start,end)==Sector.contact(start,end-start,a.radius+3),"the broad phase preserves high-speed endpoint contacts")
 	check(field.trace(-R*200+Vector2.UP*24,R*200+Vector2.UP*24)==INF and not field.picked,"the broad-phase margin cannot turn a near miss into a hit")
 
+func plume_bounds() -> void:
+	var field := Sector.new()
+	var near := field.make("S",Z,1000)
+	var far := field.make("S",-R*450,1000)
+	var faded := field.make("S",R*500,1000)
+	field.make("S",Vector2.DOWN*600,1000)
+	var trail := Sector.Trail.new()
+	var spent := Sector.Trail.Segment.new()
+	spent.durability = 0
+	spent.residual = 0.75
+	for x: int in [0,50,100]:
+		var c := Sector.Trail.Cloud.new()
+		c.center = R*x
+		c.segment = spent
+		c.radius = 24
+		trail.clouds.append(c)
+	var old := Sector.Trail.Cloud.new()
+	old.center = faded.p
+	old.segment = Sector.Trail.Segment.new()
+	old.segment.fade = 1
+	trail.clouds.append(old)
+	near.p = R*(124+near.radius)
+	check(not trail.blocker(6).is_valid(),"spent and fading plumes cannot intercept rounds")
+	field.burn(trail)
+	check(near.hp<near.cap and far.hp==far.cap and faded.hp==faded.cap,"a residual plume still burns a hull exactly on its outer edge")
+	trail.free()
+
 func _ready() -> void:
 	frame_order()
 	shot_sweep()
+	plume_bounds()
 	survival_checks()
 	add_child(lab)
 	lab.set_physics_process(false)

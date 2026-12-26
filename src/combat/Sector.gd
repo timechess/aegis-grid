@@ -887,13 +887,22 @@ func trace(start: Vector2, end: Vector2) -> float:
 	return first
 
 func burn(trail: Trail) -> void:
-	if intro>0: return
+	if intro>0 or trail.clouds.is_empty(): return
 	if boss and boss.transition>0:
 		var duration := boss.transition_ticks()
 		trail.displace(boss.core.p,boss.core.radius,duration-boss.transition,duration)
+	var bounded := units.size()>=4 and trail.clouds.size()>=3
+	var bounds := Rect2()
 	for u in units:
 		if u.hp<=0 or not u.vulnerable or u.trail_cd>0: continue
 		if boss and boss.transition>0 and (u==boss.core or u.owner==boss.core): continue
+		if bounded:
+			# Most overlapping hulls share a cooldown. Build the envelope
+			# only when a hull actually needs a damage query this tick.
+			if not bounds.has_area():
+				bounds = trail.damage_bounds()
+				if not bounds.has_area(): return
+			if not bounds.grow(u.radius).has_point(u.p): continue
 		var found := trail.covered(u.p,u.radius)
 		if found.is_empty(): continue
 		var c := found[0]

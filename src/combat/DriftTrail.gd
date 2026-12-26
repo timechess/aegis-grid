@@ -6,6 +6,7 @@ const Duel := preload("Duel.gd")
 const LIFE := 132
 const Rules := preload("TrailRules.gd")
 const MAX_SEGMENTS := 3
+const STACK_WEIGHTS := [1.0,0.3,0.12]
 const GROUP_SIZE := 10
 const PERFECT_POWER := 1.55
 const FADE_TICKS := 12
@@ -196,20 +197,35 @@ func displace(center: Vector2, radius: float, phase_age: int, duration := 68) ->
 		c.through = true
 		c.velocity = axis*900+axis.orthogonal()*c.velocity.dot(axis.orthogonal())*0.35
 
+# A depleted residual plume can still deal damage. Interception bounds
+# exclude it, so they cannot be used to decide which hulls can burn.
+func damage_bounds() -> Rect2:
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for c in clouds:
+		if c.segment.fade>=0: continue
+		var reach := Vector2.ONE*c.radius
+		lo = lo.min(c.center-reach)
+		hi = hi.max(c.center+reach)
+	return Rect2(lo,hi-lo).grow(0.01) if lo.is_finite() else Rect2()
+
 func covered(center: Vector2, radius: float) -> Array[Cloud]:
 	var found: Array[Cloud] = []
+	var previous: Segment
 	for c in clouds:
-		if c.segment.fade>=0 or (not found.is_empty() and found.back().segment==c.segment): continue
-		if c.center.distance_squared_to(center)<=pow(c.radius+radius,2):
+		if c.segment==previous or c.segment.fade>=0: continue
+		var reach := c.radius+radius
+		if c.center.distance_squared_to(center)<=reach*reach:
 			found.append(c)
 			if not flame: break
+			previous = c.segment
 	if found.size()<2: return found
 	found.sort_custom(func(a: Cloud,b: Cloud) -> bool: return a.segment.power>b.segment.power)
 	return found
 
 func stacked(found: Array[Cloud]) -> float:
 	var total := 0.0
-	for i in found.size(): total += found[i].segment.power*[1.0,0.3,0.12][i]
+	for i in found.size(): total += found[i].segment.power*STACK_WEIGHTS[i]
 	return total
 
 # Build once after displacement and trail damage. Interceptions can only
@@ -261,23 +277,30 @@ func first_contact(b: Duel.Threat) -> float:
 	return _contact_range(b,0,clouds.size(),INF)
 
 func _contact_range(b: Duel.Threat, begin: int, end: int, earliest: float) -> float:
-	var step := b.pos-b.previous
+	var origin := b.previous
+	var tip := b.pos
+	var step := tip-origin
+	var shot_radius := b.radius
 	for i in range(begin,end):
 		var c := clouds[i]
-		if c.segment.fade>=0 or c.segment.durability<=0: continue
-		var radius := c.radius+b.radius
+		var segment := c.segment
+		if segment.fade>=0 or segment.durability<=0: continue
+		var radius := c.radius+shot_radius
 		var time := INF
 		if c.age==0:
-			if c.center.distance_squared_to(b.pos)<=radius*radius: time = 1.0
+			if c.center.distance_squared_to(tip)<=radius*radius: time = 1.0
 		else:
-			var relative := step-(c.center-c.previous)
-			var separation := b.previous-c.previous
+			var from := c.previous
+			var separation := origin-from
+			if separation.length_squared()<=radius*radius:
+				contact_segment = segment
+				return 0.0
+			var relative := step-(c.center-from)
 			if absf(separation.x)>absf(relative.x)+radius or absf(separation.y)>absf(relative.y)+radius: continue
 			time = Duel.contact(separation,relative,radius)
 		if time<earliest:
 			earliest = time
-			contact_segment = c.segment
-			if earliest==0.0: break
+			contact_segment = segment
 	return earliest
 
 func _spend(segment: Segment, cost: int) -> void:
@@ -302,18 +325,12 @@ func on_block(point: Vector2, cost: int) -> void:
 	ages.append(0)
 	queue_redraw()
 
-func touching(center: Vector2, radius: float) -> Cloud:
-	for c in clouds:
-		if c.segment.fade>=0: continue
-		if c.center.distance_squared_to(center)<=pow(c.radius+radius,2): return c
-	return null
-
 func on_damage(c: Cloud) -> void:
 	_spend(c.segment,Rules.DAMAGE_COST)
 	hits += 1
 
 func damage(d: Duel) -> void:
-	if cooldown>0 or d.health<=0: return
+	if cooldown>0 or d.health<=0 or clouds.is_empty(): return
 	var found := covered(d.sentry,Duel.BODY)
 	if found.is_empty(): return
 	var c := found[0]
