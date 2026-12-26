@@ -11,8 +11,9 @@ import sys
 from tempfile import TemporaryDirectory, mkdtemp
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
+from godot_env import DEFAULT_ENGINE, profile_env
+
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ENGINE = os.environ.get("GODOT") or ("Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot")
 PROJECT_DIRS = (".git", ".github", ".godot", ".local", "src", "assets", "addons", "tests", "tools", "docs")
 RTC = ROOT / "addons/webrtc_native"
 ROOM_LIBRARY = {
@@ -233,9 +234,8 @@ def check_export(target, entry, work):
         return
     profile = work / "test-profile"
     profile.mkdir(exist_ok=True)
-    env = dict(os.environ, APPDATA=str(profile), XDG_DATA_HOME=str(profile))
     output = run(target + " startup", str(entry), "--headless", "--quit-after", "15",
-                 "--log-file", str(work / "startup.log"), env=env, timeout=60)
+                 "--log-file", str(work / "startup.log"), env=profile_env(profile), timeout=60)
     if "Godot Engine" not in output or "WARNING:" in output:
         raise SystemExit(output)
 

@@ -3,7 +3,6 @@ import argparse
 import collections
 import json
 import math
-import os
 from pathlib import Path
 import shutil
 import statistics
@@ -11,13 +10,14 @@ import subprocess
 import sys
 import tempfile
 
+from godot_env import DEFAULT_ENGINE, profile_env
+
 REFEREE = Path(__file__).resolve().parents[1]
 GRADES = ("ROOKIE", "REGULAR", "ACE", "MIXED")
 TITLES = ("新手", "普通", "王牌", "混合")
 SEED = 20261223
 RANGE_TICKS = 40 * 60
 DECISION_STEP = 6
-DEFAULT_ENGINE = os.environ.get("GODOT") or ("Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot")
 
 
 def run_stage(command, env, log, timeout):
@@ -50,10 +50,7 @@ def collect(project, folder, engine, timeout=1200):
     folder.mkdir(parents=True, exist_ok=False)
     profile = folder / "profile"
     profile.mkdir()
-    env = dict(os.environ, APPDATA=str(profile), XDG_DATA_HOME=str(profile),
-               XDG_CONFIG_HOME=str(profile), XDG_CACHE_HOME=str(profile))
-    if sys.platform == "darwin":
-        env["HOME"] = str(profile)
+    env = profile_env(profile)
     bench = "res://tests/flight/AutopilotChecks.tscn"
     trials = "res://tests/flight/PilotTrials.gd"
     commands = {
@@ -213,7 +210,8 @@ def valid_wave(wave, number):
     return (isinstance(wave, dict) and all(is_count(wave.get(k)) for k in ("wave", "ticks", "hits", "defense"))
             and wave["wave"] == min(number, 15) and 0 < wave["ticks"] <= 60 * 240
             and isinstance(wave.get("gear"), list) and len(wave["gear"]) == 8 and all(map(is_count, wave["gear"]))
-            and isinstance(wave.get("won"), bool) and isinstance(wave.get("timeout"), bool))
+            and isinstance(wave.get("won"), bool) and isinstance(wave.get("timeout"), bool)
+            and not (wave["won"] and wave["timeout"]))
 
 
 def voyages(folder):

@@ -1,12 +1,13 @@
 """Run the real Godot scenes in isolated processes. No production debug switches."""
 import argparse
 from contextlib import ExitStack, contextmanager
-import os
 from pathlib import Path
 import socket
 import subprocess
 import tempfile
 import time
+
+from godot_env import DEFAULT_ENGINE, profile_env
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,7 +34,7 @@ def rendezvous(args, work, service=None):
         port = probe.getsockname()[1]
     user = work / "signal"
     user.mkdir()
-    env = dict(os.environ, APPDATA=str(user), XDG_DATA_HOME=str(user), XDG_CONFIG_HOME=str(user))
+    env = profile_env(user)
     if service:
         command = service(user)
     elif getattr(args, "signal_bin", None):
@@ -59,6 +60,13 @@ def rendezvous(args, work, service=None):
                     time.sleep(0.1)
                     continue
                 yield f"ws://127.0.0.1:{port}"
+                # Locked crews can finish over WebRTC after losing their
+                # beacon. A short-code test also exercises the service.
+                status = server.poll()
+                output_log = log.read_text("utf-8", errors="replace")
+                if status is not None or "SCRIPT ERROR" in output_log or "ERROR:" in output_log:
+                    reason = f"exited with code {status}" if status is not None else "logged an engine error"
+                    raise SystemExit(f"Local signaling {reason}\n{output_log[-1600:]}")
                 return
             raise SystemExit("Local signaling failed to start\n" + log.read_text("utf-8", errors="replace")[-1600:])
         finally:
@@ -104,7 +112,7 @@ def run_crew(args, work, launcher, signal):
         for i in range(1, args.players + 1):
             user = work / f"profile-{i}"
             user.mkdir()
-            env = dict(os.environ, APPDATA=str(user), XDG_DATA_HOME=str(user), XDG_CONFIG_HOME=str(user))
+            env = profile_env(user)
             cmd, location = ([args.godot, "--path", str(ROOT)], str(work)) if launcher is None else launcher(i, user, signal)
             cmd += ["--audio-driver", "Dummy", "--max-fps", "90"]
             if args.verbose:
@@ -154,7 +162,7 @@ def run_crew(args, work, launcher, signal):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--godot", default=os.environ.get("GODOT") or ("Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot"))
+    parser.add_argument("--godot", default=DEFAULT_ENGINE)
     parser.add_argument("--players", type=int, choices=[2, 3, 4], default=2)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--visual", action="store_true")

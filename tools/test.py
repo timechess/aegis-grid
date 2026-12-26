@@ -17,9 +17,10 @@ import sys
 import tempfile
 import time
 
+from godot_env import DEFAULT_ENGINE, profile_env
+
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
-DEFAULT_GODOT = "Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot"
 PLAN = json.loads(Path(__file__).with_name("test_suites.json").read_text("utf-8"))
 GROUPS = PLAN["groups"]
 GPU_ONLY = set(PLAN["graphics"]["required"])
@@ -110,7 +111,7 @@ def prepare_outputs(args, parser):
 
 
 def resolve_godot(value: str) -> str:
-    candidate = value or os.environ.get("GODOT") or DEFAULT_GODOT
+    candidate = value or DEFAULT_ENGINE
     found = shutil.which(candidate)
     if not found:
         raise FileNotFoundError(f"Godot executable not found: '{candidate}'. Pass --godot or set GODOT.")
@@ -146,10 +147,7 @@ def diagnostics(lines):
 def run_engine(args, work: Path, label: str, flags: list, finish=None) -> tuple:
     profile = work / ("profile-" + label)
     profile.mkdir()
-    env = dict(os.environ, APPDATA=str(profile), XDG_DATA_HOME=str(profile),
-               XDG_CONFIG_HOME=str(profile), XDG_CACHE_HOME=str(profile))
-    if sys.platform == "darwin":
-        env["HOME"] = str(profile)
+    env = profile_env(profile)
     if os.name == "nt" and label == "Shutdown":
         game = re.search(r'^config/name="([^"]+)"', (ROOT / "project.godot").read_text("utf-8"), re.M)[1]
         user = profile / "Godot/app_userdata" / game
@@ -283,7 +281,7 @@ def run_selected(args, suites, report, started):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run Aegis Grid checks without PowerShell.")
-    parser.add_argument("--godot", default="", help="Godot console executable (default: $GODOT or %s)" % DEFAULT_GODOT)
+    parser.add_argument("--godot", default=DEFAULT_ENGINE, help="Godot console executable (overrides $GODOT)")
     parser.add_argument("--group", default="", help="Core, Coop, AI, Balance (comma separated)")
     parser.add_argument("--suite", default="", help="Comma separated suite names; overrides --group")
     parser.add_argument("--graphics", action="store_true", help="Include GPU/audio suites and video flags")

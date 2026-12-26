@@ -6,15 +6,25 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 import compare_pilots
+import godot_env
 import test as runner
 import test_coop
 
 
 class SuiteChecks(unittest.TestCase):
+    def test_a_timed_out_wave_cannot_be_a_win(self):
+        wave = dict(wave=7, ticks=3600, hits=4, defense=3, gear=[0] * 8, won=True, timeout=False)
+        self.assertTrue(compare_pilots.valid_wave(wave, 7))
+        wave["timeout"] = True
+        self.assertFalse(compare_pilots.valid_wave(wave, 7))
+        wave["won"] = False
+        self.assertTrue(compare_pilots.valid_wave(wave, 7))
+
     def test_console_only_compile_errors_stop_a_pilot_collection(self):
         with TemporaryDirectory() as folder:
             log = Path(folder) / "check-trials.log"
@@ -102,6 +112,27 @@ class SuiteChecks(unittest.TestCase):
 
 
 class LauncherChecks(unittest.TestCase):
+    def test_child_profiles_do_not_use_the_desktop_user_directory(self):
+        with patch.object(sys, "platform", "darwin"):
+            for key in ("HOME", "APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+                self.assertEqual(godot_env.profile_env(Path("pilot-1"))[key], "pilot-1")
+
+    def test_a_passing_crew_cannot_hide_a_broken_signal_service(self):
+        args = SimpleNamespace(short_code=True, godot="godot")
+        for status, message in ((3, ""), (None, "SCRIPT ERROR: signaling failed")):
+            with self.subTest(status=status), TemporaryDirectory() as folder:
+                work = Path(folder)
+                server = Mock()
+                server.poll.return_value = None
+                with patch.object(test_coop.subprocess, "Popen", return_value=server), \
+                        patch.object(test_coop.socket, "create_connection"), \
+                        self.assertRaisesRegex(SystemExit, "signaling"):
+                    with test_coop.rendezvous(args, work):
+                        server.poll.return_value = status
+                        (work / "signal" / "signal.log").write_text(message, encoding="utf-8")
+                if status is None:
+                    server.terminate.assert_called_once()
+
     def test_only_one_terminal_result_for_the_expected_seat_counts(self):
         partial = "PASS dock purchase, fitting, discovery and switching"
         result = "RESULT 2 PASS full voyage waves=15 drafts=5"
