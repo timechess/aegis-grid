@@ -263,6 +263,7 @@ func survival() -> void:
 	if flow.bridge.departing: key(KEY_SPACE)
 	var r := lab.campaign
 	r.stock_rng.seed = 0 # Three open factions for the first pick.
+	r.fleet_rng.seed = 20261226 # Reproduce the landing counts across saves and retries.
 	check(r.survival!=null and not lab.pilot and not flow.dock.visible,"no dock on first wave")
 	group()
 	check(not lab.duel.finished and r.survival.choices.is_empty(),"no pick on batch change")
