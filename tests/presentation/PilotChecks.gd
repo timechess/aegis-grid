@@ -1,4 +1,5 @@
 extends Node
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
 var lab := preload("res://src/app/Game.gd").new()
@@ -12,7 +13,7 @@ func check(ok: bool, label: String) -> void:
 	failures += 1
 
 func snap(id: String) -> void:
-	if DisplayServer.get_name()=="headless": return
+	if DisplayServer.get_name()=="headless" or "--pilot-captures" not in OS.get_cmdline_user_args(): return
 	lab._display(1.0)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -35,7 +36,8 @@ func check_result(stage: int) -> void:
 func switch_example() -> void:
 	var f := lab.flow
 	f.title()
-	click(1)
+	Console.path(lab,["launch","solo"])
+	f.bridge.panel.act("lesson")
 	key(KEY_6)
 	check(lab.demo and lab.lesson==6,"number jumps from the single flight school to a later demo")
 	var pick := InputEventMouseButton.new()
@@ -220,15 +222,17 @@ func _ready() -> void:
 	await snap("title")
 	var prefs_path := "user://intro-"+Crypto.new().generate_random_bytes(8).hex_encode()+".cfg"
 	lab.preferences.open(prefs_path,"zh")
-	click(10)
+	check(Console.path(lab,["launch","multi","m0"]),"open crew route")
 	check(flow.session.prompt=="lesson" and not flow.coop.visible,"first multiplayer entry suggests flight training")
 	key(KEY_ESCAPE)
+	Console.settle(lab)
 	check(not lab.preferences.tutorial_seen and lab.menu,"cancel is not a tutorial decision")
-	click(0)
+	flow.title()
+	check(Console.solo(lab),"single-player bridge path")
 	check(flow.session.prompt=="lesson" and flow.session.selection==0,"training recommended before a first solo voyage")
 	await snap("lesson")
 	key(KEY_RIGHT)
-	key(KEY_ENTER)
+	Console.confirm(lab)
 	check(flow.session.prompt=="difficulty" and flow.session.selection==1 and lab.preferences.tutorial_seen,"skip training leads to normal by default")
 	await snap("difficulty")
 	key(KEY_1)
@@ -258,45 +262,17 @@ func _ready() -> void:
 	check(not flow.bans.visible and opening==lab.campaign.offers and lab.campaign.wave==1,"review keeps market")
 	await snap("ban-dock")
 	flow.title()
-	click(3)
+	check(Console.path(lab,["db"]),"open database")
+	flow.bridge.panel.act("book")
 	var book := flow.book
-	check(book.visible and not book.guide,"codex")
-	await snap("pacts")
-	var by_tag := {}
-	for tier in range(1,7):
-		for id: int in book.DATA:
-			if book.DATA[id].tier!=tier: continue
-			for tag: int in book.DATA[id].tags:
-				by_tag.get_or_add(tag,[]).append(id)
-	for t in 18:
-		book.action("tag "+str(t))
-		book.action("related")
-		book.action("choose")
-		check(book.choosing,"filter accessible in the module list")
-		book.action("filter "+str(t))
-		check(book.items==by_tag[t],"filter %d expected %s, found %s"%[t,by_tag[t],book.items])
-	book.action("modules")
-	check(book.items.size()==book.DATA.size(),"all modules")
-	await snap("modules")
-	# Transfer has a dedicated chart after all fitted and instant models.
-	var rows := ceili((book.DATA.size()-1)/float(book.PER_PAGE))
-	check(book.module_pages()==rows+1,"the chart has its own page")
-	for page in range(1,rows):
-		key(KEY_RIGHT)
-		check(book.selected==book.items[page*book.PER_PAGE],"page begins with the displayed model %d"%page)
-	for i in range(1,book.items.size()):
-		check(book.DATA[book.items[i]].tier>=book.DATA[book.items[i-1]].tier,"ascending tier")
-	var newest: int = book.items[-2]
-	check(book.items.find(newest)/book.PER_PAGE==book.page,"latest module is on the final grid page")
-	book.action("pick %d"%newest)
-	check(book.selected==newest,"new models can be opened without selecting Transfer")
-	await snap("last")
+	check(book.visible and book.page==0 and book.sample!=flow.dock,"database opens the independent port guide")
 	key(KEY_RIGHT)
-	check(book.page==rows and book.selected==book.Run.TRANSFER,"the dedicated chart follows the last module grid")
-	key(KEY_RIGHT)
-	check(book.page==0 and book.selected==book.items.front(),"module index wraps after the chart")
+	check(book.page==1,"guide forward")
+	key(KEY_PAGEUP)
+	check(book.page==0,"guide backward")
 	key(KEY_ESCAPE)
-	click(2)
+	check(not book.visible and flow.bridge.visible,"leave the guide without launching")
+	Console.solo(lab,4)
 	await snap("desk")
 	key(KEY_ENTER)
 	check(lab.duel.dummy and lab.training,"dummy is the default")
@@ -305,7 +281,8 @@ func _ready() -> void:
 	check(lab.halted,"pause")
 	click(1)
 	check(lab.menu,"return title")
-	click(1)
+	Console.path(lab,["launch","solo"])
+	flow.bridge.panel.act("lesson")
 	for stage in range(1,4):
 		check(lab.demo and lab.lesson==stage,"automatic demo")
 		var locked := false
@@ -423,12 +400,12 @@ func _ready() -> void:
 		if not flow.complete: break
 		await check_result(stage)
 		click(0)
-	check(lab.menu and book.guide and book.visible,"rest lesson")
+	check(lab.menu and book.visible and book.page==0 and book.last_view==book.OPEN,"flight school ends with the port guide")
 	for i in book.LESSONS.size():
 		check(book.page==i,"lesson %d"%i)
 		await snap("guide"+str(i))
 		key(KEY_ENTER)
-	check(lab.menu and not book.visible and flow.hero.visible,"return title after guide")
+	check(lab.menu and not book.visible and flow.bridge.visible,"return title after guide")
 	switch_example()
 	flow.title()
 	# An uncapped visual run may finish five frames before the audio

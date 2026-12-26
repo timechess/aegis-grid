@@ -1,26 +1,29 @@
-extends "DeckArt.gd"
+extends "PortConsole.gd"
 
 # The side stations are fixed to the hull. The central well stays open, with
 # a rail above the stores and one uninterrupted lip beneath the prices.
 func bridge(view: Rect2) -> void:
-	film(view,GRAPHITE,BED)
+	film(view,DEEP,BLACK)
 	var width := view.size.x
 	var x := view.position.x
-	film(Rect2(x,0,width,92),Color("273239"),Color("10181e"))
+	film(Rect2(x,0,width,92),Color("18293b"),Color("050c18"))
 	edge(Vector2(x,89),Vector2(view.end.x,89),BED,7)
-	edge(Vector2(x,92),Vector2(view.end.x,92),RIM,1.7)
-	film(Rect2(x,95,338-x,976),Color("18242b"),Color("0b1319"))
-	film(Rect2(1483,95,view.end.x-1483,976),Color("1b262e"),Color("0b1319"))
+	edge(Vector2(x,92),Vector2(view.end.x,92),EDGE,1.7)
+	rule(0,92,1478,Color(ACTIVE,0.76),0.58)
+	rule(1487,92,409,Color(ACTIVE,0.63))
+	film(Rect2(x,95,338-x,976),Color("101f30"),Color("060c16"))
+	film(Rect2(1483,95,view.end.x-1483,976),Color("0e2031"),Color("070d16"))
 	spine(340,93,1051,-1)
 	spine(1479,93,1051,1)
-	film(Rect2(348,94,1123,367),Color("071016"),Color("141f28"))
+	film(Rect2(348,94,1123,367),Color("050c18"),Color("0d1d2d"))
 	# Recess above the rack. The coaming is behind the ten cargo positions.
-	film(Rect2(348,445,1123,161),Color("182228"),Color("0a1016"))
-	film(Rect2(348,487,1123,116),BED,Color("17242c"))
+	film(Rect2(348,445,1123,161),Color("142839"),Color("070d17"))
+	film(Rect2(348,487,1123,116),BLACK,Color("0f2334"))
 	edge(Vector2(350,486),Vector2(1470,486),Color("465660"),1.5)
-	film(Rect2(348,612,1123,384),Color("182329"),Color("0b1319"))
-	rib(Vector2(344,612),Vector2(1475,612),12,RIM,GRAPHITE)
-	edge(Vector2(344,606),Vector2(1475,606),Color("7e8a8d"),1.6)
+	film(Rect2(348,612,1123,384),Color("132639"),Color("070d18"))
+	rib(Vector2(344,612),Vector2(1475,612),12,EDGE,BLACK)
+	edge(Vector2(344,606),Vector2(1475,606),SCALE,1.3)
+	rule(510,606,800,ACTIVE,0.5)
 	for side: int in [-1,1]:
 		var at := Vector2(909+side*551,611)
 		screw(at)
@@ -32,7 +35,12 @@ func bridge(view: Rect2) -> void:
 	film(Rect2(350,935,1120,54),Color("222d32"),Color("12191f"))
 	edge(Vector2(350,935),Vector2(1470,935),RIM,1.6)
 	edge(Vector2(350,990),Vector2(1470,990),Color("3a4851"),2)
-	slashes(Vector2(33,66),3,SAFFRON,9,37)
+	var p := Vector2(47,48)
+	arc(p,22,EDGE,1.9)
+	arc(p,18,ACTIVE,1.5,-2.56,0.5)
+	tick(p,4,14,ICE)
+	tick(p,14,4,ICE)
+	halo(p,42,Color(ACTIVE,0.56))
 	slashes(Vector2(348,1051),6,Color("505e63"),13,12)
 	edge(Vector2(441,1045),Vector2(1466,1045),STEEL,2)
 	flush()
@@ -52,7 +60,8 @@ func route(wave: int,bosses: Array) -> void:
 	flush()
 
 func drydock(p: Vector2, fitted: PackedByteArray) -> void:
-	halo(p,223,Color("456c807e"),1.85)
+	halo(p,245,Color("185f907e"),1.7)
+	collar(p,153,Color("659eca"),0.0,100)
 	# Vertical launch rails with alternating approach lights. The lit cross
 	# beams meet the four pairs of hardpoints at their actual heights.
 	for side: int in [-1,1]:
@@ -91,7 +100,7 @@ func drydock(p: Vector2, fitted: PackedByteArray) -> void:
 				edge(a-v*10,a+v*10,tone,3.1)
 				if fitted[part*2+k]: halo(a,19,Color(tone,0.42))
 			var dock := p+u*126+v*147
-			lamp(dock-v*21,dock+v*13,Color("aac9d3"),3.8)
+			lamp(dock-v*21,dock+v*13,Color("82ceff"),3.8)
 			edge(dock+u*9-v*20,dock+u*9+v*18,RIM,2)
 			var corner := p+u*153+v*171
 			edge(corner,corner-v*55,Color("586772"),2)
@@ -114,7 +123,7 @@ func socket(b: Rect2, cargo: bool, hot: bool, receive: bool) -> void:
 	var m := b.get_center()
 	var rim := SIGNAL if hot or receive else Color("52636e")
 	if not cargo:
-		film(b,Color("03080c"),Color("131f27"))
+		film(b,Color("030710"),Color("0f1e2f"))
 		edge(p,Vector2(q.x,p.y),BED,5)
 		edge(Vector2(p.x,q.y),q,rim,1.6)
 	for side: int in [-1,1]:
@@ -149,7 +158,7 @@ func mounted(b: Rect2,cargo: bool,ink: Color,elite: bool,hot: bool) -> void:
 	var p := b.position
 	var q := b.end
 	var mark := SIGNAL if hot else (ink.lerp(NICKEL,0.24) if ink.a>0 else RIM)
-	film(b,Color("233039") if not cargo else Color("142029"),Color("10171c"))
+	film(b,Color("17324b") if not cargo else Color("152739"),Color("0b1421"))
 	if ink.a>0: film(b,Color(ink,0.14),Color(ink,0),not cargo)
 	if not elite:
 		edge(p,Vector2(q.x,p.y),mark if hot else RIM,2.7 if hot else 1.7)
@@ -157,31 +166,6 @@ func mounted(b: Rect2,cargo: bool,ink: Color,elite: bool,hot: bool) -> void:
 	if hot:
 		var inset := Vector2(14,-6) if elite else Vector2.ZERO
 		edge(Vector2(p.x,q.y)+inset,q+Vector2(-inset.x,inset.y),SIGNAL,3.0)
-	flush()
-
-func launch(b: Rect2,hot: bool) -> void:
-	var p := b.position
-	var q := b.end
-	var m := b.get_center()
-	var face := Color("ffcc77") if hot else SAFFRON
-	var steel := Color("ffd997") if hot else Color("ef9e39")
-	var cut := Vector2(35,0)
-	var neck := Vector2(0,31)
-	var top := Vector2(q.x,p.y)
-	var bottom := Vector2(p.x,q.y)
-	sheet(p,top,bottom,q,STEEL,Color("1c272e"))
-	sheet(p,top-Vector2(112,0),bottom,q-Vector2(147,0),face,steel)
-	sheet(top-Vector2(108,0),top-Vector2(95,0),q-Vector2(143,0),q-Vector2(130,0),face,steel)
-	edge(p,top-Vector2(113,0),Color("ffe7aa"),2.6)
-	edge(bottom,q-Vector2(148,0),Color("c48026"),3.4)
-	edge(top,top+neck,Color("859299"),2.6)
-	edge(top,top-cut,Color("859299"),2.6)
-	for j in 3:
-		var v := Vector2(q.x-78+j*21,m.y)
-		var ink := face if hot or j==2 else Color(face,0.25+j*0.18)
-		edge(v-Vector2(16,24),v,ink,6)
-		edge(v-Vector2(16,-24),v,ink,6)
-	if hot: halo(m+Vector2(132,0),62,Color(face,0.36),1.22)
 	flush()
 
 # A silhouette on the daylight side of an orbital yard. Only painted when

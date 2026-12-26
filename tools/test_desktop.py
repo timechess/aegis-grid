@@ -19,9 +19,13 @@ def verify(args, tmp):
     engine, _ = export.stage_game(args, stage, True)
     # A separate autoload operates the original game scene. The normal export
     # path copies neither tests nor this setting into a player package.
-    shutil.copyfile(export.ROOT / "tests/coop/Pilot.gd", stage / "TestPilot.gd")
+    # Keep the test-only scripts together outside the excluded tests/ tree.
+    for path in ("coop/Pilot.gd", "presentation/BridgeDriver.gd"):
+        destination = stage / "qa" / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(export.ROOT / "tests" / path, destination)
     with (stage / "project.godot").open("a", encoding="utf-8") as f:
-        f.write('\n[autoload]\nTestPilot="*res://TestPilot.gd"\n')
+        f.write('\n[autoload]\nTestPilot="*res://qa/coop/Pilot.gd"\n')
     export.run("QA import", *engine, "--import")
     binaries = {}
     for mode in args.platforms:

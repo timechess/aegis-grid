@@ -1,5 +1,6 @@
 extends Node
 
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Two invocations can share a disposable directory. The first quits in combat.
 # The second must continue with no references to any scene from the first.
 const Lab := preload("res://src/app/Game.gd")
@@ -41,8 +42,8 @@ func restart_at(stop: String) -> void:
 	f.title()
 	load_profile()
 	check(profile.revision>=version and profile.progress.get("stop")==stop,"restart at "+stop)
-	check(f.menu_order().has(7),"show separate new run button")
-	f._choose(0)
+	check(Console.solo(lab) and f.bridge.panel.page=="profile","existing run offers both resume and new")
+	Console.choose(lab,"resume")
 
 func ask_exit() -> void:
 	exit_result = 0
@@ -96,9 +97,9 @@ func close_checks() -> void:
 
 func open_run() -> void:
 	var f := lab.flow
-	check(not f.menu_order().has(7) and profile.progress.is_empty(),"isolated new profile")
+	check(f.bridge.panel.page=="home" and profile.progress.is_empty(),"isolated new profile")
 	lab.preferences.tutorial_seen = true
-	f._choose(0)
+	Console.solo(lab)
 	check(f.session.prompt=="difficulty","show difficulty before a new run")
 	key(KEY_3)
 	# The opening bans use the global shuffle. A stock seed alone can put
@@ -129,6 +130,8 @@ func open_run() -> void:
 	run = lab.campaign
 	check(run.strategy==2 and run.frozen and run.slots==gear and run.p.funds==funds and run.offers==shelf,"no duplicate purchases, reroll or income")
 	dock.execute("launch")
+	check(f.bridge.departing,"the first launch still plays after resuming at the port")
+	Console.key(lab,KEY_SPACE)
 	var stage := lab.sector
 	var group := stage.voyage.groups[0]
 	check(profile.progress.stop=="battle" and profile.progress.wave==1,"launch saved")
@@ -170,11 +173,12 @@ func resume_and_finish() -> void:
 	var f := lab.flow
 	check(profile.progress.get("stop")=="battle" and not profile.seen.is_empty(),"new process acquired the pre-wave snapshot and sightings")
 	var start := profile.progress.duplicate(true)
-	f._choose(7)
+	Console.solo(lab)
+	Console.choose(lab,"new")
 	check(f.session.prompt=="new","request confirmation before overwrite")
-	key(KEY_ENTER)
+	Console.confirm(lab)
 	check(profile.progress==start and lab.menu,"safe default preserves run")
-	f._choose(0)
+	Console.choose(lab,"resume")
 	check(lab.stage_id==1 and lab.duel.armor>1 and lab.duel.shield>0 and lab.tick==0,"health and timers restored to wave opening")
 	check(lab.campaign.slots==start.slots and lab.campaign.voyage.groups==start.plan.groups and lab.duel.health==start.plan.total,"identical loadout and fresh hostiles")
 	check(lab.campaign.ledger.dealt==0 and lab.campaign.p.layers[0]!=777,"no partial damage or stack credit")
@@ -300,13 +304,15 @@ func resume_and_finish() -> void:
 	check(lab.menu,"Escape still returns to the title when defeated without rescues")
 	f.title()
 	load_profile()
-	f._choose(8)
+	Console.path(lab,["launch","solo"])
+	f.bridge.panel.act("records")
 	var record := profile.records[0]
 	check(f.records.visible and profile.records.size()==1 and record.history==original.history and record.build==original.build,"one immutable victory build")
 	check(record.endless.ended and record.endless.history.size()==1 and record.endless.score==final_score,"endless totals linked to original record")
 	key(KEY_ESCAPE)
-	check(not f.menu_order().has(7) and profile.progress.is_empty(),"no dead checkpoint")
-	f._choose(0)
+	check(f.bridge.visible and profile.progress.is_empty(),"no dead checkpoint")
+	f.title()
+	Console.solo(lab)
 	check(f.session.prompt=="difficulty" and f.session.selection==2,"remember selected difficulty")
 	key(KEY_ENTER)
 	check(f.bans.visible and lab.campaign.ledger.score==0 and profile.records.size()==1,"new campaign retains history and sightings")

@@ -1,20 +1,20 @@
 extends Control
 
 const L := preload("res://src/ui/FlightText.gd")
-const Chart := preload("res://src/ui/StarChart.gd")
+const Type := preload("res://src/ui/bridge/Type.gd")
 const Text := preload("res://src/ui/EffectText.gd")
 const Book := preload("res://src/training/DrillBook.gd")
 const Scope := preload("res://src/training/DrillScope.gd")
-const Marks := preload("res://src/ui/IndexArt.gd")
+const Marks := preload("res://src/ui/PortConsole.gd")
 const TAB := Rect2(516,13,405,76)
 const FIELD := Rect2(958,302,726,292)
 const TRACK := Rect2(963,619,626,40)
 const PLAY := Rect2(1612,609,71,58)
-const ICE := Color("ecf6ff")
-const DIM := Color("a6bdcc")
-const GOLD := Color("ffca79")
-const MINT := Color("89eeea")
-const VOID := Color("07131e")
+const ICE := Color("e7f7ff")
+const DIM := Color("96b3cb")
+const BEAM := Color("81d4ff")
+const VOID := Color("050e1b")
+const INDEX_TIME := 0.35
 const FOCUS_FRAME := [31,91,66,107,42,6]
 var scope := Scope.new()
 var marks := Marks.new()
@@ -25,6 +25,7 @@ var paused := false
 var scrubbing := false
 var clock := 0.0
 var pointer := Vector2.ZERO
+var indexed := INDEX_TIME
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -41,6 +42,9 @@ func _process(delta: float) -> void:
 		pointer=p
 		if scrubbing: scrub(p.x)
 		queue_redraw()
+	if selecting and indexed<INDEX_TIME:
+		indexed = minf(INDEX_TIME,indexed+delta)
+		queue_redraw()
 	if selecting and not paused:
 		var before := floori(clock/2)
 		clock=fposmod(clock+delta*60,Scope.PERIOD)
@@ -49,6 +53,7 @@ func _process(delta: float) -> void:
 func select(index: int) -> void:
 	choice=posmod(index,Book.ROSTER.size())
 	clock=FOCUS_FRAME[choice] if steady else 0.0
+	indexed = INDEX_TIME if steady else 0.0
 	paused=steady
 	scrubbing=false
 	queue_redraw()
@@ -112,7 +117,8 @@ func handle(event: InputEvent,at: Vector2) -> bool:
 	return selecting
 
 func text(x: float,y: float,s: String,pt: int,tint: Color,width := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,Chart.FONT,Vector2(x,y),s,align,width,pt,tint)
+	var face := Type.display() if pt>=28 else Type.body()
+	L.draw(self,face,Vector2(x,y),s,align,width,pt,tint)
 
 func thumbnail(index: int,p: Vector2,s: float) -> void:
 	if index==5:
@@ -121,38 +127,63 @@ func thumbnail(index: int,p: Vector2,s: float) -> void:
 			scope.hull(self,1+i*2,p+offset*s,s*0.64,-0.30,-1)
 	else: scope.hull(self,index,p,s,-0.28,-1)
 
-func _tab(tone: Color) -> void:
+func _tab() -> void:
 	var over := TAB.has_point(pointer)
-	Chart.control(self,TAB,tone,true,over)
-	var key := Rect2(539,31,66,39)
-	Chart.frame(self,key,tone if over else Color(tone,0.74),5)
-	text(key.position.x,58,"Tab",21,ICE,66,HORIZONTAL_ALIGNMENT_CENTER)
+	marks.key(TAB,BEAM,true,over)
+	var center := Vector2(590,50)
+	var title := "返回装配" if selecting else "演练目标"
 	if selecting:
-		text(637,60,"返回装配",26,ICE,213)
+		for i in 3:
+			var p := center+Vector2(0,i*12-12)
+			marks.edge(p-Vector2(21,0),p+Vector2(21,0),BEAM,2)
+			marks.tick(p+Vector2([-8,12,2][i],0),5,6,ICE)
+		marks.flush()
+		text(649,59,title,25,ICE,208)
 	else:
-		thumbnail(choice,Vector2(661,51),0.53)
-		text(711,45,"演练目标",18,tone,149)
-		text(711,74,Book.NAMES[choice],24,ICE,149)
-	for j in 2: Chart.chevron(self,Vector2(873+12*j,51),11,tone if j or over else Color(tone,0.60))
+		thumbnail(choice,center,0.54)
+		text(649,44,title,18,BEAM,190)
+		text(649,73,Book.NAMES[choice],24,ICE,192)
+	for j in 2:
+		var p := Vector2(866+12*j,50)
+		var arm := Vector2(-8 if not selecting else 8,10)
+		marks.edge(p,p+arm,BEAM if over or j else DIM,2)
+		marks.edge(p,p+Vector2(arm.x,-arm.y),BEAM if over or j else DIM,2)
+	marks.flush()
 
 func _list() -> void:
 	for i in Book.ROSTER.size():
 		var box := row(i)
-		var tint := Color(Book.TONES[i])
-		var lit := box.has_point(pointer) or choice==i
+		var on := i==choice
+		var lit := box.has_point(pointer) or on
 		var y := box.get_center().y
-		marks.entry(box,tint,choice==i,box.has_point(pointer))
+		var tint := BEAM if lit else DIM
+		var opacity := 0.24 if on else (0.13 if lit else 0.055)
+		marks.film(box,Color(BEAM,opacity),Color(BEAM,0.0),true)
+		marks.rule(0,box.end.y-1,box.size.x,Color(tint,0.54 if lit else 0.23))
+		if on:
+			marks.frame_light(Vector2(0,y-51),Vector2(0,y+51),BEAM)
+			marks.tick(Vector2(0,y),6,9,ICE)
+			marks.halo(Vector2(6,y),36,Color(BEAM,0.52))
+			marks.lamp(Vector2(382,y-13),Vector2(395,y),BEAM)
+			marks.lamp(Vector2(382,y+13),Vector2(395,y),BEAM)
+		marks.flush()
 		thumbnail(i,Vector2(70,y),0.80 if i else 0.62)
 		text(134,y-2,Book.NAMES[i],28,ICE if lit else Color("c2d6df"),194)
-		text(134,y+33,Book.THEMES[i],20,tint if lit else DIM,204)
-		text(323,y+10,"%02d"%i,19,tint if choice==i else Color("7c94a4"),45,HORIZONTAL_ALIGNMENT_RIGHT)
+		text(134,y+33,Book.THEMES[i],20,tint,204)
+		marks.stamp_id(Vector2(323,y+8),"%02d"%(i+1),21,tint,45,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _header(tone: Color) -> void:
-	Chart.console(self,Rect2(432,149,1296,729),0.0,tone)
+	marks.film(Rect2(432,149,1296,729),Color("142b41"),VOID)
+	marks.film(Rect2(432,149,1296,729),Color(VOID,0.64),Color(VOID,0.06),true)
+	marks.frame_light(Vector2(432,149),Vector2(1728,149),marks.EDGE)
+	marks.frame_light(Vector2(432,878),Vector2(1728,878),marks.EDGE)
+	for x: int in [449,1711]:
+		marks.screw(Vector2(x,168))
+		marks.screw(Vector2(x,859))
 	marks.rule(475,248,1209,Color(tone,0.43))
-	marks.rule(475,248,181,tone)
+	marks.edge(Vector2(475,248),Vector2(475+232*smoothstep(0.,INDEX_TIME,indexed),248),tone,2.0)
 	marks.flush()
-	text(477,219,Book.NAMES[choice],43,ICE,342)
+	text(477,219,Book.NAMES[choice],40,ICE,342)
 	text(856,217,Book.THEMES[choice],26,tone,343)
 	var value := "不会还击" if choice==0 else "共 4 艘"
 	if choice in [1,2,3,4]:
@@ -161,18 +192,19 @@ func _header(tone: Color) -> void:
 
 func _model(tone: Color) -> void:
 	var mid := Vector2(691,477)
-	marks.specimen(mid,181,tone)
+	var phase := smoothstep(0.,INDEX_TIME,indexed)
+	marks.collar(mid,184,tone,-0.66*(1.-phase),80)
+	marks.edge(Vector2(913,286),Vector2(913,660),Color(marks.EDGE,0.73),1.3)
+	marks.flush()
 	if choice==5:
 		var start := 0 if clock<Scope.PERIOD/2.0 else 2
 		for j in 2:
 			var index := Book.ROSTER.find(Book.ROSTER[5][start+j])
 			scope.hull(self,index,mid+Vector2(51,-71)*(1-j*2),1.52,-0.34,-1)
 	else:
-		var scale_ := 2.36 if choice==0 else 2.94
+		var scale_ := 2.36 if choice==0 else 2.76
 		var angle := -0.25 if choice!=2 else -0.12
 		scope.hull(self,choice,mid,scale_,angle,clock/60)
-	marks.edge(Vector2(913,286),Vector2(913,660),Color(Chart.LINE,0.73),1.3)
-	marks.flush()
 
 func _project(tone: Color) -> void:
 	var mouse := FIELD.has_point(pointer)
@@ -183,10 +215,10 @@ func _project(tone: Color) -> void:
 	draw_rect(FIELD,VOID)
 	for i in 18:
 		var p := FIELD.position+Vector2(3+i*42,1)
-		marks.edge(p,p+Vector2(0,290),Color(Chart.LINE,0.22),1.2)
+		marks.edge(p,p+Vector2(0,290),Color(marks.EDGE,0.22),1.2)
 	for i in 7:
 		var p := FIELD.position+Vector2(1,20+i*42)
-		marks.edge(p,p+Vector2(724,0),Color(Chart.LINE,0.23),1.2)
+		marks.edge(p,p+Vector2(724,0),Color(marks.EDGE,0.23),1.2)
 	for j in 4:
 		var s := Vector2(1 if j%2 else -1,1 if j<2 else -1)
 		var p := FIELD.get_center()+s*FIELD.size/2
@@ -195,18 +227,18 @@ func _project(tone: Color) -> void:
 	var from := TRACK.position+Vector2(0,20)
 	var to := from+Vector2(TRACK.size.x,0)
 	var at := from.lerp(to,floorf(clock)/(Scope.PERIOD-1.0))
-	marks.edge(from,to,Chart.LINE,4)
+	marks.edge(from,to,marks.EDGE,4)
 	marks.edge(from,at,tone,4.5)
 	for i in 8:
 		var p := from.lerp(to,i/7.0)
 		marks.edge(p-Vector2(0,6),p+Vector2(0,6),DIM,1.9)
 	for event: int in scope.impacts():
 		var point := from.lerp(to,event/float(Scope.PERIOD-1))
-		marks.tick(point-Vector2(0,13),4.8,5.1,GOLD)
+		marks.tick(point-Vector2(0,13),4.8,5.1,ICE)
 	marks.tick(at,8.7,12.6,ICE if TRACK.has_point(pointer) else tone)
 	marks.halo(at,38,Color(tone,0.58))
 	marks.flush()
-	Chart.control(self,PLAY,tone,false,PLAY.has_point(pointer))
+	marks.key(PLAY,tone,paused,PLAY.has_point(pointer))
 	var center := PLAY.get_center()
 	if paused:
 		marks.tri(center+Vector2(-8,-12),center+Vector2(12,0),center+Vector2(-8,12),tone,ICE,tone)
@@ -222,15 +254,15 @@ func _notes(tone: Color) -> void:
 	for i in 2:
 		var y := 749+i*60
 		var title := ("测试" if choice==0 else ("编队" if choice==5 else "攻击")) if i==0 else ("调整" if choice==0 else "应对")
-		text(480,y,title,22,tone if not i else GOLD,108)
+		text(480,y,title,22,tone if not i else ICE,108)
 		var words := Text.effect_lines(Book.MOVE[choice] if not i else Book.COUNTER[choice],1067,25)
 		for j in words.size():
 			text(608,y-10*(words.size()-1)+j*30,words[j],25,ICE,1067)
 
 func _draw() -> void:
 	marks.c=self
-	var tone := Color(Book.TONES[choice])
-	_tab(MINT if selecting else tone)
+	_tab()
+	var tone := Color(Book.TONES[choice]).lerp(BEAM,0.78)
 	if not selecting: return
 	scope.sample(choice,floori(clock),steady)
 	_list()

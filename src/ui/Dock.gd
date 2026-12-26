@@ -6,6 +6,7 @@ const StackTable := preload("StackTable.gd")
 const L := preload("res://src/ui/FlightText.gd")
 
 const Chart := preload("StarChart.gd")
+const Type := preload("bridge/Type.gd")
 const Plate := preload("ModulePlate.gd")
 const Inlay := preload("ModuleArt.gd")
 const Forecast := preload("DockForecast.gd")
@@ -27,13 +28,13 @@ const D := Run.DATA
 # An item type alone never restricts placement. Pair conditions still apply.
 const ICON := preload("res://src/render/FactionBadges.gd").BADGES
 const FREE_MARK := preload("res://assets/Free.svg")
-const FONT := preload("res://assets/fonts/Dock.otf")
-const BG := Color("090f14")
-const PANEL := Color("131f27")
-const LINE := Color("3c4a54")
-const TEXT := Color("eff5f5")
-const DIM := Color("a6b7c3")
-const AQUA := Color("88dce4")
+const FONT := Type.MEDIUM
+const BG := Color("060d17")
+const PANEL := Color("102030")
+const LINE := Color("334d63")
+const TEXT := Color("ecf6ff")
+const DIM := Color("a3b9ca")
+const AQUA := Color("8ad7ff")
 const YELLOW := Color("ffc16b")
 var flow: Control
 var r: Run
@@ -68,17 +69,23 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(lights)
-	add_child(ship)
 	add_child(radar)
+	add_child(arrival)
+	arrival.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	arrival.hull = ship
+	arrival.latched.connect(_dock_latched)
+	add_child(ship)
 	drag_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	drag_badge.draw.connect(draw_drag)
 	add_child(drag_badge)
-	add_child(arrival)
-	arrival.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Leave clearance between the wing tips and the outer mounts.
 	ship.showroom = true
-	ship.scale = Vector2.ONE*3.16
+	arrival.place()
 	hide()
+
+func _dock_latched() -> void:
+	if flow and flow.dock==self and visible:
+		flow.lab.audio.notify("ui_clasp",0.86)
 
 func open(run: Run, returning := false) -> void:
 	r = run
@@ -112,7 +119,8 @@ func open(run: Run, returning := false) -> void:
 	queue_redraw()
 
 func label(x: float,y: float,s: String,sz := 22,c := TEXT,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,FONT,Vector2(x,y),s,align,w,sz,c)
+	var font := Type.display() if sz>=27 else Type.body()
+	L.draw(self,font,Vector2(x,y),s,align,w,sz,c)
 
 func mid(x: float,y: float,w: float,s: String,sz := 22,c := TEXT) -> void:
 	label(x,y,s,sz,c,w,HORIZONTAL_ALIGNMENT_CENTER)
@@ -130,7 +138,9 @@ func zone(rect: Rect2,key: String) -> bool:
 func btn(x: float,y: float,w: float,h: float,s: String,key: String,ink := TEXT,on := false) -> void:
 	var rect := Rect2(x,y,w,h)
 	var lit := zone(rect,key)
-	Chart.control(self,rect,ink,on,lit)
+	if key in ["dispatch","bans","exit","ledger","receipt","all","up","lock"]:
+		hangar.key(rect,ink,on,lit)
+	else: Chart.control(self,rect,ink,on,lit)
 	mid(x,y+h/2+8,w,s,22,TEXT if on else ink)
 
 func icon(t: int,x: float,y: float,size_px: float,c := TEXT) -> void:
@@ -301,10 +311,14 @@ func departure() -> void:
 	var b := PortFX.ACTION
 	var hover := zone(b,"launch")
 	lights.ready_to_launch = hover
-	hangar.launch(b,hover)
+	var held := hover and pressed=="launch"
+	hangar.release_key(b,hover,held)
 	var title := "进入无尽" if r.fitting else ("最终战" if r.wave==15 else "出  击")
 	if r.cooperative: title = "准备出击"
-	mid(b.position.x+10,b.get_center().y+13,b.size.x-146,title,35,Color("12191b"))
+	var subtitle := "ENDLESS" if r.fitting else ("FLT   /   %02d"%r.wave)
+	var y := b.get_center().y+(4.0 if held else 0.0)
+	mid(b.position.x+89,y+1,b.size.x-178,title,32,TEXT)
+	hangar.stamp_id(Vector2(b.position.x+89,y+28),subtitle,17,AQUA,b.size.x-178,HORIZONTAL_ALIGNMENT_CENTER)
 
 func market_gauges() -> void:
 	var x := 770
@@ -352,17 +366,16 @@ func refresh_button() -> void:
 	var hover := zone(box,"roll")
 	var count := r.p.free
 	var mint := Color("75f5d3")
-	Chart.control(self,box,mint if count else TEXT,count>0,hover)
-	var hub := Vector2(1326 if count else 1332,653)
+	hangar.key(box,mint if count else TEXT,count>0,hover)
+	var hub := Vector2(1340 if count else 1352,653)
 	var ink := mint if count else TEXT
 	draw_arc(hub,12,-0.3,4.7,30,ink,2.5,true)
 	stroke_at(hub,[-4,-18,2,-12,-4,-6],ink)
-	if not read_only: label(1346 if count else 1359,661,"{roll}",19,TEXT if count else DIM,28)
 	if not count:
-		coin(Vector2(1404,653),YELLOW)
-		label(1425,661,"1",21,YELLOW)
+		coin(Vector2(1397,653),YELLOW)
+		label(1417,661,"1",21,YELLOW)
 		return
-	var mark := Rect2(1364 if not read_only else 1353,636,70,35)
+	var mark := Rect2(1364,636,70,35)
 	Chart.glow(self,mark.get_center(),Vector2(56,28),Color(mint,0.18 if hover else 0.1))
 	draw_texture_rect(FREE_MARK,mark,false)
 	var digits := str(count)
@@ -381,8 +394,8 @@ func shelf() -> void:
 	rank_marks(505,654,r.tier,YELLOW)
 	if r.tier<6 and not r.upgraded:
 		btn(590,627,164,52,"","up",YELLOW)
-		var coin_x := 697 if L.english else 687
-		label(604,661,"升阶",21,YELLOW,coin_x-622)
+		var coin_x := 703 if L.english else 687
+		label(612,661,"升阶",21,YELLOW,coin_x-630)
 		coin(Vector2(coin_x,653),YELLOW)
 		label(coin_x+20,661,str(r.cost),22,YELLOW)
 	elif r.tier<6: label(596,661,"已升阶",19,DIM)
@@ -391,13 +404,12 @@ func shelf() -> void:
 	label(MONEY.x+22,665,"%02d"%r.p.funds,32,YELLOW,65)
 	btn(1190,627,100,52,"","lock",AQUA,r.frozen)
 	var ice := Color("e1f7ff") if r.frozen else AQUA
-	var hub := Vector2(1223,653)
+	var hub := Vector2(1242,653)
 	for i in 6:
 		var v := Vector2.from_angle(i*TAU/6-PI/2)
 		draw_line(hub,hub+v*16,ice,2,true)
 		for side: int in [-1,1]:
 			draw_line(hub+v*8,hub+v*12+v.orthogonal()*side*4,ice,2,true)
-	if not read_only: label(1255,661,"{freeze}",19,ice,31)
 	refresh_button()
 	for j in r.offers.size():
 		var rect := offer_rect(j,r.offers.size())
@@ -497,7 +509,7 @@ func fittings(preview := -1) -> void:
 	var dragging := r.at(drag_from)
 	var part_hint := placement(preview)
 	if part_hint>=0: label(508,137,L.fmt("装入%s位生效",[Run.PART[part_hint]]),19,YELLOW,237)
-	ship.position = offset+PortFX.CENTER+Vector2(0,8)
+	arrival.place()
 	ship.visible = not modal_open()
 	var fitted := PackedByteArray()
 	for i in 8: fitted.append(int(r.at(i)!=0 and i!=drag_from))
@@ -624,7 +636,7 @@ func fittings(preview := -1) -> void:
 		return
 	if not hint: hint = r.note
 	if hint: label(365,1026,hint,20,AQUA,1080)
-	elif r.frozen and not r.fitting and not read_only: label(365,1026,"货架已冻结    ·    {freeze} 解冻",20,AQUA,1080)
+	elif r.frozen and not r.fitting and not read_only: label(365,1026,"冻结至下次休整",20,AQUA,1080)
 
 # Show receivers for this exact card, with the current partner and any
 # added badges. Use the same snapshot as award(), never a separate rule.
@@ -758,7 +770,7 @@ func inspector(preview := -1) -> void:
 			for k in mini(5,lines.size()): label(x,687+k*21,lines[k],17,AQUA if not k else TEXT)
 		else: _slot_status(x,slot,n,d)
 	if drag_from>=0:
-		mid(x,820,350,"拖动装配    ·    Esc 取消",20,AQUA)
+		mid(x,820,350,"拖动装配",20,AQUA)
 	elif selected>=0 and not r.fitting:
 		btn(x,789,168,50,L.t("出售  +%d")%r.sell_value(selected),"sell",YELLOW)
 		if r.at(selected) in [28,Run.TRANSFER]:
@@ -1089,15 +1101,7 @@ func discovery_header(title: String,task: int) -> void:
 	elif task==0:
 		var left: int = r.pending.front().left
 		label(645,66,L.t("还可领取 %d 件")%left,24,YELLOW,575)
-	if task==59: btn(1550,26,213,54,"返回   Esc","reselect",DIM)
-	if not read_only:
-		for i in 2:
-			var x := 146+61*i
-			Chart.plate(self,Rect2(x,924,49,39),BG,LINE,6)
-			mid(x,951,49,"←" if i==0 else "→",23,DIM)
-		if keyboard_choice>=0:
-			Chart.plate(self,Rect2(269,924,102,39),BG,AQUA,6)
-			mid(269,951,102,"Enter",20,AQUA)
+	if task==59: btn(1550,26,213,54,"返回","reselect",DIM)
 	if task==0 and promotion_slot>=0 and r.slots[promotion_slot].get("elite",false):
 		var promoted := L.fmt("%s 已升为精锐    /    %s",[D[r.at(promotion_slot)].name,berth(promotion_slot)])
 		label(953,959,promoted,22,YELLOW,812,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1124,12 +1128,12 @@ func popup() -> void:
 			Chart.console(self,Rect2(238,y,1444,height+179),103)
 			label(295,y+73,title,34,AQUA,310)
 			label(670,y+72,L.t("第 %d 波")%data.wave,26,DIM,720,HORIZONTAL_ALIGNMENT_RIGHT)
-			btn(1450,y+27,163,54,"关闭   Esc","close")
+			btn(1450,y+27,163,54,"关闭","close")
 			StackTable.paint(self,Rect2(281,y+141,1358,height),data)
 			return
 		Chart.console(self,Rect2(238,99,1444,882),103)
 		label(295,174,title,34,AQUA)
-		btn(1450,130,163,54,"返回   Esc" if focus>=0 else "关闭   Esc","close")
+		btn(1450,130,163,54,"返回" if focus>=0 else "关闭","close")
 	if modal=="局前策略":
 		orders.draw(self)
 		return
@@ -1282,6 +1286,7 @@ func _draw() -> void:
 	lights.visible = lights.is_processing() and not drafting and not modal_open()
 	lights.elite.clear()
 	lights.market.reset(r.frozen)
+	if arrival.visible and (drafting or not r.pending.is_empty()): arrival.finish()
 	if not r.pending.is_empty():
 		ship.hide()
 		popup()
@@ -1446,7 +1451,7 @@ func exit_popup() -> void:
 	if r.cooperative: label(646,560,"离开后无法重返本局。",24,TEXT)
 	draw_line(Vector2(646,596),Vector2(1274,596),LINE)
 	btn(646,625,288,65,"离开房间" if r.cooperative else "保存并返回标题","title",AQUA)
-	btn(953,625,321,65,"返回    Esc" if drafting or r.fitting else "继续休整    Esc","close",AQUA,true)
+	btn(953,625,321,65,"返回" if drafting or r.fitting else "继续休整","close",AQUA,true)
 
 func faction_summary(t: int) -> Array[String]:
 	return Effects.describe(r.p,t)
@@ -1670,7 +1675,9 @@ func _action(key: String) -> void:
 			return
 		"exit":
 			modal = "退出航程"
-		"bans": flow.bans.open(r)
+		"bans":
+			if not r.cooperative: flow.dissolve(0.14)
+			flow.bans.open(r)
 		"title":
 			if r.cooperative: flow.coop.leave()
 			else: flow.title()

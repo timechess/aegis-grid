@@ -10,12 +10,15 @@ const Front := preload("Front.gd")
 const Live := preload("LiveView.gd")
 const Chart := preload("res://src/ui/StarChart.gd")
 const Art := preload("SquadArt.gd")
+const RelayConsole := preload("RelayConsole.gd")
+const Lettering := preload("res://src/ui/bridge/Type.gd")
 const Directory := preload("LanDirectory.gd")
 const PAGE_SIZE := 4
 var directory := Directory.new()
 var automatic := false
 var room_page := 0
 var art := Art.new()
+var console := RelayConsole.new()
 var flow: Variant
 var lab: Variant
 var party: Party
@@ -69,6 +72,8 @@ func _ready() -> void:
 	set_process(false)
 	live.show_behind_parent = true
 	add_child(live)
+	console.c = self
+	add_child(console)
 	add_child(distant)
 	distant.hide()
 	for j in 12:
@@ -79,8 +84,8 @@ func _ready() -> void:
 	add_child(bounty_cue)
 	for box: LineEdit in [input_name,host_port,input_ip,join_port]:
 		box.max_length = 12 if box==input_name else (48 if box==input_ip else 10)
-		box.add_theme_font_override("font",Chart.FONT)
-		box.add_theme_font_size_override("font_size",28 if box==input_name else 24)
+		box.add_theme_font_override("font",Lettering.body() if box==input_name else console.mono)
+		box.add_theme_font_size_override("font_size",26 if box==input_name else 24)
 		box.add_theme_color_override("font_color",Chart.WHITE)
 		box.add_theme_color_override("font_placeholder_color",Color(Chart.DIM,0.85))
 		box.add_theme_color_override("caret_color",Chart.MINT)
@@ -88,6 +93,8 @@ func _ready() -> void:
 		box.text_submitted.connect(_submitted)
 		add_child(box)
 	input_ip.text_changed.connect(_split_endpoint)
+	for field: LineEdit in [host_port,input_ip,join_port]:
+		field.focus_entered.connect(console.channel.bind(field!=host_port))
 	art.c = self
 
 func _split_endpoint(value: String) -> void:
@@ -100,8 +107,9 @@ func _split_endpoint(value: String) -> void:
 
 func _submitted(_text: String) -> void:
 	if input_name.has_focus():
-		host_port.grab_focus()
-		host_port.select_all()
+		var next := input_ip if console.receiving else host_port
+		next.grab_focus()
+		next.select_all()
 	elif host_port.has_focus(): execute("host")
 	elif input_ip.has_focus() and not Party.Radio.parse_port(join_port.text): join_port.grab_focus()
 	else: execute("join")
@@ -111,9 +119,11 @@ func open(auto_flight := false) -> void:
 	directory.close()
 	directory.prefix = Directory.AUTO_PREFIX if automatic else Directory.PREFIX
 	lab = flow.lab
-	flow.hero.hide()
+	flow.bridge.cover()
 	flow.gate.finish()
 	flow.wave_cue.finish()
+	console.reset()
+	cursor = Vector2.INF
 	receipt = null
 	clearing = false
 	material = null
@@ -138,7 +148,8 @@ func open(auto_flight := false) -> void:
 
 func _browse() -> void:
 	room_page = 0
-	focus = "host"
+	zones.clear()
+	focus = "join" if console.receiving else "host"
 	_fields(true)
 	directory.browse()
 
@@ -164,7 +175,7 @@ func _fields(value: bool) -> void:
 		var box: LineEdit = boxes[i]
 		box.visible = value
 		if value:
-			var bounds: Rect2 = Art.FIELDS[i]
+			var bounds: Rect2 = RelayConsole.FIELDS[i]
 			box.position = offset+bounds.position+Vector2(18,10)
 			box.size = bounds.size-Vector2(36,20)
 	if value:
@@ -175,6 +186,7 @@ func _fields(value: bool) -> void:
 
 func connect_party(hosting := true) -> void:
 	if party: return
+	console.channel(not hosting)
 	if not hosting:
 		_split_endpoint(input_ip.text)
 		if not Party.Radio.valid_host(input_ip.text.strip_edges()):
@@ -193,6 +205,7 @@ func connect_party(hosting := true) -> void:
 	var endpoint := "" if hosting else "%s:%d"%[input_ip.text.strip_edges(),port]
 	directory.close()
 	_fields(false)
+	zones.clear()
 	party = Party.new()
 	party.open(input_name.text,endpoint,false,port,automatic)
 	since = clock
@@ -222,6 +235,8 @@ func _return_title() -> void:
 	_finish_defeat()
 	live.reset(0)
 	_fields(false)
+	console.reset()
+	zones.clear()
 	hide()
 	set_process(false)
 	flow.dock.arrival.finish()
@@ -231,7 +246,6 @@ func _return_title() -> void:
 	lab.campaign = null
 	lab.waiting = false
 	flow.title()
-	flow.selected = 11 if automatic else 10
 
 func _exit_tree() -> void:
 	directory.close()
@@ -285,7 +299,6 @@ func _port() -> void:
 	flow.rest()
 	if delivery: run.reward(delivery,false)
 	flow.dock.queue_redraw()
-	flow.hero.hide()
 
 func _launch() -> void:
 	var run: Run = lab.campaign
@@ -430,7 +443,6 @@ func _transition() -> void:
 		party.watching = 0
 	if state.stage=="lobby": return
 	if state.stage=="strategy":
-		flow.hero.hide()
 		if not flow.bans.visible or not flow.bans.team or (not flow.bans.selecting and party.room.strategy_turn()==me):
 			flow.dissolve(0.18)
 		flow.bans.open_team(state)
@@ -670,7 +682,6 @@ func execute(key: String) -> void:
 				_browse()
 			else:
 				_return_title()
-				if automatic: flow.modes.options(Run.Mode.AUTO,&"crew")
 		"copy":
 			DisplayServer.clipboard_set(party.radio.invite)
 			_note(art.tr_("已复制 IP 和端口","IP and port copied"))
@@ -747,14 +758,13 @@ func handle(event: InputEvent) -> bool:
 		return true
 	if party and party.joined() and party.room.playing(me) and not local_done and not confirm_leave and not party.paused:
 		return false
-	if not party and event is InputEventMouseButton and event.pressed and event.position.x>size.x/2:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
-			_turn_page(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
-			return true
+	if not party and console.drag(event): return true
 	if event is InputEventMouseMotion:
 		if cursor!=event.position:
 			cursor = event.position
-			focus = _key_at(cursor)
+			var next := _key_at(cursor)
+			if next!=focus and next!="" and console.visible: lab.audio.notify("ui_detent",1.15)
+			focus = next
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		execute(_key_at(event.position))
 	elif input_ip.has_focus() or input_name.has_focus() or host_port.has_focus() or join_port.has_focus(): return true
@@ -764,6 +774,8 @@ func handle(event: InputEvent) -> bool:
 		var step := -1 if key in [KEY_LEFT,KEY_UP] else 1
 		var actions := zones.keys()
 		focus = actions[posmod(actions.find(focus)+step,actions.size())]
+		if not party and focus in ["host","join"]: console.channel(focus=="join")
+		elif console.visible: lab.audio.notify("ui_detent",1.06)
 	elif key>=KEY_1 and key<=KEY_6:
 		for action: String in ["pick","inspect"]:
 			var target := "%s %d"%[action,key-KEY_1]

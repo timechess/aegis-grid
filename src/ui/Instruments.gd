@@ -8,6 +8,7 @@ const Chart := preload("StarChart.gd")
 const Sortie := preload("SortieArt.gd")
 const Report := preload("SortieReport.gd")
 var report := Report.new()
+const Type := preload("bridge/Type.gd")
 const Dial := preload("DefenseDial.gd")
 const Model := preload("res://src/flight/FlightModel.gd")
 const Duel := preload("res://src/combat/Duel.gd")
@@ -45,7 +46,10 @@ func _process(_delta: float) -> void:
 	cutout.set_shader_parameter("radius",(Duel.HIT_RADIUS+9.0)*lab.camera.zoom.x)
 
 func _text(p: Vector2, caption: String, font_size: int, color: Color, w := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,font,p,caption,align,w,font_size,color)
+	var face: Font = font
+	if lab and lab.duel and lab.duel.finished:
+		face = Type.display() if font_size>=27 else Type.body()
+	L.draw(self,face,p,caption,align,w,font_size,color)
 
 # Leave the HUD in place so it never chases the pilot.
 static func clearance(center: Vector2, radius: float, band: Rect2) -> float:

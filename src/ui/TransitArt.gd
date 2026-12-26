@@ -77,3 +77,42 @@ func launch(size: Vector2, t: float) -> void:
 		var tail := start+axis*(46+i%7*16)
 		edge(start,tail,Color(TEAL if i%7 else AMBER,(0.11+0.038*(i%5))*(1-speed)*smoothstep(0,0.15,t)),1.8)
 	flush()
+
+# Track the real nozzles and the paired locking jaws, independent of viewport
+# size. The combat hull takes over before any player input is needed.
+func undock(berth: Vector2, pose: Transform2D, t: float) -> void:
+	var lit := smoothstep(0.0,0.072,t)*(1.0-smoothstep(0.25,0.46,t))
+	var gap := smoothstep(0.035,0.29,t)
+	var blue := Color("71ceff")
+	var pivot := berth-Y*8
+	for side: int in [-1,1]:
+		var v := X*side
+		var jaw := pivot + v*(135+239*gap)
+		for end: int in [-1,1]:
+			var mark := jaw+Y*end*(66+76*gap)
+			var kink := mark+v*(9+17*gap)-Y*end*23
+			edge(mark,kink,Color(blue,lit),2.7)
+			edge(kink,kink-Y*end*28,Color(blue,lit*0.76),1.6)
+			for i in 5:
+				var notch := mark+v*(22+i*9)
+				edge(notch,notch+v*6-Y*end*11,Color(blue,lit*(0.82-i*0.14)),2.4)
+		halo(jaw,104,Color(blue,lit*0.32),0.38)
+	var thrust := smoothstep(0.015,0.126,t)*(1.0-smoothstep(0.31,0.53,t))
+	if thrust>0.001:
+		const Fighter := preload("res://src/render/Starfighter.gd")
+		var exhaust := pose.y.normalized()
+		var width := pose.x.normalized()
+		for side: int in [-1,1]:
+			var port := pose*(Fighter.NOZZLE*Vector2(side,1))
+			var tail := port+exhaust*(31.+thrust*(136.+13.*sin(t*42.)))
+			var rim := width*pose.x.length()*3.6
+			halo(port,99,Color(blue,0.78*thrust))
+			for i in 3:
+				var focus := [0.23,0.57,1.0][i] as float
+				var span := rim*(2.5-i)
+				var tint := Color(blue.lerp(ICE,i*0.44),focus*thrust)
+				strip(port-span,port+span,tint,tint,true)
+				strip(tail-span*0.025,tail+span*0.025,Color(blue,0),Color(blue,0),false)
+				tail = tail.lerp(port,0.31)
+			edge(port,tail,Color(ICE,thrust),3.4)
+	flush()

@@ -9,8 +9,7 @@ var panel := LessonPanel.new()
 const Chart := preload("res://src/ui/StarChart.gd")
 const Report := preload("res://src/ui/SortieReport.gd")
 var builds := preload("res://src/ui/BuildPanel.gd").new()
-const Title := preload("res://src/ui/TitleArt.gd")
-const Ship := preload("res://src/render/Starfighter.gd")
+const Bridge := preload("res://src/ui/bridge/Bridge.gd")
 const Duel := preload("res://src/combat/Duel.gd")
 const Z := Vector2.ZERO
 const R := Vector2.RIGHT
@@ -54,14 +53,14 @@ var dock := preload("res://src/ui/Dock.gd").new()
 var coop := preload("res://src/coop/CoopSession.gd").new()
 var comms := preload("res://src/coop/SignalPanel.gd").new()
 var approach := preload("res://src/ui/FinalApproach.gd").new()
-var notes := preload("res://src/ui/ReleaseNotes.gd").new()
 var lab: Node2D
-var hero := Ship.new()
-var shipyard := Node2D.new()
+var bridge := Bridge.new()
 var gate := preload("res://src/ui/VoyageGate.gd").new()
 var wave_cue := preload("res://src/ui/WaveCue.gd").new()
 var last_report: Report.Stacks
-var font := FontVariation.new()
+const Port := preload("res://src/ui/PortConsole.gd")
+var button_face := Port.new()
+var font := Port.Type.body()
 var frame := 0
 var complete := false
 var clock := 0.0
@@ -71,19 +70,13 @@ var last_mouse := Vector2.INF
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	font.base_font = preload("res://assets/fonts/Dock.otf")
-	# Keep the stationary yard on its own canvas item. Moving beacons
-	# and the ship still track the menu clock, even on a wide viewport.
-	shipyard.show_behind_parent = true
-	shipyard.draw.connect(Title.yard.structure.bind(shipyard))
-	add_child(shipyard)
-	hero.showroom = true
-	add_child(hero)
-	hero.visibility_changed.connect(_place_yard)
-	resized.connect(_place_yard)
-	_place_yard()
+	button_face.c = self
 	session.flow = self
-	for view: Control in [desk, dock, book, bans, enemies, records, modes, coop, builds, approach, notes, settings]:
+	bridge.flow = self
+	add_child(bridge.shade)
+	bridge.shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bridge)
+	for view: Control in [desk, dock, book, bans, enemies, records, modes, coop, builds, approach, settings]:
 		view.flow = self
 		add_child(view)
 		view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -93,9 +86,7 @@ func _ready() -> void:
 	for overlay: Control in [wave_cue,gate]:
 		add_child(overlay)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hero.scale = Vector2.ONE*7.05
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	hero.rotation = 0.97
 
 func begin_voyage(kind: int = Mode.STANDARD,level := -1) -> void:
 	lab.campaign = Run.new()
@@ -103,28 +94,26 @@ func begin_voyage(kind: int = Mode.STANDARD,level := -1) -> void:
 	lab.campaign.difficulty = clampi(lab.preferences.difficulty if level<0 else level,0,Run.Voyage.max_level(kind))
 	lab.campaign.roll_bans()
 	session.start(lab.campaign)
-	hero.hide()
 	bans.open(lab.campaign)
-	if not lab.steady and lab.manual:
-		hero.position = _hero_position()
-		gate.chart(bans,hero,clock)
+	bridge.cover()
+	dissolve(0.22)
 	lab.audio.notify("ui_chart")
 	queue_redraw()
 
-func begin_survival(level: int) -> void:
+func begin_survival(level: int,inaugural := false) -> void:
 	var run := Run.new()
 	run.difficulty = level
 	Run.Survival.new().start(run)
 	lab.campaign = run
 	session.start(run)
-	launch(run.voyage)
+	launch(run.voyage,false,inaugural)
 
-func begin_rush(opponent := "",wins := 0) -> void:
+func begin_rush(opponent := "",wins := 0,inaugural := false) -> void:
 	var run := Run.new()
 	Run.BossRush.new().start(run,opponent,wins)
 	lab.campaign = run
 	session.start(run)
-	launch(run.voyage)
+	launch(run.voyage,false,inaugural)
 
 func after_challenge() -> void:
 	var run: Run = lab.campaign
@@ -138,7 +127,6 @@ func after_challenge() -> void:
 func rest(start := false) -> void:
 	if start: lab.campaign = preload("res://src/campaign/DockRun.gd").new()
 	_start(-1,false)
-	hero.hide()
 	var run: Run = lab.campaign
 	var final := run.wave==14 and run.uses_defense() and not run.cooperative
 	dock.open(run)
@@ -176,7 +164,6 @@ func post_battle() -> void:
 		rest()
 		return
 	_start(-1,false)
-	hero.hide()
 	dock.open(run,true)
 	dissolve()
 
@@ -195,26 +182,64 @@ func refit() -> void:
 	if not can_refit() or not lab.campaign.refit(): return
 	if lab.campaign.ledger.audit: lab.campaign.ledger.audit.rescue("refit",lab.campaign.wave)
 	_start(-1,false)
-	hero.hide()
 	dock.open(lab.campaign,true)
 	dissolve()
 
 func show_ordeal(run: RefCounted) -> void:
 	if lab.campaign!=run: return
 	_start(-1,false)
-	hero.hide()
 	dock.open(run,true)
 	dissolve()
 
-func show_enemies() -> void:
-	selected = 4
-	hero.hide()
-	enemies.open()
+# Actions originate on the cockpit instruments. Every action that advances
+# a run is dispatched to the existing session, port or room state machine.
+func route(action: String) -> void:
+	var console := bridge.panel
+	var kind := console.mode
+	match action:
+		"new": session.ask_new(kind)
+		"resume":
+			session.resume(kind)
+			console.status = session.warning()
+		"crew":
+			if not OS.has_feature("web") and kind in [Mode.STANDARD,Mode.AUTO]:
+				session.ask_sortie(true,kind)
+		"engage":
+			if session.prompt=="difficulty":
+				session.decide(console.category)
+		"first","second":
+			if session.prompt in ["new","lesson","rescue"]:
+				session.decide(int(action=="second"))
+		"lesson":
+			session.acknowledge_lesson()
+			_start(1,true)
+			dissolve()
+		"training":
+			desk.open()
+			dissolve()
+		"book":
+			book.open()
+			dissolve()
+		"records":
+			records.open(kind)
+			dissolve()
+		_:
+			if action.begins_with("inspect:"):
+				var key := action.trim_prefix("inspect:")
+				for i in enemies.SECTIONS.size():
+					var j: int = enemies.SECTIONS[i].find(key)
+					if j<0: continue
+					enemies.open()
+					enemies.browse(i,j)
+					dissolve()
+					break
+	if coop.visible or desk.visible or records.visible or enemies.visible:
+		bridge.cover()
 
-func show_records() -> void:
-	selected = 8
-	hero.hide()
-	records.open()
+func open_radio(automatic: bool) -> void:
+	bridge.cover()
+	coop.open(automatic)
+	dissolve(0.22)
 
 func title() -> void:
 	last_report = null
@@ -235,6 +260,9 @@ func title() -> void:
 	lab.training = false
 	desk.hide()
 	_start(-1,false)
+	var initial := not bridge.started and get_tree().current_scene==lab
+	bridge.present(initial and not lab.steady and not OS.get_cmdline_user_args().has("--skip-intro"))
+	bridge.panel.status = session.warning()
 
 func _start(stage: int, showing: bool, example := DriftDemo.BOTH) -> void:
 	gate.finish()
@@ -242,7 +270,7 @@ func _start(stage: int, showing: bool, example := DriftDemo.BOTH) -> void:
 	approach.finish()
 	builds.close()
 	modes.hide()
-	notes.hide()
+	bridge.cover()
 	if stage!=0: lab.current_plan = null
 	complete = false
 	victory_hold = 0
@@ -262,8 +290,6 @@ func _start(stage: int, showing: bool, example := DriftDemo.BOTH) -> void:
 	if stage>=4:
 		_prepare_trick()
 		demo_stride = 2 if stage==4 else 3
-	hero.visible = lab.menu
-	hero.set_process(lab.menu and not lab.steady)
 	if lab.menu:
 		lab.hull.hide()
 		lab.rings.hide()
@@ -302,23 +328,15 @@ func _swap_hint() -> String:
 	return L.t("T    换双翼尾迹" if flame_example else "T    换彗尾焰流")
 
 func _process(dt: float) -> void:
+	if bridge.visible: bridge.advance(dt)
 	if settings.visible or coop.visible or builds.visible: return
 	if not lab.steady: clock += dt
 	if modes.visible:
 		modes.advance(clock)
 		return
 	if enemies.visible or records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
-	if notes.visible:
-		notes.advance(clock)
-		return
-	if session.prompt!="":
-		hero.hide()
-		queue_redraw()
-		return
-	if lab.menu:
-		hero.visible = true
-		hero.position = _hero_position()
-	if lab.menu or lab.halted or complete or lab.duel.finished:
+	if lab.menu or bridge.departing: return
+	if lab.halted or complete or lab.duel.finished:
 		var mouse := get_local_mouse_position()
 		var receipt: bool = not lab.menu and _wave_report()
 		if receipt and lab.feedback.finish_delay>0:
@@ -326,7 +344,7 @@ func _process(dt: float) -> void:
 			return
 		if mouse!=last_mouse:
 			last_mouse = mouse
-			for i: int in (menu_order() if lab.menu else [0,1]):
+			for i: int in [0,1]:
 				if _button_rect(i).has_point(mouse):
 					selected = i
 					option_focus = -1
@@ -349,22 +367,6 @@ func combat_finished() -> void:
 	last_mouse = get_local_mouse_position()
 	lab.instruments.report.data = last_report
 
-func _place_yard() -> void:
-	shipyard.position = Title.offset(size)
-	shipyard.visible = hero.visible
-
-func _hero_position() -> Vector2:
-	return Title.offset(size)+Vector2(1392,451+sin(clock*1.1)*8)
-
-const SETTINGS := 5
-const MENU_ORDER := [0,7,1,2,3,4,8,6,SETTINGS,9,10,11]
-const FRESH_ORDER := [0,1,2,3,4,8,6,SETTINGS,9,10,11]
-
-func menu_order() -> Array:
-	var order := FRESH_ORDER if session.archive.progress.is_empty() else MENU_ORDER
-	# Web has no desktop LAN entry or application exit.
-	return order.slice(0,-3)+[11] if OS.has_feature("web") else order
-
 var option_focus := -1
 
 func halt_changed() -> void:
@@ -375,13 +377,6 @@ func halt_changed() -> void:
 	queue_redraw()
 
 func _button_rect(i: int) -> Rect2:
-	if lab.menu:
-		var box := Title.button(size,i,MENU_ORDER.find(i),session.archive.progress.size()>0)
-		if OS.has_feature("web") and i==SETTINGS: box.size.x = Title.FULL
-		if OS.has_feature("web") and i==11:
-			box.position.x -= 312
-			box.size.x = Title.FULL
-		return box
 	if builds.visible: return builds.button(i)
 	if _wave_report(): return Report.button(size,i==_right_action())
 	return Rect2(size*0.5+Vector2(-330+342*i,109),Vector2(318,68))
@@ -426,29 +421,7 @@ func _options_input(event: InputEvent,key: int) -> bool:
 	return false
 
 func _choose(i: int) -> void:
-	if lab.menu:
-		var to_menu := i in [2,3,4,6,7,8,10,11]
-		if i==0:
-			if session.archive.progress.size(): session.resume()
-			else: session.ask_sortie()
-		elif i==3: book.open(false)
-		elif i==4: show_enemies()
-		elif i==7: session.ask_new()
-		elif i==8: show_records()
-		elif i==9: lab._notification(NOTIFICATION_WM_CLOSE_REQUEST)
-		elif i==10: session.ask_sortie(true)
-		elif i==11: modes.open()
-		elif i==2: desk.open()
-		elif i==6:
-			notes.open()
-			hero.hide()
-			queue_redraw()
-		elif i==SETTINGS: settings.open()
-		elif i==1:
-			session.acknowledge_lesson()
-			_start(1,true)
-		if to_menu: lab.audio.notify("ui_page")
-	elif voyage_complete():
+	if voyage_complete():
 		if i==0: post_battle()
 		else: title()
 	elif exhausted():
@@ -462,7 +435,7 @@ func _choose(i: int) -> void:
 	elif complete:
 		var stage: int = lab.lesson+1
 		if stage<TITLES.size(): _start(stage,true)
-		else: book.open(true)
+		else: book.open()
 	elif lab.duel.finished:
 		if lab.campaign and lab.duel.armor>0: post_battle()
 		elif lab.campaign and lab.campaign.uses_defense(): after_breach()
@@ -472,29 +445,10 @@ func _choose(i: int) -> void:
 		lab.set_halt(false)
 		if lab.demo: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
-static func menu_step(current: int,key: Key,saved: bool) -> int:
-	var web := OS.has_feature("web")
-	var ix := MENU_ORDER.find(current)
-	if ix<0: return 0
-	var side := ix%2
-	var row := ix>>1
-	if current in [10,11]:
-		if key==KEY_UP: return 7 if saved and current==11 and not web else 0
-		if key==KEY_DOWN: return 2 if current==11 and not web else 1
-		if web: return 2 if key==KEY_RIGHT else 1
-		return 11 if current==10 else 10
-	if key in [KEY_UP,KEY_DOWN]:
-		if (row==0 and key==KEY_DOWN) or (row==1 and key==KEY_UP): return 11 if web else 10+side
-		row = posmod(row+(-1 if key==KEY_UP else 1),5)
-		if row==0 and not saved: side = 0
-	elif row==0 and not saved:
-		return 2 if key==KEY_RIGHT else 1
-	elif web and row==4: return 0
-	else: side = 1-side
-	if row==4 and web: return SETTINGS
-	return MENU_ORDER[2*row+side]
-
 func handle(event: InputEvent) -> bool:
+	if bridge.departing or bridge.closing:
+		bridge.handle(event)
+		return true
 	if coop.visible and coop.port_locked(): return true
 	if coop.visible and comms.handle(event): return true
 	if approach.visible:
@@ -511,15 +465,7 @@ func handle(event: InputEvent) -> bool:
 		modes.handle(event)
 		return true
 	if lab.campaign and (lab.campaign.survival or lab.campaign.rush) and lab.duel.finished: return true
-	if gate.manifest and (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
-		gate.finish()
 	if lab.campaign and lab.campaign.endless and lab.duel.finished and lab.duel.armor>0 and not dock.visible: return true
-	if notes.visible:
-		notes.handle(event)
-		return true
-	if session.prompt!="":
-		session.handle(event)
-		return true
 	if records.visible:
 		records.handle(event)
 		return true
@@ -540,13 +486,8 @@ func handle(event: InputEvent) -> bool:
 		return true
 	var key := KEY_NONE
 	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
-	if lab.menu and key==KEY_U:
-		_choose(6)
-		return true
-	if lab.menu and key==KEY_TAB:
-		selected = 0 if selected==SETTINGS else SETTINGS
-		lab.audio.notify("ui_detent")
-		queue_redraw()
+	if lab.menu:
+		bridge.handle(event)
 		return true
 	if lab.halted and not lab.duel.finished and not complete:
 		if _options_input(event,key): return true
@@ -579,23 +520,20 @@ func handle(event: InputEvent) -> bool:
 			option_focus = -1
 			lab.set_halt(true)
 		return true
-	if lab.menu or lab.halted or complete or lab.duel.finished:
+	if lab.halted or complete or lab.duel.finished:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 		if lab.duel.finished and lab.feedback.finish_delay>0: return true
 		if _wave_report() and lab.instruments.report.switch_view(lab.instruments,event,key):
 			lab.audio.notify("ui_detent")
 			return true
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-			for i: int in (menu_order() if lab.menu else [0,1]):
+			for i: int in [0,1]:
 				if _button_rect(i).has_point(event.position):
 					_choose(i)
 					return true
 		if key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
 			var step := -1 if key in [KEY_UP,KEY_LEFT] else 1
-			if lab.menu:
-				selected = menu_step(selected,key,not session.archive.progress.is_empty())
-				lab.audio.notify("ui_detent",1.05 if step>0 else 0.95)
-			elif _wave_report() and key in [KEY_LEFT,KEY_RIGHT]:
+			if _wave_report() and key in [KEY_LEFT,KEY_RIGHT]:
 				selected = _right_action() if key==KEY_RIGHT else 1-_right_action()
 			else: selected = posmod(selected+step,2)
 			queue_redraw()
@@ -744,47 +682,24 @@ func _button(i: int, text: String) -> void:
 	var lit := i==selected and option_focus<0
 	if _wave_report() and not can_refit() and not exhausted():
 		var primary := i==_right_action()
-		if primary:
-			Chart.launch(self,box,0.0,false,lit)
+		if primary: button_face.release_key(box,lit)
 		else:
-			Chart.control(self,box,Chart.MINT,lit,false)
-			Chart.chevron(self,box.position+Vector2(28,36),-8,Chart.MINT if lit else MUTED,2)
-		var label := L.t(text)
-		var available := box.size.x-94
-		var point := L.fitted(font,label,available,28 if primary else 25)
-		_label(box.position+Vector2(21 if primary else 50,36+point*0.34),label,point,Chart.INK if primary else WHITE,available,HORIZONTAL_ALIGNMENT_CENTER)
+			button_face.key(box,Port.ACTIVE,lit,false)
+			Chart.chevron(self,box.position+Vector2(32,36),-8,Port.ACTIVE if lit else Port.SCALE,2)
+		var available := box.size.x-(174 if primary else 88)
+		var face := Port.Type.display() if primary else font
+		var point := L.fitted(face,L.t(text),available,28 if primary else 25)
+		var pos := box.position+Vector2(87 if primary else 52,36+point*0.31)
+		L.draw(self,face,pos,text,HORIZONTAL_ALIGNMENT_CENTER,available,point,Port.FROST if lit else Port.SCALE)
 		return
-	Chart.control(self,box,Color("8edcda"),lit,false)
-	var ink := Color("b5f3f0") if lit else WHITE
+	button_face.key(box,Port.ACTIVE,lit,false)
+	var ink := Port.FROST if lit else Port.SCALE
 	var width := box.size.x-104
 	var pt := L.fitted(font,L.t(text),width,26 if complete and i==0 else 30)
 	_label(box.position+Vector2(24,box.size.y/2+pt/3.0),text,pt,ink,width)
 	var end := box.end-Vector2(36,box.size.y*0.5)
 	draw_line(end-R*28,end,ink,2,true)
 	draw_polyline(PackedVector2Array([end-Vector2(11,10),end,end-Vector2(11,-10)]),ink,2,true)
-
-func _title() -> void:
-	var p := _hero_position()
-	Title.yard.draw(self,shipyard.position,clock,false)
-	Title.jets(self,p,Vector2.UP.rotated(hero.rotation),hero.scale.x,clock)
-	Title.brand(self)
-	var saved := session.archive.progress
-	var progress := ""
-	if saved.size():
-		progress = L.t("第 %d 波")%saved.wave if saved.wave else L.t("查看限池")
-		if saved.endless: progress = L.t("无尽 %02d")%saved.plan.endless
-		elif saved.stop=="rescue": progress += L.t(" · 等待救援")
-		elif saved.stop=="fitting" or (saved.stop=="won" and saved.wave==15): progress = L.t("无尽前整备")
-		elif saved.stop=="draft": progress += L.t(" · 苦难奖励")
-		elif saved.stop=="dock": progress += L.t(" · 休整港")
-		elif saved.stop=="won": progress += L.t(" · 已通过")
-		elif saved.stop=="battle": progress += L.t(" · 出击")
-		if saved.stop=="overtime": progress += L.t(" · 选择苦难")
-		progress += L.t("   /   %d 分")%saved.ledger.score
-	for i: int in menu_order():
-		Title.navigation(self,_button_rect(i),i,i==selected,clock,progress)
-	if session.warning()!="":
-		_label(Title.offset(size)+Vector2(137,1042),session.warning(),22,GOLD)
 
 func _caption() -> String:
 	match lab.lesson:
@@ -942,13 +857,20 @@ func dissolve(seconds := 0.26) -> void:
 func announce_launch(plan: Sector.Voyage, from_port := false) -> void:
 	last_report = null
 	if not lab.manual: return
-	gate.release(lab,dock.ship if from_port and dock.ship.visible else null)
+	gate.release(lab,dock.ship if from_port else null)
 	wave_cue.enter(plan,lab.steady)
 
-func launch(plan: Sector.Voyage, from_port := false) -> void:
+func launch(plan: Sector.Voyage, from_port := false, inaugural := false) -> void:
+	# The exact equipment, RNG and checkpoint are committed before any animation.
 	session.depart()
 	lab.current_plan = plan
 	_start(0,false)
+	var first := inaugural or (from_port and plan.id==1 and not plan.endless)
+	if first and not plan.cooperative and not lab.steady and lab.manual:
+		last_report = null
+		bridge.depart(from_port)
+		if from_port: gate.undock()
+		return
 	lab.audio.notify("ui_launch")
 	announce_launch(plan,from_port)
 
@@ -1084,12 +1006,7 @@ func _grade_text(end: Vector2,msg: String,pt: int,ink: Color) -> void:
 func _draw() -> void:
 	if settings.visible or coop.visible or modes.visible or builds.visible: return
 	if enemies.visible or records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
-	if session.prompt!="":
-		session.draw_prompt()
-		return
-	if lab.menu:
-		if not notes.visible: _title()
-		return
+	if lab.menu: return
 	if lab.duel_mode and lab.lesson!=3: _style()
 	if lab.lesson and not complete and not lab.halted: _training()
 	if lab.duel.finished:

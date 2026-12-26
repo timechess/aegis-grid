@@ -245,8 +245,6 @@ func _picker() -> void:
 	Chart.console(self,sheet,0,ink)
 	var top := at+Vector2(31,42 if compact else 55)
 	Chart.label(self,top,"舰队通讯",26 if compact else 33,WHITE,420)
-	var x := sheet.size.x-58
-	Chart.label(self,top,"Esc",20,DIM,x,HORIZONTAL_ALIGNMENT_RIGHT)
 	var chosen := Color(ink,0.92)
 	if party.emotes.has(seat) and party.now-party.emotes[seat].at<Party.EMOTE_GAP: chosen = DIM
 	for i in Party.EMOTE_COUNT:

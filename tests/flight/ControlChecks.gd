@@ -1,5 +1,5 @@
 extends Node
-
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Drive actual input handlers and fixed-step dispatch. Deliberately separate
 # from the ballistic fixtures which send a fully resolved aim to advance().
 const Lab := preload("res://src/app/Game.gd")
@@ -32,7 +32,7 @@ func step(n := 1) -> void:
 	for i in n: lab._physics_process(1.0/60)
 
 func enter() -> void:
-	check(lab.menu and lab.flow.hero.visible,"title")
+	check(lab.menu and lab.flow.bridge.visible,"title")
 	key(KEY_M)
 	check(lab.audio.muted,"mute")
 	key(KEY_M,true)
@@ -46,31 +46,33 @@ func enter() -> void:
 	key(KEY_H)
 	check(lab.menu and not lab.flow.enemies.visible and not lab.steady,"no development shortcuts on title")
 	key(KEY_TAB)
-	check(lab.flow.selected==lab.flow.SETTINGS,"Tab focuses the normal Settings entry")
+	var panel := lab.flow.bridge.panel
+	check(panel.menu()[panel.chosen][2]=="settings","Tab focuses Settings")
+	Console.confirm(lab)
+	check(panel.page=="settings","bridge controls available")
+	key(KEY_UP)
+	key(KEY_UP)
 	key(KEY_ENTER)
-	check(lab.flow.settings.visible,"settings available")
-	for i in 3: key(KEY_DOWN)
-	key(KEY_RIGHT)
-	for i in 4: key(KEY_UP) # Wrap from Language to Apply
-	key(KEY_ENTER)
-	var angle := lab.flow.clock
+	check(panel.draft.steady and not lab.steady,"preview does not commit motion settings")
+	for i in 4: key(KEY_UP)
+	check(panel.pad_focus=="apply","application control reachable by keyboard")
+	Console.confirm(lab)
 	lab.flow._process(0.2)
-	check(lab.steady and not lab.flow.hero.is_processing() and angle==lab.flow.clock,"reduced motion title")
+	check(lab.steady and panel.anim==0 and panel.page=="home","reduced motion title")
 	key(KEY_UP)
-	check(lab.flow.selected==8,"records above settings")
+	check(panel.menu()[panel.chosen][2]=="db","database above settings")
+	Console.confirm(lab)
 	key(KEY_UP)
-	check(lab.flow.selected==3,"up keeps plugin archive column")
-	key(KEY_RIGHT)
-	check(lab.flow.selected==4,"right switches to enemy archive")
-	key(KEY_ENTER)
+	check(panel.menu()[panel.chosen][2]=="enemies","reverse wraps to enemies")
+	Console.confirm(lab)
 	key(KEY_3)
-	check(lab.flow.enemies.visible and lab.flow.enemies.chapter==2,"enemy list keyboard navigation")
-	var before := lab.flow.enemies.clock
-	lab.flow.enemies._process(0.2)
-	check(lab.flow.enemies.clock==before,"reduced motion in the archive")
+	check(panel.page=="enemies" and panel.files.targets[panel.item] in panel.Best.SECTIONS[2],"enemy list keyboard navigation")
+	lab.flow._process(0.2)
+	check(panel.anim==0,"reduced motion in the archive")
 	key(KEY_ENTER)
-	check(lab.menu and lab.flow.enemies.visible and lab.flow.enemies.page==0,"silhouettes stay locked")
+	check(lab.menu and panel.page=="enemies" and not lab.flow.enemies.visible,"silhouettes stay locked")
 	key(KEY_ESCAPE)
+	Console.settle(lab)
 	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(4))
 	lab.waiting = false
 	check(lab.sector and lab.stage_id==4,"flight controls")
@@ -170,7 +172,7 @@ func cancel() -> void:
 	lab._lost_focus()
 	check(lab.flow.selected==1,"repeat blur event does not change menu choice")
 	lab.flow._choose(1)
-	check(lab.menu and lab.flow.hero.visible,"return home")
+	check(lab.menu and lab.flow.bridge.visible,"return home")
 
 func resume_controls() -> void:
 	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(1))
@@ -307,6 +309,7 @@ func hangar() -> void:
 	var initial := run.defense
 	lab.flow.dock.execute("launch")
 	check(run.voyage==plan and run.offers==goods and not lab.pilot,"manual launch")
+	if lab.flow.bridge.departing: key(KEY_SPACE)
 	key(KEY_R)
 	check(run.defense==initial and not lab.duel.finished,"no accidental loss during flight")
 	lab.waiting = false

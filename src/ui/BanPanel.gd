@@ -5,18 +5,19 @@ const L := preload("res://src/ui/FlightText.gd")
 
 const Chart := preload("StarChart.gd")
 var art := preload("ModuleArt.gd").new()
-var marks := preload("IndexArt.gd").new()
+const Type := preload("bridge/Type.gd")
+var marks := preload("PortConsole.gd").new()
 const EffectText := preload("res://src/ui/EffectText.gd")
 
 const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
-const FONT := preload("res://assets/fonts/Dock.otf")
+const FONT := Type.MEDIUM
 const ICON := preload("res://src/render/FactionBadges.gd").BADGES
-const BG := Color("10191f")
-const EDGE := Chart.LINE
-const TEXT := Chart.WHITE
-const DIM := Chart.DIM
-const MINT := Chart.MINT
+const BG := Color("081423")
+const EDGE := Color("365573")
+const TEXT := Color("e7f7ff")
+const DIM := Color("94b2ca")
+const MINT := Color("81d4ff")
 const RED := Color("ff9383")
 const CTA := Rect2(1488,946,366,82)
 const BACK := Rect2(1640,34,214,58)
@@ -27,6 +28,8 @@ var selecting := false
 var team := false
 var plans := preload("StrategyPanel.gd").new()
 var remaining := PackedInt32Array()
+var counts := PackedInt32Array()
+var elapsed := 1.0
 var run: Run
 var flow: Control
 var offset := Vector2.ZERO
@@ -35,6 +38,17 @@ var pointer := Vector2.ZERO
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	hide()
+	set_process(false)
+
+func index_tray() -> void:
+	elapsed = 1.0 if not flow or flow.lab.steady else 0.0
+	set_process(elapsed<1.0)
+	queue_redraw()
+
+func _process(dt: float) -> void:
+	elapsed += dt
+	if not visible or elapsed>=0.62: set_process(false)
+	queue_redraw()
 
 func open(current: Run) -> void:
 	run = current
@@ -45,12 +59,15 @@ func open(current: Run) -> void:
 	# Count designs in the pool, irrespective of how many copies remain.
 	remaining.resize(P.NAMES.size())
 	remaining.fill(0)
+	counts.resize(7)
+	counts.fill(0)
 	for n: int in Run.DATA:
+		if n not in run.blocked: counts[Run.DATA[n].tier] += 1
 		for t: int in run.available_tags(n): remaining[t] += 1
 	offset = (size-Vector2(1920,1080))/2
 	pointer = Vector2.ZERO
 	show()
-	queue_redraw()
+	index_tray()
 
 func open_team(state: Dictionary) -> void:
 	if not visible or not team or not run:
@@ -70,25 +87,28 @@ func view_pool() -> void:
 	details = false
 	plans.hovered = 0
 	flow.lab.audio.notify("ui_page")
-	queue_redraw()
+	index_tray()
 
 func close(confirm: bool) -> void:
 	if run.wave==0 and (team or (confirm and not run.strategy)):
 		flow.dissolve(0.18)
 		selecting = true
+		details = false
 		plans.hovered = 0
 		flow.lab.audio.notify("ui_page")
-		queue_redraw()
+		index_tray()
 		return
+	if run.wave and not run.cooperative: flow.dissolve(0.14)
 	hide()
 	if run.wave==0:
 		if confirm:
 			flow.rest()
-			flow.lab.audio.notify("ui_clasp",0.81)
+			flow.lab.audio.notify("ui_ratchet",0.88)
 		else: flow.title()
 	run = null
 
 func toggle() -> void:
+	if not run.cooperative: flow.dissolve(0.12)
 	details = not details
 	flow.lab.audio.notify("ui_page",1.09 if details else 0.96)
 	queue_redraw()
@@ -110,7 +130,8 @@ func handle(event: InputEvent) -> void:
 			elif TOGGLE.has_point(pointer): toggle()
 
 func label(x: float,y: float,msg: String,sz := 22,c := TEXT,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,FONT,Vector2(x,y),msg,align,w,sz,c)
+	var face := Type.display() if sz>=27 else Type.body()
+	L.draw(self,face,Vector2(x,y),msg,align,w,sz,c)
 
 func badge(t: int,x: float,y: float,side: float,c: Color) -> void:
 	draw_texture_rect(ICON[t],Rect2(x,y,side,side),false,c)
@@ -132,14 +153,14 @@ func banner(disabled: bool,y: float) -> void:
 		idx += 1
 
 func supply() -> void:
-	draw_rect(Rect2(66,946,1398,82),Color(MINT,0.058))
-	draw_rect(Rect2(66,946,4,82),MINT)
-	label(92,996,"本局卡池",23,MINT)
-	var counts := [0,0,0,0,0,0,0]
-	for n: int in Run.DATA:
-		if n not in run.blocked: counts[Run.DATA[n].tier] += 1
+	# In the team shop, the low left corner belongs to the live radio.
+	var start := 284 if run.cooperative and run.wave>0 else 66
+	draw_rect(Rect2(start,946,1464-start,82),Color(MINT,0.058))
+	draw_rect(Rect2(start,946,4,82),MINT)
+	label(start+26,996,"本局卡池",23,MINT)
+	var pitch := (1464-start-197)/6.0
 	for rank in range(1,7):
-		var x := 263+197*(rank-1)
+		var x := start+197+pitch*(rank-1)
 		art.Marks.rank(self,rank,Vector2(x+16,986),24)
 		label(x+52,995,"× %d"%counts[rank],21,TEXT)
 
@@ -178,63 +199,89 @@ func reserve() -> String:
 func _stock(t: int,at: Vector2,card: Rect2) -> void:
 	var restricted := t in run.bans
 	var ink := RED if restricted else DIM
+	var span := card.end.x-at.x-8
 	if card.has_point(pointer):
 		var info := L.t("可用插件    %d 款")%remaining[t]
 		if restricted:
 			info = L.t("移出 %d  ·  可用 %d")%[run.excluded[t].size(),remaining[t]]
-		label(at.x-13,at.y+8,info,19,ink,card.end.x-at.x-8)
+		label(at.x-13,at.y+8,info,19,ink,span+9)
 		return
 	Chart.stack_mark(self,at,ink)
 	label(at.x+26,at.y+8,str(remaining[t]),22,ink,52)
 	if restricted:
-		var p := at+Vector2(81,0)
+		var p := at+Vector2(75,0)
 		draw_circle(p,10,RED,false,2,true)
 		draw_line(p+Vector2(-6,0),p+Vector2(6,0),RED,2.5,true)
+		label(p.x+19,p.y+7,"限池",18,RED,span-95)
+
+func _major(t: int,index: int) -> void:
+	var x := 66+602*index
+	var rect := Rect2(x,208,584,247)
+	var tone := Color(EffectText.ACCENT[t])
+	var hot := rect.has_point(pointer)
+	var light := tone.lerp(MINT,0.54)
+	var p := Vector2(x+129,331)
+	var k := smoothstep(0.0,0.48,elapsed-0.06*index)
+	# A fixed optic in each of three wells, indexed to the major still on
+	# supply. Accents belong to the actual faction; the hardware is common.
+	marks.film(Rect2(x,208,575,247),Color(marks.FACE,0.4),Color(marks.DEEP,0),true)
+	marks.rule(x,208,574,Color(light,0.65),0.23)
+	marks.rule(x,455,574,Color(light,0.41),0.23)
+	marks.edge(p+Vector2(91,0),Vector2(x+257,331),marks.EDGE,1.4)
+	marks.collar(p,105,light if not hot else marks.FROST,-0.63*(1-k),70)
+	marks.halo(p,130,Color(tone,0.14+0.14*float(hot)))
+	marks.tick(p+Vector2(0,-110),5,6,marks.FROST)
+	marks.flush()
+	var side := 116+12*k
+	badge(t,p.x-side/2,p.y-side/2,side,tone.lerp(TEXT,0.13))
+	marks.stamp_id(Vector2(x+277,251),"M%02d   /   LINKED"%(t+1),17,MINT if hot else DIM)
+	label(x+275,306,P.NAMES[t],35,TEXT,292)
+	label(x+277,348,METHODS[t],23,tone.lerp(TEXT,0.43),291)
+	draw_line(Vector2(x+278,371),Vector2(x+544,371),Color(light,0.39),1.5)
+	_stock(t,Vector2(x+292,408),rect)
+
+func _restricted(t: int,index: int) -> void:
+	var x := 66+602*index
+	var rect := Rect2(x,473,584,83)
+	var hot := rect.has_point(pointer)
+	marks.film(rect,Color("311e2a") if hot else Color("201b28"),marks.BLACK,true)
+	marks.edge(rect.position,rect.position+Vector2(0,83),RED,2.7)
+	marks.slashes(Vector2(x+544,544),3,Color(RED,0.39),8,12)
+	marks.flush()
+	badge(t,x+23,485,58,Color(EffectText.ACCENT[t]).lerp(DIM,0.53))
+	label(x+100,523,P.NAMES[t],25,DIM,235)
+	_stock(t,Vector2(x+336,515),rect)
 
 func overview() -> void:
-	label(66,178,"大阵营",30,TEXT,200)
-	label(1240,176,reserve(),22,TEXT,614,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(66,178,"大阵营",29,TEXT,222)
+	label(1191,176,reserve(),22,MINT,663,HORIZONTAL_ALIGNMENT_RIGHT)
 	var open_idx := 0
 	var locked_idx := 0
 	for t in 6:
-		var tone := Color(EffectText.ACCENT[t])
 		if t in run.bans:
-			var x := 66+602*locked_idx
+			_restricted(t,locked_idx)
 			locked_idx += 1
-			var card := Rect2(x,473,584,83)
-			marks.etching(card,Color("a47470"),false)
-			badge(t,x+25,485,58,tone.lerp(DIM,0.62))
-			label(x+104,523,P.NAMES[t],25,Chart.DIM,235)
-			_stock(t,Vector2(x+390,515),card)
-			continue
-		var x := 66+602*open_idx
-		open_idx += 1
-		var rect := Rect2(x,208,584,247)
-		marks.film(rect,Color("051323b3"),Color("0a1d2c98"))
-		marks.film(rect,Color(tone,0.14),Color(tone,0.028),true)
-		marks.rule(x,454,584,Color(tone,0.68),0.23)
-		marks.flush()
-		var center := Vector2(x+142,331)
-		marks.specimen(center,98,tone)
-		badge(t,x+78,267,128,tone.lerp(TEXT,0.12))
-		label(x+292,295,P.NAMES[t],34,TEXT,268)
-		label(x+292,341,METHODS[t],23,tone.lerp(TEXT,0.34),268)
-		draw_line(Vector2(x+293,367),Vector2(x+539,367),Color(tone,0.42),1.6)
-		_stock(t,Vector2(x+306,402),rect)
-		draw_line(Vector2(x+24,208),Vector2(x+257,208),tone,3.0)
-		Chart.flare(self,Vector2(x+142,208),9,tone)
-	label(66,628,"小阵营",30,TEXT,200)
-	label(292 if L.english else 211,626,"保留的插件仍可激活受限小阵营并叠层。",22,DIM)
+		else:
+			_major(t,open_idx)
+			open_idx += 1
+	label(66,628,"小阵营",29,TEXT,218)
+	label(310 if L.english else 208,626,"保留的插件仍可激活受限小阵营并叠层。",22,DIM,1472)
 	for t in range(6,18):
 		var x := 66+(t-6)%6*300
 		var y := 660+((t-6)/6)*130
 		var limited := t in run.bans
 		var color := Color(EffectText.ACCENT[t])
 		var card := Rect2(x,y,288,116)
-		marks.etching(card,color.lerp(Color("344957"),0.55),false)
-		badge(t,x+20,y+26,64,color)
-		label(x+99,y+49,P.NAMES[t],24,TEXT,175)
-		_stock(t,Vector2(x+113,y+80),card)
+		var hot := card.has_point(pointer)
+		var hue := RED if limited else MINT
+		marks.film(card,Color(hue,0.11 if hot else 0.052),Color(marks.DEEP,0.0),true)
+		marks.rule(x,y+115,285,Color(hue,0.83 if hot else 0.28))
+		marks.edge(Vector2(x,y+12),Vector2(x,y+104),Color(hue,0.64 if limited or hot else 0.24),2)
+		marks.tick(Vector2(x,y+58),4.0,8.0,hue)
+		marks.flush()
+		badge(t,x+17,y+26,64,color)
+		label(x+96,y+49,P.NAMES[t],24,TEXT,181)
+		_stock(t,Vector2(x+106,y+81),card)
 
 func excluded_list() -> void:
 	banner(false,127)
@@ -253,23 +300,28 @@ func _draw() -> void:
 	if not visible or not run: return
 	if team and (not flow.coop.party or flow.coop.state.get("stage")!="strategy"): return
 	offset = (size-Vector2(1920,1080))/2
-	Chart.sky(self,size)
 	draw_set_transform(offset)
 	marks.c = self
-	Chart.header(self,Rect2(-offset,size),Vector2(49,81),118)
+	var view := Rect2(-offset,size)
+	marks.bed(view)
+	marks.header(view,-1 if details or team or run.wave else int(selecting),smoothstep(0.,0.4,elapsed))
 	if selecting:
 		plans.draw(self)
 		return
-	label(109,82,"本局阵营",43)
-	var legend := "受限大阵营的插件移出卡池。仅有小阵营的插件，全部阵营受限时才移出。"
-	if details: label(311,77,legend,21,DIM,671 if run.cooperative else 922)
-	Chart.control(self,BACK,MINT,false,BACK.has_point(pointer))
+	label(114,76,"本局阵营",39,TEXT,290)
+	if details:
+		var legend := "受限大阵营的插件移出卡池。仅有小阵营的插件，全部阵营受限时才移出。"
+		if run.cooperative: label(309,70,legend,19,DIM,683)
+		else: label(421,70,legend,21,DIM,819)
+	marks.key(BACK,DIM,false,BACK.has_point(pointer))
 	label(1640,72,"返回策略" if team else ("返回标题" if run.wave==0 else "关闭"),22,TEXT,214,HORIZONTAL_ALIGNMENT_CENTER)
-	Chart.control(self,TOGGLE,MINT,details,TOGGLE.has_point(pointer))
+	marks.key(TOGGLE,MINT,details,TOGGLE.has_point(pointer))
 	var tab := L.t("返回概览") if details else L.t("移出清单   %d 件")%run.blocked.size()
-	label(1266,72,tab+"     Tab",22,MINT,351,HORIZONTAL_ALIGNMENT_CENTER)
+	label(1266,72,tab,22,MINT,351,HORIZONTAL_ALIGNMENT_CENTER)
 	if details: excluded_list()
 	else: overview()
 	supply()
-	Chart.launch(self,CTA,0.0,false,CTA.has_point(pointer))
-	label(1498,998,"选择策略" if run.wave==0 else "返回休整港",27,Chart.INK,274,HORIZONTAL_ALIGNMENT_CENTER)
+	marks.release_key(CTA,CTA.has_point(pointer))
+	var next := "返回休整港" if run.wave else ("返回策略" if team else "选择策略")
+	label(1587,987,next,26,TEXT,168,HORIZONTAL_ALIGNMENT_CENTER)
+	marks.stamp_id(Vector2(1568,1010),"BERTH" if run.wave else ("DRAFT" if team else "STRATEGY"),16,MINT,206,HORIZONTAL_ALIGNMENT_CENTER)

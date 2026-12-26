@@ -22,6 +22,10 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("restored-window"):
 		check_close(preferences.english and preferences.resolution==0 and incoming.duel==duel,"restore window before first duel sync")
 		check_close(get_window().size.x<=960 and get_window().title.begins_with("Aegis Grid"),"apply saved window size and language at startup")
+	# On a cold start the synchronized stems wait for the optical feed.
+	if flow.bridge.cold:
+		check_close(flow.bridge.silent and audio.music.current<0,"POST starts without music")
+		preload("res://tests/presentation/BridgeDriver.gd").wake(self)
 	await get_tree().create_timer(0.25).timeout
 	check_close(get_tree().current_scene==self and not get_tree().auto_accept_quit,"root owns close request")
 	check_close(audio.music.current>=0 and audio.music.active.playing,"title plays synchronized stems")

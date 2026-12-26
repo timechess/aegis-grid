@@ -186,15 +186,18 @@ func resume(kind: int = Mode.STANDARD) -> void:
 	if saved.progress.stop=="rescue":
 		prompt = "rescue"
 		selection = 0
+		flow.bridge.request("confirm",kind)
 		return
 	restore(run,saved.progress.stop)
 
 func restore(run: Run, stop: String) -> void:
 	flow.lab.campaign = run
 	if not run.survival and not run.rush: attach_meter(run)
-	flow.hero.hide()
+	flow.bridge.cover()
 	match stop:
-		"opening": flow.bans.open(run)
+		"opening":
+			flow.bans.open(run)
+			flow.dissolve(0.20)
 		"battle","interval": flow.launch(run.voyage)
 		"reward": flow.modes.reward(run)
 		"breach": flow.after_breach()
@@ -214,12 +217,14 @@ func decide(index: int) -> void:
 	if prompt=="new":
 		prompt = ""
 		if index==1: ask_sortie(false,requested)
-		elif requested!=Mode.STANDARD: flow.modes.options(requested)
+		else: flow.bridge.panel.previous()
 		return
 	if prompt=="lesson":
 		prompt = ""
 		acknowledge_lesson()
-		if index==0: flow._start(1,true)
+		if index==0:
+			flow._start(1,true)
+			flow.dissolve()
 		else: ask_sortie(wants_coop,requested)
 		return
 	if prompt=="difficulty":
@@ -227,7 +232,8 @@ func decide(index: int) -> void:
 		if requested==Mode.STANDARD:
 			flow.lab.preferences.difficulty = index
 			flow.lab.preferences.save()
-		if requested==Mode.SURVIVAL: flow.begin_survival(index)
+		if requested==Mode.SURVIVAL: flow.begin_survival(index,true)
+		elif requested==Mode.RUSH: flow.begin_rush("",0,true)
 		else: flow.begin_voyage(requested,index)
 		return
 	if prompt!="rescue": return
@@ -251,16 +257,13 @@ func ask_sortie(coop := false,kind: int = Mode.STANDARD) -> void:
 	if kind!=Mode.AUTO and fresh and not flow.lab.preferences.tutorial_seen:
 		prompt = "lesson"
 		selection = 0
+		flow.bridge.request("confirm",kind)
 	elif coop:
-		flow.coop.open(kind==Mode.AUTO)
-	elif kind==Mode.RUSH:
-		flow.begin_rush()
-		return
+		flow.open_radio(kind==Mode.AUTO)
 	else:
 		prompt = "difficulty"
 		selection = flow.lab.preferences.difficulty if kind==Mode.STANDARD else Run.Voyage.NORMAL
-		flow.modes.levels(kind,selection)
-	flow.hero.hide()
+		flow.bridge.request("mission",kind)
 	flow.queue_redraw()
 
 func ask_new(kind: int = Mode.STANDARD) -> void:
@@ -270,60 +273,4 @@ func ask_new(kind: int = Mode.STANDARD) -> void:
 	else:
 		prompt = "new"
 		selection = 0
-
-func button(i: int) -> Rect2:
-	return Rect2(flow.size/2+Vector2(-325+336*i,71),Vector2(314,67))
-
-func handle(event: InputEvent) -> void:
-	var count := 2
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_ESCAPE:
-				prompt = ""
-				if requested!=Mode.STANDARD: flow.modes.return_to_route(requested)
-			KEY_LEFT,KEY_UP: selection = posmod(selection-1,count)
-			KEY_RIGHT,KEY_DOWN: selection = posmod(selection+1,count)
-			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: decide(selection)
-	elif event is InputEventMouse:
-		if event is InputEventMouseButton and not event.pressed: return
-		for i in count:
-			if not button(i).has_point(event.position): continue
-			selection = i
-			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed: decide(i)
-			break
-	flow.queue_redraw()
-
-const Chart := preload("res://src/ui/StarChart.gd")
-
-func draw_prompt() -> void:
-	var origin := flow.size/2
-	var rescue := prompt=="rescue"
-	var blue := Color("87d5dd")
-	var slots := ["立即重试","返港改装"] if rescue else ["保留进度","重新开始"]
-	flow.draw_rect(Rect2(Vector2.ZERO,flow.size),Color("030916e6"))
-	var rect := Rect2(origin-Vector2(380,185),Vector2(760,370))
-	Chart.console(flow,rect,0.0,blue if rescue else Chart.GOLD)
-	if prompt=="lesson":
-		slots = ["进入飞行教程","继续联机" if wants_coop else "继续航程"]
-		flow._center(origin.y-45,"首次出击",42,Color.WHITE)
-	else:
-		flow._center(origin.y-80,"等待救援" if rescue else "覆盖当前进度？",42,Color.WHITE)
-		var stored := profile(requested).progress
-		var survival := requested==Mode.SURVIVAL
-		if survival and rescue: slots[1] = "返回标题"
-		var body: String
-		if rescue:
-			body = L.t("第 %d 波战败    ·    剩余 %d 次救援")%[stored.wave+stored.plan.endless,stored.rescues]
-		else:
-			body = L.t(Run.Voyage.ROUTES[requested])+"    ·    "+flow.modes.progress(stored)
-		flow._center(origin.y-8,body,25,blue if rescue else Chart.GOLD)
-	for i in 2:
-		var selected := i==selection
-		var b := button(i)
-		var overwrite := prompt=="new" and i==1
-		var accent := Chart.GOLD if overwrite else blue
-		Chart.control(flow,b,accent,selected,false)
-		if overwrite and not selected:
-			flow.draw_line(b.position+Vector2(18,0),b.position+Vector2(88,0),Color(accent,0.65),2,true)
-		var ink := Color.WHITE if selected else (Color("d5b78b") if overwrite else Chart.DIM)
-		flow._label(b.position+Vector2(0,44),slots[i],25,ink,b.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+		flow.bridge.request("confirm",kind)

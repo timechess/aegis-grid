@@ -1,7 +1,7 @@
 extends Node
 
 const EffectText := preload("res://src/ui/EffectText.gd")
-const Book := preload("res://src/ui/Handbook.gd")
+const Marks := preload("res://src/ui/ModuleMarks.gd")
 const Bans := preload("res://src/ui/BanPanel.gd")
 const Run := preload("res://src/campaign/DockRun.gd")
 const Lab := preload("res://src/app/Game.gd")
@@ -101,19 +101,16 @@ func check_pact_lines(ui: Control) -> void:
 			p.compile_stats()
 			for body: String in ui.Effects.describe(p,t):
 				if body.is_empty(): continue
-				for width: int in [681,710]:
-					var sz := Book.pact_font(body) if width==681 else 24
-					var lines: PackedStringArray = EffectText.effect_lines(body,width,sz)
-					var valid := "".join(lines).replace(" ","")==body.replace(" ","")
-					if width==681 and ceili(ui.FONT.get_height(sz))*lines.size()>164: valid = false
-					var cursor := 0
-					var matches := units.search_all(body)
-					for line in lines:
-						if EffectText.text_width(line,sz)>width or line[0] in "，。；：）%": valid = false
-						cursor = body.find(line,cursor)+line.length()
-						for token in matches:
-							if token.get_start()<cursor and cursor<token.get_end(): valid = false
-					check(valid,"pact %d at %d layers, width %d: %s"%[t,level,width,lines])
+				var lines := EffectText.effect_lines(body,710,24)
+				var valid := "".join(lines).replace(" ","")==body.replace(" ","")
+				var cursor := 0
+				var matches := units.search_all(body)
+				for line in lines:
+					if EffectText.text_width(line,24)>710 or line[0] in "，。；：）%": valid = false
+					cursor = body.find(line,cursor)+line.length()
+					for token in matches:
+						if token.get_start()<cursor and cursor<token.get_end(): valid = false
+				check(valid,"dock pact %d at %d layers: %s"%[t,level,lines])
 
 func check_etch_preview(ui: Control) -> void:
 	var p := Run.P.new()
@@ -135,7 +132,6 @@ func check_etch_preview(ui: Control) -> void:
 	check(text.begins_with("16 层刻痕") and EffectText.text_width(text,22)<870,"max lens cap and width")
 
 func check_ranks() -> void:
-	const Marks := Book.ModuleArt.Marks
 	check(Marks.ROMAN==["","I","II","III","IV","V","VI"],"six Roman tiers")
 	var faces: Array[PackedByteArray] = []
 	for tier in range(1,7):
@@ -164,7 +160,7 @@ func _ready() -> void:
 	check_etch_preview(ui)
 	var r := lab.campaign
 	check(ui.arrival.visible and ui.arrival.funds==r.p.funds,"initial arrival")
-	check(ui.ship.get_script()==f.hero.get_script() and ui.ship.showroom,"dock uses the detailed menu starfighter")
+	check(ui.ship.get_script()==preload("res://src/render/Starfighter.gd") and ui.ship.showroom,"dock uses the detailed menu starfighter")
 	var mooring := ui.PortFX.CENTER+Vector2(0,8)
 	var span := ui.ship.scale*Vector2(46,46)
 	check(mooring.x-span.x>ui.slot_rect(1).end.x and mooring.x+span.x<ui.slot_rect(2).position.x,"wing tips clear both pairs of mounts")
@@ -237,8 +233,8 @@ func _ready() -> void:
 			check("直接随机" in d.normal and "两件" in d.elite,"Cradle explicitly distinguishes random and choice")
 		else:
 			check(digits.sub(d.normal,"#",true)==digits.sub(d.elite,"#",true),"both ranks use the complete effect %d"%id)
-		check(EffectText.effect_lines(EffectText.rule_text(id),680,22).size()<=3,"limitations fit %d"%id)
-		check(EffectText.effect_lines(d.story,675,19).size()<=2,"logbook text fits %d"%id)
+		check(EffectText.effect_lines(EffectText.rule_text(id),970,21).size()<=3,"dock restrictions fit %d"%id)
+		check(EffectText.effect_lines(d.story,1270,23).size()<=2,"dock logbook text fits %d"%id)
 		check(not d.normal.is_empty() and not d.elite.is_empty(),"effect and upgrade %d"%id)
 		check(EffectText.effect_lines(d.note,352,17).size()<=4,"shop note %d"%id)
 		check(EffectText.text_width(ui.shelf_label(id,d.tags),18)<=156,"shelf label %d"%id)
@@ -247,7 +243,7 @@ func _ready() -> void:
 			check(ui.effect_text(0,383,354,id,elite,19,true)-36+ui.FONT.get_descent(19)<493-ui.FONT.get_ascent(18),"inspector %d"%id)
 			check(ui.effect_text(0,579,354,id,elite,19,true)-36+ui.FONT.get_descent(19)<682-ui.FONT.get_ascent(17),"compare %d"%id)
 			var body: String = d.elite if elite else d.normal
-			check(EffectText.effect_lines(body,680,23).size()<=3 and EffectText.effect_lines(body,815,22).size()<=3,"handbook and inventory %d"%id)
+			check(EffectText.effect_lines(body,815,22).size()<=3,"inventory %d"%id)
 			check(ui.effect_text(0,0,970,id,elite,23,true)<=200,"archive %d"%id)
 		for cols in range(2,6):
 			var span_x := ui.choice_hit(0,cols).size.x-2*ui.choice_inset(cols)
@@ -260,7 +256,7 @@ func _ready() -> void:
 			Lab.L.english = false
 	for term: String in EffectText.TERMS:
 		chs += term+EffectText.TERMS[term]
-		check(EffectText.text_width(term,19)<99 and EffectText.text_width(EffectText.TERMS[term],19)<=580,"module glossary fits "+term)
+		check(EffectText.text_width(term,21)<=129 and EffectText.text_width(EffectText.TERMS[term],21)<=830,"dock glossary fits "+term)
 	for t in 18:
 		var demo := Run.P.new()
 		demo.pieces[t] = Run.P.FIRST[t]
@@ -315,12 +311,14 @@ func _ready() -> void:
 	ui.execute("offer 1")
 	check(ui.armed_id>0 and r.at(8)==0,"refreshed stock needs confirmation")
 	ui.execute("launch")
-	check(lab.fx!=null and lab.stage_id==1,"launch")
+	check(lab.fx!=null and lab.stage_id==1 and f.bridge.departing,"first launch")
+	preload("res://tests/presentation/BridgeDriver.gd").key(lab,KEY_SPACE)
 	for i in 240: lab.advance(Z,R,true,Z)
-	for u in lab.sector.units: lab.sector.kill(u)
-	lab.advance(Z,R,false,Z)
-	for u in lab.sector.units: lab.sector.kill(u)
-	for i in 75: lab.advance(Z,R,false,Z)
+	for batch in lab.sector.waves.size():
+		if lab.duel.finished: break
+		preload("res://tests/fixtures/BuildFixture.gd").clear_stream(lab.sector)
+		lab.sector.intro = 0
+		lab.advance(Z,R,false,Z)
 	check(lab.duel.finished,"clear")
 	f._choose(0)
 	check(ui.arrival.visible and ui.arrival.funds==r.p.funds,"next arrival")

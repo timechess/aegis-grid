@@ -98,7 +98,7 @@ func _ready() -> void:
 	add_child(lab)
 	lab.set_physics_process(false)
 	var desk := lab.flow.desk
-	click(lab.flow._button_rect(2).get_center())
+	check(preload("res://tests/presentation/BridgeDriver.gd").solo(lab,4),"training route")
 	check(desk.visible and lab.halted,"entry")
 	for t: int in [P.AIM,P.VOLLEY,P.COOL]:
 		lab.loadout.pieces[t] = 3

@@ -1,10 +1,11 @@
 extends RefCounted
 
-# Supply plates borrow the dock's metal palette and the title's amber handle.
+# The housing and moving read head use the port palette. The offer itself
+# keeps the exact faction or module colour used on the battlefield.
 const Chart := preload("StarChart.gd")
 const R := Vector2.RIGHT
 const D := Vector2.DOWN
-const GOLD := Chart.GOLD
+const ACTIVE := Color("89d8ff")
 
 static func deck(c: Control,offset: Vector2) -> void:
 	c.draw_rect(Rect2(-offset,c.size),Color("0209148a"))
@@ -15,15 +16,15 @@ static func deck(c: Control,offset: Vector2) -> void:
 	c.draw_line(left,right,Color("5e849e96"),1.6,true)
 	c.draw_line(Vector2(139,804),Vector2(304,804),Chart.MINT,3.1,true)
 
-static func offer(c: Control,b: Rect2,ink: Color,lit: bool,fitted: bool) -> void:
+static func offer(c: Control,b: Rect2,ink: Color,lit: bool,fitted: bool,settle: float) -> void:
 	var p := b.position
 	var low := p+D*b.size.y
 	var top := p+R*b.size.x
 	var center := p+Vector2(b.size.x/2,161)
-	var light := Color("1b303c").lerp(ink,0.25 if lit else 0.08)
-	var dark := Color("0c1821").lerp(ink,0.018 if lit else 0.0)
+	var light := Color("152d45").lerp(ink,0.11 if lit else 0.04)
+	var dark := Color("081526").lerp(ink,0.018 if lit else 0.0)
 	Chart.plate(c,Rect2(p+Vector2(0,10),b.size),Color("00050ab0"),Color.TRANSPARENT,23)
-	Chart.plate(c,b,dark,GOLD if lit else Color(ink,0.45),23,2.9 if lit else 1.5)
+	Chart.plate(c,b,dark,ACTIVE if lit else Color(ink,0.45),23,2.9 if lit else 1.5)
 	var edge := Chart.outline(b.grow(-4),21)
 	edge[2] = p+Vector2(b.size.x-4,276)
 	edge[3] = edge[2]-Vector2(16,0)
@@ -47,9 +48,17 @@ static func offer(c: Control,b: Rect2,ink: Color,lit: bool,fitted: bool) -> void
 		c.draw_line(pin-side*48,pin+side*37,Color(ink,0.33),1.8,true)
 		c.draw_line(pin+side*18,pin+side*37,ink,2.2,true)
 		Chart.flare(c,pin-side*54,6.5,Color(ink,0.72))
+	if lit:
+		for j in 32:
+			var a := PI*(j-15.5)/52.
+			var axis := Vector2.from_angle(a)
+			var hot := maxf(0.,1.-absf(j-31.*settle)*.19)
+			for side: int in [-1,1]:
+				var v := axis*side
+				c.draw_line(center+v*144,center+v*(154+hot*9),Color(ACTIVE,0.24+hot*.69),1.8,true)
 	if not fitted:
 		for j in 6:
-			var v := PI*j/3.0
+			var v := PI*j/3.0+(1.-settle)*.36
 			c.draw_arc(center,117,v+0.098,v+0.95,18,Color(ink,0.52),1.9,true)
 			c.draw_arc(center,126,v+0.30,v+0.75,10,Color(ink,0.18),1.3,true)
 			var ray := Vector2.from_angle(v)
@@ -63,18 +72,18 @@ static func offer(c: Control,b: Rect2,ink: Color,lit: bool,fitted: bool) -> void
 	c.draw_line(seam+R*34,seam+R*488,Color(ink,0.22),1.55,true)
 	c.draw_line(seam+R*34,seam+R*99,ink,2.8,true)
 	if lit:
-		c.draw_line(p+R*23,p+R*148,GOLD,5.6,true)
+		c.draw_line(p+R*23,p+R*148,ACTIVE,5.6,true)
 		var tip := b.end-Vector2(83,0)
-		c.draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(22,-31),b.end-D*31,b.end-D*23,b.end-R*23]),GOLD)
+		c.draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(22,-31),b.end-D*31,b.end-D*23,b.end-R*23]),ACTIVE)
 		Chart.chevron(c,b.end-Vector2(34,15),7,Chart.INK,3.2)
-		Chart.chevron(c,b.end-Vector2(46,15),7,Color("875728"),3.2)
+		Chart.chevron(c,b.end-Vector2(46,15),7,Color("235080"),3.2)
 	else:
 		c.draw_line(p+R*23,p+R*105,Color(ink,0.8),3.8,true)
 	c.draw_line(low+R*2,low+R*115,Color(ink,0.32),2.0,true)
 	c.draw_line(top+D*12,top+D*51,ink,2.6,true)
 
 static func mount(c: Control,b: Rect2,full: bool,lit: bool) -> void:
-	Chart.plate(c,b,Color("0c1821") if full else Color("06111aae"),GOLD if lit else Chart.LINE,11,2.8 if lit else 1.6)
+	Chart.plate(c,b,Color("0c1821") if full else Color("06111aae"),ACTIVE if lit else Chart.LINE,11,2.8 if lit else 1.6)
 	if full:
 		Chart.glow(c,b.get_center(),b.size*0.6,Color("6fbee62d"))
 	else:

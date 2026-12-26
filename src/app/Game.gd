@@ -443,6 +443,7 @@ func _notification(what: int) -> void:
 				await get_tree().process_frame
 		if flow and not (await flow.session.confirm_exit()):
 			exiting = false
+			if flow.bridge.closing: flow.bridge.cancel_shutdown()
 			return
 		set_process_input(false)
 		set_process(false)
@@ -451,6 +452,7 @@ func _notification(what: int) -> void:
 		get_tree().quit()
 
 func _lost_focus() -> void:
+	if flow and flow.bridge.departing: flow.bridge.finish_departure(true)
 	if flow and flow.coop.visible:
 		flow.comms.cancel()
 		clear_flight_input()
@@ -578,7 +580,6 @@ func set_steady(value: bool) -> void:
 	slow_frames = 0
 	feedback.reset_motion()
 	camera.motion(Vector2.ZERO,0,0)
-	flow.hero.set_process(menu and not steady)
 	flow.dock.ship.set_process(flow.dock.visible and not steady)
 	instruments.queue_redraw()
 
@@ -612,6 +613,9 @@ func toggle_sound() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not manual: return
+	if flow.bridge.visible and (flow.bridge.cold or flow.bridge.closing or flow.bridge.departing or flow.bridge.panel.page=="settings"):
+		flow.bridge.handle(event)
+		return
 	if flow.coop.visible and not flow.coop.party:
 		# Text entry must never trigger a rebound music, mute or flight key.
 		flow.coop.handle(event)
@@ -672,8 +676,9 @@ func _drive() -> Vector2:
 
 func music_cue() -> int:
 	if flow.desk.visible or flow.dock.visible or training: return Music.Cue.DOCK
-	if flow.book.visible and flow.book.guide: return Music.Cue.DOCK
-	if flow.enemies.visible or flow.records.visible: return Music.Cue.ROUTE
+	if flow.book.visible: return Music.Cue.DOCK
+	if flow.enemies.visible or flow.records.visible or (flow.bridge.visible and flow.bridge.panel.page in flow.bridge.panel.DB): return Music.Cue.ROUTE
+	if flow.bridge.departing and flow.bridge.age<3.4: return Music.Cue.DOCK
 	if menu: return Music.Cue.TITLE
 	if lesson>0 and ((demo and lesson<4) or flow.complete): return Music.Cue.DOCK
 	if sector:
@@ -683,7 +688,7 @@ func music_cue() -> int:
 
 func _process(delta: float) -> void:
 	if clock_show: clock_show.present(delta)
-	if manual:
+	if manual and not flow.bridge.silent:
 		var quiet := (halted and not flow.desk.visible) or duel.finished
 		audio.music.grade = duel.style.rank
 		audio.music.intensity = (sector.phase-1.0)/sector.boss.thresholds.size() if sector and sector.boss else 0.0
@@ -696,7 +701,7 @@ func _process(delta: float) -> void:
 			sector.phase if scored else 0,sector.boss.transition if scored else 0,
 			sector.boss.core.k if scored else "")
 		if sector and audio.crossing: audio.pan_pass(sector.zones,sector.half_size,fraction)
-	if halted: return
+	if halted or (flow and flow.bridge.departing): return
 	if pilot and not waiting and not duel.finished:
 		pilot.observe(sector,ship,tick,_short_clock())
 	if manual and tick>0 and not waiting and not duel.finished and fraction<1.0:
@@ -709,7 +714,7 @@ func _process(delta: float) -> void:
 	var displacement := feedback.advance_fx(delta,hull.position)
 	if manual and not menu and campaign and (campaign.survival or campaign.rush) and duel.finished and feedback.finish_delay<=0:
 		flow.after_challenge()
-		flow.dissolve()
+		flow.gate.recover(campaign.mode,steady)
 		return
 	if ending and feedback.finish_delay<=0:
 		if campaign and campaign.endless and duel.finished and duel.armor>0 and not campaign.burden.choices.is_empty():
@@ -752,7 +757,7 @@ func _sky() -> void:
 	update_sky(sector,duel if duel_mode and not duel.finished else null,tick)
 
 func _physics_process(_dt: float) -> void:
-	if halted or not manual or menu or waiting or duel.finished or flow.complete: return
+	if halted or not manual or menu or waiting or duel.finished or flow.complete or flow.bridge.departing: return
 	if flow.coop.visible and (not flow.coop.party or flow.coop.local_done or flow.coop.party.paused): return
 	if clock_show and clock_show.hold_world():
 		fx.advance_frozen_lances()

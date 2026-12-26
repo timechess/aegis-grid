@@ -6,11 +6,12 @@ const Chart := preload("res://src/ui/StarChart.gd")
 const EffectText := preload("res://src/ui/EffectText.gd")
 
 # The two read-only title screens share focus, hit testing and text metrics.
-const FONT := preload("res://assets/fonts/Dock.otf")
+const Port := preload("res://src/ui/PortConsole.gd")
+var keys := Port.new()
 const BG := Color("0a1016")
-const SURFACE := Color("101c23")
-const FRAME := Color("3c4e56")
-const MINT := Color("89dbda")
+const SURFACE := Color("0c1c2d")
+const FRAME := Port.EDGE
+const MINT := Port.ACTIVE
 const GOLD := Color("ffcc78")
 const WHITE := Color("edf7ff")
 const DIM := Color("a2b5bf")
@@ -29,7 +30,7 @@ func _ready() -> void:
 	hide()
 
 func open() -> void:
-	flow.hero.hide()
+	flow.bridge.cover()
 	pointer = Vector2.INF
 	hits.clear()
 	show()
@@ -37,12 +38,13 @@ func open() -> void:
 
 func close() -> void:
 	hide()
-	flow.hero.show()
+	flow.bridge.activate()
+	flow.dissolve(0.18)
 	flow.last_mouse = flow.get_local_mouse_position()
 	flow.queue_redraw()
 
 func text(x: float, y: float, value: String, sz := 23, ink := WHITE, w := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,FONT,Vector2(x,y),value,align,w,sz,ink)
+	L.draw(self,Port.Type.display() if sz>=27 else Port.Type.body(),Vector2(x,y),value,align,w,sz,ink)
 
 func mid(box: Rect2, value: String, sz := 22, ink := WHITE) -> void:
 	text(box.position.x,box.get_center().y+sz*0.36,value,sz,ink,box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
@@ -58,7 +60,7 @@ func tab(box: Rect2, key: String, caption: String, on := false, ink := MINT) -> 
 	var over := hot(box,key)
 	if key.get_slice(" ",0) in ["panel","section","mode","tactics"] or key.begins_with("page ") and box.size.x>=200:
 		Chart.tab(self,box,ink,on,over)
-	else: Chart.control(self,box,ink,on,over)
+	else: keys.key(box,ink,on,over)
 	mid(box,caption,22,ink if on or over else WHITE)
 
 func background(title: String, sub: String,scope: RefCounted = null) -> void:
@@ -66,6 +68,7 @@ func background(title: String, sub: String,scope: RefCounted = null) -> void:
 	offset = (size-VIEW)*0.5
 	draw_set_transform(offset)
 	registers.c = self
+	keys.c = self
 	if scope:
 		scope.c = self
 		scope.console_base(Rect2(-offset,size))
@@ -74,7 +77,7 @@ func background(title: String, sub: String,scope: RefCounted = null) -> void:
 	Chart.header(self,Rect2(-offset,size),Vector2(45,80),118)
 	text(105,78,title,42,WHITE,218)
 	text(347,76,sub,23,DIM)
-	tab(BACK,"back","返回  Esc")
+	tab(BACK,"back","返回")
 
 func paragraph(x: float,y: float,w: float,body: String,sz := 22,ink := WHITE) -> float:
 	var lines: PackedStringArray = EffectText.effect_lines(body,w,sz)

@@ -1,5 +1,5 @@
 extends Node
-
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Graphical smoke and frame diagnostics. No capture files.
 const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 const Lab := preload("res://src/app/Game.gd")
@@ -102,7 +102,7 @@ func check_shard_angles() -> void:
 func handbook() -> void:
 	lab.flow.title()
 	var book := lab.flow.book
-	book.open(true)
+	book.open()
 	var states := {}
 	for index in book.LESSONS.size():
 		if index: book.flip(1)
@@ -130,20 +130,21 @@ func handbook() -> void:
 				frame.save_jpg(OS.get_cmdline_user_args()[-1],0.92)
 	check(states.has_all([book.OPEN,book.BUY,book.FIT,book.FULL,book.FROZEN,book.ORDERS]),"live examples cover all port lessons")
 	check(not lab.campaign and book.sample!=lab.flow.dock,"tutorial isolated from play")
-	book.open(false)
-	book.action("glossary")
-	for i in book.TOPICS.size():
-		for lang: Array in book.TOPICS[i]:
-			for j: int in [1,2]:
-				check(book.EffectText.effect_lines(lang[j],1060,28).size()<=5,"glossary fits "+str(lang[0]))
-		check(book.glossary and book.topic==i,"glossary navigation")
+	# Glossary navigation and text coverage live in BridgeArchiveChecks.
+	# Exercise the actual scope here too for the optional rendered proof.
+	if "--glossary-proof" in OS.get_cmdline_user_args():
+		lab.flow.title()
+		lab.manual = true
+		check(Console.path(lab,["db","plugins"]),"open module index")
+		Console.key(lab,KEY_TAB)
+		Console.key(lab,KEY_DOWN)
+		Console.key(lab,KEY_DOWN)
+		Console.settle(lab)
+		lab.manual = false
 		await RenderingServer.frame_post_draw
-		if i==2 and "--glossary-proof" in OS.get_cmdline_user_args():
-			var shot := get_viewport().get_texture().get_image()
-			shot.resize(1152,648,Image.INTERPOLATE_LANCZOS)
-			shot.save_png(OS.get_cmdline_user_args()[-1])
-		book.flip(1)
-	check(book.topic==0,"glossary wraps")
+		var shot := get_viewport().get_texture().get_image()
+		shot.resize(1152,648,Image.INTERPOLATE_LANCZOS)
+		shot.save_png(OS.get_cmdline_user_args()[-1])
 	lab.flow.title()
 
 func rebound() -> void:
@@ -176,19 +177,22 @@ func rebound() -> void:
 	lab.flow.title()
 
 func routes() -> void:
+	lab.manual = true
+	var bridge := lab.flow.bridge
+	Console.path(lab,["launch","solo"])
+	for i in 5:
+		bridge.panel.choose(i)
+		await measure("route-%d"%i,false)
+		check(bridge.visible and bridge.panel.chosen==i and not lab.flow.modes.visible,"orbital chart follows focus")
+	bridge.cover()
+	lab.manual = false
 	var panel := lab.flow.modes
-	panel.open()
-	for i in 3:
-		panel._focus(i)
-		await measure("route-%d"%(i+1),false)
-		check(panel.scene.hero.is_visible_in_tree() and not lab.flow.hero.visible,"one preview hull")
-		check(panel.scene.mode==i+1,"route illustration follows focus")
 	var run := Lab.Run.new()
 	Lab.Run.Survival.new().start(run)
 	run.survival.offer(run)
 	panel.reward(run)
 	await measure("supplies",false)
-	check(not panel.scene.is_visible_in_tree(),"route scene hidden behind supplies")
+	check(not bridge.visible and panel.visible,"route scene hidden behind supplies")
 	lab.flow.title()
 
 func _ready() -> void:
@@ -206,7 +210,7 @@ func _ready() -> void:
 	await handbook()
 	await rebound()
 	await check_passages()
-	lab.flow.show_enemies()
+	lab.flow.enemies.open()
 	await measure("silhouettes",false)
 	for key: String in Fixture.KEYS: lab.flow.session.archive.discover(key)
 	lab.flow.enemies.browse(2,2)
@@ -218,7 +222,9 @@ func _ready() -> void:
 		var d := lab.sector
 		lab.waiting = false
 		if id==11:
-			for u in d.units: d.kill(u)
+			Fixture.clear_stream(d)
+			for u in d.units:
+				if u.hp>0: d.kill(u)
 			d.intro = 0
 			lab.advance(Z,Vector2.RIGHT,false,Z)
 		if d.boss:

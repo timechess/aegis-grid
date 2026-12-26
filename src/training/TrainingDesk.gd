@@ -2,20 +2,20 @@ extends Control
 
 const L := preload("res://src/ui/FlightText.gd")
 
-const Chart := preload("res://src/ui/StarChart.gd")
-var marks := preload("res://src/ui/IndexArt.gd").new()
+const Type := preload("res://src/ui/bridge/Type.gd")
+var marks := preload("res://src/ui/PortConsole.gd").new()
 const EffectText := preload("res://src/ui/EffectText.gd")
 
 const Field := preload("DrillField.gd")
 var targets := preload("DrillPanel.gd").new()
 const P := preload("res://src/build/Pacts.gd")
 const BADGES := preload("res://src/render/FactionBadges.gd").BADGES
-const ICE := Color("e7f8ff")
-const DIM := Color("91adc6")
-const CYAN := Color("57e7f7")
-const MINT := Color("8adfdf")
-const GOLD := Color("ffca79")
-const INK := Color("06121f")
+const ICE := Color("e7f7ff")
+const DIM := Color("96b3cb")
+const CYAN := Color("81d4ff")
+const INK := Color("060e19")
+const VIEW := Vector2(1920,1080)
+const WAKE := 0.54
 const TIPS := [
 	"主炮伤害与射速随热量上升，75% 时封顶。超频锁定热量。进阶后可过热开火，每秒消耗 5 点护盾，盾尽扣甲。松开扳机开始冷却。",
 	"带盾冲刺撞击回盾 {0}%，精准冲撞回盾 {1}%。弹开后 0.6 秒内再按 {dash} 定向弹射，连撞每段增伤 20%，最多 5 段。",
@@ -40,31 +40,36 @@ var focus := 0
 var editing := false
 var digits := ""
 var original := 0
-var font := FontVariation.new()
+var font := Type.body()
+var elapsed := WAKE
 var origin := Vector2.ZERO
 var mouse := Vector2.ZERO
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(targets)
-	font.base_font = preload("res://assets/fonts/Dock.otf")
+	marks.c = self
 	hide()
 
 func open(choose := false) -> void:
 	targets.steady = flow.lab.steady
 	targets.flip(choose)
+	elapsed = WAKE if targets.steady else 0.0
 	build = flow.lab.loadout
 	editing = false
 	show()
-	flow.hero.hide()
+	flow.bridge.cover()
 	flow.lab.set_halt(true)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	queue_redraw()
 
-func _process(_delta: float) -> void:
-	if visible and get_local_mouse_position()!=mouse:
-		mouse = get_local_mouse_position()
-		queue_redraw()
+func _process(delta: float) -> void:
+	if not is_visible_in_tree(): return
+	var at := get_local_mouse_position()
+	if at==mouse and elapsed>=WAKE: return
+	mouse = at
+	elapsed = minf(elapsed+delta,WAKE)
+	queue_redraw()
 
 func tile(i: int) -> Rect2:
 	return Rect2(Vector2(floori(i/6.0)*583,172+i%6*94),Vector2(562,84))
@@ -90,6 +95,7 @@ func cycle(i: int) -> void:
 
 func run(i: int) -> void:
 	editing = false
+	if i!=2 and flow: flow.lab.audio.notify("ui_page" if i==0 else "ui_clasp")
 	match i:
 		0:
 			hide()
@@ -113,10 +119,16 @@ func begin_edit() -> void:
 
 func handle(event: InputEvent) -> void:
 	var page := targets.selecting
+	var previous := targets.choice
+	var paused := targets.paused
 	if targets.handle(event,event.position-origin if event is InputEventMouse else Vector2.ZERO):
 		if page!=targets.selecting:
 			editing = false
+			elapsed = WAKE if targets.steady else 0.0
 			if flow: flow.lab.audio.notify("ui_page")
+			queue_redraw()
+		elif previous!=targets.choice or paused!=targets.paused:
+			if flow: flow.lab.audio.notify("ui_detent")
 			queue_redraw()
 		return
 	if event is InputEventKey and event.pressed:
@@ -174,8 +186,9 @@ func handle(event: InputEvent) -> void:
 			run(i)
 			return
 
-func label(x: float,y: float,msg: String,pt: int,color: Color) -> void:
-	L.draw(self,font,Vector2(x,y),msg,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,color)
+func label(x: float,y: float,msg: String,pt: int,color: Color,width := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var face := Type.display() if pt>=28 else font
+	L.draw(self,face,Vector2(x,y),msg,align,width,pt,color)
 
 func readout() -> String:
 	return summary_for(build,focus)
@@ -204,120 +217,159 @@ static func summary_for(p: P, focus: int) -> String:
 	return "所有大阵营各计 1 件，重复无效"
 
 func adjust(box: Rect2,plus: bool,enabled: bool,tone: Color) -> void:
-	var at := box.get_center()
+	var p := box.get_center()
 	var lit := enabled and box.has_point(mouse-origin)
-	if lit: Chart.plate(self,Rect2(at-Vector2(17,20),Vector2(34,40)),Color(tone,0.18),tone,6)
-	var ink := tone if lit else (ICE if enabled else Color(DIM,0.35))
-	draw_line(at-Vector2(6,0),at+Vector2(6,0),ink,2.3,true)
-	if plus: draw_line(at-Vector2(0,6),at+Vector2(0,6),ink,2.3,true)
+	var ink := tone if lit else (ICE if enabled else Color(DIM,0.37))
+	if lit:
+		marks.film(Rect2(p-Vector2(16,21),Vector2(32,42)),Color(tone,0.22),Color(tone,0.08))
+		marks.rule(p.x-16,p.y+21,32,tone)
+	marks.edge(p-Vector2(6,0),p+Vector2(6,0),ink,2.3)
+	if plus: marks.edge(p-Vector2(0,6),p+Vector2(0,6),ink,2.3)
+
+func _sockets(i: int,p: Vector2,count: int,tone: Color) -> void:
+	var first := build.required(i)
+	var second := build.required(i,true) if P.SECOND[i] else 0
+	for n in (1 if i==P.SEAT else 8):
+		var at := p+Vector2(n*15,0)
+		var ink := tone if n<count else marks.EDGE
+		if n+1 in [first,second]:
+			marks.tick(at,4.6,5.3,ICE if n<count else DIM)
+		else:
+			marks.edge(at-Vector2(5,0),at+Vector2(5,0),ink,3.7 if n<count else 2.2)
 
 func row(i: int) -> void:
 	var box := tile(i)
 	var x := box.position.x
 	var top := box.position.y
-	var y := top+51
+	var y := top+50
 	var on := build.active(i)
-	var accent := Color(EffectText.ACCENT[i])
 	var hover := box.has_point(mouse-origin)
 	var selected := i==focus
 	var lit := selected or hover
-	marks.etching(box,accent if on or lit else Color("3d5a73"),selected)
-	if on or lit:
-		Chart.glow(self,Vector2(x+44,y-9),Vector2(80,58),Color(accent,0.23))
-	if selected:
-		draw_line(Vector2(x+12,top),Vector2(x+168,top),accent,2.1)
-		Chart.flare(self,Vector2(x+42,top),4.5,GOLD)
-	draw_texture_rect(BADGES[i],Rect2(x+16,y-35,52,52),false,accent if on or lit else accent.lerp(DIM,0.55))
-	L.draw(self,font,Vector2(x+81,y),P.NAMES[i],HORIZONTAL_ALIGNMENT_LEFT,120,24,ICE if on or lit else DIM)
-	var phase := GOLD if build.advanced(i) else (accent if on else DIM)
+	var tone := Color(EffectText.ACCENT[i]).lerp(CYAN,0.51) if on else CYAN
 	var count := build.count_for(i)
-	if count or lit: L.draw(self,font,Vector2(x+209,y),tier(i),HORIZONTAL_ALIGNMENT_CENTER,79,20,phase)
-	marks.level(Vector2(x+86,y+18),accent,count,build.required(i),build.required(i,true) if P.SECOND[i] else 0)
-	var layers := build.layers[i]
+	var light := smoothstep(0.,0.27,elapsed-0.034*(i%6)-0.04*(i/6))
+	var strength := 0.22 if selected else (0.12 if hover else (0.075 if on else 0.02))
+	marks.film(box,Color(tone,strength*light),Color(tone,0.0),true)
+	marks.rule(x,top+84,562,Color(CYAN,0.35 if lit else 0.14))
+	var center := Vector2(x+40,top+42)
+	if lit or on:
+		marks.halo(center,58,Color(tone,0.24))
+		marks.lamp(Vector2(x+1,top+7),Vector2(x+1,top+77),tone,2.5)
+	if selected:
+		marks.tick(Vector2(x+1,top+42),5,9,ICE)
+		marks.frame_light(Vector2(x+1,top+1),Vector2(x+25+128*light,top+1),tone)
+		marks.halo(Vector2(x+5,top+4),31,Color(tone,0.6))
+	_sockets(i,Vector2(x+86,top+65),count,tone)
 	for divider: int in [292,390]:
-		draw_line(Vector2(x+divider,top+16),Vector2(x+divider,top+68),Chart.LINE,1.3)
-	adjust(Rect2(x+300,top,34,84),false,build.pieces[i]>0,accent)
-	adjust(Rect2(x+356,top,34,84),true,count<(1 if i==P.SEAT else 8),accent)
-	L.draw(self,font,Vector2(x+326,y),str(count),HORIZONTAL_ALIGNMENT_CENTER,38,24,ICE if count else DIM)
+		marks.edge(Vector2(x+divider,top+17),Vector2(x+divider,top+67),marks.EDGE,1.3)
+	adjust(Rect2(x+300,top,45,84),false,build.pieces[i]>0,CYAN)
+	adjust(Rect2(x+345,top,45,84),true,count<(1 if i==P.SEAT else 8),CYAN)
+	marks.flush()
+	var badge := tone if lit or on else Color("7e9eba")
+	draw_texture_rect(BADGES[i],Rect2(center-Vector2.ONE*26,Vector2.ONE*52),false,Color(badge,0.54+0.46*light))
+	label(x+81,y-3,P.NAMES[i],24,ICE if on or lit else DIM,120)
+	if count or lit:
+		label(x+204,y,tier(i),20,tone if on else DIM,82,HORIZONTAL_ALIGNMENT_CENTER)
+	marks.stamp_id(Vector2(x+326,y+1),str(count),28,ICE if count else DIM,38,HORIZONTAL_ALIGNMENT_CENTER)
 	if i in [P.SEAT,P.SOLO]:
-		L.draw(self,font,Vector2(x+430,y),"不叠层",HORIZONTAL_ALIGNMENT_CENTER,90,20,DIM)
+		label(x+430,y,"不叠层",20,DIM,90,HORIZONTAL_ALIGNMENT_CENTER)
 		return
+	var layers := build.layers[i]
 	var entry := editing and selected
-	var field := Rect2(x+430,y-35,90,50)
-	var edge := ICE if entry else (accent if field.has_point(mouse-origin) else Chart.LINE)
-	if entry: Chart.plate(self,field,Color("22415a"),edge,6)
-	else:
-		marks.film(field,Color(INK,0.25),Color(INK,0.83))
-		marks.rule(field.position.x,field.end.y,field.size.x,edge,0.5)
-		marks.flush()
-	adjust(Rect2(x+390,top,40,84),false,layers>0,accent)
-	adjust(Rect2(x+520,top,42,84),true,layers<999,accent)
+	var field := Rect2(x+430,top+17,90,50)
+	var edge := ICE if entry else (CYAN if field.has_point(mouse-origin) else marks.EDGE)
+	marks.film(field,marks.BLACK,marks.FACE if entry else INK)
+	marks.rule(field.position.x,field.end.y,field.size.x,edge,0.5)
+	if entry: marks.rule(field.position.x,field.position.y,field.size.x,CYAN)
+	adjust(Rect2(x+390,top,40,84),false,layers>0,CYAN)
+	adjust(Rect2(x+520,top,42,84),true,layers<P.LAYER_CAP,CYAN)
+	marks.flush()
 	var value := (digits if digits!="" else str(layers))+"|" if entry else str(layers)
-	var ink := (DIM if digits=="" else ICE) if entry else (accent if on else (ICE if layers else DIM))
-	L.draw(self,font,Vector2(x+430,y),value,HORIZONTAL_ALIGNMENT_CENTER,90,24,ink)
+	var ink := (DIM if digits=="" else ICE) if entry else (tone if on else (ICE if layers else DIM))
+	marks.stamp_id(Vector2(x+430,y+1),value,27,ink,90,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw() -> void:
-	origin = (size-Vector2(1728,1000))/2
+	if not visible or not build: return
+	var offset := (size-VIEW)*0.5
+	origin = offset+Vector2(96,40)
 	targets.position = origin
-	Chart.sky(self,size)
-	draw_set_transform(origin)
-	marks.c = self
 	build.compile_stats()
-	label(0,61,"训练场   /   演练目标" if targets.selecting else "训练场   /   羁绊装配",43,ICE)
-	var hint := "仅用于练习，不计入航程。" if targets.selecting else "滚轮调整层数    ·    Shift 微调"
-	if editing: hint = L.t("%s   /   层数 0 – 999      Enter  确认      Esc  取消输入")%L.t(P.NAMES[focus])
-	label(0,110,hint,23,GOLD if editing else DIM)
+	draw_set_transform(offset)
+	var view := Rect2(-offset,size)
+	marks.bed(view)
+	marks.header(view,-1,1.0)
+	label(114,76,"训练场   /   演练目标" if targets.selecting else "训练场   /   羁绊装配",39,ICE,462)
+	draw_set_transform(origin)
+	_instruments()
+	if not targets.selecting: _equipment()
+	_footer()
+
+func _instruments() -> void:
 	var stats := [build.armor,build.shield,build.heat,build.fuel]
 	for j in 4:
 		var x := 976+j*190
-		draw_line(Vector2(x-17,35),Vector2(x-17,63),Chart.LINE,1.5)
-		L.draw(self,font,Vector2(x,59),["护甲","护盾","热量","燃料"][j],HORIZONTAL_ALIGNMENT_LEFT,83,20,DIM)
-		L.draw(self,font,Vector2(x+88,60),str(int(stats[j])),HORIZONTAL_ALIGNMENT_RIGHT,64,25,ICE)
-	if not targets.selecting: _equipment()
-	_footer()
+		var level := smoothstep(0.,0.25,elapsed-j*0.055)
+		marks.lamp(Vector2(x-18,4),Vector2(x-18,39),marks.EDGE.lerp(CYAN,level),2.0)
+		marks.flush()
+		label(x,29,["护甲","护盾","热量","燃料"][j],21,DIM,81)
+		marks.stamp_id(Vector2(x+82,31),str(int(stats[j])),30,ICE,70,HORIZONTAL_ALIGNMENT_RIGHT)
+	if editing:
+		label(0,108,L.t(P.NAMES[focus])+"    /    "+L.t("层数")+"   0 – 999",21,CYAN,496)
+	else:
+		var channel := "AG   /   SIM   /   TARGET    %02d  OF  %02d"%[targets.choice+1,targets.Book.ROSTER.size()]
+		marks.stamp_id(Vector2(0,106),channel,18,DIM)
+	label(976,108,"仅用于练习，不计入航程。",21,DIM,752,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _equipment() -> void:
 	for j in 3:
 		var x := j*583
-		var section := GOLD if not j else MINT
-		marks.rule(x,162,562,Color(section,0.59))
-		marks.tick(Vector2(x+4,162),3.8,5.6,section)
+		var light := smoothstep(0.,0.38,elapsed-j*0.055)
+		marks.rule(x,162,562,Color(CYAN,0.48))
+		marks.edge(Vector2(x,162),Vector2(x+226*light,162),CYAN,2.0)
+		marks.tick(Vector2(x+4,162),3.8,5.6,ICE)
 		marks.flush()
-		label(x,153,["大阵营","小阵营   /   作战","小阵营   /   支援"][j],21,GOLD if not j else MINT)
-		label(x+326,153,"件数",19,DIM)
-		label(x+456,153,"层数",19,DIM)
+		label(x,151,["大阵营","小阵营   /   作战","小阵营   /   支援"][j],23,ICE,270)
+		label(x+300,151,"件数",20,DIM,90,HORIZONTAL_ALIGNMENT_CENTER)
+		label(x+424,151,"层数",20,DIM,102,HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 18: row(i)
 	var limit := L.t("%d 件激活")%build.required(focus)
 	if P.SECOND[focus]: limit += L.t("   %d 件进阶")%build.required(focus,true)
-	var tone := Color(EffectText.ACCENT[focus])
-	marks.film(Rect2(-9,746,1746,139),Color(tone,0.072),Color(tone,0))
+	var tone := Color(EffectText.ACCENT[focus]).lerp(CYAN,0.57)
+	marks.film(Rect2(0,745,1728,143),Color(tone,0.088),Color(tone,0))
+	marks.rule(0,745,1728,marks.EDGE)
+	marks.frame_light(Vector2(0,745),Vector2(296,745),tone)
+	marks.collar(Vector2(73,819),57,tone,-0.64*(1.0-smoothstep(0.,WAKE,elapsed)),40)
 	marks.flush()
-	draw_line(Vector2(0,745),Vector2(1728,745),Chart.LINE,1.5)
-	draw_line(Vector2(0,745),Vector2(270,745),tone,2.5)
-	L.draw(self,font,Vector2(0,782),L.t(P.NAMES[focus])+"    /    "+limit,HORIZONTAL_ALIGNMENT_LEFT,552,24,tone)
-	L.draw(self,font,Vector2(592,782),readout(),HORIZONTAL_ALIGNMENT_LEFT,1136,23,GOLD)
+	draw_texture_rect(BADGES[focus],Rect2(40,786,66,66),false,tone)
+	label(159,790,L.t(P.NAMES[focus])+"    /    "+limit,24,tone,566)
+	label(753,790,readout(),23,ICE,952,HORIZONTAL_ALIGNMENT_RIGHT)
 	var tip := L.t(TIPS[focus])
 	if focus==P.RAM: tip = tip.format([roundi(P.RAM_REPAIR*100),roundi(P.PRECISE_REPAIR*100)])
-	var lines := EffectText.effect_lines(tip,1728,23)
+	var lines := EffectText.effect_lines(tip,1550,23)
 	for i in lines.size():
-		label(0,830+i*ceili(font.get_height(23)),lines[i],23,ICE)
+		label(159,832+i*ceili(font.get_height(23)),lines[i],23,ICE,1550)
 
 func _footer() -> void:
+	marks.rule(0,902,1728,marks.EDGE)
 	for i in (1 if targets.selecting else 2):
 		var box := action(i)
 		var lit := box.has_point(mouse-origin)
-		var edge := MINT if not i else GOLD
-		Chart.control(self,box,edge,false,lit)
-		var caption: String = ["返回标题","全部清空"][i]
-		L.draw(self,font,box.position+Vector2(0,41),caption,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,24,edge if lit else ICE)
-	if targets.selecting:
-		L.draw(self,font,Vector2(283,959),"上下  选择       空格  暂停或播放       左右  逐帧       拖动  查看动作",HORIZONTAL_ALIGNMENT_LEFT,1018,21,DIM)
-	else: label(470,959,"上下  选择       空格  切档       左右  件数       数字  层数",20,DIM)
+		marks.key(box,CYAN,false,lit)
+		label(box.position.x+12,959,["返回标题","全部清空"][i],23,CYAN if lit else ICE,176,HORIZONTAL_ALIGNMENT_CENTER)
+	var count := 0
+	var upgrades := 0
+	for i in P.NAMES.size():
+		var p := Vector2(496+i*13,951)
+		var active := build.active(i)
+		var better := build.advanced(i)
+		count += int(active)
+		upgrades += int(better)
+		var stroke := Vector2(2,14 if better else 9)
+		marks.edge(p-stroke,p+stroke,ICE if better else (CYAN if active else marks.EDGE),5)
+	marks.flush()
+	var link := L.t("激活")+"   %02d     /     "%count+L.t("进阶")+"   %02d"%upgrades
+	label(766,959,link,22,DIM,488)
 	var begin := action(2)
-	Chart.launch(self,begin,0.0,false)
-	if begin.has_point(mouse-origin): Chart.frame(self,begin.grow(4),ICE,20,2.0)
-	L.draw(self,font,begin.position+Vector2(16,42),"开始训练",HORIZONTAL_ALIGNMENT_CENTER,307 if editing else 201,27,INK)
-	if not editing:
-		var cap := Rect2(begin.position+Vector2(226,14),Vector2(76,36))
-		Chart.frame(self,cap,Color(INK,0.64),5,1.5)
-		L.draw(self,font,cap.position+Vector2(0,25),"Enter",HORIZONTAL_ALIGNMENT_CENTER,76,21,INK)
+	marks.release_key(begin,begin.has_point(mouse-origin))
+	label(begin.position.x+94,960,"开始训练",26,ICE,212,HORIZONTAL_ALIGNMENT_CENTER)

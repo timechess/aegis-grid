@@ -10,6 +10,8 @@ const P := Run.P
 const Chart := preload("StarChart.gd")
 const Dial := preload("DefenseDial.gd")
 const L := Chart.L
+const Port := preload("PortConsole.gd")
+var controls := Port.new()
 const Text := preload("EffectText.gd")
 const Effects := preload("PactEffects.gd")
 const ICONS := preload("res://src/render/FactionBadges.gd").BADGES
@@ -174,7 +176,7 @@ func _step(delta: int) -> void:
 	if entries: focus = entries[posmod(entries.find(focus)+delta,entries.size())]
 
 func _label(x: float,y: float,s: String,pt := 24,ink := WHITE,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	Chart.label(self,Vector2(x,y),s,pt,ink,w,align)
+	L.draw(self,Port.Type.display() if pt>=27 else Port.Type.body(),Vector2(x,y),s,align,w,pt,ink)
 
 func _icon(t: int,center: Vector2,side: int,ink: Color) -> void:
 	draw_texture_rect(ICONS[t],Rect2(center-Vector2.ONE*side*0.5,Vector2.ONE*side),false,ink)
@@ -398,6 +400,7 @@ func _details() -> void:
 		line.y += pt+10
 
 func _footer() -> void:
+	controls.c = self
 	var tip := ""
 	if flow.lab.halted:
 		if run and not flow.lab.pilot and flow.lab.sector:
@@ -406,19 +409,19 @@ func _footer() -> void:
 		if run and flow.session.warning()!="": tip = flow.session.warning()
 		if tip: _label(453,943,tip,L.fitted(Chart.FONT,L.t(tip),596,21),GOLD,597)
 	if flow.lab.training:
-		Chart.control(self,CHANGE,MINT,false,CHANGE.has_point(pointer))
-		_label(CHANGE.position.x,944,"T   结束本次并重新装配",24,WHITE,CHANGE.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+		controls.key(CHANGE,Port.ACTIVE,false,CHANGE.has_point(pointer))
+		_label(CHANGE.position.x,944,"结束本次并重新装配",24,WHITE,CHANGE.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	var saved := "保存并返回标题" if run else "返回标题"
 	if flow.coop.visible: saved = "离开房间"
 	elif flow.dock.visible: saved = "退出航程"
 	var back := "继续" if flow.lab.halted else "返回"
-	if flow.modes.visible: back = "返回补给  Esc"
+	if flow.modes.visible: back = "返回补给"
 	var labels := [back,saved,"设置"]
 	for i in _buttons():
 		var box: Rect2 = BUTTONS[i]
 		var ink := MINT if i!=1 else GOLD
 		var lit := i==choice
-		Chart.control(self,box,ink,lit,box.has_point(pointer))
+		controls.key(box,ink,lit,box.has_point(pointer))
 		var tint := ink if lit else (WHITE if i!=2 else DIM)
 		if i==2: Chart.sliders(self,box.position+Vector2(43,35),tint)
 		_label(box.position.x,944,labels[i],26,tint,box.size.x,HORIZONTAL_ALIGNMENT_CENTER)

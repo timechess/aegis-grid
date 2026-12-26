@@ -8,7 +8,7 @@ const Model := preload("res://src/training/TrialArt.gd")
 const Sight := preload("res://src/training/TrialSignals.gd")
 const Unit := preload("res://src/enemies/FleetUnit.gd")
 const L := preload("res://src/ui/FlightText.gd")
-const FONT := preload("res://assets/fonts/Dock.otf")
+const Type := preload("res://src/ui/bridge/Type.gd")
 const X := Vector2.RIGHT
 const Y := Vector2.DOWN
 const CYAN := Color("72efee")
@@ -183,12 +183,12 @@ func _formation() -> void:
 		var tint := CYAN if selected else STEEL
 		draw_rect(box,Color(tint,0.069))
 		draw_rect(box,tint,false,2.8 if selected else 1.2)
-		L.draw(self,FONT,base-Vector2(120,75),"第一组" if i==0 else "第二组",HORIZONTAL_ALIGNMENT_CENTER,240,23,tint if selected else Color("abbcd0"))
+		L.draw(self,Type.body(),base-Vector2(120,75),"第一组" if i==0 else "第二组",HORIZONTAL_ALIGNMENT_CENTER,240,23,tint if selected else Color("abbcd0"))
 		for j in 2:
 			var index := Book.ROSTER.find(Book.ROSTER[5][i*2+j])
 			var q := base+Vector2(-66,-24+j*80)
 			hull(self,index,q,0.70,-0.3,-1)
-			L.draw(self,FONT,q+Vector2(48,9),Book.NAMES[index],HORIZONTAL_ALIGNMENT_LEFT,125,22,Color("e6f2fc"))
+			L.draw(self,Type.body(),q+Vector2(48,9),Book.NAMES[index],HORIZONTAL_ALIGNMENT_LEFT,125,22,Color("e6f2fc"))
 	ink.arrow(size*0.5+X*9,X,CYAN,18)
 	ink.flush()
 

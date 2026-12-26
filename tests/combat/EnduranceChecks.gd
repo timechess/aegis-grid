@@ -1,4 +1,5 @@
 extends Node
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Real port, flight and debrief controllers. Advance by removing targets, not
 # by scripting a play style. No sample here is interpreted as a win rate.
 const Lab := preload("res://src/app/Game.gd")
@@ -465,6 +466,7 @@ func all_ports() -> void:
 			check(plan.boss_key not in seen and plan.enhanced==(wave==15),"unrepeated boss")
 			seen.append(plan.boss_key)
 		f.dock.execute("launch")
+		if f.bridge.departing: key(KEY_SPACE)
 		var d := lab.sector
 		check(d.voyage==plan and d.ledger==r.ledger,"battle owns correct plan and log")
 		check(d.audit==audit and audit.row.wave==wave and audit.row.ticks==0 and not audit.persist,"fresh in-memory flight record")
@@ -526,7 +528,8 @@ func all_ports() -> void:
 	lab.advance(Z,R,false,Z)
 	lab.feedback.finish_delay = 0
 	f._choose(1)
-	if f.session.prompt=="lesson": f.session.decide(1)
+	Console.settle(lab)
+	if f.session.prompt=="lesson": Console.choose(lab,"second")
 	check(f.session.prompt=="difficulty","a new run after defeat offers a difficulty choice")
 	key(KEY_ENTER)
 	check(f.bans.visible and r!=lab.campaign and not lab.campaign.ledger.bosses and not lab.campaign.burden.history.size(),"new flight resets both ledgers")
@@ -539,10 +542,12 @@ func _ready() -> void:
 	lab.set_process(false)
 	lab.fixed_view = true
 	key(KEY_U)
-	check(lab.flow.notes.visible and not lab.flow.hero.visible,"title log opens over the menu")
+	Console.settle(lab)
+	check(lab.flow.bridge.panel.page=="log","log opens inside the terminal")
 	pressure_rules()
 	key(KEY_ESCAPE)
-	check(not lab.flow.notes.visible and lab.flow.hero.visible,"close log")
+	Console.settle(lab)
+	check(lab.flow.bridge.panel.page=="home","close log")
 	drafts()
 	award_ui()
 	all_ports()

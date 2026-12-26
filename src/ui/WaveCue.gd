@@ -5,6 +5,7 @@ extends Control
 const Arrival := preload("Arrival.gd")
 const Chart := preload("StarChart.gd")
 const L := preload("FlightText.gd")
+const Type := preload("bridge/Type.gd")
 const Voyage := preload("res://src/campaign/Voyage.gd")
 const CLEAR_TIME := 1.10
 const BOSS_TIME := 1.95
@@ -106,11 +107,11 @@ func _draw() -> void:
 	if auto_clear: _route_arc()
 	var y := 24.0 if detail=="" else 8.0
 	var width := 442
-	var pt := L.fitted(Chart.FONT,label,width,73)
-	draw_string(Chart.FONT,Vector2(-width/2,y),label,HORIZONTAL_ALIGNMENT_CENTER,width,pt,Chart.WHITE)
+	var pt := L.fitted(Type.display(),label,width,73)
+	draw_string(Type.display(),Vector2(-width/2,y),label,HORIZONTAL_ALIGNMENT_CENTER,width,pt,Chart.WHITE)
 	if detail!="":
-		var small := L.fitted(Chart.FONT,detail,366,29)
-		draw_string(Chart.FONT,Vector2(-183,86),detail,HORIZONTAL_ALIGNMENT_CENTER,366,small,tint)
+		var small := L.fitted(Type.body(),detail,366,29)
+		draw_string(Type.body(),Vector2(-183,86),detail,HORIZONTAL_ALIGNMENT_CENTER,366,small,tint)
 	else:
 		Chart.flare(self,Vector2(0,99),13,tint)
 	for side: int in [-1,1]:

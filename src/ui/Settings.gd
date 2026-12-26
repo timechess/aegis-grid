@@ -19,6 +19,8 @@ const BIND := EFFECTS+1
 const RESET := BIND+8
 const CANCEL := RESET+1
 const APPLY := RESET+2
+const Port := preload("PortConsole.gd")
+var shell := Port.new()
 var flow: Control
 var edit: Prefs
 var focus := 0
@@ -34,24 +36,36 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	hide()
 
-func open() -> void:
-	edit = flow.lab.preferences.draft()
-	edit.muted = flow.lab.audio.muted
-	edit.music_off = not flow.lab.audio.music_enabled
-	edit.steady = flow.lab.steady
-	edit.economy = flow.lab.economy
-	if web:
-		# Esc can leave fullscreen without touching the saved preferences.
-		edit.fullscreen = get_window().mode==Window.MODE_FULLSCREEN
+# The rotary console and the in-flight panel edit one preference model.
+static func snapshot(lab: Node,window: Window,defaults := false) -> Prefs:
+	var current: Prefs = lab.preferences.draft(defaults)
+	if not defaults:
+		current.muted = lab.audio.muted
+		current.music_off = not lab.audio.music_enabled
+		current.steady = lab.steady
+		current.economy = lab.economy
+	if OS.has_feature("web"):
+		if not defaults: current.fullscreen = window.mode==Window.MODE_FULLSCREEN
 	else:
-		limit = Prefs.max_index(Prefs.usable(get_window()).size)
-		edit.resolution = mini(limit,edit.resolution)
+		current.resolution = mini(current.resolution,Prefs.max_index(Prefs.usable(window).size))
+	return current
+
+static func commit_preferences(lab: Node,window: Window,next: Prefs) -> bool:
+	if not next.save(): return false
+	if OS.has_feature("web") and next.fullscreen!=(window.mode==Window.MODE_FULLSCREEN):
+		window.mode = Window.MODE_FULLSCREEN if next.fullscreen else Window.MODE_WINDOWED
+	lab.apply_preferences(next)
+	return true
+
+func open() -> void:
+	edit = snapshot(flow.lab,get_window())
+	if not web: limit = Prefs.max_index(Prefs.usable(get_window()).size)
 	focus = 0
 	capture = -1
 	dragging = -1
 	error = ""
 	flow.gate.finish()
-	flow.hero.hide()
+	flow.bridge.cover()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	show()
 	flow.lab.audio.notify("ui_page")
@@ -59,20 +73,16 @@ func open() -> void:
 
 func finish(commit: bool) -> void:
 	if commit:
-		if not edit.save():
+		if not commit_preferences(flow.lab,get_window(),edit):
 			error = pick("无法保存设置，请检查磁盘权限。","Could not save settings. Check write access.")
 			queue_redraw()
 			return
-		# Only request browser fullscreen during a user gesture, never on load.
-		if web and edit.fullscreen!=(get_window().mode==Window.MODE_FULLSCREEN):
-			get_window().mode = Window.MODE_FULLSCREEN if edit.fullscreen else Window.MODE_WINDOWED
-		flow.lab.apply_preferences(edit)
 	else:
 		flow.lab.preview_mix(flow.lab.preferences)
 		flow.lab.preferences.apply_controls()
 	hide()
 	flow.last_mouse = flow.get_local_mouse_position()
-	flow.hero.visible = flow.lab.menu
+	if flow.lab.menu: flow.bridge.activate()
 	flow.option_focus = -1
 	flow.lab.block_click = Input.is_action_pressed("fire")
 	flow.lab.audio.notify("ui_clasp",1.08 if commit else 0.94)
@@ -217,7 +227,8 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 func label(p: Vector2,s: String,pt: int,ink: Color,w := -1.0,a := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	draw_string(UI.FONT,p,s,a,w,pt,ink)
+	var face := Port.Type.display() if pt>=27 else Port.Type.body()
+	draw_string(face,p,s,a,w,UI.L.fitted(face,s,w,pt) if w>0 else pt,ink)
 
 func section(at: Vector2,s: String,end: float,tone: Color) -> void:
 	UI.flare(self,at-Vector2(0,9),10,tone)
@@ -230,6 +241,7 @@ func section(at: Vector2,s: String,end: float,tone: Color) -> void:
 
 func _draw() -> void:
 	if not edit: return
+	shell.c = self
 	UI.sky(self,size)
 	draw_set_transform(origin)
 	var panel := Rect2(210,96,1500,900)
@@ -294,14 +306,12 @@ func _draw() -> void:
 	for i in range(RESET,APPLY+1):
 		var b := rect(i)
 		var accent := MINT if i==APPLY or focus==i else DIM
-		if i==APPLY:
-			UI.launch(self,b,0,false,focus==i)
-		else: UI.control(self,b,accent,focus==i,false)
+		shell.key(b,Port.ACTIVE,focus==i,false)
 		var name: String = [pick("恢复默认","Defaults"),pick("取消","Cancel"),pick("应用","Apply")][i-RESET]
-		label(b.position+Vector2(0,42),name,26,UI.INK if i==APPLY else accent,b.size.x-52 if i==APPLY else b.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+		label(b.position+Vector2(0,42),name,26,Port.FROST if focus==i else accent,b.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	var hint := error
 	if hint=="" and capture>=0:
-		hint = pick("键盘或鼠标按键    ·    Esc 取消","Key or mouse button    ·    Esc cancels") if capture<4 else pick("按下字母键    ·    Esc 取消","Press a letter    ·    Esc cancels")
+		hint = pick("等待输入","Listening")
 	if hint=="" and focus==GRAPHICS: hint = pick("精简星空和粒子，保留弹幕和预警","Lighter scenery and effects. All warnings stay visible.")
 	if hint=="" and focus==MASTER: hint = pick("点击总音量静音或恢复全部声音","Click Master to mute or restore all audio")
 	if hint=="" and focus==MUSIC: hint = pick("点击音乐可单独开关配乐","Click Music to toggle the score only")

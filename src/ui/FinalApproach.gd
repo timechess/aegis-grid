@@ -7,6 +7,7 @@ const Crew := preload("res://src/coop/SquadArt.gd")
 const Room := Crew.Room
 const Rules := Room.Rules
 const DURATION := Rules.APPROACH_MS*0.001
+const Type := preload("bridge/Type.gd")
 const SUN := Vector2(1440,420)
 const MID := HORIZONTAL_ALIGNMENT_CENTER
 const GOLD := Chart.GOLD
@@ -111,7 +112,7 @@ func _time() -> float:
 	return 2.9 if steady else elapsed
 
 func _mid(p: Vector2, text: String, pt: int, color: Color, width: float) -> void:
-	Chart.label(self,p-Vector2(width*0.5,0),text,pt,color,width,MID)
+	Chart.L.draw(self,Type.display() if pt>=27 else Type.body(),p-Vector2(width*0.5,0),text,MID,width,pt,color)
 
 func _draw() -> void:
 	var t := _time()
@@ -143,8 +144,8 @@ func _pilot(i: int, hub: Vector2, radius: float, t: float) -> void:
 	for j in 33: lane.append(a.bezier_interpolate(control,end,b,j/32.0))
 	draw_polyline(lane,Color(ink,alpha*(0.35+0.25*join)),1.7,true)
 	if not flow.comms.sticker(self,pilot.id,pos,103,alpha): Crew.portrait(self,pos,pilot.id,pilot.strategy,36,ink,alpha,pilot.frame)
-	var pt := L.fitted(Chart.FONT,pilot.name,166,25)
-	draw_string(Chart.FONT,pos+Vector2(55,9),pilot.name,HORIZONTAL_ALIGNMENT_LEFT,176,pt,Color(WHITE,alpha))
+	var pt := L.fitted(Type.body(),pilot.name,166,25)
+	draw_string(Type.body(),pos+Vector2(55,9),pilot.name,HORIZONTAL_ALIGNMENT_LEFT,176,pt,Color(WHITE,alpha))
 	Chart.label(self,pos+Vector2(233,12),str(pilot.life),36,Color(ink,alpha),54,HORIZONTAL_ALIGNMENT_RIGHT)
 	Chart.glow(self,head,Vector2(37,28),Color(ink,0.51*alpha))
 	Chart.flare(self,head,10+6*sin(PI*join),Color(ink,alpha))

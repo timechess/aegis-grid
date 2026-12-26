@@ -1,4 +1,5 @@
 extends Node
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
 const EffectText := preload("res://src/ui/EffectText.gd")
@@ -101,17 +102,20 @@ func play_through() -> void:
 	var dock := f.dock
 	f.title()
 	await paint("title")
-	f._choose(6)
+	lab.manual = true
+	check(Console.path(lab,["log"]),"log route")
 	await paint("notes")
-	var notes: Variant = f.notes
-	check(notes.visible and not f.hero.visible and notes.VERSION==ProjectSettings.get_setting("application/config/version"),"current release")
+	const Notes := preload("res://src/ui/ReleaseNotes.gd")
+	check(f.bridge.panel.page=="log" and Notes.VERSION==ProjectSettings.get_setting("application/config/version"),"current release")
 	var bilingual := true
-	for item: Array in notes.HISTORY:
+	for item: Array in Notes.HISTORY:
 		bilingual = bilingual and Lab.L.EN.has(item[1]) and Lab.L.EN.has(item[2])
 	check(bilingual,"all archived gameplay changes have English copy")
-	click(notes.EXIT.get_center()+notes.offset)
-	check(not notes.visible and f.hero.visible,"dismiss log")
-	f.show_enemies()
+	Console.key(lab,KEY_ESCAPE)
+	Console.settle(lab)
+	check(f.bridge.visible and f.bridge.panel.page=="home","dismiss log")
+	lab.manual = false
+	f.enemies.open()
 	var enemies := f.enemies
 	await paint("locked")
 	check(not enemies.display.visible and not enemies.hits.has("tactics 1"),"unseen contacts hide the schematic and comparison")
@@ -165,30 +169,24 @@ func play_through() -> void:
 				check(enemies.page==1 and enemies.content_bottom<993,"phase text %s > %d"%[enemies.current,enemies.content_bottom])
 	enemies.close()
 	var book := f.book
-	book.open(false)
-	book.action("modules")
-	book.flip(-1)
-	await paint("certificate")
-	var tags := {}
-	for zone: Array in book.zones:
-		if not zone[1].begins_with("tag "): continue
-		var tag: int = zone[1].get_slice(" ",1).to_int()
-		for other: Rect2 in tags.values(): check(not other.intersects(zone[0]),"transfer targets separated")
-		tags[tag] = zone[0]
-	check(tags.keys()==Run.new().transfer_pool(),"only potentially transferable pacts appear")
-	if not tags.is_empty():
-		click(book.offset+tags[Run.P.FLAME].get_center())
-		check(not book.modules and book.faction==Run.P.FLAME,"open pact from transfer certificate")
-	book.action("tag %d"%Run.P.FLAME)
-	book.action("related")
-	book.selected = book.items.back()
-	book.flip(1)
-	await paint("")
-	check(book.items.size()<=book.PER_PAGE and book.selected==book.items.back(),"single-page scroll keeps the selected module")
-	for zone: Array in book.zones:
-		check(zone[1] not in ["prev","next"],"no inactive page controls for one filtered page")
+	book.open()
+	await paint("guide")
+	for command: String in ["next","slide 4","prev","exit"]:
+		var hit := false
+		for zone: Array in book.zones:
+			if zone[1]!=command: continue
+			click(book.offset+zone[0].get_center())
+			hit = true
+			break
+		check(hit,"guide button "+command)
+		if command=="exit":
+			check(not book.visible and f.bridge.visible,"return to console from guide")
+		else:
+			await paint("")
+			check(book.page=={"next":1,"slide 4":4,"prev":3}[command],"guide navigation "+command)
+			check(book.last_view==book.LESSONS[book.page][1],"live guide slide "+command)
 	f.title()
-	f.show_records()
+	f.records.open()
 	await paint("empty_records")
 	f.records.close()
 	f.title()
@@ -314,7 +312,7 @@ func play_through() -> void:
 	await paint("result")
 	check(f.exhausted() and not f.can_refit(),"end instead of rescue")
 	f.title()
-	f.show_records()
+	f.records.open()
 	var records := f.records
 	await paint("clears")
 	check(records.list().size()==1 and records.current().score==r.ledger.campaign_score,"clear archived before refit")
@@ -345,7 +343,7 @@ func play_through() -> void:
 		snapshot.endless = {}
 		snapshot.bosses = ["K","A","R","Y"]
 		f.session.archive.records.append(snapshot)
-	f.show_records()
+	f.records.open()
 	await paint("")
 	click(records.offset+records.hits["select 6"].get_center())
 	await paint("")
@@ -361,8 +359,11 @@ func play_through() -> void:
 	f.bans.close(true)
 	f.dock.arrival.finish()
 	f.title()
+	lab.manual = true
+	check(Console.solo(lab) and f.bridge.panel.page=="profile","existing voyage visible")
 	await paint("resume")
-	f._choose(7)
+	Console.choose(lab,"new")
+	lab.manual = false
 	await paint("overwrite")
 	check(f.session.prompt=="new","do not overwrite progress silently")
 	f.session.decide(0)
@@ -428,6 +429,9 @@ func range_display() -> void:
 	lab.ship.gun = Vector2.RIGHT
 	lab.ship.heading = Vector2.RIGHT
 	lab.duel.shield = 0
+	for tick in S.Light.FLIGHT:
+		if not lab.sector.stream or not lab.sector.units.is_empty(): break
+		lab.sector.stream.step(lab.sector)
 	var u := lab.sector.units[0]
 	u.p = Vector2(375,0)
 	u.prev = u.p
@@ -475,7 +479,7 @@ func strategy_controls() -> void:
 			r.fleet_rng.seed = 35
 			lab.campaign = r
 			flow.session.start(r)
-			flow.hero.hide()
+			flow.bridge.cover()
 			b.open(r)
 			strategy_key(KEY_ENTER)
 			check(b.visible and b.selecting and not r.defense,"strategy before defense")
@@ -571,16 +575,23 @@ func passage() -> void:
 	dock.execute("launch")
 	gate.set_process(false)
 	cue.set_process(false)
-	check(gate.mode==gate.LAUNCH and gate.previous and gate.hull==lab.hull,"departure carries the last dock frame and follows the pilot")
-	check(cue.visible and cue.age<0 and not cue.clearing,"independent delayed battle crest")
-	gate._process(0.38)
+	var bridge := f.bridge
+	check(bridge.departing and gate.mode==gate.RELEASE and gate.previous,"leave the first port through the real bridge")
+	Console.settle(lab,15)
+	gate._process(1.13)
+	check(not gate.previous and not cue.visible and lab.tick==0,"window clears before the crest or control")
+	await paint("orbital-window")
+	Console.settle(lab,38)
+	cue.set_process(false)
+	check(not bridge.visible and cue.visible and cue.age<0 and not cue.clearing,"handover to the combat crest")
 	cue._process(0.38)
-	check(not gate.previous and cue.visible and cue.modulate.a>0.9,"scene changes before the crest fades")
+	check(cue.modulate.a>0.9,"crest is legible after handover")
 	await paint("opening-crest")
-	gate._process(0.38)
+	cue._process(0.38)
 	check(not gate.visible and lab.hull.modulate.a==1 and cue.visible,"restore combat hull independently")
-	cue._process(0.76)
-	check(not cue.visible and cue.age+0.21<lab.sector.intro/60.0,"crest clears before first action")
+	var remaining := cue.duration-cue.age
+	cue._process(remaining+0.001)
+	check(not cue.visible and cue.duration+0.21<lab.sector.intro/60.0,"crest clears before first action")
 	r.apply_layers(1,{0:3})
 	r.uses[1] = 2
 	lab.duel.finished = true
@@ -607,6 +618,16 @@ func passage() -> void:
 	check(dock.modal=="战斗回顾" and f.last_report.wave==1 and f.last_report.modules[0].total==2,"review survives next port, with trigger count")
 	strategy_key(KEY_ESCAPE)
 	check(dock.visible and not dock.modal_open(),"review closes without leaving port")
+	await paint("")
+	dock.execute("launch")
+	gate.set_process(false)
+	cue.set_process(false)
+	check(not bridge.departing and gate.mode==gate.LAUNCH and gate.previous and gate.hull==lab.hull,"later launches follow the live hull without another flyby")
+	gate._process(0.38)
+	await paint("mid-flight")
+	check(not gate.previous and gate.vessel.visible,"short departure drops the captured berth once")
+	gate._process(0.45)
+	check(not gate.visible and lab.hull.modulate.a==1,"short departure returns control")
 	f.title()
 	check(not f.last_report and not cue.visible,"no previous-run receipt or crest")
 	for mode: int in [Run.Mode.STANDARD,Run.Mode.AUTO]:
@@ -640,7 +661,7 @@ func crew_controls() -> void:
 	var ui := f.coop
 	var dock := f.dock
 	f.title()
-	f.hero.hide()
+	f.bridge.cover()
 	ui.lab = lab
 	ui._fields(false)
 	ui.party = ui.Party.new()
@@ -770,6 +791,7 @@ func _ready() -> void:
 	add_child(lab)
 	lab.set_physics_process(false)
 	lab.manual = false
+	lab.preferences.muted = true
 	lab.audio.muted = true
 	offer_widths()
 	await play_through()

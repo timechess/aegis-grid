@@ -1,5 +1,6 @@
 extends Node
 
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Exercise real transitions including an on-disk reload. Speed up only the
 # final kill of each group; the campaign and presentation loops still own
 # the next fight, all awards and each checkpoint.
@@ -116,6 +117,7 @@ func receipt() -> void:
 
 func group() -> void:
 	var d := lab.sector
+	preload("res://tests/fixtures/BuildFixture.gd").clear_stream(d)
 	d.intro = 0
 	if d.boss: d.boss.phase = d.boss.thresholds.size()+1
 	for u: Lab.Sector.Unit in d.units.duplicate():
@@ -135,37 +137,31 @@ func sink() -> void:
 	lab.advance(Z,X,false,Z)
 
 func routes() -> void:
-	var menu := flow.modes
-	var pointer := InputEventMouseButton.new()
-	pointer.button_index = MOUSE_BUTTON_LEFT
-	pointer.position = flow._button_rect(11).get_center()
-	pointer.pressed = true
-	lab._input(pointer)
-	pointer.pressed = false
-	lab._input(pointer)
-	check(menu.visible and menu.page==menu.HUB and menu.selected==0,"a release in the new screen must not pick another route")
-	key(KEY_3)
-	check(menu.page==menu.OPTIONS and menu.actions==[&"new",&"log"] and not lab.campaign,"first visit to trials waits for a choice")
-	key(KEY_ENTER)
-	check(flow.session.prompt=="lesson" and not menu.visible,"first manual challenge can start in flight school")
+	var panel := flow.bridge.panel
+	check(Console.path(lab,["launch","solo"]) and panel.page=="solo" and panel.chosen==0,"launch only reaches mode selection")
+	Console.choose(lab,"m3")
+	check(flow.session.prompt=="lesson" and panel.page=="confirm" and not lab.campaign,"first manual challenge can start in flight school")
 	key(KEY_ESCAPE)
-	check(menu.visible and menu.page==menu.OPTIONS and menu.kind==Mode.RUSH and not lab.preferences.tutorial_seen,"cancel returns to trial options")
-	key(KEY_ESCAPE)
-	key(KEY_2)
-	menu.choose(menu.actions.find(&"log"))
+	Console.settle(lab)
+	check(panel.page=="solo" and panel.chosen==3 and not lab.preferences.tutorial_seen,"cancel returns to trials without acknowledging")
+	key(KEY_UP)
+	panel.act("records")
 	check(flow.records.visible and flow.records.mode==Mode.AUTO,"independent autopilot run log")
 	key(KEY_ESCAPE)
-	check(menu.visible and menu.actions[menu.selected]==&"log","leave log with the same command selected")
-	key(KEY_1)
+	check(panel.page=="solo" and panel.chosen==2,"leave log with the same mode selected")
+	Console.choose(lab,"m2")
 	key(KEY_3)
 	key(KEY_5)
-	check(menu.actions.size()==3 and menu.page==menu.LEVELS and flow.session.selection==V.HARD and not lab.campaign,"number keys only highlight a difficulty")
+	check(panel.stops()==3 and panel.page=="mission" and panel.category==V.HARD and not lab.campaign,"number keys only highlight a valid difficulty")
 	key(KEY_ESCAPE)
-	check(menu.visible and menu.page==menu.OPTIONS and flow.session.prompt.is_empty(),"cancel new voyage")
+	Console.settle(lab)
+	check(panel.page=="solo" and panel.chosen==2 and flow.session.prompt.is_empty(),"cancel new voyage")
 	key(KEY_ESCAPE)
-	check(menu.page==menu.HUB and menu.selected==1,"back to autopilot")
+	Console.settle(lab)
+	check(panel.page=="launch" and panel.chosen==0,"back to solo")
 	key(KEY_ESCAPE)
-	check(lab.menu and flow.selected==11 and not menu.visible,"return to the title")
+	Console.settle(lab)
+	check(lab.menu and panel.page=="home","return to the bridge")
 
 func voyage() -> void:
 	var normal := Lab.Run.new()
@@ -175,9 +171,7 @@ func voyage() -> void:
 	normal.enter()
 	normal.run_id = "fourteenth"
 	check(flow.session.archive.remember(normal,"dock"),"seed manual campaign")
-	flow._choose(11)
-	key(KEY_2)
-	flow.modes.choose(0)
+	Console.solo(lab,Mode.AUTO)
 	check(flow.session.prompt=="difficulty","AUTO skips the flight lesson")
 	key(KEY_ENTER)
 	check(lab.campaign.mode==Mode.AUTO and flow.bans.visible and not lab.preferences.tutorial_seen,"same shop, independent onboarding")
@@ -187,6 +181,11 @@ func voyage() -> void:
 	flow.dock.arrival.finish()
 	check(flow.dock.visible and not lab.pilot,"human port")
 	flow.dock.execute("launch")
+	check(flow.bridge.departing,"first autopilot sortie leaves the port through the bridge")
+	Console.settle(lab,14)
+	lab._physics_process(1.0/60.0)
+	check(lab.tick==0 and lab.campaign.pilot_ticks==0,"no pilot or simulation time consumed in transit")
+	key(KEY_SPACE)
 	check(lab.pilot!=null and lab.current_plan.mode==Mode.AUTO,"autopilot at launch")
 	var start := lab.campaign.run_id
 	check(lab.campaign.strategy==1 and lab.campaign.defense==29 and lab.campaign.rescues==0,"start with a full defense line")
@@ -197,9 +196,8 @@ func voyage() -> void:
 	sink()
 	check(lab.campaign.defense==26 and not flow.can_refit() and not lab.campaign.redeem(),"lose the first hull plus both reserves")
 	reopen()
-	flow._choose(11)
-	key(KEY_2)
-	key(KEY_ENTER)
+	Console.solo(lab,Mode.AUTO)
+	Console.choose(lab,"resume")
 	check(flow.dock.visible and lab.campaign.run_id==start and lab.campaign.pilot_ticks==659 and lab.campaign.pilot_since==since and lab.campaign.defense==26 and lab.campaign.wave==2,"return to the next dock once")
 	flow.dock.arrival.finish()
 	flow.dock.execute("launch")
@@ -213,6 +211,10 @@ func voyage() -> void:
 	check(flow.dock.visible and not lab.pilot and lab.campaign.wave==3 and lab.campaign.defense==26,"clear for no cost")
 	flow.dock.execute("launch")
 	group()
+	if lab.sector.stream:
+		for tick in 200:
+			if lab.sector.escorts()>0: break
+			lab.sector.stream.step(lab.sector)
 	lab.sector.kill(lab.sector.units[0])
 	lab.tick = lab.campaign.clock_origin+120*60-1
 	lab.advance(Z,X,false,Z)
@@ -242,10 +244,9 @@ func voyage() -> void:
 	reopen()
 
 func survival() -> void:
-	flow._choose(11)
-	key(KEY_1)
-	key(KEY_ENTER)
-	key(KEY_ENTER)
+	Console.solo(lab,Mode.SURVIVAL)
+	Console.confirm(lab)
+	if flow.bridge.departing: key(KEY_SPACE)
 	var r := lab.campaign
 	r.stock_rng.seed = 0 # Three open factions for the first pick.
 	check(r.survival!=null and not lab.pilot and not flow.dock.visible,"no dock on first wave")
@@ -266,9 +267,8 @@ func survival() -> void:
 	key(KEY_ENTER)
 	check(not flow.modes.visible and lab.menu,"save and return from the roster")
 	reopen()
-	flow._choose(11)
-	key(KEY_1)
-	key(KEY_ENTER)
+	Console.solo(lab,Mode.SURVIVAL)
+	Console.choose(lab,"resume")
 	r = lab.campaign
 	check(flow.modes.visible and r.survival.choices==cards and r.stock_rng.state==stock,"restore the same three choices")
 	key(KEY_1)
@@ -311,31 +311,30 @@ func survival() -> void:
 	reopen()
 	var saved := flow.session.profile(Mode.SURVIVAL)
 	check(saved.progress.is_empty() and saved.records.size()==1 and saved.records[0].cleared==19,"bank a survival run")
-	flow._choose(11)
-	key(KEY_1)
-	key(KEY_2)
+	Console.path(lab,["launch","solo"])
+	key(KEY_DOWN)
+	flow.bridge.panel.act("records")
 	key(KEY_RIGHT)
 	key(KEY_TAB)
 	check(flow.records.visible and flow.records.mode==Mode.SURVIVAL and flow.records.section==1 and flow.records.current().build.slots==r.slots.slice(0,8),"inspect the final loadout without a campaign score tab")
 	key(KEY_ESCAPE)
-	key(KEY_ESCAPE)
-	key(KEY_ESCAPE)
+	flow.title()
 
 func rush() -> void:
-	flow._choose(11)
-	key(KEY_3)
-	key(KEY_ENTER)
+	Console.solo(lab,Mode.RUSH)
+	Console.confirm(lab)
+	if flow.bridge.departing: key(KEY_SPACE)
 	var first := lab.campaign.rush.order.duplicate()
 	key(KEY_ESCAPE)
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
 	check(lab.menu and not lab.campaign and flow.session.profile(Mode.RUSH).records.is_empty(),"save the opener without scoring a loss")
 	reopen()
-	flow._choose(11)
-	key(KEY_3)
-	key(KEY_2)
+	Console.solo(lab,Mode.RUSH)
+	Console.choose(lab,"new")
 	key(KEY_ESCAPE)
-	key(KEY_ENTER)
+	Console.settle(lab)
+	Console.choose(lab,"resume")
 	var run := lab.campaign
 	check(run.rush.order==first and run.voyage.boss_key==first[0],"cancel overwrite and resume the same opener")
 	var visited := []
@@ -377,12 +376,10 @@ func rush() -> void:
 			var stream := run.fleet_rng.state
 			key(KEY_2)
 			reopen()
-			flow._choose(11)
-			key(KEY_3)
-			if modes.page!=modes.OPTIONS:
+			Console.solo(lab,Mode.RUSH)
+			if not Console.choose(lab,"resume"):
 				check(false,"missing break on disk")
 				return
-			key(KEY_ENTER)
 			run = lab.campaign
 			check(run and run.rush.order==order and run.voyage.boss_key==next and run.fleet_rng.state==stream and run.transition==resources,"resume exactly the same opponent and resources")
 		else: key(KEY_ENTER)
@@ -411,9 +408,9 @@ func rush() -> void:
 	sink()
 	debrief()
 	reopen()
-	flow._choose(11)
-	key(KEY_3)
-	key(KEY_2)
+	Console.path(lab,["launch","solo"])
+	for i in 3: key(KEY_DOWN)
+	flow.bridge.panel.act("records")
 	key(KEY_DOWN)
 	key(KEY_TAB)
 	key(KEY_PAGEUP)
@@ -421,8 +418,7 @@ func rush() -> void:
 	var reports := flow.records.list()
 	check(flow.records.visible and reports.size()==2 and flow.records.current().cleared==7 and flow.records.page==1 and reports[0].best[V.NORMAL]==7,"a new loss leaves the previous streak accessible")
 	key(KEY_ESCAPE)
-	key(KEY_ESCAPE)
-	key(KEY_ESCAPE)
+	flow.title()
 
 func bounty_turns() -> void:
 	var crew := flow.coop
@@ -464,10 +460,11 @@ func wave_titles() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
 	var cue := flow.wave_cue
-	flow.modes.levels(Mode.STANDARD,V.NORMAL)
+	flow.bridge.request("mission",Mode.STANDARD)
+	Console.settle(lab)
 	key(KEY_5)
-	check(flow.modes.actions.size()==5 and flow.modes.selected==V.ACE and flow.modes.box(4).end.y<flow.modes.EXIT.position.y,"five manual levels fit above Back")
-	flow.modes.hide()
+	check(flow.bridge.panel.stops()==5 and flow.bridge.panel.category==V.ACE,"five manual difficulties")
+	flow.title()
 	for mode: int in [Mode.STANDARD,Mode.AUTO]:
 		cue.enter(V.new(15,rng,"R",null,0,0,{},V.HARD,mode),mode==Mode.AUTO)
 		check(cue.label=="最终决战" and cue.detail.contains("15"),"final campaign launch retains the wave")
@@ -500,7 +497,8 @@ func _ready() -> void:
 	survival()
 	rush()
 	check(flow.session.profile(Mode.AUTO).progress.wave==15 and flow.session.profile(Mode.AUTO).progress.stop=="won" and flow.session.profile(Mode.STANDARD).progress.wave==14,"separate manual, auto and survival checkpoints")
-	flow._choose(0)
+	Console.solo(lab)
+	Console.choose(lab,"resume")
 	check(flow.dock.visible and lab.campaign.run_id=="fourteenth" and not lab.pilot,"resume manual wave fourteen")
 	flow.title()
 	receipt()

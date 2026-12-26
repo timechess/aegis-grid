@@ -1,73 +1,194 @@
 extends Control
 
-const L := preload("res://src/ui/FlightText.gd")
-
+# One ship all the way through the berth, including a skipped arrival and
+# the first departure. Only the backdrop fades. No battle or port state is
+# touched here; in particular the funding transaction has already happened.
+signal latched
+const L := preload("FlightText.gd")
+const Type := preload("bridge/Type.gd")
 const Chart := preload("StarChart.gd")
 const Sortie := preload("SortieArt.gd")
-const FONT := preload("res://assets/fonts/Dock.otf")
-const MINT := Color("91d9e1")
+const Voyage := preload("res://src/campaign/Voyage.gd")
+const CRADLE := preload("DockLight.gd").CENTER
+const BERTH := CRADLE+Vector2(0,8)
+const PARKED := Vector2.ONE*3.16
+const MINT := Color("91d9ff")
 const GOLD := Color("ffd382")
-const DURATION := 1.85
+const DURATION := 1.63
+const FRAME := Vector2(1920,1080)
+const ALIGN := Vector2(960,481)
+var duration := DURATION
 var elapsed := 0.0
 var funds := 0
 var wave := 0
-var animate := true
+var hull: Node2D
+var console := preload("PortConsole.gd").new()
+var approach := 1.0
+var seat := 1.0
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	console.c = self
+	resized.connect(place)
 	hide()
 	set_process(false)
 
 func begin(run: RefCounted,motion := true) -> void:
-	animate = motion
 	wave = run.wave
 	funds = run.p.funds
-	elapsed = 0
-	modulate.a = 1
+	duration = DURATION if wave==1 else 1.21
+	if run.cooperative: duration = 0.92
+	elapsed = 0.0
+	# A reduced-motion transition already fades in the dock itself.
+	# No extra flash or invisible input barrier over the first interaction.
+	if not motion:
+		finish()
+		return
+	modulate.a = 1.0
 	show()
 	set_process(true)
-	queue_redraw()
+	_pose()
 
 func finish() -> void:
 	hide()
 	set_process(false)
+	approach = 1.0
+	seat = 1.0
+	place()
 
 func _process(delta: float) -> void:
+	if not visible: return
+	var before := elapsed
 	elapsed += delta
-	if elapsed>=DURATION:
+	if elapsed>=duration:
 		finish()
 		return
-	modulate.a = 1.0-smoothstep(DURATION-0.32,DURATION,elapsed)
+	if before<duration*0.52 and elapsed>=duration*0.52:
+		latched.emit()
+	_pose()
+
+func _pose() -> void:
+	var u := elapsed/duration
+	approach = smoothstep(0.02,0.48,u)
+	seat = smoothstep(0.53,0.87,u)
+	modulate.a = 1.0-smoothstep(0.69,1.0,u)
+	place()
 	queue_redraw()
+
+func place() -> void:
+	if not hull: return
+	var origin := (size-FRAME)*0.5
+	var track := ALIGN.lerp(BERTH,seat)
+	var travel := 1.0-approach
+	# A new ship is lifted in along its rails. A returning pilot banks
+	# into the same carriage from the flight line before the jaws close.
+	var entry := Vector2(0,378) if wave==1 else Vector2(-398*travel,435)
+	hull.position = origin+track+entry*travel
+	hull.rotation = 0.0 if wave==1 else atan2(796*travel,435)*travel
+	hull.scale = PARKED*lerpf(0.78 if wave==1 else 0.38,1.0,approach)
 
 func handle(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		finish()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_SPACE,KEY_ESCAPE]:
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]:
 		finish()
 
-func line(y: float,msg: String,sz: int,c: Color) -> void:
-	L.draw(self,FONT,Vector2(-480,y),msg,HORIZONTAL_ALIGNMENT_CENTER,960,sz,c)
+func _rails(p: Vector2,lock: float,r: float) -> void:
+	# Carriage guides end on the inner edge of the circular cradle.
+	var reach := r-37
+	for i in range(-5,6):
+		var h := i*reach/6
+		var span := sqrt(reach*reach-h*h)
+		var hue := Color(console.SCALE,0.18 if i==0 else 0.09)
+		console.edge(p+Vector2(-span,h),p+Vector2(span,h),hue,1.2)
+		console.edge(p+Vector2(h,-span),p+Vector2(h,span),hue,1.2)
+	for side: int in [-1,1]:
+		var u := Vector2(side,0)
+		var axis := p+u*lerpf(266,114,lock)
+		var h := Vector2(0,170)
+		var pad := u*13
+		for j: int in [-1,1]:
+			var at := p+Vector2(0,j*86)
+			var anchor := at+u*sqrt((r-7)*(r-7)-86*86)
+			var foot := axis+Vector2(0,j*86)
+			console.rib(foot,anchor,21,console.EDGE,console.BLACK)
+			console.edge(foot,anchor,console.BLACK,8)
+			console.edge(foot,anchor,MINT if lock>0.95 else console.SCALE,1.8)
+			console.screw(anchor,5.4)
+		console.rib(axis-h,axis+h,31,console.EDGE,console.BLACK)
+		console.edge(axis-h,axis+h,console.BLACK,11)
+		console.edge(axis-h+pad,axis+h+pad,console.SCALE,1.6)
+		for j in 12:
+			var nose := axis+Vector2(0,151-j*28)
+			var lit := (j<lock*12)
+			var ink := MINT if lit else console.EDGE
+			console.edge(nose-Vector2(0,7),nose+Vector2(0,7),ink,3.2)
+			if lit: console.halo(nose,23,Color(MINT,0.37))
+		for s: int in [-1,1]:
+			var v := Vector2(0,s)
+			var anchor := axis+v*81+u*45
+			var jaw := axis+v*47-u*15
+			console.rib(anchor,jaw,39,console.EDGE,console.BLACK)
+			console.edge(anchor,jaw,console.BLACK,8)
+			console.edge(anchor,jaw,MINT if lock>0.92 else console.EDGE,2)
+			console.lamp(jaw-v*14,jaw+v*14,MINT,2.9)
+			console.screw(anchor,5.5)
+
+func _readouts(fade: float,route: float) -> void:
+	# Display the credited balance rather than a second, simulated payout.
+	var ink := Color(MINT,fade)
+	var money := Color(GOLD,fade)
+	console.stamp_id(Vector2(230,418),"03   /   INITIAL BERTH" if wave==1 else "RTN   /   DOCKING",23,ink)
+	L.draw(self,Type.display(),Vector2(227,505),"休整港",HORIZONTAL_ALIGNMENT_LEFT,352,66,Color(console.FROST,fade))
+	var text := L.t("第 %d 波    /    15")%wave
+	L.draw(self,Type.body(),Vector2(230,572),text,HORIZONTAL_ALIGNMENT_LEFT,332,30,ink)
+	console.stamp_id(Vector2(1370,418),"CREDIT   /   BALANCE",23,ink)
+	L.draw(self,Type.body(),Vector2(1370,572),"可用资金",HORIZONTAL_ALIGNMENT_LEFT,315,30,ink)
+	Chart.coin(self,Vector2(1388,479),money)
+	console.stamp_id(Vector2(1420,507),"%02d"%funds,78,money)
+	if route<=0.0: return
+	var base := Vector2(960,872)
+	for j in 15:
+		var p := base+Vector2((j-7)*36,0)
+		var tone := Color(MINT if j<wave else console.EDGE,route)
+		if j+1 in Voyage.BOSS: console.tick(p,7,11,tone)
+		else: console.edge(p-Vector2(8,0),p+Vector2(8,0),tone,3)
+		if j==wave-1:
+			console.halo(p,42,Color(MINT,0.69*route))
+			console.tick(p,6,11,Color(console.FROST,route))
+	for side: int in [-1,1]:
+		var u := Vector2.RIGHT*side
+		console.edge(base+u*310,base+u*543,Color(console.EDGE,route),1.6)
+	console.flush()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("050e1a",0.93))
-	draw_set_transform(size/2)
-	var accent := GOLD if wave==15 else MINT
-	var t := dial(self,elapsed,animate,accent)
-	line(-93,L.t("第 %d 波    /    15")%wave,28,accent)
-	line(11+15*(1-t),"休整港",76,Chart.WHITE)
-	var ink := Color(GOLD,smoothstep(0.11,0.30,elapsed) if animate else 1.0)
-	var funds_x := -FONT.get_string_size(str(funds),HORIZONTAL_ALIGNMENT_LEFT,-1,36).x*0.5
-	Chart.coin(self,Vector2(funds_x-8,82),ink)
-	Chart.label(self,Vector2(funds_x+19,95),str(funds),36,ink)
-	for i in 15:
-		var x := (i-7)*17.0
-		var pt := Vector2(x,160+0.0019*(13200-x*x))
-		if i==wave-1: Chart.flare(self,pt,9,Chart.WHITE)
-		else: draw_line(pt+Vector2.UP*4,pt+Vector2.DOWN*4,GOLD if i<wave else Chart.LINE,3,true)
-	Chart.label(self,Vector2(-130,352),"空格  /  单击",20,Chart.DIM,224,HORIZONTAL_ALIGNMENT_CENTER)
-	Chart.chevron(self,Vector2(76,345),8,Chart.DIM)
-	Chart.chevron(self,Vector2(87,345),8,Chart.DIM)
+	draw_rect(Rect2(Vector2.ZERO,size),console.BLACK)
+	draw_set_transform((size-FRAME)*0.5)
+	var p := ALIGN.lerp(CRADLE,seat)
+	var u := elapsed/duration
+	var lock := smoothstep(0.28,0.54,u)
+	# Clear the text before revealing the underlying labels, and let the
+	# ship cross the lower instrument line before illuminating the route.
+	var fade := 1.0-smoothstep(0.53,0.69,u)
+	var route := fade*smoothstep(0.19,0.32,u)
+	var r := lerpf(318,153,seat)
+	var angle := (1.0-approach)*(0.7 if wave==1 else -0.96)
+	console.halo(p,752,Color("103960c2"),1.68)
+	console.collar(p,r,MINT,angle,120)
+	for side: int in [-1,1]:
+		var a := p+Vector2(side*(r+24),0)
+		var b := Vector2(960+side*738,527)
+		var elbow := Vector2(960+side*381,527)
+		var line := Color(console.EDGE,fade)
+		console.edge(b,elbow,line,1.4)
+		console.edge(elbow,a,line,1.4)
+		console.tick(a,6.2,10.1,Color(MINT,fade))
+		console.halo(a,37,Color(MINT,0.5*fade))
+		console.arc(p,r+31,Color(console.EDGE,0.61),1.6,side*PI/2-0.69,side*PI/2+0.69)
+		console.arc(p,r-42,Color(MINT,0.41),2.2,side*PI/2-0.52+angle,side*PI/2+0.52+angle)
+	_rails(p,lock,r)
+	console.flush()
+	if fade>0.0: _readouts(fade,route)
 
 static func dial(canvas: Control,time: float,motion: bool,ink: Color) -> float:
 	var t := smoothstep(0,0.44,time) if motion else 1.0

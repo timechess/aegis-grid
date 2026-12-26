@@ -7,7 +7,8 @@ const Chart := preload("StarChart.gd")
 const Art := preload("SortieArt.gd")
 const L := Chart.L
 const WHITE := Chart.WHITE
-const MINT := Chart.MINT
+const MINT := Color("89d8ff")
+const Type := preload("bridge/Type.gd")
 const DIM := Color("a4bdcf")
 const RULE := Color("365269")
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
@@ -43,6 +44,9 @@ func switch_view(c: Control,event: InputEvent,key: Key) -> bool:
 	c.queue_redraw()
 	return true
 
+func _caption(c: Control,at: Vector2,text: String,pt: int,color: Color,width: float,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	L.draw(c,Type.display() if pt>=27 else Type.body(),at,text,align,width,pt,color)
+
 func paint(c: Control, run: Run, lost: bool) -> void:
 	if not data: data = Stacks.new(run)
 	var mid := c.size/2
@@ -56,24 +60,22 @@ func paint(c: Control, run: Run, lost: bool) -> void:
 	Chart.plate(c,Rect2(left+Vector2(0,-119),Vector2(258,119+bottom)),Color("0c2334"),RULE,12)
 	Chart.glow(c,left+Vector2(129,(bottom-119)*0.5),Vector2(159,108),Color(tint,0.10))
 	var origin := left+Vector2(10,(bottom-119)*0.5)
-	Chart.label(c,origin+Vector2(0,-48),"本波战斗叠层",23,WHITE,238,CENTER)
-	Chart.label(c,origin+Vector2(0,27),"+%d"%data.combat,66,tint,238,CENTER)
+	_caption(c,origin+Vector2(0,-48),"本波战斗叠层",23,WHITE,238,CENTER)
+	_caption(c,origin+Vector2(0,27),"+%d"%data.combat,66,tint,238,CENTER)
 	var footer := L.t("离港叠层   +%d")%data.launch
 	if data.discarded or (lost and not run.uses_defense()): footer = L.t("本次叠层不保留")
-	Chart.label(c,origin+Vector2(0,72),footer,19,DIM,238,CENTER)
+	_caption(c,origin+Vector2(0,72),footer,19,DIM,238,CENTER)
 	if data.combat==0:
-		Chart.label(c,mid+Vector2(-180,-34),"暂无新增层数",28,WHITE,650)
+		_caption(c,mid+Vector2(-180,-34),"暂无新增层数",28,WHITE,650)
 		var hint := data.empty_hint()
-		Chart.label(c,mid+Vector2(-180,14),hint,22,DIM,650)
+		_caption(c,mid+Vector2(-180,14),hint,22,DIM,650)
 		return
 	for i in 2:
 		if i==1 and data.modules.is_empty(): break
 		var b := tab(c.size,i)
 		var on := by_module==(i==1)
 		Chart.tab(c,b,MINT,on,false)
-		Chart.label(c,b.position+Vector2(0,33),"阵营增量" if i==0 else "插件来源",22,MINT if on else DIM,b.size.x,CENTER)
-	if not data.modules.is_empty():
-		Chart.label(c,mid+Vector2(146,-93),"Tab   切换",19,DIM,341,RIGHT)
+		_caption(c,b.position+Vector2(0,33),"阵营增量" if i==0 else "插件来源",22,MINT if on else DIM,b.size.x,CENTER)
 	var width := (674.0-28*(columns-1))/columns
 	var y := -69.0+(bottom+69-height*lines)*0.5
 	for i in rows.size():

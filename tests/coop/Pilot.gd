@@ -3,6 +3,7 @@ extends Node
 # Real Game scenes in different OS processes. The test driver speeds
 # through combat with scripted damage, not a second copy of the room rules.
 const Game := preload("res://src/app/Game.gd")
+const Console := preload("../presentation/BridgeDriver.gd")
 const Sector := Game.Sector
 const ClockBoss := preload("res://src/enemies/bosses/LastHour.gd")
 const Session := preload("res://src/coop/CoopSession.gd")
@@ -221,19 +222,15 @@ func enter(now: int) -> void:
 		if not seed_solo():
 			end(false,"solo setup")
 			return
+		Console.wake(lab)
 		snap("title")
 		return
 	if departed:
 		if not ui.visible: end(true,"departed")
 		return
 	if not ui.visible:
-		if automatic:
-			click_at(lab.flow._button_rect(11).get_center())
-			var modes := lab.flow.modes
-			modes.choose(modes.actions.find(&"auto"))
-			modes.choose(modes.actions.find(&"crew"))
-		else: click_at(lab.flow._button_rect(10).get_center())
-		if not ui.visible or ui.automatic!=automatic:
+		var entered := Console.path(lab,["launch","multi","m2" if automatic else "m0"])
+		if not entered or not ui.visible or ui.automatic!=automatic:
 			end(false,"title input")
 			return
 		ui.input_name.text = ["Altair","Vega","Deneb","Sirius"][index-1]

@@ -1,6 +1,6 @@
 extends Node
 const Trail := preload("res://src/render/TrailView.gd")
-const Title := preload("res://src/ui/TitleArt.gd")
+const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const Flow := preload("res://src/app/PilotFlow.gd")
 var passed := 0
 var failed := 0
@@ -12,29 +12,31 @@ func check(ok: bool,label: String) -> void:
 	if failed<10: push_error(label)
 
 func menu() -> void:
-	for size: Vector2 in [Vector2(1920,1080),Vector2(2560,1080),Vector2(1920,1440)]:
-		for saved: bool in [true,false]:
-			var boxes: Array[Rect2] = []
-			for i: int in (Flow.MENU_ORDER if saved else Flow.FRESH_ORDER):
-				boxes.append(Title.button(size,i,Flow.MENU_ORDER.find(i),saved))
-			for i in boxes.size():
-				check(Rect2(Vector2.ZERO,size).encloses(boxes[i]),"menu inside viewport")
-				for j in i: check(not boxes[j].intersects(boxes[i]),"menu hit targets overlap")
-
-func keyboard() -> void:
-	for saved: bool in [false,true]:
-		var order: Array = Flow.MENU_ORDER if saved else Flow.FRESH_ORDER
-		for current: int in order:
+	var lab := preload("res://src/app/Game.gd").new()
+	add_child(lab)
+	var panel := lab.flow.bridge.panel
+	for page: String in ["home","launch","solo","multi","db","profile"]:
+		panel.change(page,true)
+		Console.settle(lab)
+		var rows := panel.menu()
+		for i in rows.size():
+			panel.choose(i)
+			panel.bearing = panel.target_angle()
+			for size: Vector2 in [Vector2(1920,1080),Vector2(2560,1080),Vector2(1920,1440)]:
+				var origin := (size-lab.flow.bridge.SCREEN)*0.5
+				var box := panel.nav_box(i,rows.size())
+				box.position += origin
+				check(Rect2(Vector2.ZERO,size).encloses(box),page+" stays inside viewport")
+				for j in i:
+					var other := panel.nav_box(j,rows.size())
+					other.position += origin
+					check(not box.intersects(other),page+" hit targets overlap")
 			for key: Key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
-				var next := Flow.menu_step(current,key,saved)
-				check(next in order and current!=next,"focus remains on a visible entry")
-	check(Flow.menu_step(0,KEY_LEFT,false)==1 and Flow.menu_step(0,KEY_RIGHT,false)==2,"horizontal movement selects flight school or practice")
-	check(Flow.menu_step(0,KEY_DOWN,true)==10,"co-op directly below continue")
-	check(Flow.menu_step(7,KEY_DOWN,true)==11,"modes below new voyage")
-	check(Flow.menu_step(2,KEY_UP,false)==11,"modes above practice")
-	check(Flow.menu_step(10,KEY_UP,false)==0 and Flow.menu_step(10,KEY_DOWN,true)==1,"co-op between solo and flight school")
-	check(Flow.menu_step(10,KEY_RIGHT,true)==11 and Flow.menu_step(11,KEY_LEFT,true)==10,"switch co-op and modes")
-	check(Flow.menu_step(9,KEY_LEFT,true)==Flow.SETTINGS and Flow.menu_step(Flow.SETTINGS,KEY_RIGHT,false)==9,"settings immediately left of exit")
+				panel.choose(i)
+				Console.key(lab,key)
+				var delta := -1 if key in [KEY_UP,KEY_LEFT] else 1
+				check(panel.chosen==posmod(i+delta,rows.size()),"dial rotates one detent on "+page)
+	lab.free()
 
 # Shared vertices used to be checked once per adjacent triangle. Inspect each
 # vertex once, and only format diagnostics when a winding actually fails.
@@ -454,7 +456,6 @@ func _ready() -> void:
 	strip_geometry()
 	rail_forecast()
 	menu()
-	keyboard()
 	inlays()
 	faction_growth()
 	gauges()

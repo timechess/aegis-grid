@@ -4,17 +4,12 @@ extends Control
 # Each composition leaves the port side clear for the navigation column.
 const Mode := preload("res://src/campaign/Voyage.gd").Mode
 const Chart := preload("StarChart.gd")
-const Title := preload("TitleArt.gd")
 const Catalogue := preload("archive/Bestiary.gd")
 const Enemy := Catalogue.Art
 const Fighter := preload("res://src/render/Starfighter.gd")
 const Cyan := Color("61edff")
 const Copper := Color("ff9858")
 const White := Chart.WHITE
-const R := Vector2.RIGHT
-const D := Vector2.DOWN
-const ZERO := Vector2.ZERO
-const BENCH := Vector2(1392,506)
 const SUN := Vector2(1440,420)
 const WING := [
 	["V",Vector2(1540,124),0.72,2.64,0.62],
@@ -26,7 +21,7 @@ const WING := [
 var fleet: Array[Enemy] = []
 var hero := Fighter.new()
 var clock := 0.0
-var mode: int = Mode.STANDARD
+var mode: int = Mode.SURVIVAL
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,7 +41,6 @@ func present(which: int,opponent: String,t: float) -> void:
 	for i in fleet.size():
 		fleet[i].visible = mode==Mode.SURVIVAL or (mode==Mode.RUSH and i==0)
 	match which:
-		Mode.STANDARD: _pose(Vector2(1392,451+sin(t*1.1)*8),0.97,7.05)
 		Mode.SURVIVAL:
 			_pose(Vector2(1268,526+sway*9),1.018+0.025*sway,5.24)
 			for i in WING.size():
@@ -57,8 +51,6 @@ func present(which: int,opponent: String,t: float) -> void:
 				e.scale = Vector2.ONE*a[2]
 				e.rotation = a[3]
 				e.modulate = Color(a[4],a[4],a[4])
-		Mode.AUTO:
-			_pose(BENCH,0.047*sin(t*0.43),7.38)
 		Mode.RUSH:
 			var boss := fleet[0]
 			var frame: Rect2 = Catalogue.FOOTPRINT[opponent]
@@ -82,11 +74,7 @@ func _pose(at: Vector2,angle: float,ratio: float) -> void:
 
 func _draw() -> void:
 	match mode:
-		Mode.STANDARD:
-			Title.yard.draw(self,ZERO,clock)
-			Title.jets(self,hero.position,Vector2.UP.rotated(hero.rotation),hero.scale.x,clock)
 		Mode.SURVIVAL: _chase()
-		Mode.AUTO: _gantry()
 		Mode.RUSH: _corona()
 
 # Hot, narrow core and a much wider, transparent plume. Curve the trail
@@ -157,55 +145,6 @@ func _chase() -> void:
 		_bolt(p+axis*(124+27*s),axis,5.7,Cyan)
 		Chart.glow(self,p,Vector2.ONE*52,Color("52faff9c"))
 		Chart.flare(self,p,13.0,Cyan)
-
-func _gantry() -> void:
-	# Two independent sets of illuminated contacts against the dark port.
-	Chart.glow(self,BENCH,Vector2.ONE*650,Color("061326ed"))
-	Chart.glow(self,BENCH,Vector2.ONE*456,Color("13579288"))
-	for j in range(-10,11):
-		var reach := sqrt(435.0*435.0-j*j*40*40)
-		var a := BENCH+R*(j*40)
-		var b := BENCH+D*(j*40)
-		draw_line(a-D*reach,a+D*reach,Color("85ddff16"),1.3,true)
-		draw_line(b-R*reach,b+R*reach,Color("85ddff16"),1.3,true)
-	draw_arc(BENCH,437,0,TAU,192,Color("97ddff50"),1.4,true)
-	draw_arc(BENCH,397,0,TAU,192,Color("0a1726d0"),32,true)
-	draw_arc(BENCH,413,0,TAU,192,Color("779fc373"),2,true)
-	draw_arc(BENCH,381,0,TAU,192,Color("b3deff66"),2,true)
-	for j in 120:
-		var ray := Vector2.from_angle(TAU*j/120.0)
-		var major := j%5==0
-		draw_line(BENCH+ray*388,BENCH+ray*(407 if major else 396),Color(Cyan,0.63 if major else 0.21),2.1,true)
-	for j in 4:
-		var a := j*PI/2+clock*0.073
-		draw_arc(BENCH,366,a+0.13,a+1.27,48,Color("64dfff70"),2.0,true)
-		draw_arc(BENCH,433,a,a+0.32,16,Cyan,3.7,true)
-		draw_arc(BENCH,431,a-0.03,a+0.36,16,Color("6eeaff29"),12,true)
-		var p := BENCH+Vector2.from_angle(a+0.32)*433
-		Chart.glow(self,p,Vector2.ONE*34,Color("6aefffba"))
-		draw_circle(p,4,White)
-	# Paired alignment marks sit on the extension of each docking rail.
-	for s: int in [-1,1]:
-		for k: int in [-1,1]:
-			var normal := Vector2(0.79*s,0.613*k)
-			var cross := normal.orthogonal()
-			var z := BENCH+normal*390
-			draw_line(z+normal*46,z-normal*58,Color("0b1c2b"),58,true)
-			draw_line(z+normal*46,z-normal*58,Color("3b5369"),44,true)
-			draw_line(z+normal*45,z-normal*53,Color("1d3148"),38,true)
-			for j in 5:
-				var point := z+normal*(32-j*12)
-				draw_line(point-cross*12,point+cross*12,Color("5c7e95"),3.0,true)
-			for j: int in [-1,1]:
-				var pin := z+cross*j*16
-				draw_line(pin-normal*80,pin-normal*13,Cyan,3.5,true)
-				draw_line(pin-normal*130,pin-normal*84,Color(Cyan,0.46),1.6,true)
-			var led := z-normal*42
-			draw_line(led-cross*10,led+cross*10,Chart.GOLD,5.0,true)
-			Chart.glow(self,led,Vector2.ONE*41,Color("ffa95791"))
-	for s: int in [-1,1]:
-		var lamp := hero.transform*(Fighter.NOZZLE*Vector2(s,1))
-		Chart.glow(self,lamp,Vector2(112,136),Color("4abffca1"))
 
 func _corona() -> void:
 	for j in 7:

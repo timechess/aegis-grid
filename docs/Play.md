@@ -8,9 +8,11 @@ Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
 ## First flight
 
-The game offers Flight School before your first manual flight. You can skip it and return from the title screen.
+When the rings and link prompt appear, press any key or click to lower your view to the console. Press once during startup to jump to the window. Turn the dial or use the up and down arrows. Press **Enter** to confirm and **Esc** to go back. The insignia at the top left returns to the console. Select **Log** for patch notes.
 
-In a manual solo voyage, click a difficulty or use the arrow keys or **1–5** and press **Enter**. The score multipliers are ×0.64 on Easy, ×0.81 on Normal, ×1.00 on Hard, ×1.25 on Extreme and ×1.50 on Ace. In manual solo and co-op play, enemy stats scale relative to the same wave on Hard. On Extreme, hull rises from 105% to 150% and damage from 104% to 140%. On Ace, hull rises from 110% to 200% and damage from 108% to 180%. Growth starts slowly and reaches its full value on wave 15. Attack cadence matches Hard. Solo Autopilot offers Easy, Normal and Hard. The first choice defaults to Normal. Later voyages remember your selection. Continuing a save keeps its difficulty.
+Choose **Launch → Solo**. The game offers a tutorial before your first manual flight. You can skip it and start it later from the **Tutorial** key on the left.
+
+Choose **Aegis Grid**, select a difficulty with the dial, arrows or **1–5**, then select **Begin route** or press **Enter**. The score multipliers are ×0.64 on Easy, ×0.81 on Normal, ×1.00 on Hard, ×1.25 on Extreme and ×1.50 on Ace. In manual solo and co-op play, enemy stats scale relative to the same wave on Hard. On Extreme, hull rises from 105% to 150% and damage from 104% to 140%. On Ace, hull rises from 110% to 200% and damage from 108% to 180%. Growth starts slowly and reaches its full value on wave 15. Attack cadence matches Hard. Solo Autopilot offers Easy, Normal and Hard. The first choice defaults to Normal. Later voyages remember your selection. Continuing a save keeps its difficulty.
 
 **Flight School** has seven lessons. During a demo, click a lesson number or press **1–7** to jump straight to it. Press **Enter** to skip the demo or **V** to replay it during practice.
 
@@ -18,8 +20,8 @@ In lesson 2, land five overdrive shots on the moving target. In lesson 3, block 
 
 - Retry with **R** and move between lessons with **Page Up / Page Down**. In lessons 4–7, **G** toggles half speed.
 - In lesson four, **T** switches between twin trails and Comet flames. It replays a demonstration or restarts your attempt with the new trail. **R** keeps your selection.
-- In **Practice**, click a faction or press **Space** to change its rank. Move up or down to choose a faction and left or right to adjust its count. Type a stack count from 0 to 999 and press **Enter** to confirm or **Esc** to cancel. The mouse wheel adjusts stacks in tens. Hold **Shift** for single steps. Honor and Solo do not stack. Press **Enter** to fly. Use **T** for the loadout, **C** to clear statistics and **R** to restart.
-- Choose **Start Run** for a 15-wave voyage. Press **U** on the title screen for patch notes.
+- In **Training**, click a faction or press **Space** to change its rank. Move up or down to choose a faction and left or right to adjust its count. Type a stack count from 0 to 999 and press **Enter** to confirm or **Esc** to cancel. The mouse wheel adjusts stacks in tens. Hold **Shift** for single steps. Honor and Solo do not stack. Press **Enter** to fly. Use **T** for the loadout, **C** to clear statistics and **R** to restart.
+- Review this run’s excluded factions, choose a strategy, then equip the ship in port. Press **Space** to skip the first flyby.
 
 ## Strategies
 
@@ -33,7 +35,7 @@ Choose one of 21 strategies after reviewing the pool in a regular voyage or Auto
 
 ## Special Routes
 
-Open **Special Routes** on the title screen. All three routes support solo play in the browser. Choose with the arrows and **Enter**, click a route or press **1–3**.
+Choose **Launch → Solo** to select **Expedition**, **Autopilot**, **Ace Trial** or **Training**. All are available in the browser. Highlight a route and select **Records** on the left to review your runs.
 
 ### Deep Space
 
@@ -71,7 +73,7 @@ Each win adds 10% of base damage to subsequent bosses. Each full round of seven 
 
 ## Settings
 
-Open **Settings** on the title screen or pause menu. On the first launch, Chinese systems use Simplified Chinese. Other systems use English. The first row switches languages. Move with **Tab** or up and down. Adjust with left and right. Press **Enter** to select. Choose **Apply** to save. **Cancel** or **Esc** discards your changes.
+Open **Settings** from the console or pause menu. On the first launch, Chinese systems use Simplified Chinese. Other systems use English. The first row switches languages. On the console, use **Tab** to change tabs and the up and down arrows to select an item. Adjust with left and right. Press **Enter** to select. Choose **Apply** to save. **Cancel** or **Esc** discards your changes.
 
 - Desktop builds offer fullscreen and 16:9 window sizes. The browser fits the game to the page or switches to fullscreen when you apply the setting. Reduced motion disables hit shake and softens speed lines, distortion and hit pauses. Combat still includes fast motion and bright flashes.
 - **Graphics** defaults to **Full detail**. If heavy firefights slow the game down, try **Performance**. It simplifies backgrounds, exhaust trails and impact sparks while preserving attack warnings, hitboxes and combat timing. It also applies when spectating. You can use it with reduced motion.
@@ -87,8 +89,8 @@ The desktop download includes the WebRTC library. Hosting starts a temporary con
 
 Play with friends on a trusted LAN. Lobbies have no password. Anyone who can reach the host’s port can request a seat until launch, so check the roster before you start. Avoid public Wi-Fi and do not forward the port to the internet.
 
-1. Use matching desktop builds on the same LAN. In **Co-op voyage**, enter your callsign and select **Open to LAN**. Leave the host port blank to let the game pick one, or enter a free port from 1024 to 65535.
-2. Friends can select **Join** beside the host's callsign under **LAN games**. If the game doesn't appear, ask the host to select **Copy IP and port**. Paste the address (e.g. `192.168.1.20:51620`) in the IP field and select **Join by IP**. The captain starts once everyone is ready. The captain selects Hard, Extreme or Ace in the lobby. The LAN list shows the current difficulty. Everyone must ready up again after a change. Autopilot co-op stays on Hard.
+1. Use matching desktop builds on the same LAN. Choose **Launch → Multiplayer**, then **Aegis Grid** or **Autopilot**. Enter your callsign and select **Open to LAN**. Leave the host port blank to let the game pick one, or enter a free port from 1024 to 65535.
+2. Friends can choose the same mode and select **Join** beside the host's callsign under **LAN games**. If the game doesn't appear, ask the host to select **Copy**. Paste the address (e.g. `192.168.1.20:51620`) in the IP field and select **Join by IP**. The captain starts once everyone is ready. The captain selects Hard, Extreme or Ace in the lobby. The LAN list shows the current difficulty. Everyone must ready up again after a change. Autopilot co-op stays on Hard.
 3. [Choose your strategies](#strategies) in turn, then dock. Ports last 90 seconds. Ready up to fly early. A red glow marks the last ten seconds. The shop locks for the final second. Finish purchases, loadout changes, strategy orders and ready votes before then. Clear your lane in 120 seconds. In every batch, ships fly in one by one from the gold arrows at the edges, including bounty targets and boss guards. You can hit them once they arrive. Watch the edges even if you destroy the first ship immediately. A downed or timed-out pilot watches the crew take on the remaining ships, including future groups. Cleared pilots take turns in finish order, sharing another 120 seconds. Gold chevrons mark where each incoming ship will enter. Up to eight ships can engage or approach at once. Reserves fly in one by one as slots open. Enemies heal only at the start of joint defense. A handoff preserves damage, incoming ships and the remaining time. **You cannot gain faction stacks during joint defense.** Existing stacks stay active and stacking modules keep their remaining triggers, even when another pilot takes over.
 4. Each pilot starts with the Defense of their chosen strategy. Each ship left after joint defense costs its original pilot one point, up to ten per wave. Defense appears below each pennant. When the wave ends, the number flashes red and shows the actual loss. At zero, watch or leave. While active, **Esc** opens your ship loadout while the clock runs. Confirming **Leave room** forfeits your unfinished lane and bounty. You cannot rejoin that voyage. If the captain leaves, command passes to the next active pilot in join order.
 5. Waves 4, 8, 14 and 15 share boss health. Damage to matching boss parts carries across lanes. If a teammate breaks a dragon segment or a mirror image, it disappears for everyone. The three-minute timer includes the guards. Attack as soon as your lane opens. Standings show how much of the boss’s starting health each pilot removed. Equal damage earns the same rank. Losing an early boss costs ten points per pilot and skips its reward. The crew pools its remaining Defense for the final fight. Each point buys one extra second once the timer runs out. In both manual and Autopilot co-op, losing the last ship or running out of extra time ends the voyage in defeat.
@@ -116,8 +118,8 @@ Leaving a supply drop preserves the same three cards. Ace Trials keeps a separat
 
 - **Run Log** records your strategy, bosses, gear, cargo, stacks, Ordeals and wave scores at your first clear of wave 15 in each run. **Tab** switches to Endless results when available. Use the arrows and Page Up / Page Down to browse.
 - Co-op clears show each pilot’s strategy, remaining Defense and damage against the final boss. Pilots still in the room share the clear. Endless does not count as a second clear.
-- **Modules** lists 148 modules and 18 factions. **Tab** cycles through factions, modules and the glossary. Filter by faction and page through results with the wheel or arrows. New Colors shows 13 possible badges before the exclusions for your current run.
-- **Enemies** shows silhouettes until you meet each ship. You do not have to win. Use **1**, **2**, **3** or **Tab** for standard ships, elites and bosses. Use the arrows or wheel to browse. **Space** switches between maneuver diagrams and class comparisons, or between skill pages for a boss. Cyan arrows mark flight paths. Gold reticles mark targets. Select a bar in the comparison to view that ship.
+- **Database** includes 148 modules and 18 factions. Modules start at 001 and are ordered by tier and number. Follow a faction link to its modules, then press **Esc** to return. **Tab** opens the glossary from either index. New Colors shows 13 possible badges before the exclusions for your current run.
+- **Enemies** shows silhouettes until you meet each ship. You do not have to win. Use **1**, **2** or **3** for standard ships, elites and bosses. **Tab** advances one page. Use the arrows or wheel to browse. **Space** switches between maneuver diagrams and class comparisons, or between skill pages for a boss. Cyan arrows mark flight paths. Gold reticles mark targets. Select a bar in the comparison to view that ship.
 - To back up a desktop save, close the game and copy `settings.cfg` and all files starting with `voyage-`, `survival-`, `auto-` and `rush-` from your save directory.
 
 - Windows — %APPDATA%\Godot\app_userdata\星轨协议 · 试玩版
@@ -181,7 +183,7 @@ Press **Tab** on the opening pool screen to see exclusions and **Enter** to pick
 - A gold sweep marks an offer only if you have a standard copy of an eligible model fitted or stored. An elite alone does not light it up. Three gold diamonds mean a purchase will merge three copies into one elite and offer a **Discovery**. A gold outline marks elite modules in fitted slots and cargo. The shelf rail turns ice blue when frozen.
 - In **Discovery**, click a reward to take it, or use **←** or **→** to highlight an item and **Enter** to confirm. The lower right shows where the new elite is fitted or stored.
 - **Full cargo** flashes red for unclaimed Discovery and boss rewards. The dock lists the waiting modules and shows how many you will forfeit. Fit or sell a module to receive the next reward automatically. An immediate triple can merge even with a full hold. Unclaimed Recast and New Colors tokens carry over to the next dock. Other unclaimed rewards expire at launch.
-- In the title screen catalog, open **Modules**, press **F** and select a faction. Results run from the lowest tier to the highest. **Show all** clears the filter.
+- Open **Database → Modules**, press **F** and select a faction. Results run from the lowest tier to the highest. **All** clears the filter.
 - Drag from cargo to a slot or swap with the item inside it. Any module fits any of the eight slots. Weapon, Engine, Shield and Core each have two. A partner is the active module in the other slot of the same pair. Position matters when an effect specifies it.
 - Click a faction on the left to view the current run's pool by tier. Dim rows require higher shop tiers. Gold stars mark owned models. Click an entry to inspect, and press **Esc** to back out one level.
 - Distinct models count toward factions. Majors activate at 3 and advance at 6. Fitted Honor modules add one to every major's count, once per ship. Only real badges, including transferred ones, determine membership, partner conditions and stack targets.
@@ -280,4 +282,4 @@ The body and ice-blue reflection take turns diving. The path between them deals 
 
 Aegis Grid is distributed under the GNU General Public License version 3 only (GPL-3.0-only). See LICENSE.txt. Download the corresponding source from the same release page as the game.
 
-The Godot engine is distributed under the MIT license. See GODOT_LICENSE.txt and GODOT_COPYRIGHT.txt for engine and third-party notices. Flight Lab CN is a renamed subset of Source Han Sans CN Medium. See OFL.txt for the SIL Open Font License.
+The Godot engine is distributed under the MIT license. See GODOT_LICENSE.txt and GODOT_COPYRIGHT.txt for engine and third-party notices. Flight Lab CN is a renamed subset of Source Han Sans CN Medium. Aegis Console is a renamed subset of Glow Sans SC. The console also uses Kode Mono, Oxanium and Share Tech Mono. See OFL.txt for credits and SIL Open Font Licenses.

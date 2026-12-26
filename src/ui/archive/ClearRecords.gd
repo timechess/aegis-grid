@@ -66,10 +66,6 @@ func open(kind: int = Run.Mode.STANDARD) -> void:
 	super()
 	select(0)
 
-func close() -> void:
-	super()
-	if mode!=Run.Mode.STANDARD: flow.modes.options(mode,&"log")
-
 func list() -> Array:
 	return flow.session.profile(mode).records
 
@@ -164,7 +160,7 @@ func _draw() -> void:
 		_best(history[0].best)
 		if mode==Run.Mode.RUSH: _trial(saved)
 		else: _expedition(saved)
-		_hints(history,saved)
+		_page_keys()
 		return
 	var view := current()
 	var legacy := legacy_build(saved,view.build)
@@ -179,20 +175,13 @@ func _draw() -> void:
 			if saved.has("team"): crew(view)
 			else: contracts(view,legacy)
 		3: score_rows(view.awards)
-	_hints(history,saved)
+	_page_keys()
 
-func _hints(history: Array,saved: Dictionary) -> void:
-	var controls := PackedStringArray()
-	if history.size()>1: controls.append("上下键或滚轮  切换记录")
-	if _tabs()>1: controls.append("左右键  切换详情")
-	if not saved.get("endless",{}).is_empty(): controls.append("Tab  主航程与无尽")
+func _page_keys() -> void:
 	if pages()>1:
 		if page>0: tab(Rect2(1392,939,139,53),"page -1","上一页")
 		mid(Rect2(1531,939,174,53),"%d / %d"%[page+1,pages()],22)
 		if page+1<pages(): tab(Rect2(1705,939,139,53),"page 1","下一页")
-		controls.append("Page Up / Down  翻页")
-	for i in controls.size(): controls[i] = L.t(controls[i])
-	text(66,1043,"       ".join(controls),21,DIM)
 
 func draw_history(history: Array,saved: Dictionary) -> void:
 	var first := selected-selected%PER_PAGE
