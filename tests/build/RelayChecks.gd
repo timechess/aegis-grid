@@ -122,6 +122,7 @@ func combat_events(elite: bool) -> void:
 	var bonus := 1.0 if elite else 0.5
 	check(fx.guns.distance_bonus(R*400)==1 and fx.guns.distance_bonus(R*600)==1+bonus/2 and fx.guns.distance_bonus(R*900)==1+bonus,"106 scales between 400 and 800 and caps at long range")
 	equip([127],elite)
+	d.arena_size = Vector2(2240,1260)
 	var direct := d.spawn(d.Kind.DIRECT,R*140,U*140,3,8,180)
 	var strong := d.spawn(d.Kind.ROW,R*800,U*140,8,10,180,true)
 	var field := d.spawn(d.Kind.FIELD,U*440,Z,40,6,180,true)
@@ -130,9 +131,14 @@ func combat_events(elite: bool) -> void:
 	check(flight.eligible(127) and strong.remaining>0,"shield payment never calls blackout")
 	d.shield = 2
 	d.protected_ticks = 0
-	d.hurt(4,d.Kind.DIRECT,R)
+	field.end = -U*440
+	var retired := []
+	d.round_retired.connect(func(id: int) -> void: retired.append(id))
+	d.resolve(s,s.pos)
 	var delay := 180 if elite else 90
 	check(not direct.remaining and not strong.remaining and field.remaining>0,"blackout clears the full playfield, sparing hazards")
+	check(d.active.size()==1 and d.active[0]==field and field.touching,"a field-triggered blackout retires other projectiles in the same tick")
+	check(retired==[direct.id,strong.id],"retire each cleared projectile once in emission order")
 	check(a.stunned_until==d.time+delay and b.stunned_until==a.stunned_until,"stun is applied to both live enemies")
 	var point := a.p
 	var age := a.age

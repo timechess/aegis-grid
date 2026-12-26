@@ -7,7 +7,6 @@ const Pacts := preload("res://src/build/Pacts.gd")
 const Source := Pacts.Source
 var pacts := Pacts.new()
 var mods: Variant = null
-var contacting: Threat
 var dummy := false
 var meter := Pacts.Meter.new()
 var etch := Pacts.Etching.new()
@@ -102,7 +101,6 @@ const RAM_RADIUS := Model.Tuning.RAM_RADIUS
 const TARGET := Vector2(300,0)
 const BODY := 42.0
 const HEALTH := 1000
-const SHOT_DAMAGE := 10
 const WARNING := 54
 const LOCK := 21
 const MOVE_SPEED := 500.0
@@ -637,18 +635,20 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		if wall and time>1:
 			style.effect.emit("bloom",b.pos,-b.velocity.normalized())
 			continue
-		if projectile and b.remaining>0:
-			if time<=1 and shield>0 and b.trail_blockable:
-				var toward := point.direction_to(b.previous.lerp(b.pos,time))
-				var guard := style.now-style.ignition<9 and pacts.active(Pacts.RAM) and toward.dot(ship.boost_dir)>0.45
-				if not guard and mods: guard = mods.hull.parry(toward,b.previous.lerp(b.pos,time))
-				if guard:
-					b.remaining = 0
-					expired = true
-					style.guards += 1
-					if mods: mods.flight.dodge(true,b.previous.lerp(b.pos,time))
-					style.effect.emit("parry",point,toward)
-					continue
+		# A contact on the last segment can be parried until the same point
+		# where it could deal damage, including before crossing an arena wall.
+		if time<=1 and projectile and shield>0 and b.trail_blockable:
+			var impact := b.previous.lerp(b.pos,time)
+			var toward := point.direction_to(impact)
+			var guard := style.now-style.ignition<9 and pacts.active(Pacts.RAM) and toward.dot(ship.boost_dir)>0.45
+			if not guard and mods: guard = mods.hull.parry(toward,impact)
+			if guard:
+				b.remaining = 0
+				expired = true
+				style.guards += 1
+				if mods: mods.flight.dodge(true,impact)
+				style.effect.emit("parry",point,toward)
+				continue
 		if b.kind==Kind.FIELD and b.touching:
 			var closest := Geometry2D.get_closest_point_to_segment(ship.pos,b.pos,b.end)
 			if closest.distance_to(ship.pos)>HIT_RADIUS+b.radius: b.touching = false
@@ -679,7 +679,9 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		ship.refuel(3)
 		power(2)
 		mods.flight.dodge(false,graze_pos)
-	if expired or (victim and victim.remaining<=0):
+	# A shield break can clear other rounds even when the original field
+	# survives. Retire them before the next snapshot or pooled spawn.
+	if expired or first<=1:
 		# Stable compaction keeps tie resolution in emission order.
 		var write := 0
 		for b in active:
@@ -695,10 +697,7 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		cues.append("loss" if armor<=0 else "win")
 
 func _apply_contact(damage: float, source: int, normal: Vector2, victim: Threat) -> void:
-	contacting = victim
-	var did_hit := hurt(damage,source,normal)
-	contacting = null
-	if not did_hit or not victim: return
+	if not hurt(damage,source,normal) or not victim: return
 	if source==Kind.FIELD:
 		victim.touching = true
 	elif source!=Kind.RUSH: victim.remaining = 0

@@ -292,10 +292,14 @@ func check_interception() -> void:
 	cloud.center = R*180
 	cloud.velocity = Z
 	var opponent := lab.duel
+	opponent.pacts.pieces[Duel.Pacts.FLAME] = 3
+	lab.ship.fuel = 20
+	lab.ship.fuel_delay = 2
 	for kind: int in [Duel.Kind.DIRECT,Duel.Kind.ROW]:
 		opponent.spawn(kind,R*260,-R*15000,8,20,4)
 	play(1)
 	check(opponent.active.is_empty() and opponent.taken==0 and lab.trail.blocks==2,"cloud intercepts two fast rounds before shield")
+	check(lab.ship.fuel==20,"intercepting two live rounds grants no Comet fuel")
 	check(lab.trail.flashes.size()==2 and lab.trail.hits==0 and opponent.charge==Duel.DRIFT_CHARGE,"interception grants no extra charge")
 	opponent.spawn(Duel.Kind.DIRECT,R*260,-R*15000,8,20,4,true)
 	play(1)
@@ -394,9 +398,30 @@ func mechanic_boundaries() -> void:
 	ship.energy = 8.0
 	d.begin(ship,0,false)
 	check(d.pulse==0 and ship.energy==8.0,"overdrive ends without cooling")
-	ship.fuel = 20
-	d.pacts.pieces[Duel.Pacts.FLAME] = 3
-	check(not d.has_method("intercepts") and ship.fuel==20,"Comet no longer converts interceptions into fuel")
+	for life: int in [1,2]:
+		reset()
+		d.pacts.pieces[Duel.Pacts.RAM] = 3
+		d.style.ignition = d.style.now
+		ship.boost_dir = R
+		d.spawn(Duel.Kind.DIRECT,R*70,-R*600,10,20,life)
+		d.resolve(ship,Z)
+		check(d.style.guards==1 and d.taken==0 and d.active.is_empty(),"a blockable shot can be parried on its final segment, life %d"%life)
+	reset()
+	d.arena_size = Vector2(200,200)
+	ship.pos = R*90
+	ship.boost_dir = -R
+	d.pacts.pieces[Duel.Pacts.RAM] = 3
+	d.style.ignition = d.style.now
+	d.spawn(Duel.Kind.DIRECT,R*10,R*7200,10,20,10)
+	d.resolve(ship,ship.pos)
+	check(d.style.guards==1 and d.taken==0,"a contact before the wall is still blockable")
+	reset()
+	d.pacts.pieces[Duel.Pacts.RAM] = 3
+	d.style.ignition = d.style.now
+	ship.boost_dir = R
+	d.spawn(Duel.Kind.ROW,R*70,-R*600,10,20,1,true)
+	d.resolve(ship,Z)
+	check(d.style.guards==0 and d.taken==1 and d.active.is_empty(),"piercing shots still hit on the final segment")
 
 func _ready() -> void:
 	mechanic_boundaries()
