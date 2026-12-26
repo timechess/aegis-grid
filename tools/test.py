@@ -91,6 +91,25 @@ def select(args, suites: dict) -> list:
     return sorted(selected)
 
 
+def prepare_outputs(args, parser):
+    paths = {}
+    for name in ("report", "damage_log", "curve_csv"):
+        value = getattr(args, name)
+        if not value:
+            continue
+        option = "--" + name.replace("_", "-")
+        path = Path(value).resolve()
+        if path.is_dir():
+            parser.error(f"{option} must name a file: {path}")
+        for other, dest in paths.items():
+            if path == dest or (path.exists() and dest.exists() and path.samefile(dest)):
+                parser.error(f"{option} and {other} require different files.")
+        paths[option] = path
+        setattr(args, name, path)
+    for path in paths.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+
 def resolve_godot(value: str) -> str:
     candidate = value or os.environ.get("GODOT") or DEFAULT_GODOT
     found = shutil.which(candidate)
@@ -111,6 +130,10 @@ class CheckFailure(RuntimeError):
         self.problems = problems[:8]
         self.tail = [line for line in lines if line.strip()][-8:]
         super().__init__(f"{label}: {problems[0]}")
+
+    def result(self):
+        return {"status": "fail", "checks": None, "message": str(self),
+                "problems": self.problems, "tail": self.tail}
 
 
 def diagnostics(lines):
@@ -226,6 +249,39 @@ def run_suite(args, work: Path, name: str, path) -> dict:
     return {"checks": int(summary[1]), "message": "\n".join([*metrics, summary[0]])}
 
 
+def run_selected(args, suites, report, started):
+    selected = report["selected"]
+    with tempfile.TemporaryDirectory(prefix="Aegis-Check-") as temp:
+        work = Path(temp)
+        if not args.skip_import:
+            prepare_extension_list()
+            try:
+                run_engine(args, work, "Import", ["--headless", "--import"])
+            except CheckFailure as error:
+                print(f"Import failed: {error}", *error.problems[1:], *error.tail, sep="\n")
+                report.update(failed=1, skipped=selected)
+                report["import"] = error.result()
+                return
+            print(f"Import ok ({time.monotonic() - started:.1f}s)")
+        for name in selected:
+            start = time.monotonic()
+            try:
+                result = run_suite(args, work, name, suites[name])
+            except CheckFailure as error:
+                result = error.result()
+                report["failed"] += 1
+                print(f"FAIL {error}", *error.problems[1:], *error.tail, sep="\n")
+            else:
+                result.update(status="pass", problems=[], tail=[])
+                report["total_checks"] += result["checks"] or 0
+                label = f"{name} ok  " if result["checks"] is None else ""
+                print(f"{label}{result['message']}  ({time.monotonic() - start:.1f}s)", flush=True)
+            result.update(name=name, seconds=round(time.monotonic() - start, 1))
+            report["suites"].append(result)
+            if name == "Output" and args.damage_log and (work / "Output.log").is_file():
+                shutil.copyfile(work / "Output.log", args.damage_log)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run Aegis Grid checks without PowerShell.")
     parser.add_argument("--godot", default="", help="Godot console executable (default: $GODOT or %s)" % DEFAULT_GODOT)
@@ -256,48 +312,23 @@ def main() -> int:
         print(f"Default: {' + '.join(PLAN['default'])}. Requires --graphics: {', '.join(sorted(GPU_ONLY))}.")
         return 0
 
+    prepare_outputs(args, parser)
     args.runs = args.runs or 60
     if args.seed is None:
         args.seed = 20261222
     args.godot = resolve_godot(args.godot)
     started = time.monotonic()
     report = {"godot": args.godot, "selected": selected, "suites": [], "skipped": [], "total_checks": 0, "failed": 0}
-    with tempfile.TemporaryDirectory(prefix="Aegis-Check-") as temp:
-        work = Path(temp)
-        if not args.skip_import:
-            prepare_extension_list()
-            try:
-                run_engine(args, work, "Import", ["--headless", "--import"])
-            except CheckFailure as error:
-                print(f"Import failed: {error}", *error.problems[1:], *error.tail, sep="\n")
-                return 1
-            print(f"Import ok ({time.monotonic() - started:.1f}s)")
-        for name in selected:
-            start = time.monotonic()
-            try:
-                result = run_suite(args, work, name, suites[name])
-            except CheckFailure as error:
-                result = {"status": "fail", "checks": None, "message": str(error),
-                          "problems": error.problems, "tail": error.tail}
-                report["failed"] += 1
-                print(f"FAIL {error}", *error.problems[1:], *error.tail, sep="\n")
-            else:
-                result.update(status="pass", problems=[], tail=[])
-                report["total_checks"] += result["checks"] or 0
-                label = f"{name} ok  " if result["checks"] is None else ""
-                print(f"{label}{result['message']}  ({time.monotonic() - start:.1f}s)", flush=True)
-            result.update(name=name, seconds=round(time.monotonic() - start, 1))
-            report["suites"].append(result)
-            if name == "Output" and args.damage_log and (work / "Output.log").is_file():
-                shutil.copyfile(work / "Output.log", args.damage_log)
+    run_selected(args, suites, report, started)
     report["seconds"] = round(time.monotonic() - started, 1)
     failed = report["failed"]
-    passed = len(selected) - failed
+    passed = sum(item["status"] == "pass" for item in report["suites"])
     suites_passed = f"{passed} suite{'s' if passed != 1 else ''}"
     summary = f"{report['total_checks']} checks passed in {suites_passed}" if report["total_checks"] else f"{suites_passed} passed"
-    print(f"{summary}, {failed} failed in {report['seconds']}s.")
+    skipped = f", {len(report['skipped'])} skipped" if report["skipped"] else ""
+    print(f"{summary}, {failed} failed{skipped} in {report['seconds']}s.")
     if args.report:
-        Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
     return 1 if failed else 0
 
 

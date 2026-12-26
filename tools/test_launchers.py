@@ -1,10 +1,47 @@
-"""Regression checks for the multiplayer test harness."""
+"""Regression checks for the suite and multiplayer launchers."""
+import io
+import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
+import test as runner
 import test_coop
+
+
+class SuiteChecks(unittest.TestCase):
+    def test_output_paths_cannot_overwrite_each_other(self):
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "measurements.csv"
+            dest.write_text("previous", "utf-8")
+            alias = dest.parent / "sub" / ".." / dest.name
+            for option in ("--report", "--damage-log"):
+                command = ["test.py", "--curve-csv", str(dest), option, str(alias)]
+                with self.subTest(option=option), patch.object(sys, "argv", command), \
+                        patch.object(runner, "resolve_godot", side_effect=AssertionError("started a run")), \
+                        patch("sys.stderr", new_callable=io.StringIO) as errors:
+                    with self.assertRaises(SystemExit):
+                        runner.main()
+                    self.assertIn("different files", errors.getvalue())
+            self.assertEqual(dest.read_text("utf-8"), "previous")
+
+    def test_import_failure_replaces_a_stale_success_report(self):
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "report.json"
+            dest.write_text('{"failed":0}', "utf-8")
+            command = ["test.py", "--suite", "Session,Market", "--report", str(dest), "--godot", sys.executable]
+            failure = runner.CheckFailure("Import", ["missing asset"], ["diagnostic"])
+            with patch.object(sys, "argv", command), patch.object(runner, "prepare_extension_list"), \
+                    patch.object(runner, "run_engine", side_effect=failure) as invoke, patch("sys.stdout", io.StringIO()):
+                self.assertEqual(runner.main(), 1)
+            invoke.assert_called_once()
+            report = json.loads(dest.read_text("utf-8"))
+            self.assertEqual(report["failed"], 1)
+            self.assertEqual(report["import"]["problems"], ["missing asset"])
+            self.assertEqual(report["skipped"], ["Market", "Session"])
+            self.assertFalse(report["suites"])
 
 
 class LauncherChecks(unittest.TestCase):

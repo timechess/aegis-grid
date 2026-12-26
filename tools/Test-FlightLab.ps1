@@ -68,6 +68,24 @@ if ($List) {
     Write-Host "Default: $($plan.default -join ' + '). Requires -Graphics: $($gpuOnly -join ', ')."
     return
 }
+function Resolve-CheckOutput([string]$Path) {
+    if (-not $Path) { return '' }
+    $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    if ([IO.Directory]::Exists($full)) { throw "Expected an output file, got a directory: $full" }
+    if ([IO.File]::Exists($full)) {
+        $file = Get-Item -LiteralPath $full -Force
+        if ($file.LinkType -eq 'SymbolicLink' -and $file.ResolvedTarget) { return $file.ResolvedTarget }
+    }
+    return $full
+}
+$CurveCsv = Resolve-CheckOutput $CurveCsv
+$DamageLog = Resolve-CheckOutput $DamageLog
+if ($CurveCsv -and $DamageLog -and [IO.Path]::GetRelativePath($CurveCsv,$DamageLog) -eq '.') {
+    throw '-CurveCsv and -DamageLog require different files.'
+}
+foreach ($file in $CurveCsv,$DamageLog) {
+    if ($file) { $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file)) }
+}
 $engine = (Get-Command $Godot -CommandType Application -TotalCount 1).Source
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
 $tempPath = Join-Path $tempRoot ("Aegis-Check-" + [guid]::NewGuid().ToString('N'))
