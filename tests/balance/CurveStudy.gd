@@ -1,11 +1,14 @@
 extends SceneTree
-# godot --headless --path ageis-grid --script res://tests/balance/CurveStudy.gd -- runs=100 first=0 seed=... out=... 
+# godot --headless --path aegis-grid --script res://tests/balance/CurveStudy.gd -- runs=100 first=0 seed=... out=...
 const Checkpoint := preload("res://src/persistence/Checkpoint.gd")
 const Buyer := preload("RouteBuyer.gd")
 const Run := Buyer.Run
 const P := Run.P
 const DATA := Run.DATA
 const Output := preload("RouteOutput.gd")
+# Keep earlier shopping and ideal-flight estimates distinct from this model.
+const APPROXIMATION := 2
+
 # Only flight triggers. Leave all shopping, sales, shared bonuses and departure
 # tests to DockRun. Failing structural prerequisites cannot be solved by skill.
 class MeteredRun extends Run:
@@ -44,14 +47,20 @@ var audit := true
 var only := -1
 
 static func ideal(r: Run) -> void:
-	var p := r.p
 	var targets := 0
 	for group in r.voyage.groups: targets += group.length()
 	# Resolve independently of a frame script. A battle award never
 	# recursively counts as a new shot, hit, drift or refresh.
 	for n: int in r.owners:
 		if not r.growth_possible(n): continue
-		var cap := 1 if DATA[n].get("hybrid",false) else r.triggers_left(n)
+		# Hybrid modules share a cap with the port but can only earn once
+		# in flight. Mirror ModuleGrowth.earn when an award actually lands.
+		if DATA[n].get("hybrid",false):
+			var prior := int(r.gains.get(n,0))
+			r.award(n)
+			if r.gains.get(n,0)>prior: r.events.get_or_add("flight",{})[n] = true
+			continue
+		var cap := r.triggers_left(n)
 		if DATA[n].get("per_enemy",false): cap = mini(cap,targets)
 		# Resolve caps per event so cross-faction effects use the correct budget.
 		for event in cap:
@@ -187,7 +196,14 @@ func run_path(iteration: int) -> void:
 		var offered := 0
 		var matched := 0
 		var badge_shown := 0
-		var departing: Array = r.slots.duplicate(true) if bot.trace else []
+		# Snapshot the same instant as the CSV. Claiming the prize can spend
+		# a credential, merge modules, and add more entries to the journal.
+		var trace := {}
+		if bot.trace:
+			trace = {"seed":study_seed,"id":iteration,"route":route,"bans":r.bans,"wave":wave,
+				"funds":balance,"shelf":start,"actions":bot.journal.duplicate(),"transfer":bot.issued.duplicate(),
+				"head":r.voyage.boss_key,"gear":equipment,"slots":r.slots.duplicate(true),
+				"stacks":layer_values,"gains":r.gains.duplicate(),"stats":after}
 		var reward := {}
 		if wave in r.burden.TIER:
 			if not r.burden.offer(r):
@@ -210,10 +226,19 @@ func run_path(iteration: int) -> void:
 		var mask := 0
 		for banned: int in r.bans: mask |= 1<<banned
 		var points := r.ledger.award(r.voyage)
-		row.append_array([mask,r.income.get("苦难奖励",0),r.voyage.score_rate,points,r.ledger.score])
-		output.store_csv_line(PackedStringArray(row))
+		row.append_array([mask,r.income.get(Run.Msg.dock_run_ordeal,0),r.voyage.score_rate,points,r.ledger.score])
+		if not output.store_csv_line(PackedStringArray(row)):
+			failure = "cannot write curve data"
+			return
 		if bot.trace:
-			logbook.store_line(JSON.stringify({"seed":study_seed,"id":iteration,"route":route,"bans":r.bans,"wave":wave,"funds":balance,"shelf":start,"actions":bot.journal,"transfer":bot.issued,"head":r.voyage.boss_key,"reward":reward,"gear":equipment,"slots":departing,"stacks":layer_values,"gains":r.gains,"stats":after}))
+			trace.reward = reward
+			if bot.journal.size()>trace.actions.size():
+				trace.reward_actions = bot.journal.slice(trace.actions.size())
+			if bot.issued.size()>trace.transfer.size():
+				trace.reward_transfer = bot.issued.slice(trace.transfer.size())
+			if not logbook.store_line(JSON.stringify(trace)):
+				failure = "cannot write curve trace"
+				return
 
 func _initialize() -> void:
 	tick0 = Time.get_ticks_msec()
@@ -222,8 +247,13 @@ func _initialize() -> void:
 	count = 60
 	study_seed = int(Time.get_unix_time_from_system()) & 0xffffffff
 	for arg in OS.get_cmdline_user_args():
-		var value := arg.get_slice("=",1)
-		match arg.get_slice("=",0):
+		var key := arg.get_slice("=",0)
+		var value := arg.trim_prefix(key+"=")
+		if key in ["runs","first","seed","only"] and not value.is_valid_int():
+			printerr("Expected an integer for ",key)
+			quit(2)
+			return
+		match key:
 			"runs": count = value.to_int()
 			"first": first = value.to_int()
 			"seed": study_seed = value.to_int()
@@ -231,6 +261,17 @@ func _initialize() -> void:
 			"log": log_path = value
 			"only": only = value.to_int()
 			"audit": audit = value!="0"
+	if count<=0 or first<0:
+		printerr("Curve runs must be positive and first must be non-negative")
+		quit(2)
+		return
+	if log_path!="":
+		var csv_path := ProjectSettings.globalize_path(out).simplify_path()
+		var trace_path := ProjectSettings.globalize_path(log_path).simplify_path()
+		if csv_path==trace_path or (OS.get_name()=="Windows" and csv_path.nocasecmp_to(trace_path)==0):
+			printerr("Curve output and trace require different paths")
+			quit(2)
+			return
 	for n: int in DATA:
 		if (DATA[n].kind=="叠层")!=(DATA[n].has("target") or DATA[n].has("relay")):
 			printerr("Unclassified growth module ",n)
@@ -246,7 +287,10 @@ func _initialize() -> void:
 	for t in 18: header += ",t%d"%t
 	for t in 18: header += ",active%d"%t
 	header += ",burden_hp,burden_dmg,burden_recv,armor,shield,regen,bodies,elites,use18,use22,use29,use66,use83,use113,offered,matched,badge_shown,prize_kind,prize_grade,prize_pct,prize,prize_badge,boss,bans,stipend,score_rate,points,score"
-	output.store_line(header)
+	if not output.store_line(header):
+		printerr("Cannot write curve header")
+		quit(2)
+		return
 	print("CURVE begin ",first," runs ",count," seed ",study_seed)
 	for iteration in range(first,first+count):
 		run_path(iteration)
@@ -261,6 +305,6 @@ func _initialize() -> void:
 	if logbook: logbook.close()
 	report()
 	var assumption := {"version":ProjectSettings.get_setting("application/config/version"),
-		"seed":study_seed,"ruleset":Checkpoint.RULESET,"approximation":1}
+		"seed":study_seed,"ruleset":Checkpoint.RULESET,"approximation":APPROXIMATION}
 	print("CURVE complete ",totals," in ",Time.get_ticks_msec()-tick0," ms assumption=",JSON.stringify(assumption))
 	quit()

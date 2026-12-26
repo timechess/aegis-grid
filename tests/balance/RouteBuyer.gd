@@ -17,7 +17,6 @@ var swaps := 0
 var available_swaps := 0
 var purchases := 0
 var sales := 0
-var transfer_count := 0
 var actions := 0
 var prices := {}
 var before_swap := []
@@ -67,8 +66,8 @@ func utility(n: int, fight: bool) -> float:
 	if d.has("relay"):
 		val += 5 if not fight else -3
 	elif d.has("target"):
-		var gain := d.amount*maxi(1,d.cap) as float
-		if n==62 and not r.slots.any(func(v: Dictionary) -> bool: return v.get("elite",false)): gain = 0
+		var limit: int = r.trigger_limit(n) if n==62 else d.cap
+		var gain := d.amount*maxi(1,limit) as float
 		if n in [43,65,77] and r.p.pieces[P.ETCH]<2: gain *= 0.2
 		if n==61 and not r.p.active(route): gain *= 0.7
 		if n in [46,47,67,80] and r.p.count_for(route)<2: gain *= 0.4
@@ -108,6 +107,9 @@ func utility(n: int, fight: bool) -> float:
 	return val
 
 func remember() -> void:
+	# A purchase or merge can change equipment-dependent scores before
+	# the next discovery choice, even if the buyer has not refitted yet.
+	prices.clear()
 	# Track copies in cargo as well as installed cards. No duplicate body
 	# can be used to fake a two-piece synergy or a second active effect.
 	held.clear()
@@ -140,11 +142,13 @@ func market_value(n: int) -> float:
 		8: return 9.8 if r.wave<=6 else -99
 		14: return 8.8 if own or r.wave<=6 else -99
 		22:
-			# One spare makes the cargo trigger real. Price the eventual dividend
-			# or research bonus only when at least one relevant badge is present.
-			if all_spares.is_empty() or r.wave>9: return -99
+			if r.wave>9: return -99
 			if not r.p.pieces[P.PAY] and not r.p.pieces[P.SHARE]: return -99
 			if boss and one_short(): return -99
+			# Departure.quote counts distinct cargo models, including 22.
+			var cargo := {22:true}
+			for i: int in all_spares: cargo[r.at(i)] = true
+			if cargo.size()<3: return -99
 			var incentive := 1.4*int(r.p.pieces[P.SHARE]>0)+0.8*int(r.p.pieces[P.PAY]==1)
 			return (8.4 if r.wave<=7 else 7.9)+incentive
 		26: return 11 if r.wave<11 else -99
@@ -164,7 +168,7 @@ func market_value(n: int) -> float:
 	if own and not r.p.advanced(route):
 		val += 3.5
 		if one_short(): val += 4
-	if r.p.count_for(route) in [2,5] and P.SEAT in D[n].tags and not r.p.active(P.SEAT): val += 6
+	if P.SEAT in D[n].tags and not r.p.active(P.SEAT) and one_short(): val += 6
 	for t: int in plan.minor:
 		if t in D[n].tags and r.p.pieces[t]==1: val += 1.5
 	if D[n].kind=="叠层" and r.wave>=14 and not own: return -99
@@ -196,7 +200,7 @@ func trade_slot() -> int:
 	var best := -INF
 	for i: int in all_spares:
 		var n := r.at(i)
-		if r.slots[i].elite or n==59 or r.slots[i].has("added"): continue
+		if not r.trade_input(i) or r.slots[i].has("added"): continue
 		if route not in D[n].tags or held.get(n,0)>=2: continue
 		var value := float(D[n].tier)*2-reserve_value(i)*0.28
 		if value>best:
@@ -212,7 +216,7 @@ func fit(fight: bool) -> void:
 	var index := {}
 	for i in 18:
 		var n := r.at(i)
-		if not n or D[n].cargo: continue
+		if not n or D[n].cargo or D[n].get("stored",false): continue
 		var tags := r.tags(i)
 		var val := utility(n,fight)+float(r.slots[i].elite)*3
 		if route in tags and route not in D[n].tags: val += 7.4
@@ -228,19 +232,22 @@ func fit(fight: bool) -> void:
 	for n: int in sorted:
 		if route in index[n]: flagged.append(n)
 		if P.SEAT in index[n]: seats.append(n)
-	var need := 6 if flagged.size()>=6 else (3 if flagged.size()>=3 else 0)
+	var first := r.p.required(route)
+	var second := r.p.required(route,true)
+	var need := second if flagged.size()>=second else (first if flagged.size()>=first else 0)
 	var chosen := flagged.slice(0,need)
-	if flagged.size() in [2,5] and seats.size()>=2:
+	# One Honor badge adds a single piece, including when a route card
+	# already carries it. A second badge never raises the tier.
+	if flagged.size()+1 in [first,second] and not seats.is_empty():
 		chosen = flagged.duplicate()
-		for seat: int in seats.slice(0,2):
-			if seat not in chosen: chosen.append(seat)
+		if r.common(chosen,seats).is_empty(): chosen.append(seats[0])
 	for n: int in sorted:
 		if chosen.size()==8: break
 		if n not in chosen: chosen.append(n)
 	var remaining := chosen.duplicate()
 	lane = [0,0,0,0,0,0,0,0]
 	# Priority sockets with a real condition, followed by a compatible mate.
-	for n: int in [3,56,117,54,57,70,37,123,124,125,2,61,14,8,41]:
+	for n: int in [3,56,117,54,57,70,37,123,124,125,2,61,8,41]:
 		if n not in remaining: continue
 		var part: int = Run.EFFECT_SLOT.get(n,StrategySpec.PREFERRED_PAIR.get(n,-1))
 		var start := 2*part
@@ -297,7 +304,6 @@ func fit(fight: bool) -> void:
 					r.exchange(i,j)
 					break
 	remember()
-	prices.clear()
 
 func best_target(j: int) -> int:
 	return badge_slot(r.badge_targets(r.badges.get(j,-1)))
@@ -319,10 +325,10 @@ func badge_slot(targets: Array) -> int:
 func recast_slot() -> int:
 	var best := -INF
 	var target := -1
+	# DockRun.recast places the copy in the spent voucher's own slot.
 	for i: int in r.recast_targets():
 		var n := r.at(i)
 		var triple := r.triple_parts(n).size()>=2
-		if r.space()<8 and not triple: continue
 		var score := market_value(n)+(24 if triple else 0)
 		if score>best:
 			best = score
@@ -353,66 +359,58 @@ func resolve() -> void:
 				best = v
 				pick = j
 		var id: int = options[pick]
-		r.choose(pick)
+		if not r.choose(pick): return
 		record("choice",id)
 		remember()
-		prices.clear()
 
 func configure_orders() -> void:
 	if r.eligible_economy(73):
 		for t: int in plan.minor:
 			if t in r.dispatch_targets(73):
-				r.config[73] = t
+				if r.config.get(73,-1)!=t: r.dispatch(73,t)
 				break
 
-func liquidate(i: int) -> void:
+func liquidate(i: int) -> bool:
 	var n := r.at(i)
-	if r.where(14,2) and r.eligible_economy(14) and n!=14:
-		# Sell through the opposite shield socket. Put its occupant back
-		# immediately, so the next decision sees the real fitted bonuses.
-		var mate: int = r.owners[14]^1
-		r.exchange(mate,i)
-		r.sell(mate)
-		r.exchange(mate,i)
-	else: r.sell(i)
+	if not r.sell(i): return false
 	sales += 1
 	record("sell",n)
 	remember()
-	prices.clear()
+	return true
 
-func restock() -> void:
+func restock() -> bool:
 	configure_orders()
-	r.refresh()
+	if not r.refresh(): return false
 	record("refresh")
 	remember()
-	prices.clear()
+	return true
 
 func handle_trade() -> void:
 	if not r.has(59) or r.uses.has(59): return
 	var slot := trade_slot()
 	if slot<0: return
 	var old := r.at(slot)
-	r.trade(slot)
-	if r.pending.size() or r.at(slot)!=old:
+	if r.trade(slot):
 		record("trade",old)
 		resolve()
 		fit(false)
 
 func use_token(slot: int) -> void:
 	if r.at(slot)==28:
-		r.recast(slot,recast_slot())
+		var target := recast_slot()
+		var model := r.at(target)
+		if not r.recast(slot,target): return
+		record("recast",model)
 	elif r.at(slot)==Run.TRANSFER:
 		var tag: int = r.slots[slot].badge
 		var target := badge_slot(r.transfer_targets(slot))
 		if not r.transfer(slot,target): return
 		issued.append([r.at(target),tag])
-		transfer_count += 1
 		record("transfer",tag)
+	else: return
+	remember()
 
 func shop() -> void:
-	for i in range(8,18):
-		use_token(i)
-		resolve()
 	assert(not r.excluded_major(route))
 	boss = r.wave in Run.Voyage.BOSS
 	purchases = 0
@@ -423,8 +421,10 @@ func shop() -> void:
 	issued.clear()
 	acquired.clear()
 	journal.clear()
-	prices.clear()
 	remember()
+	for i in range(8,18):
+		use_token(i)
+		resolve()
 	fit(false)
 	if r.tier<6 and r.wave>=plan.tiers[r.tier-1] and r.p.funds>=r.cost:
 		# Avoid spending the entire boss budget if one more chassis can
@@ -435,9 +435,7 @@ func shop() -> void:
 			var n := r.offers[j]
 			if n and n not in held_names and route in D[n].tags and r.p.funds-r.cost<r.price(j) and r.tier<4:
 				hold = true
-		if not hold:
-			r.upgrade()
-			record("tier",r.tier)
+		if not hold and r.upgrade(): record("tier",r.tier)
 	for round_ in 48:
 		if not r.p.free and r.p.funds<1 and all_spares.is_empty(): break
 		var score_floor := 6.8 if r.wave<=3 else (8.1 if r.wave<=7 else 10.0)
@@ -479,22 +477,20 @@ func shop() -> void:
 			var save := 1 if r.wave<=2 else 2
 			if r.has(118) and r.p.active(route) and r.wave<14: save = 4
 			if not r.p.free and r.p.funds<=save: break
-			restock()
+			if not restock(): break
 			continue
-		if sacrifice>=0: liquidate(sacrifice)
+		if sacrifice>=0 and not liquidate(sacrifice): break
 		var id := r.offers[best]
+		var dest := r.space()
 		if id==82:
 			if not r.direct_buy(best,route): break
-		else:
-			var dest := r.space()
-			r.buy(best)
-			if r.offers[best]: break
-			if id in [28,Run.TRANSFER]: use_token(dest)
-			record("buy",id)
-			remember()
-			resolve()
+		elif not r.buy(best): break
 		acquired[id] = true
 		purchases += 1
+		record("buy",id)
+		if id in [28,Run.TRANSFER]: use_token(dest)
+		remember()
+		resolve()
 		fit(false)
 		handle_trade()
 	fit(false)
@@ -533,7 +529,6 @@ func shop() -> void:
 # together. Accept the weakest affliction if the offered chassis are fungible.
 func reward() -> bool:
 	if not r.burden.offer(r): return false
-	prices.clear()
 	remember()
 	var best := -INF
 	var selected := -1

@@ -84,20 +84,30 @@ func comparison(spec: Array) -> Dictionary:
 	var route: int = spec[0]
 	var original: int = spec[1]
 	var growth: int = spec[2]
-	var cap: int = D.Run.DATA[growth].amount*D.Run.DATA[growth].cap
+	var cap := 0
 	var gaps := []
 	var gains := []
 	for small: int in [0,D.SMALL]:
 		var source := D.build(route,D.STANDARD,small)
 		var r := D.build(route,D.STANDARD,small,original,growth)
+		# The base award budget includes this build's extra triggers. Event
+		# bonuses and actual activations still depend on the flight.
+		cap = r.stack_value(growth,route)*r.trigger_limit(growth)
 		check(source.has(original) and not source.has(growth) and r.has(growth) and not r.has(original),"distinct candidate models")
 		check(r.p.advanced(route) and r.quality(growth)==1 and r.stack_target(growth)==route and cap>0,"real ordinary growth alternative")
+		if growth==62: check(cap==21,"62 gets one base trigger and two elite-pair triggers")
 		var target := D.benchmark(source,route)
 		var base := D.benchmark(r,route)
+		# A steady hot barrage never enters the recovery window. The cycle
+		# model below and PowerChecks.lines cover the conditional beam.
+		if original==85:
+			check(is_equal_approx(target,base),"85 stays dormant outside recovery")
+			continue
+		check(target>base,"the steady benchmark exercises module "+str(original))
 		gains.append(target/base-1.0)
 		# Discrete breakpoints (sparks, extra shots) require integer layers.
 		var low := D.STANDARD
-		var high := 999
+		var high := P.LAYER_CAP
 		while low<high:
 			var mid := (low+high)>>1
 			r.p.layers[route] = mid
@@ -114,7 +124,9 @@ func comparison(spec: Array) -> Dictionary:
 		gaps.append(low-D.STANDARD)
 	if original==72:
 		check(gaps[1]>gaps[0] and gains[1]>gains[0],"72 gains more from active Coolant than from an unstacked pact")
-	return {"pair":[original,growth],"gaps":gaps,"gains":gains,"cap":cap}
+	var row := {"pair":[original,growth],"gaps":gaps,"gains":gains,"cap":cap}
+	if original==85: row.excluded = "overheat recovery outside steady fire"
+	return row
 
 const Study := preload("res://tests/balance/CurveStudy.gd")
 const Model := preload("res://tests/balance/RouteOutput.gd")
@@ -141,6 +153,15 @@ func progression() -> void:
 	check(r.p.layers[P.ETCH]==22 and r.gains.size()==2 and not r.uses.has(77),"12+10 mark-based awards without a mid-wave bonus")
 	Study.ideal(r)
 	check(r.p.layers[P.ETCH]==22,"reapplying ideal cannot exceed per-wave caps")
+	for n: int in [39,79]:
+		r = Run.new()
+		r.slots[0] = r.card(n)
+		r.enter()
+		r.p.funds = 0 # Neither a free refresh nor a paid departure.
+		r.leave()
+		Study.ideal(r)
+		Study.ideal(r)
+		check(r.uses.get(n,0)==1 and not r.flight_growth(n),"hybrid earns at most once in flight "+str(n))
 	r = D.Run.new()
 	r.enter()
 	var neutral := Model.evaluate(r)
@@ -148,6 +169,13 @@ func progression() -> void:
 	r.rebuild()
 	var line_ := Model.evaluate(r)
 	check(is_equal_approx(line_[2],neutral[2]) and line_[1]>line_[0],"85 preserves base DPS while gaining penetration")
+	r.slots[1] = r.card(122)
+	r.p.layers[P.AIM] = D.SMALL
+	r.rebuild()
+	var recovery := Model.evaluate(r)
+	r.slots[0] = r.card(1)
+	r.rebuild()
+	check(r.p.active(P.AIM) and recovery[2]>Model.evaluate(r)[2],"85 gains Aim damage in the recovery window")
 	r = D.Run.new()
 	r.enter()
 	for i in 3: r.slots[i] = r.card([75,91,2][i])
@@ -169,6 +197,92 @@ func progression() -> void:
 			check(is_equal_approx(result[4],expected),"natural tick and hit-triggered marks counted exactly once")
 
 const Specialist := preload("res://tests/balance/RouteBuyer.gd")
+
+func stocked(models: Array, start := 0) -> Run:
+	var r := Run.new()
+	for i in models.size():
+		var n: int = models[i]
+		if not n: continue
+		r.slots[start+i] = r.card(n)
+		r.pool[n] -= 1
+	r.rebuild()
+	return r
+
+func specialist_ledger() -> void:
+	var r := stocked([14,86,0,0,28],4)
+	var buyer := Specialist.new(r,P.RAM)
+	buyer.trace = true
+	buyer.liquidate(8)
+	check(r.at(4)==14 and r.at(5)==86 and not r.at(8) and r.p.funds==1,
+		"selling a stored voucher never displaces either shield socket")
+	buyer.liquidate(17)
+	check(buyer.sales==1 and buyer.journal==[["sell",28,1]] and Study.inspect(r)=="",
+		"only successful sales enter the ledger")
+
+	r = stocked([1])
+	r.wave = 1
+	r.reward(Run.TRANSFER,true,P.RAM)
+	buyer = Specialist.new(r,P.HEAT)
+	buyer.trace = true
+	buyer.shop()
+	check(r.belongs(0,P.RAM) and buyer.issued==[[1,P.RAM]] and buyer.journal==[["transfer",P.RAM,0]],
+		"a carried credential is recorded on the visit that spends it")
+
+	r = stocked([1,19,85])
+	r.wave = 7
+	r.tier = 4
+	r.stock_rng.seed = 20261222
+	r.p.funds = 7
+	r.offers.assign([82])
+	r.pool[82] -= 1
+	buyer = Specialist.new(r,P.HEAT)
+	buyer.trace = true
+	buyer.shop()
+	var buys := buyer.journal.filter(func(entry: Array) -> bool: return entry[0]=="buy")
+	check(r.uses.get(82,0)==1 and not buys.is_empty() and buys.size()==buyer.purchases and buys.front()[1]==82,
+		"a directed purchase counts in both the ledger and the trace")
+
+	r = stocked([28,1,2,3,5,6,7,8,10,11],8)
+	buyer = Specialist.new(r,P.HEAT)
+	buyer.remember()
+	buyer.use_token(8)
+	check(r.at(8)!=28 and r.normals(r.at(8)).size()==2 and Study.inspect(r)=="",
+		"a copy replaces its voucher even in full cargo")
+
+func specialist_requirements() -> void:
+	for models: Array in [[1,19,57,146,106,81,112,76,150],[1,19,85,46,62,57,146,106,112]]:
+		var run := stocked(models)
+		run.wave = 14
+		var tier := run.p.count_for(P.HEAT)
+		Specialist.new(run,P.HEAT).fit(true)
+		check(run.p.count_for(P.HEAT)==tier and run.has(57),"one Honor badge preserves a major tier "+str(tier))
+
+	var r := stocked([14,14],8)
+	r.wave = 6
+	var buyer := Specialist.new(r,P.HEAT)
+	buyer.remember()
+	check(buyer.market_value(22)<0,"duplicate cargo cannot meet the three-model launch condition")
+	r = stocked([14,7],8)
+	r.wave = 6
+	buyer = Specialist.new(r,P.HEAT)
+	buyer.remember()
+	check(buyer.market_value(22)>0,"22 completes a set of three cargo models")
+	r.reward(22)
+	r.leave()
+	check(r.uses.get(22,0)==1,"the predicted cargo activation occurs on departure")
+
+	r = stocked([62,19,1])
+	buyer = Specialist.new(r,P.HEAT)
+	var prices := []
+	for parts in 3:
+		if parts:
+			r.slots[parts].elite = true
+			r.pool[r.at(parts)] -= 2
+		r.rebuild()
+		buyer.remember()
+		prices.append(buyer.utility(62,false))
+	check(prices[1]>prices[0] and is_equal_approx(prices[1]-prices[0],prices[2]-prices[1]),
+		"each equipped elite pair adds one trigger to the base value of 62")
 
 # A bridge test, not a survival trial: open every real dock, use the
 # specialist's purchases, launch the real sector and execute a flight step.
@@ -213,6 +327,8 @@ func port_to_sector() -> void:
 
 func _ready() -> void:
 	supply_mix()
+	specialist_ledger()
+	specialist_requirements()
 	port_to_sector()
 	progression()
 	var bosses := boss_rows()
