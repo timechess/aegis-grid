@@ -13,6 +13,8 @@ const FACTIONS := ["pieces","layers","lock_layers","promoted","honor_mask","fund
 const CONTRACT := ["choices","history","hull","power","received","score_rate","next_funds"]
 const LOGBOOK := ["bosses","dealt","taken","extra_bosses","extra_dealt","extra_taken",
 	"extra_wave","awards","score","campaign_score"]
+const RECEIPT := {"wave":TYPE_INT,"endless":TYPE_INT,"boss":TYPE_STRING,
+	"base":TYPE_FLOAT,"rate":TYPE_FLOAT,"points":TYPE_INT}
 const FORMATION := ["groups","hull_scale","hit_scale","bonus_hull","bonus_damage","received",
 	"score_rate","total","id","boss_key","enhanced","endless","cleared","elite_chance"]
 
@@ -237,8 +239,10 @@ static func _valid_contract(entry: Variant) -> bool:
 static func _valid_history(d: Dictionary) -> bool:
 	if not Fields.matches(d.get("burden"),_types.burden) or not Fields.matches(d.get("ledger"),_types.ledger): return false
 	for award: Variant in d.ledger.awards:
-		if award is not Dictionary or award.get("wave") is not int or award.get("endless") is not int: return false
-		if award.get("points") is not int: return false
+		if not Fields.matches(award,RECEIPT): return false
+		if award.wave<1 or award.wave>=Plan.NAMES.size() or award.endless<0: return false
+		if award.boss!="" and award.boss not in Plan.Stats.BOSSES: return false
+		if award.base<=0 or award.rate<=0 or award.points<=0: return false
 	for entry: Variant in d.burden.history:
 		if not _valid_contract(entry): return false
 	if d.burden.choices.is_empty(): return true

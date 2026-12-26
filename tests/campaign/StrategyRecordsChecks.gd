@@ -24,7 +24,7 @@ func _ready() -> void:
 		run.wave = 15
 		book.record_clear(run)
 		check(game.strategy_clears()[24]==j,"not a win without the last wave")
-		run.ledger.awards.append({"wave":15})
+		run.ledger.award(Run.Voyage.new(15,run.fleet_rng))
 		book.record_clear(run)
 		book.record_clear(run)
 		run.endless = true

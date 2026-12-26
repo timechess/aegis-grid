@@ -11,6 +11,7 @@ const Stats := preload("res://src/enemies/EnemyStats.gd")
 const SCHEMA := 1
 const SIGNATURE := "AEG6"
 const FILES := ["voyage-","survival-","auto-","rush-"]
+const FIRST_EXPEDITION := "0.9.2"
 var mode: int = Run.Mode.STANDARD
 var version := str(ProjectSettings.get_setting("application/config/version"))
 var prefix := ""
@@ -31,7 +32,7 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	# Import histories, even when a ruleset change has retired the voyage.
 	# A broken generation must not resurrect an older version.
 	var source := version
-	var compatible := ["0.9.3","0.9.2","0.9.1","0.9.0","0.8.0","0.7.1","0.7.0"]
+	var compatible := ["0.9.3",FIRST_EXPEDITION,"0.9.1","0.9.0","0.8.0","0.7.1","0.7.0"]
 	if version==str(ProjectSettings.get_setting("application/config/version")) and version not in compatible:
 		compatible.push_front(version)
 	if version in compatible:
@@ -56,6 +57,7 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	revision = best.get("seq",0)
 	progress = best.get("progress",{})
 	records.assign(best.get("records",[]))
+	if mode==Run.Mode.SURVIVAL and source in compatible: _expedition_catalogues(directory,source)
 	seen = best.get("seen",{})
 	dirty = false
 	retry_steps = 0
@@ -63,6 +65,24 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	migrating = source!=version and not best.is_empty()
 	recovered = broken and not best.is_empty()
 	if broken: warning = Msg.voyage_archive_recovered_the_last_valid_save if recovered else Msg.voyage_archive_damaged_save_could_not_load_progress
+
+func _expedition_catalogues(directory: String,source: String) -> void:
+	# 0.9.3 inherited unversioned reports from 0.9.2. A continued attempt
+	# can reuse its ID, so match the entire row and never import old progress.
+	var unmarked := {}
+	for row in records:
+		if not row.has("build") or row.has("version"): continue
+		if source==FIRST_EXPEDITION: row.version = source
+		elif row.get("run_id","")!="": unmarked[row.run_id] = row
+	if unmarked.is_empty(): return
+	var original := directory.path_join(FILES[mode]+FIRST_EXPEDITION)
+	for index in 2:
+		var name := path(index,original)
+		if not FileAccess.file_exists(name): continue
+		var previous := read_generation(name,FIRST_EXPEDITION)
+		for old: Dictionary in previous.get("records",[]):
+			if old==unmarked.get(old.get("run_id","")):
+				unmarked[old.run_id].version = FIRST_EXPEDITION
 
 func path(index: int, base := prefix) -> String:
 	return base+"-"+str(index)+".dat"
@@ -87,9 +107,6 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 	if not payload.get("progress") is Dictionary or not payload.get("records") is Array or not payload.get("seen") is Dictionary: return {}
 	for row: Variant in payload.records:
 		if row is not Dictionary or row.get("run_id","") is not String: return {}
-		# Only the original expedition archive predates the badge change.
-		if mode==Run.Mode.SURVIVAL and expected_version=="0.9.2" and row.has("build") and not row.has("version"):
-			row.version = expected_version
 	if not payload.progress.is_empty():
 		if payload.progress.get("mode",Run.Mode.STANDARD)!=mode: return {}
 		var rules: Variant = payload.progress.get("ruleset",1)

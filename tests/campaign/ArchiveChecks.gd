@@ -233,6 +233,17 @@ func invalid_snapshots() -> void:
 	bad = saved.duplicate(true)
 	bad.ledger.awards.append({})
 	check(not Snapshot.valid(bad),"incomplete receipts cannot be scored twice")
+	r.ledger.award(r.voyage)
+	var scored := Snapshot.capture(r,"battle")
+	check(Snapshot.valid(scored),"accept a recorded score with a boss and multipliers")
+	for field: String in ["base","rate","boss"]:
+		bad = scored.duplicate(true)
+		bad.ledger.awards[0].erase(field)
+		check(not Snapshot.valid(bad),"a receipt needs its "+field+" for the report")
+	for invalid: Dictionary in [{"wave":0},{"wave":V.NAMES.size()},{"endless":-1},{"boss":"?"},{"base":NAN},{"rate":INF}]:
+		bad = scored.duplicate(true)
+		bad.ledger.awards[0].merge(invalid,true)
+		check(not Snapshot.valid(bad),"reject an unreadable receipt "+str(invalid))
 	bad = saved.duplicate(true)
 	bad.burden.history.append({})
 	check(not Snapshot.valid(bad),"incomplete contracts cannot be checked for repeats")
@@ -355,23 +366,49 @@ func allowance_checks() -> void:
 		r.settle()
 		check(q.events.payments==r.events.payments and q.yard_layers==r.yard_layers,"forecast agrees with settlement")
 
-func patch_save() -> void:
-	var dir := ProjectSettings.globalize_path("user://"+stamp)
-	if DirAccess.make_dir_absolute(dir)!=OK:
-		check(false,"cannot isolate patch save")
-		return
-	var old := Archive.new()
-	old.version = "0.7.0"
-	old.open(dir)
+func expedition_updates(dir: String) -> void:
 	var expedition := Archive.new()
 	expedition.version = "0.9.2"
 	expedition.open(dir,Run.Mode.SURVIVAL)
-	expedition.records.append({"run_id":stamp,"build":Archive.build_of(fresh())})
+	var run := fresh()
+	run.slots[0] = run.card(41)
+	var build := Archive.build_of(run)
+	expedition.records.append({"run_id":stamp,"build":build})
+	expedition.records.append({"run_id":stamp+"-updated","build":build})
+	expedition.discover("K")
 	expedition.dirty = true
 	check(expedition.flush(),"write an unversioned expedition record")
 	var migrated := Archive.new()
 	migrated.open(dir,Run.Mode.SURVIVAL)
 	check(Reports.prior_catalog(migrated.mode,migrated.records[0]),"remember the source catalogue when migrating an expedition")
+
+	# 0.9.3 copied 0.9.2 records verbatim. A continued attempt could also
+	# replace its old build without changing the run identifier.
+	var patch := Archive.new()
+	patch.version = "0.9.3"
+	patch.open(dir,Run.Mode.SURVIVAL)
+	patch.records.assign([{"run_id":stamp+"-new","build":build},expedition.records[0],
+		{"run_id":stamp+"-updated","build":Archive.build_of(fresh())}])
+	patch.seen.clear()
+	patch.discover("Y")
+	check(patch.flush(),"write a mixed expedition history without per-run versions")
+	migrated.open(dir,Run.Mode.SURVIVAL)
+	check(migrated.records.size()==3 and migrated.seen==patch.seen,"an older catalogue cannot replace the latest profile")
+	for i in migrated.records.size():
+		var prior := Reports.prior_catalog(migrated.mode,migrated.records[i])
+		check(prior==(i==1),"only an unchanged old report keeps the previous catalogue "+str(i))
+	check(Reports.report_card(41,false,Reports.prior_catalog(migrated.mode,migrated.records[1])).tags==[17,10,7],
+		"the original expedition keeps all three printed badges after two upgrades")
+
+func patch_save() -> void:
+	var dir := ProjectSettings.globalize_path("user://"+stamp)
+	if DirAccess.make_dir_absolute(dir)!=OK:
+		check(false,"cannot isolate patch save")
+		return
+	expedition_updates(dir)
+	var old := Archive.new()
+	old.version = "0.7.0"
+	old.open(dir)
 	var run := fresh()
 	run.enter()
 	old.discover("K")
