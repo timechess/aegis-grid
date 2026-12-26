@@ -38,6 +38,7 @@ var pending := {}
 var retry_input_at := 0
 var first_unsent := 0
 var closing := 0
+var _redirected_exit := false
 var closed := false
 var now := 0
 var handshake := 0
@@ -121,7 +122,9 @@ func _deliver() -> void:
 	var guest := closing and joined()
 	var packet := Wire.pack(["leave"] if guest else ["state",room.s,room.remaining(),missing,rejoin_left])
 	for k: int in unsent.duplicate():
-		if radio.send(k,packet): unsent.erase(k)
+		# On simultaneous exits this message can arrive before the
+		# preceding handoff on a different channel. Wait for its receipt.
+		if radio.send(k,packet) and not _redirected_exit: unsent.erase(k)
 	retry_state_at = now+INPUT_RETRY
 
 func ready_links() -> bool:
@@ -203,6 +206,10 @@ func _state(k: int, msg: Array) -> void:
 		radio.promoted = true
 		radio.captain = next.host
 		_send(k,["handoff",next.term])
+		if closing:
+			_redirected_exit = true
+			_depart()
+			return
 		if next.stage=="lobby" and captain(): radio.relocate(next.order,now)
 	if pending.is_empty(): return
 	for n: int in pending.keys():
@@ -265,7 +272,9 @@ func _message(k: int, msg: Array) -> void:
 		"bye":
 			if closing and joined() and k==room.s.host: close()
 		"handoff":
-			if closing and unsent.is_empty() and not room.s.is_empty() and k==room.s.host: closing = mini(closing,now+120)
+			if not closing or joined() or msg.size()!=2 or msg[1]!=room.s.term: return
+			if _redirected_exit: unsent.erase(k)
+			if unsent.is_empty() and (_redirected_exit or k==room.s.host): closing = mini(closing,now+120)
 
 func _lobby() -> void:
 	if not radio.moving.is_empty() and radio.service.rooms.has(radio.token):
@@ -391,6 +400,9 @@ func pump(at: int) -> void:
 
 func leave() -> void:
 	if closing or closed: return
+	_depart()
+
+func _depart() -> void:
 	if not joined() or room.s.order.size()<=1:
 		close()
 		return

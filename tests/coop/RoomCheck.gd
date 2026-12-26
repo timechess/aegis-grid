@@ -723,6 +723,45 @@ func frozen_handoff() -> void:
 	next.pump(next.now+10)
 	check(next.room.s.rev==rev,"a late copy cannot count the same kills twice")
 
+func simultaneous_departures() -> void:
+	for leaving: int in [2,3]:
+		room = Room.new()
+		room.create("lobby",1,"North",1337)
+		room.add(2,"B")
+		room.add(3,"C")
+		_check_departures(leaving)
+		start(3)
+		battle(1)
+		_check_departures(leaving)
+
+func _check_departures(leaving: int) -> void:
+	var host := replica(1)
+	var guest := replica(leaving)
+	var survivor := replica(5-leaving)
+	var link := guest.radio as TestLink
+	host.leave()
+	guest.leave()
+	host._message(leaving,link.last)
+	var transfer := (host.radio as TestLink).last
+	guest._message(1,transfer.duplicate(true))
+	var expected := "state" if leaving==2 else "leave"
+	check(link.last[0]==expected and link.attempts.back()==survivor.self_id,
+		"a departing guest redirects their exit after a simultaneous captain transfer")
+	if link.last[0]!=expected: return
+	# The two data channels are reliable but have no shared ordering.
+	# Deliver the redirected exit before the first transfer reaches the survivor.
+	survivor._message(leaving,link.last)
+	check(survivor.room.s.host==1,"a future transfer cannot skip a term")
+	survivor._message(1,transfer)
+	var attempts := link.attempts.size()
+	guest.pump(guest.now+Party.INPUT_RETRY)
+	check(link.attempts.size()==attempts+1,"an unconfirmed redirect survives cross-channel reordering")
+	survivor._message(leaving,link.last)
+	check(survivor.captain() and survivor.room.s.order==[survivor.self_id] and survivor.room.s.stage==room.s.stage,
+		"the remaining player continues immediately without a disconnect timeout")
+	guest._message(survivor.self_id,(survivor.radio as TestLink).last)
+	check(guest.unsent.is_empty(),"a confirmed exit stops retrying")
+
 func short_disconnect() -> void:
 	start(3)
 	battle(1)
@@ -1084,6 +1123,7 @@ func _initialize() -> void:
 	death_report()
 	short_disconnect()
 	frozen_handoff()
+	simultaneous_departures()
 	slow_peer()
 	boss_batches()
 	shared_parts()
