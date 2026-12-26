@@ -2,6 +2,8 @@
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -36,15 +38,51 @@ class SuiteChecks(unittest.TestCase):
             dest = Path(folder) / "measurements.csv"
             dest.write_text("previous", "utf-8")
             alias = dest.parent / "sub" / ".." / dest.name
-            for option in ("--report", "--damage-log"):
-                command = ["test.py", "--curve-csv", str(dest), option, str(alias)]
-                with self.subTest(option=option), patch.object(sys, "argv", command), \
-                        patch.object(runner, "resolve_godot", side_effect=AssertionError("started a run")), \
-                        patch("sys.stderr", new_callable=io.StringIO) as errors:
-                    with self.assertRaises(SystemExit):
-                        runner.main()
-                    self.assertIn("different files", errors.getvalue())
+            parent = Path(folder) / "measurements"
+            child = parent / "curve.csv"
+            for csv, other in ((dest, alias), (parent, child), (child, parent)):
+                for option in ("--report", "--damage-log"):
+                    command = ["test.py", "--curve-csv", str(csv), option, str(other)]
+                    with self.subTest(option=option, csv=csv), patch.object(sys, "argv", command), \
+                            patch.object(runner, "resolve_godot", side_effect=AssertionError("started a run")), \
+                            patch("sys.stderr", new_callable=io.StringIO) as errors:
+                        with self.assertRaises(SystemExit):
+                            runner.main()
+                        self.assertIn("different files", errors.getvalue())
+                        self.assertFalse(parent.exists())
             self.assertEqual(dest.read_text("utf-8"), "previous")
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 not installed")
+    def test_powershell_rejects_overlapping_files_before_running_godot(self):
+        with TemporaryDirectory() as folder:
+            parent = Path(folder) / "measurements"
+            child = parent / "curve.csv"
+            launcher = Path(__file__).with_name("Test-FlightLab.ps1")
+            for csv, other in ((parent, parent), (parent, child), (child, parent)):
+                with self.subTest(csv=csv, log=other):
+                    result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(launcher),
+                                             "-Godot", "unused-engine", "-CurveCsv", str(csv), "-DamageLog", str(other)],
+                                            capture_output=True, encoding="utf-8", errors="replace", timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("different files", result.stderr)
+                    self.assertFalse(parent.exists())
+
+    def test_missing_engine_and_io_errors_replace_a_stale_success_report(self):
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "report.json"
+            command = ["test.py", "--suite", "Session,Market", "--report", str(dest), "--skip-import"]
+            for engine in (None, sys.executable):
+                dest.write_text('{"failed":0}', "utf-8")
+                with self.subTest(engine=engine), patch.object(sys, "argv", command), \
+                        patch.object(runner.shutil, "which", return_value=engine), \
+                        patch.object(runner, "run_suite", side_effect=PermissionError("access denied")), \
+                        patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
+                    self.assertEqual(runner.main(), 1)
+                    report = json.loads(dest.read_text("utf-8"))
+                    self.assertEqual(report["failed"], 1)
+                    self.assertEqual(report["skipped"], ["Market", "Session"])
+                    issue = "access denied" if engine else "not found"
+                    self.assertIn(issue, report["launcher"]["message"])
 
     def test_import_failure_replaces_a_stale_success_report(self):
         with TemporaryDirectory() as folder:

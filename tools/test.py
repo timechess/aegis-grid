@@ -102,19 +102,18 @@ def prepare_outputs(args, parser):
         if path.is_dir():
             parser.error(f"{option} must name a file: {path}")
         for other, dest in paths.items():
-            if path == dest or (path.exists() and dest.exists() and path.samefile(dest)):
+            if (path.is_relative_to(dest) or dest.is_relative_to(path) or
+                    path.exists() and dest.exists() and path.samefile(dest)):
                 parser.error(f"{option} and {other} require different files.")
         paths[option] = path
         setattr(args, name, path)
-    for path in paths.values():
-        path.parent.mkdir(parents=True, exist_ok=True)
 
 
 def resolve_godot(value: str) -> str:
     candidate = value or os.environ.get("GODOT") or DEFAULT_GODOT
     found = shutil.which(candidate)
     if not found:
-        raise SystemExit(f"Godot executable not found: '{candidate}'. Pass --godot or set GODOT.")
+        raise FileNotFoundError(f"Godot executable not found: '{candidate}'. Pass --godot or set GODOT.")
     return str(Path(found).resolve())
 
 
@@ -316,10 +315,22 @@ def main() -> int:
     args.runs = args.runs or 60
     if args.seed is None:
         args.seed = 20261222
-    args.godot = resolve_godot(args.godot)
     started = time.monotonic()
     report = {"godot": args.godot, "selected": selected, "suites": [], "skipped": [], "total_checks": 0, "failed": 0}
-    run_selected(args, suites, report, started)
+    try:
+        args.godot = resolve_godot(args.godot)
+        report["godot"] = args.godot
+        for path in (args.curve_csv, args.damage_log):
+            if path:
+                path.parent.mkdir(parents=True, exist_ok=True)
+        run_selected(args, suites, report, started)
+    except OSError as error:
+        # Keep completed suites and replace any stale success report even if
+        # the engine could not start or writing a requested output failed.
+        report["failed"] += 1
+        report["skipped"] = selected[len(report["suites"]):]
+        report["launcher"] = CheckFailure("Launcher", [str(error)], []).result()
+        print(report["launcher"]["message"], file=sys.stderr)
     report["seconds"] = round(time.monotonic() - started, 1)
     failed = report["failed"]
     passed = sum(item["status"] == "pass" for item in report["suites"])
@@ -328,6 +339,7 @@ def main() -> int:
     skipped = f", {len(report['skipped'])} skipped" if report["skipped"] else ""
     print(f"{summary}, {failed} failed{skipped} in {report['seconds']}s.")
     if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
     return 1 if failed else 0
 

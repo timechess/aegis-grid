@@ -78,9 +78,15 @@ function Resolve-CheckOutput([string]$Path) {
     }
     return $full
 }
+function Test-OutputContains([string]$Parent, [string]$Child) {
+    # Also handles identical names, case folding on Windows and separate drives.
+    $relative = [IO.Path]::GetRelativePath($Parent,$Child)
+    return -not [IO.Path]::IsPathRooted($relative) -and $relative.Split([IO.Path]::DirectorySeparatorChar)[0] -ne '..'
+}
 $CurveCsv = Resolve-CheckOutput $CurveCsv
 $DamageLog = Resolve-CheckOutput $DamageLog
-if ($CurveCsv -and $DamageLog -and [IO.Path]::GetRelativePath($CurveCsv,$DamageLog) -eq '.') {
+if ($CurveCsv -and $DamageLog -and
+    ((Test-OutputContains $CurveCsv $DamageLog) -or (Test-OutputContains $DamageLog $CurveCsv))) {
     throw '-CurveCsv and -DamageLog require different files.'
 }
 foreach ($file in $CurveCsv,$DamageLog) {
@@ -200,10 +206,10 @@ try {
         $flags = @('--headless','--script',"res://tests/$($suites.Curve)",'--',"runs=$Runs","seed=$Seed","out=$csv")
         $null = Invoke-FlightCheck -Label 'Curve' -Flags $flags -Finish '^CURVE complete .+'
         if (([IO.File]::ReadLines($csv) | Measure-Object).Count -ne 1+15*$Runs) { throw 'Incomplete curve data.' }
-        if ($CurveCsv) { Copy-Item -LiteralPath $csv -Destination $CurveCsv -Force }
+        if ($CurveCsv) { [IO.File]::Move($csv,$CurveCsv,$true) }
         $count++
     }
-    if ($DamageLog) { Copy-Item -LiteralPath "$tempPath/Output.log" -Destination $DamageLog -Force }
+    if ($DamageLog) { [IO.File]::Move("$tempPath/Output.log",$DamageLog,$true) }
     if ($total) { Write-Host "$total checks passed in $count suites." }
     else { Write-Host "$count suites passed." }
 } finally {
