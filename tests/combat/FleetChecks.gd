@@ -560,7 +560,24 @@ func drill_timing() -> void:
 	check(d.wave==1 and d.outstanding()==2 and d.zones.is_empty() and d.intro==72,"second flight gets a clean entrance")
 	check(d.health==d.voyage.strength("UI"),"remaining hull budget belongs to flight two")
 
+func hint_priority() -> void:
+	var field := Sector.new()
+	field.make("B",Z,80)
+	var tender := field.make("H",R*200,100)
+	field.make("C",R*400,100)
+	var second := field.make("C",R*600,100)
+	check(Hints.describe(field)==Hints.Msg.combat_hints_cluster_the_chargers_and_kill_one,"multiple chargers take priority over repair advice")
+	second.hp = 0
+	check(Hints.describe(field)==Hints.Msg.combat_hints_hit_the_tender_three_times_or,"destroyed ships do not contribute to formation advice")
+	tender.hp = 0
+	field.make("M",R*500,100)
+	var pod := field.make("pod",R*450,50)
+	check(Hints.describe(field)==Hints.Msg.combat_hints_break_the_mine_pod_then_destroy,"mine counterplay needs a live pod")
+	pod.hp = 0
+	check(Hints.describe(field)==Hints.Msg.combat_hints_flank_the_shield_or_bait_a,"the shield hint returns after the pod is lost")
+
 func _ready() -> void:
+	hint_priority()
 	drill_geometry()
 	drill_timing()
 	elite_sights()
