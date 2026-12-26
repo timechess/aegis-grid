@@ -32,6 +32,8 @@ var indexed := INDEX_TIME
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE
+	get_window().focus_exited.connect(_end_scrub)
+	get_window().mouse_exited.connect(_end_scrub)
 	scope.position=FIELD.position
 	scope.size=FIELD.size
 	add_child(scope)
@@ -76,6 +78,9 @@ func scrub(x: float) -> void:
 	clock=roundf(clampf((x-TRACK.position.x)/TRACK.size.x,0.0,1.0)*(Scope.PERIOD-1))
 	queue_redraw()
 
+func _end_scrub() -> void:
+	scrubbing=false
+
 # Handled before faction editing. Escape from the scope returns to the
 # same loadout, and Enter always belongs to the desk's launch action.
 func handle(event: InputEvent,at: Vector2) -> bool:
@@ -99,7 +104,7 @@ func handle(event: InputEvent,at: Vector2) -> bool:
 		return true
 	if event is InputEventMouseButton:
 		if not event.pressed:
-			if event.button_index==MOUSE_BUTTON_LEFT: scrubbing=false
+			if event.button_index==MOUSE_BUTTON_LEFT: _end_scrub()
 			return selecting
 		if event.button_index==MOUSE_BUTTON_LEFT and TAB.has_point(at):
 			flip(not selecting)

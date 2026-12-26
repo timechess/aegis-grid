@@ -141,12 +141,13 @@ func interception_practice() -> void:
 	check(lab.ship.drift_count==1 and lab.duel.charge==lab.Duel.DRIFT_CHARGE,"one real drift grants its usual charge")
 	check(lab.trail.blocks==flow.BLOCKS and flow.victory_hold==1,"intercepting with a live trail passes immediately")
 
-func pointer(point: Vector2) -> void:
+func pointer(point: Vector2,release := true) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index=MOUSE_BUTTON_LEFT
 	e.position=lab.flow.desk.origin+point
 	e.pressed=true
 	lab._input(e)
+	if not release: return
 	e.pressed=false
 	lab._input(e)
 
@@ -171,6 +172,17 @@ func training() -> void:
 	check(not targets.paused,"resume demonstration")
 	pointer(targets.TRACK.get_center())
 	check(targets.clock>95 and targets.clock<112 and targets.paused and not targets.scrubbing,"click seeks without sticking")
+	for interrupted: Signal in [get_window().focus_exited,get_window().mouse_exited]:
+		pointer(targets.TRACK.get_center(),false)
+		check(targets.scrubbing,"a fresh press starts seeking")
+		var frame := targets.clock
+		interrupted.emit()
+		# No button release arrives if it happens outside the window.
+		targets.pointer = Vector2.INF
+		targets._process(0.0)
+		check(not targets.scrubbing and targets.paused and targets.clock==frame,"interrupted seek keeps the chosen frame")
+		if interrupted==get_window().focus_exited: get_window().focus_entered.emit()
+		else: get_window().mouse_entered.emit()
 	pointer(targets.row(3).get_center())
 	key(KEY_ESCAPE)
 	check(not targets.selecting and desk.visible and targets.choice==3 and original.pieces[0]>0,"target selection retains equipment")

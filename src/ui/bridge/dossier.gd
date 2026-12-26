@@ -150,10 +150,17 @@ func _filter(tag_id: int) -> void:
 	_entry(0)
 
 func _active_filter() -> int:
+	if hot=="clear_filter": return -1
 	return int(hot.get_slice(":",1)) if hot.begins_with("filter:") else filter_cursor
 
 func _select_filter(step: int) -> void:
-	filter_cursor = posmod(_active_filter()+step,Pact.NAMES.size())
+	# The full-width All button follows both columns and uses the unfiltered ID.
+	var current := _active_filter()
+	if current<0:
+		filter_cursor = 0 if step>0 else Pact.NAMES.size()-1
+	else:
+		var next := current+step
+		filter_cursor = next if next>=0 and next<Pact.NAMES.size() else -1
 	hot = ""
 	sfx.play("step",-3.0)
 	queue_redraw()
@@ -363,10 +370,11 @@ func _archive_controls(key: Variant) -> void:
 
 func _filter_panel(c: Vector2) -> void:
 	var selected := _active_filter()
-	_scope(c,"factions",selected,Lex.legend("fac_03d")%(selected+1),rotate_view)
+	var preview := selected if selected>=0 else maxi(filter_id,0)
+	_scope(c,"factions",preview,Lex.legend("fac_03d")%(preview+1),rotate_view)
 	tag(1172,253,Lex.legend("index_fac"),18,Ice,312,0,mono)
 	label(1172,306,Copy.msg("dossier_filter_by_faction"),33,Frost,400.)
-	tag(1544,302,"%02d   /   %02d"%[selected+1,Pact.NAMES.size()],18,Lit,193,2,mono)
+	tag(1544,302,"%02d   /   %02d"%[preview+1,Pact.NAMES.size()],18,Lit,193,2,mono)
 	var k := 1.0 if prefs.steady else smoothstep(0.0,0.16,tick-trace)
 	for t in Pact.NAMES.size():
 		var x := 1172.0+(t%2)*292.0
@@ -385,7 +393,7 @@ func _filter_panel(c: Vector2) -> void:
 		var title_ := Copy.t(Pact.NAMES[t])
 		label(x+61,y+8,title_,Copy.fitted(F,title_,154,22),Color(Pale if on else Lit,k),154.)
 		tag(x+214,y+6,"%02d"%files.by_faction[t].size(),18,col,35,2,mono)
-	keycap(1172,939,568,Copy.msg("dossier_all_modules"),"clear_filter",filter_id<0,22)
+	keycap(1172,939,568,Copy.msg("dossier_all_modules"),"clear_filter",filter_id<0 or selected<0,22)
 
 func _transfer_chart(c: Vector2) -> void:
 	var pool := files.transfer_pool
