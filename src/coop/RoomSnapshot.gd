@@ -42,7 +42,7 @@ static func readable(state: Dictionary, me: int) -> bool:
 	if state.order.size()>Rules.CAPACITY or state.order.size()!=state.pilots.size(): return false
 	if me not in state.order or state.host not in state.order: return false
 	if not _pilots(state): return false
-	if state.report.has("roster") and not _valid_roster(state): return false
+	if not _report(state): return false
 	if state.stage=="lobby": return state.wave==0 and state.bans.is_empty()
 	if not Rules.Stock.valid_bans(state.bans) or state.bosses.size()!=Rules.WAVE.size(): return false
 	for key: Variant in state.bosses:
@@ -52,9 +52,15 @@ static func readable(state: Dictionary, me: int) -> bool:
 	if state.wave==15 and state.stage not in ["dock","boss","end"]: return false
 	if state.stage in ["relay_intro","relay"] and state.pilot not in state.order: return false
 	if state.stage in PICKS and not _picks(state): return false
+	if state.stage=="dock" or state.stage=="bounty":
+		var earned_on: int = state.wave-1 if state.stage=="dock" else state.wave
+		var rank: int = Rules.TIER.get(earned_on,0)
+		for id: Variant in state.gifts:
+			if id is not int or id not in state.pilots or state.gifts[id] is not int: return false
+			if not Rules.eligible_reward(state.gifts[id],rank,state.bans): return false
 	if state.stage=="boss" or not state.core.is_empty():
 		if not _core(state): return false
-	return _lanes(state)
+	return _lanes(state) and _fleet(state)
 
 static func _pilots(state: Dictionary) -> bool:
 	var claimed := []
@@ -111,8 +117,7 @@ static func _core(state: Dictionary) -> bool:
 			var cap := Plans.limit(core.plans[id])
 			if not core.reserve.get(id) is int or core.reserve[id]<=0 or core.reserve[id]>cap: return false
 		total += core.damage[id]
-	if total!=core.cap: return false
-	return true
+	return total==core.cap
 
 static func _picks(state: Dictionary) -> bool:
 	var draft: Dictionary = state.draft
@@ -149,8 +154,8 @@ static func _picks(state: Dictionary) -> bool:
 			# only a pilot still on board receives the delivery.
 			if not state.pilots.has(id): continue
 			if modules:
-				if deliveries.get(id)!=claimed[id].module: return false
-			elif deliveries.get(id)!=claimed[id]: return false
+				if deliveries.get(id) is not int or deliveries[id]!=claimed[id].module: return false
+			elif deliveries.get(id) is not Dictionary or deliveries[id]!=claimed[id]: return false
 			pending += 1
 		if not state.pilots.has(id) or state.pilots[id].life<=0: return false
 	return deliveries.size()==pending
@@ -161,16 +166,67 @@ static func _lanes(state: Dictionary) -> bool:
 	for id: int in state.order:
 		var lane: Variant = state.lanes.get(id)
 		if lane==null and state.pilots[id].life==0: continue
-		if lane is not Dictionary or lane.get("seat")!=id or lane.get("difficulty")!=state.difficulty: return false
+		if lane is not Dictionary or lane.get("seat") is not int or lane.seat!=id: return false
+		if lane.get("difficulty") is not int or lane.difficulty!=state.difficulty: return false
 		if lane.get("cap") is not int or lane.get("basis") is not int: return false
 		if lane.get("hull") is not float or lane.hull<=0 or lane.get("hit") is not float or lane.hit<=0: return false
 		if lane.get("extra") is not int or lane.extra<0 or lane.extra>2: return false
 		if lane.get("bounty") is not int or lane.bounty<0 or lane.bounty>3: return false
 		if lane.get("groups") is not Array or lane.groups.size()!=sizes.size()+int(boss_index>=0): return false
-		if boss_index>=0 and lane.groups.back()!=state.bosses[boss_index]: return false
+		if boss_index>=0 and (lane.groups.back() is not String or lane.groups.back()!=state.bosses[boss_index]): return false
 		for batch in sizes.size():
 			var row: Variant = lane.groups[batch]
 			if row is not String or row.length()!=sizes[batch]+(lane.extra if batch==1 else 0): return false
 			for key: String in row:
 				if key not in Stats.NORMAL and key not in Stats.ELITE: return false
+	return true
+
+static func _fleet(state: Dictionary) -> bool:
+	if state.queue.size()>state.order.size() or state.paid.size()>Rules.CAPACITY: return false
+	for id: Variant in state.queue:
+		if id is not int or id not in state.pilots or state.queue.count(id)!=1: return false
+	for notice: Variant in state.paid:
+		if notice is not Dictionary or notice.get("by") is not String or notice.get("for") is not String: return false
+		if notice.get("value") is not int or notice.value<1 or notice.value>3: return false
+	for uid: Variant in state.ships:
+		var ship: Variant = state.ships[uid]
+		if uid is not int or ship is not Dictionary: return false
+		if ship.get("owner") is not int or ship.owner not in state.pilots: return false
+		if ship.get("batch") is not int or ship.batch<0 or ship.batch>=Rules.GROUPS[state.wave].size(): return false
+		if ship.get("prize") is not int or ship.prize<0 or ship.prize>3: return false
+		if ship.get("k") is not String or ship.k.length()!=1: return false
+		if not state.lanes.get(ship.owner) is Dictionary: return false
+		var row: String = state.lanes[ship.owner].groups[ship.batch]
+		var slot: int = uid-Voyage.fleet_id(ship.owner,ship.batch,0)
+		if slot<0 or slot>=row.length() or row[slot]!=ship.k: return false
+	if state.field.size()>state.ships.size(): return false
+	var queued := {}
+	for uid: Variant in state.field:
+		if uid is not int or uid not in state.ships or queued.has(uid): return false
+		queued[uid] = true
+	for uid: Variant in state.wounds:
+		if uid is not int or not queued.has(uid): return false
+		var record: Variant = state.wounds[uid]
+		if not Rules.Relay.valid(record) and not Rules.valid_wound(record,state.ships[uid].k,state.wave,state.difficulty): return false
+	return true
+
+static func _report(state: Dictionary) -> bool:
+	if state.stage not in ["report","end"] and state.stage not in PICKS:
+		return not state.win and state.report.is_empty()
+	var report: Dictionary = state.report
+	if report.get("wave") is not int or report.wave!=state.wave: return false
+	if report.get("result") not in ["clear","perfect","breach","boss_won","boss_lost","withdrawn"]: return false
+	if state.win!=(state.wave==15 and state.stage=="end" and report.result=="boss_won"): return false
+	if report.result in ["boss_won","boss_lost"] and state.core.is_empty(): return false
+	if report.result=="withdrawn" and state.stage!="end": return false
+	if state.stage in PICKS and report.result!="boss_won": return false
+	if report.has("roster") and not _valid_roster(state): return false
+	if report.get("strength",0) is not int: return false
+	# A result survives departures. Validate its original seats, not just
+	# those still present when the snapshot is received.
+	for key: String in ["loss","remaining","earned"]:
+		if report.get(key) is not Dictionary or report[key].size()>Rules.CAPACITY: return false
+		for id: Variant in report[key]:
+			if id is not int or id<1 or id>Rules.CAPACITY: return false
+			if report[key][id] is not int or report[key][id]<0: return false
 	return true

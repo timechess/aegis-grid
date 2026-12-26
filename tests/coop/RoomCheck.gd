@@ -114,7 +114,7 @@ func personal_entries() -> void:
 	var edges := {}
 	for w in range(1,16):
 		start(2,w%2==0)
-		if w==13: room.s.contracts[2] = {"ships":"pN","amount":3}
+		if w==13: room.s.contracts[2] = {"ships":"Np","amount":3,"taken":2}
 		battle(w)
 		var d := wave_arena(2)
 		var ship := Front.Model.new()
@@ -144,7 +144,7 @@ func personal_entries() -> void:
 				var elapsed := age-R.FORMATION_TICKS
 				if elapsed>=0 and elapsed%Sector.Relay.GAP==0:
 					var slot := floori(elapsed/float(Sector.Relay.GAP))
-					var uid := Room.number(2,batch,slot)
+					var uid := Run.Voyage.fleet_id(2,batch,slot)
 					check(d.escorts()==1 and not d.boss,"exactly one more ship joins")
 					if d.units.is_empty(): return
 					var u := d.units[0]
@@ -204,7 +204,10 @@ func relay_entries() -> void:
 	ship.equip(d.pacts)
 	var field: Array = room.s.field.duplicate()
 	for i in field.size():
-		room.s.ships[field[i]].k = "MgBSVELT"[i%8]
+		var unit: Dictionary = room.s.ships[field[i]]
+		var slot: int = field[i]-Run.Voyage.fleet_id(unit.owner,unit.batch,0)
+		unit.k = "MgBSVELT"[i%8]
+		room.s.lanes[unit.owner].groups[unit.batch][slot] = unit.k
 	d.armor = 43
 	d.shield = 7
 	front.enter(d,ship,room.s)
@@ -364,7 +367,7 @@ func relay() -> void:
 
 func bounty() -> void:
 	start()
-	room.s.contracts = {1:{"ships":"Ng","amount":3},2:{"ships":"C","amount":1}}
+	room.s.contracts = {1:{"ships":"gN","amount":3,"taken":1},2:{"ships":"C","amount":1,"taken":2}}
 	battle(5)
 	var a := ids(1)
 	a.pop_back()
@@ -443,7 +446,7 @@ func four() -> void:
 	for id: int in room.active():
 		check(room.s.pilots[id].life==Run.Strategy.limit(room.s.pilots[id].strategy)-int(id==2)*2,"per owner")
 	start(4)
-	for id in range(1,4): room.s.contracts[id] = {"ships":"gE","amount":3}
+	for id in range(1,4): room.s.contracts[id] = {"ships":"gE","amount":3,"taken":id}
 	battle(9)
 	for id in range(1,4): hit(id,[],true)
 	hit(4,ids(4))
@@ -617,6 +620,62 @@ func abandoned() -> void:
 		check(not host.paused and not host.missing and not host.rejoin_left,"no reconnect overlay after withdrawal")
 		check(room.s.order==[spectator] and room.s.stage=="end" and not room.s.win,"spectator sees withdrawal")
 		check(room.s.report.result=="withdrawn","no stale boss win after last pilot leaves")
+
+func battle_snapshots() -> void:
+	start(3)
+	var broken := room.s.duplicate(true)
+	broken.gifts[2] = -1
+	check(not Room.readable(broken,2),"a dock cannot deliver an unknown module")
+	broken = room.s.duplicate(true)
+	broken.lanes[1].groups[0] = "?"
+	check(not Room.readable(broken,2),"unknown hull in an incoming lane")
+	battle(7)
+	hit(1,[],true)
+	hit(2,ids(2))
+	hit(3,ids(3))
+	timeout()
+	var first: int = room.s.field.front()
+	check(room.s.stage=="relay" and Room.readable(room.s,2),"handoff begins with a complete fleet")
+	broken = room.s.duplicate(true)
+	broken.ships.erase(first)
+	check(not Room.readable(broken,2),"a queued hull must still be present")
+	broken = room.s.duplicate(true)
+	broken.field.append(first)
+	check(not Room.readable(broken,2),"each queued hull appears once")
+	broken = room.s.duplicate(true)
+	broken.ships[first].owner = 0
+	check(not Room.readable(broken,2),"a queued hull needs a valid owner")
+	broken = room.s.duplicate(true)
+	broken.ships[first].k = "C" if broken.ships[first].k=="S" else "S"
+	check(not Room.readable(broken,2),"a relay cannot silently replace a ship from the original lane")
+	broken = room.s.duplicate(true)
+	broken.ships[999] = broken.ships[first].duplicate()
+	check(not Room.readable(broken,2),"a fleet identity must belong to an actual lane slot")
+	broken = room.s.duplicate(true)
+	broken.queue.append(4)
+	check(not Room.readable(broken,2),"a departed pilot cannot take over the next flight")
+	broken = room.s.duplicate(true)
+	broken.wounds[first] = [123456,0,0,0,0,0,0]
+	check(not Room.readable(broken,2),"the previous defender cannot leave an oversized hull")
+	broken = room.s.duplicate(true)
+	broken.paid = [{"by":"North","value":1}]
+	check(not Room.readable(broken,2),"the shared bounty notice includes its recipient")
+	hit(2,[],true,0,{first:[1,0,0,0,0,0,0]})
+	check(room.s.pilot==3 and room.s.wounds.has(first),"the next defender receives a surviving hull")
+	timeout()
+	check(room.s.stage=="report" and Room.readable(room.s,2),"a breach report can retain the remaining fleet")
+	broken = room.s.duplicate(true)
+	broken.report.erase("result")
+	check(not Room.readable(broken,2),"a report needs an outcome before the next stage")
+	broken = room.s.duplicate(true)
+	broken.report.loss[1] = "?"
+	check(not Room.readable(broken,2),"the result screen requires numeric losses")
+	broken = room.s.duplicate(true)
+	broken.report.result = "boss_won"
+	check(not Room.readable(broken,2),"a regular battle cannot schedule a boss reward")
+	broken = room.s.duplicate(true)
+	broken.win = true
+	check(not Room.readable(broken,2),"only the final boss grants a victory")
 
 func draft_snapshots() -> void:
 	start(3)
@@ -1198,6 +1257,7 @@ func _initialize() -> void:
 	slow_peer()
 	boss_batches()
 	shared_parts()
+	battle_snapshots()
 	draft_snapshots()
 	voyage()
 	personal_entries()

@@ -215,7 +215,7 @@ func _next() -> void:
 	if (formations or voyage.cooperative) and team[0] not in BOSSES:
 		relief = Relay.new()
 		for i in team.length():
-			var uid := voyage.seat*100+wave*10+i if voyage.cooperative else 0
+			var uid := Voyage.fleet_id(voyage.seat,wave,i) if voyage.cooperative else 0
 			var prize := voyage.bounty if wave==1 and i>=team.length()-voyage.extra else 0
 			relief.waiting.append([uid,team[i],prize,i])
 		shot = voyage.damage(team[0])

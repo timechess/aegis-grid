@@ -260,14 +260,11 @@ func _port() -> void:
 		for batch: int in Rules.GROUPS[s.wave].size():
 			var row: String = groups[batch]
 			for j in row.length():
-				var uid := number(id,batch,j)
+				var uid := Voyage.fleet_id(id,batch,j)
 				var prize: int = task.amount if batch==1 and j>=row.length()-extra.length() else 0
 				s.ships[uid] = {"owner":id,"k":row[j],"batch":batch,"prize":prize}
 	var approach := Rules.APPROACH_MS if s.wave==15 else 0
 	_stage("dock",Rules.PORT_MS+approach)
-
-static func number(id: int, batch: int, index: int) -> int:
-	return id*100+batch*10+index
 
 func _launch() -> void:
 	var crew := active()
@@ -314,7 +311,7 @@ func _combat(id: int, data: Array) -> bool:
 		if s.stage=="relay" and uid>=100 and uid<500 and not s.pilots.has(int(uid/100.0)): continue
 		if not s.ships.has(uid): return false
 		if s.stage=="relay":
-			if uid not in s.field.slice(0,Rules.LIMIT): return false
+			if not _on_field(uid): return false
 		elif s.ships[uid].owner!=id: return false
 		elif s.ships[uid].batch>0:
 			for key: int in s.ships:
@@ -397,9 +394,13 @@ func _check_battle() -> void:
 		s.pilot = s.queue.pop_front()
 		_stage("relay_intro",INTRO_MS)
 
+func _on_field(uid: int) -> bool:
+	var index: int = s.field.find(uid)
+	return index>=0 and index<Rules.LIMIT
+
 func _save_field(wounds: Dictionary) -> void:
 	for uid: Variant in wounds:
-		if not uid is int or uid not in s.field.slice(0,Rules.LIMIT): continue
+		if uid is not int or not _on_field(uid): continue
 		var a: Variant = wounds[uid]
 		# A shorter record describes an undamaged approach. A later
 		# handoff must never turn a wounded ship back into a fresh one.
@@ -407,12 +408,8 @@ func _save_field(wounds: Dictionary) -> void:
 			if not s.wounds.has(uid) or Rules.Relay.valid(s.wounds[uid]):
 				s.wounds[uid] = a.duplicate()
 			continue
-		if not a is Array or a.size()!=7: continue
-		var valid := true
-		for n: Variant in a:
-			if not n is int or n < -100000 or n>100000: valid = false
-		if not valid or a[0]<1 or a[0]>Rules.ordinary_hp(s.ships[uid].k,s.wave,s.difficulty): continue
-		s.wounds[uid] = a.duplicate()
+		if Rules.valid_wound(a,s.ships[uid].k,s.wave,s.difficulty):
+			s.wounds[uid] = a.duplicate()
 
 func _next_pilot() -> void:
 	if s.pilots.has(s.pilot): s.pilots[s.pilot].status = "spent"

@@ -23,8 +23,7 @@ const WAVE := Voyage.BOSS
 const TIER := {4:3,8:5,14:6}
 const CREW_HULL := 1.08
 const CREW_DAMAGE := 1.03
-const GROUPS := [[],[1,2],[2,2],[2,3],[2],[3,3],[3,3],[3,4],[2],[4,4],[4,4],[4,4],[4,5],[5,5],[3],[4]]
-const ELITE := [0.0,0.0,0.0,0.035,0.05,0.07,0.09,0.11,0.13,0.16,0.18,0.21,0.24,0.27,0.32,0.36]
+const GROUPS := Voyage.SIZES
 
 static func shuffled(items: Array, rng: RandomNumberGenerator) -> Array:
 	var deck := items.duplicate()
@@ -49,13 +48,21 @@ static func boss_hp(key: String, wave: int, count: int, level := Voyage.HARD) ->
 static func ordinary_hp(key: String, wave: int, level := Voyage.HARD) -> int:
 	return roundi(Stats.ROWS[key][Stats.HP]*lane_hull(wave,level))
 
+# A relay transfers an approach (three fields) or a live ship (seven).
+# Use the same hull bounds on a pilot report and on a complete handoff.
+static func valid_wound(record: Variant, key: String, wave: int, level: int) -> bool:
+	if record is not Array or record.size()!=7: return false
+	for n: Variant in record:
+		if n is not int or n < -100000 or n>100000: return false
+	return record[0]>=1 and record[0]<=ordinary_hp(key,wave,level)
+
 static func formation(wave: int, count: int, rng: RandomNumberGenerator) -> String:
 	var normals := "SCV" if wave==1 else ("SCBTLV" if wave==2 else Stats.NORMAL)
 	var elites := Stats.ELITE
 	var allowed := 1 if wave<8 else 2
 	var result := ""
 	for i in count:
-		var rare: bool = allowed>0 and rng.randf()<ELITE[wave]
+		var rare: bool = allowed>0 and rng.randf()<Voyage.ELITE_CHANCE[wave]
 		var pool := elites if rare else normals
 		var k := pool[rng.randi_range(0,pool.length()-1)]
 		result += k

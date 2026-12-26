@@ -73,6 +73,11 @@ static func opening_boss(rng: RandomNumberGenerator) -> String:
 		if key not in ["D","O"]: pool.append(key)
 	return pool[rng.randi_range(0,pool.size()-1)]
 
+# Co-op uses this identity from the original dock roster through every
+# relay. A later group can inherit the same slot, but never the same ID.
+static func fleet_id(owner: int, batch: int, slot: int) -> int:
+	return owner*100+batch*10+slot
+
 static func draw_bosses(rng: RandomNumberGenerator) -> Array:
 	var pool := Stats.BOSSES.duplicate()
 	var result := [opening_boss(rng)]
