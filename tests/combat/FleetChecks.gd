@@ -2,6 +2,7 @@ extends "res://tests/fixtures/TestSuite.gd"
 const Hints := preload("res://src/ui/CombatHints.gd")
 
 const Sector := preload("res://src/combat/Sector.gd")
+const Sight := preload("res://src/render/AttackSight.gd")
 const Unit := Sector.Unit
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
@@ -284,27 +285,28 @@ func ambushes() -> void:
 	var edge := guard.face*ring.radius()
 	check(ring.overlaps(ring.a+edge,20) and not ring.overlaps(ring.a-edge,20),"rear gap matches the guard")
 
-# Compare the display geometry with live spawns. These checks cover both
-# light-wing and ordinary fleets and do not substitute a second shot model.
+func check_salvo(k: String,load_ := 0,wings := false) -> void:
+	var u := setup(k,1)
+	if wings: d.stream = Sector.Light.new("SCLVTM",d,true)
+	u.load = load_
+	u.face = Vector2.from_angle(2.96)
+	var rays := Sight.shield_fan(u.load,wings) if k=="B" else Sight.secondary(k)
+	d.fire(u,s)
+	var angles := PackedFloat32Array()
+	for b in d.active:
+		angles.append(u.face.angle_to(b.velocity))
+		check(b.seeking==(k=="V"),k+" seeker marker matches steering")
+	angles.sort()
+	check(angles.size()==rays.size(),k+" warning counts real projectiles")
+	for j in mini(rays.size(),angles.size()):
+		check(absf(angles[j]-rays[j])<0.0001,k+" preview aligns with muzzle")
+	if load_==5:
+		check(d.active.size()==(5 if wings else 11),"only a loaded shield changes its salvo in a light wing")
+
 func sights() -> void:
-	const Sight := preload("res://src/render/AttackSight.gd")
-	for wings: bool in [false,true]:
-		for k: String in ["B","C","V"]:
-			for load_: int in ([0,5] if k=="B" else [0]):
-				var u := setup(k,1)
-				if wings: d.stream = Sector.Light.new("SCLVTM",d,true)
-				u.load = load_
-				u.face = Vector2.from_angle(2.96)
-				var rays := Sight.shield_fan(u.load,wings) if k=="B" else Sight.secondary(k)
-				d.fire(u,s)
-				var velocities := PackedFloat32Array()
-				for b in d.active:
-					velocities.append(u.face.angle_to(b.velocity))
-					check(b.seeking==(k=="V"),k+" seeker marker matches steering")
-				velocities.sort()
-				check(velocities.size()==rays.size(),k+" warning counts real projectiles")
-				for j in mini(rays.size(),velocities.size()):
-					check(absf(velocities[j]-rays[j])<0.0001,k+" preview aligns with muzzle")
+	for k: String in ["B","C","V"]: check_salvo(k)
+	check_salvo("B",5)
+	check_salvo("B",5,true)
 	for k: String in ["C","V"]:
 		for near: bool in [true,false]:
 			var u := setup(k,1)

@@ -198,7 +198,6 @@ func missile_checks() -> void:
 	var d := Sector.new()
 	d.arena_size = Vector2(2240,1260)
 	d.setup(preload("res://tests/fixtures/BuildFixture.gd").plan(6),true)
-	d.stream.alternate_salvos = true
 	var ship := Sector.Model.new()
 	ship.pos = Vector2(500,300)
 	var hunter := d.deploy("V",Z,0)
