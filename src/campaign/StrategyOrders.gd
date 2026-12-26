@@ -227,10 +227,12 @@ func use(a: Array) -> bool:
 			var j: int = a[1]
 			var incoming: int = r.offers[j]
 			var badge: int = r.badges.get(j,-1)
+			var traded: Dictionary = r.tactics.get_or_add("traded",{})
+			var original: Dictionary = traded.get(j,{})
 			var item: Dictionary = r.slots[i]
 			r.unbind(i)
 			r.slots[i] = {}
-			r.tactics.get_or_add("traded",{})[j] = item
+			traded[j] = item
 			r.offers[j] = n
 			r.badges.erase(j)
 			if item.has("badge"): r.badges[j] = item.badge
@@ -238,7 +240,7 @@ func use(a: Array) -> bool:
 			r.receipts.erase(j)
 			r.events.get("frozen",{}).erase(j)
 			r.rebuild()
-			r.acquire(incoming,0,i,true,badge)
+			r.receive_offer(incoming,0,i,badge,original)
 			r._check_frequency()
 		S.VETERANS:
 			if not r.pay(S.CARDS[r.strategy].cost): return false

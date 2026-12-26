@@ -915,14 +915,19 @@ func buy(j: int) -> void:
 	take_offer(j,paid)
 	if instant:
 		pending.append({"type":n,"slot":j,"choices":options,"left":1})
-	elif traded.get("elite",false):
-		tactics.traded.erase(j)
+	else:
+		tactics.get("traded",{}).erase(j)
+		receive_offer(n,paid,dest,badge,traded)
+
+# A frozen shelf can hold a previous trade. Both a purchase and a second
+# exchange must deliver the actual card, including badges and stock origin.
+func receive_offer(n: int, paid: int, dest: int, badge: int, traded: Dictionary) -> void:
+	if traded.get("elite",false):
 		slots[dest] = traded
 		slots[dest].paid = paid
 		slots[dest].born = wave
 		rebuild()
 	else:
-		tactics.get("traded",{}).erase(j)
 		acquire(n,paid,dest,traded.get("stock",1)>0,badge,traded.get("added",[]))
 
 # Shared gifts and copies made without available stock never replenish a
@@ -1192,15 +1197,20 @@ func _restore_berth() -> void:
 # state with no arrival, funding, draft, extra wave awards or vendor actions.
 func final_fit(ship: Variant, duel: Variant) -> bool:
 	if wave!=15 or locked_port() or not duel.finished or duel.armor<=0: return false
+	capture_resources(ship,duel)
+	begin_fitting()
+	return true
+
+# A restored victory already contains the ship's resources, but the crew
+# still needs the same end-of-sortie settlement as a live victory.
+func begin_fitting() -> void:
 	actions.return_crew()
 	actions.graduate()
 	fitting = true
 	rebuild()
 	berth.clear()
 	before.clear()
-	capture_resources(ship,duel)
 	note = ""
-	return true
 
 # No enemy references, projectiles or input events cross a checkpoint.
 # Within endless, the loadout stays sealed, so its shot counters and the

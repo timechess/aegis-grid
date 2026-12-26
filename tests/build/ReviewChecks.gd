@@ -214,6 +214,26 @@ func revised_strategies() -> void:
 	r.rebuild()
 	check(is_equal_approx(r.p.base,P.CANNON*1.09) and is_equal_approx(r.p.shield,P.SHIELD*1.09) and r.p.trail==P.CANNON,"elite stat bonuses")
 
+func frozen_trade() -> void:
+	for elite: bool in [false,true]:
+		var r := dock([1],S.TRADE)
+		r.slots[0].elite = elite
+		r.slots[0].stock = 2 if elite else 0
+		r.pool[1] -= r.stock_count(0)
+		check(r.add_badge(0,P.ETCH),"add a badge before trading")
+		r.replace_offer(0,5)
+		var supply: int = r.pool[1]+r.stock_count(0)
+		check(r.use_strategy([0,0]),"swap a badged module onto the shelf")
+		r.frozen = true
+		r.leave()
+		r.enter()
+		r = Save.restore(Save.capture(r,"dock"))
+		check(r.use_strategy([0,0]) and r.at(0)==1 and r.offers[0]==5,"trade back after a frozen port")
+		check(r.slots[0].elite==elite and r.belongs(0,P.ETCH),"retain rank and attached badges across both swaps")
+		check(r.slots[0].paid==0 and r.slots[0].born==r.wave,"the second exchange is a new free receipt")
+		r.sell(0)
+		check(r.pool[1]==supply,"return exactly the original copies to stock")
+
 func revised_combat() -> void:
 	equip([117,125,86])
 	flight.log_action("ram")
@@ -268,6 +288,7 @@ func _ready() -> void:
 	consumables()
 	revised_growth()
 	revised_strategies()
+	frozen_trade()
 	revised_combat()
 	lab.queue_free()
 	await get_tree().process_frame

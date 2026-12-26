@@ -71,7 +71,6 @@ func accept(run: Variant, j: int) -> bool:
 	var choice: Dictionary = choices[j]
 	var n: int = choice.id
 	if choice.wave!=run.wave or not required(choice.wave) or run.pool[n]<=0: return false
-	run.reward(n,true,choice.tag)
 	var scale: float = choice.percent/100.0
 	match int(choice.kind):
 		0: hull *= 1+scale
@@ -80,7 +79,10 @@ func accept(run: Variant, j: int) -> bool:
 	var entry := choice.duplicate()
 	entry.funds = int(choice.grade)+1
 	next_funds = entry.funds
+	# Unlock the port before acquisition so an immediate pickup and a
+	# queued pickup trigger the same receive and merge rules.
 	_commit(entry)
+	run.reward(n,true,choice.tag)
 	return true
 
 func _commit(entry: Dictionary) -> void:

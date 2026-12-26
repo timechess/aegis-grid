@@ -55,6 +55,11 @@ func obtain() -> void:
 	check(r.at(8)==28 and r.recast(8,0) and r.p.layers[P.ETCH]==3 and r.at(8)==10,"copied module enters inventory")
 	r.reward(16)
 	check(r.p.layers[P.ETCH]==11,"tier scales pickup")
+	r = sample([34],0,4)
+	check(r.burden.offer(r),"offer a fourth-wave reward")
+	var choice := 1 if r.burden.choices[0].id==34 else 0
+	check(r.burden.accept(r,choice) and not r.burden.accept(r,choice),"commit one reward before opening the hold")
+	check(r.uses.get(34)==1 and r.p.layers[P.ETCH]==2,"receiving a new model from a boss counts once")
 
 func layout() -> void:
 	var r := sample([3,33,48,103,64,52,38,99],S.RELAUNCH,2)

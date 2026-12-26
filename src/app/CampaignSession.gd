@@ -206,9 +206,7 @@ func restore(run: Run, stop: String) -> void:
 		"breach": flow.after_breach()
 		"won":
 			if run.wave==15:
-				run.fitting = true
-				run.berth.clear()
-				run.before.clear()
+				run.begin_fitting()
 				flow.show_ordeal(run)
 			elif run.burden.required(run.wave):
 				run.burden.offer(run)

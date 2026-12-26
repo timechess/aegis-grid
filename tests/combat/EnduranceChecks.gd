@@ -263,6 +263,34 @@ func endless_debt() -> void:
 	check(d.shield==shield-16 and restored.ledger.extra_taken==16,"fresh note is paid exactly once")
 	lab.flow.title()
 
+func final_fit_reload() -> void:
+	const Checkpoint := preload("res://src/persistence/Checkpoint.gd")
+	for plan: int in [Run.Strategy.GRADUATE,Run.Strategy.VETERANS]:
+		var r := Run.new()
+		r.set_bans([1,2,5,7,9,11,16])
+		r.choose_strategy(plan)
+		install(r,0,1)
+		r.wave = 12
+		for wave in range(13,16):
+			r.enter()
+			if wave==(13 if plan==Run.Strategy.GRADUATE else 15):
+				check(r.use_strategy([0]),"assign the crew before the last battle")
+			r.leave()
+		lab.campaign = r
+		lab.flow.launch(r.voyage)
+		lab.duel.finished = true
+		lab.duel.armor = 37
+		lab.ship.fuel = 12
+		r.capture_resources(lab.ship,lab.duel)
+		var saved := Checkpoint.capture(r,"won")
+		lab.flow.post_battle()
+		var restored := Checkpoint.restore(saved)
+		lab.flow.session.restore(restored,"won")
+		check(restored.fitting and restored.slots==r.slots and restored.tactics==r.tactics,"same crew after resuming the fifteenth victory")
+		check(restored.quality(1)==r.quality(1) and restored.events==r.events,"graduations persist and temporary medals expire")
+		check(restored.transition==r.transition and restored.berth.is_empty() and restored.before.is_empty(),"preserve the final combat resources without another settlement")
+		lab.flow.title()
+
 func endless() -> void:
 	var f := lab.flow
 	var dock := f.dock
@@ -560,6 +588,7 @@ func _ready() -> void:
 	drafts()
 	award_ui()
 	all_ports()
+	final_fit_reload()
 	await endless()
 	endless_debt()
 	lab.queue_free()
