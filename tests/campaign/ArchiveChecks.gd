@@ -312,6 +312,15 @@ func patch_save() -> void:
 	var old := Archive.new()
 	old.version = "0.7.0"
 	old.open(dir)
+	var expedition := Archive.new()
+	expedition.version = "0.9.2"
+	expedition.open(dir,Run.Mode.SURVIVAL)
+	expedition.records.append({"run_id":stamp,"build":Archive.build_of(fresh())})
+	expedition.dirty = true
+	check(expedition.flush(),"write an unversioned expedition record")
+	var migrated := Archive.new()
+	migrated.open(dir,Run.Mode.SURVIVAL)
+	check(Reports.prior_catalog(migrated.mode,migrated.records[0]),"remember the source catalogue when migrating an expedition")
 	var run := fresh()
 	run.enter()
 	old.discover("K")
@@ -424,6 +433,18 @@ func catalogue_checks() -> void:
 		for i in 2: DirAccess.remove_absolute(ProjectSettings.globalize_path(older.path(i)))
 
 func report_checks() -> void:
+	var expedition := Archive.new()
+	expedition.mode = Run.Mode.SURVIVAL
+	var run := Run.new()
+	run.run_id = stamp
+	Run.Survival.new().start(run)
+	run.slots[0] = run.card(41)
+	expedition.record_attempt(run)
+	var attempt := expedition.records[0]
+	var prior := Reports.prior_catalog(expedition.mode,attempt)
+	check(not prior and Reports.report_card(41,false,prior).tags==Run.DATA[41].tags,"expeditions without strategies use current printed badges")
+	check(Reports.prior_catalog(expedition.mode,{"version":"0.9.2"}),"older expedition reports retain the previous catalogue")
+	check(Reports.prior_catalog(Run.Mode.STANDARD,{}) and not Reports.prior_catalog(Run.Mode.AUTO,{"strategy":1}),"strategy distinguishes earlier campaign records")
 	var build := Archive.build_of(fresh())
 	build.erase("honor_mask")
 	build.pieces[P.HEAT] = 2

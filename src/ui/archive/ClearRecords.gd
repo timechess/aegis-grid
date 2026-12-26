@@ -84,6 +84,11 @@ static func legacy_build(record: Dictionary, build: Dictionary) -> bool:
 	# A later endless sortie can update just its build on a pre-0.9 clear.
 	return record.get("version","") in ["0.7.1","0.8.0"] and not build.has("honor_mask")
 
+static func prior_catalog(kind: int, record: Dictionary) -> bool:
+	# Expeditions never choose a strategy, even with the current catalogue.
+	if kind==Run.Mode.SURVIVAL: return record.get("version")=="0.9.2"
+	return not record.has("strategy")
+
 static func report_pacts(build: Dictionary, legacy: bool) -> P:
 	var p := LegacyPacts.new() if legacy else P.new()
 	p.pieces = build.pieces
@@ -164,16 +169,17 @@ func _draw() -> void:
 		return
 	var view := current()
 	var legacy := legacy_build(saved,view.build)
+	var prior := prior_catalog(mode,saved)
 	draw_report(saved,view)
 	var tabs: Array = TEAM_TABS if saved.has("team") else TABS
 	var pitch := 1292.0/tabs.size()
 	for i in tabs.size(): tab(Rect2(566+i*pitch,309,pitch-11,59),"panel %d"%i,tabs[i],i==section)
 	match section:
-		0: modules(view.build,legacy)
+		0: modules(view.build,legacy,prior)
 		1: factions(view.build,legacy)
 		2:
 			if saved.has("team"): crew(view)
-			else: contracts(view,legacy)
+			else: contracts(view,legacy,prior)
 		3: score_rows(view.awards)
 	_page_keys()
 
@@ -309,7 +315,7 @@ func _expedition(item: Dictionary) -> void:
 	text(578,224,L.msg("mode_panel_waves_bosses")%[item.cleared,item.bosses],34,WHITE,1230)
 	if not item.has("build"): return # Older reports only kept the two totals.
 	for i in 2: tab(Rect2(566+i*646,302,634,60),"panel %d"%i,TABS[i],i==section)
-	if section==0: modules(item.build,false)
+	if section==0: modules(item.build,false,prior_catalog(mode,item))
 	else: factions(item.build,false)
 
 func draw_report(saved: Dictionary,view: Dictionary) -> void:
@@ -372,7 +378,7 @@ static func tag_layout(words: PackedStringArray,span := 489) -> Dictionary:
 			return {"points":points,"size":font_size,"double":row>0}
 	return {"points":points,"size":12,"double":true}
 
-func modules(build: Dictionary, legacy: bool) -> void:
+func modules(build: Dictionary, legacy: bool, prior: bool) -> void:
 	var p := report_pacts(build,legacy)
 	for i in 8:
 		var slot: Dictionary = build.slots[i]
@@ -384,7 +390,7 @@ func modules(build: Dictionary, legacy: bool) -> void:
 			panel(b,BG)
 			draw_line(b.get_center()-Vector2(16,0),b.get_center()+Vector2(16,0),FRAME,2)
 			continue
-		var card := report_card(slot.id,legacy,not list()[selected].has("strategy"))
+		var card := report_card(slot.id,legacy,prior)
 		var tone := art.fleet(card.tags,art.NEUTRAL)
 		Plate.bevel(self,b,tone,card.tier,false,slot.elite)
 		art.paint(self,offset,slot.id,Vector2(x+60,y+50),72,card.tags,card.tier)
@@ -416,7 +422,7 @@ func modules(build: Dictionary, legacy: bool) -> void:
 				draw_texture_rect(ICON[t],Rect2(x+dx,y+54,33,33),false,Color(EffectText.ACCENT[t]) if p.active(t) else DIM)
 				dx += 42
 	if mode==Run.Mode.SURVIVAL: return
-	cargo_rack(build.cargo,legacy)
+	cargo_rack(build.cargo,legacy,prior)
 	text(566,1003,L.msg("faction_core"),22,GOLD,142)
 	var left := 724
 	for t in 6:
@@ -427,7 +433,7 @@ func modules(build: Dictionary, legacy: bool) -> void:
 		left += 184
 	if left==724: text(left,1003,Msg.training_desk_inactive,20,DIM)
 
-func cargo_rack(cargo: Array, legacy: bool) -> void:
+func cargo_rack(cargo: Array, legacy: bool, prior: bool) -> void:
 	text(566,892,Msg.dock_run_cargo,22,GOLD)
 	text(566,929,"%d / 10"%(10-cargo.count({})),20,DIM)
 	for i in 10:
@@ -437,7 +443,7 @@ func cargo_rack(cargo: Array, legacy: bool) -> void:
 			Chart.plate(self,b,BG,FRAME,8)
 			draw_line(b.get_center()-Vector2(11,0),b.get_center()+Vector2(11,0),FRAME,2)
 			continue
-		var card := report_card(slot.id,legacy,not list()[selected].has("strategy"))
+		var card := report_card(slot.id,legacy,prior)
 		var tone := art.fleet(card.tags,art.NEUTRAL)
 		Chart.plate(self,b,SURFACE.lerp(tone,0.04),GOLD if slot.elite else FRAME.lerp(tone,0.36),8)
 		art.paint(self,offset,slot.id,b.position+Vector2(29,22),43,card.tags,card.tier)
@@ -480,7 +486,7 @@ func factions(build: Dictionary, legacy: bool) -> void:
 		text(x+216,y+53,layers,24,WHITE if lit else DIM,172,HORIZONTAL_ALIGNMENT_RIGHT)
 	if index==0: text(582,454,Msg.build_panel_no_active_factions,24,DIM)
 
-func contracts(view: Dictionary, legacy: bool) -> void:
+func contracts(view: Dictionary, legacy: bool, prior: bool) -> void:
 	var entries: Array = view.history
 	if not entries.size(): text(566,454,Msg.clear_records_no_endless_ordeals_yet if extra else Msg.clear_records_no_ordeals_yet,24,DIM)
 	for j in range(page*ROWS,mini((page+1)*ROWS,entries.size())):
@@ -497,7 +503,7 @@ func contracts(view: Dictionary, legacy: bool) -> void:
 			continue
 		var y := 396+j*183
 		var n: int = c.get("recipient",c.id) if c.id==Run.TRANSFER else c.id
-		var card := report_card(n,legacy,not list()[selected].has("strategy"))
+		var card := report_card(n,legacy,prior)
 		var tone := art.fleet(card.tags,art.NEUTRAL)
 		var reward: String = L.t(card.name)
 		if c.id==Run.TRANSFER: reward += " + "+L.t(P.NAMES[c.tag])

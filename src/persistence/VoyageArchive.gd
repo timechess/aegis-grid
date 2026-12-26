@@ -87,6 +87,9 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 	if not payload.get("progress") is Dictionary or not payload.get("records") is Array or not payload.get("seen") is Dictionary: return {}
 	for row: Variant in payload.records:
 		if row is not Dictionary or row.get("run_id","") is not String: return {}
+		# Only the original expedition archive predates the badge change.
+		if mode==Run.Mode.SURVIVAL and expected_version=="0.9.2" and row.has("build") and not row.has("version"):
+			row.version = expected_version
 	if not payload.progress.is_empty():
 		if payload.progress.get("mode",Run.Mode.STANDARD)!=mode: return {}
 		var rules: Variant = payload.progress.get("ruleset",1)
@@ -225,6 +228,7 @@ func record_attempt(run: Run) -> void:
 			if old.order.size()==Stats.BOSSES.size() and report.order.size()==1:
 				report.previous.append({"order":old.order,"losses":old.losses})
 	elif run.survival:
+		report.version = version
 		report.cleared = run.survival.cleared(run)
 		report.bosses = run.survival.bosses(run)
 		report.build = build_of(run)
