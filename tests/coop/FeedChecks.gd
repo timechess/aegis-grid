@@ -860,6 +860,28 @@ func drift_replay() -> void:
 	check(span.pilot(observer,4)==6,"anchor retains the fading flare")
 	check(b.controls.size()==4*logbook.STRIDE,"drift lights fit the existing input history")
 
+func lost_input_replay() -> void:
+	var observer := Live.Frame.Model.new()
+	for gap: int in [4,12,16,24]:
+		var history := Live.Span.Logbook.new()
+		var a := Live.Frame.new()
+		var b := Live.Frame.new()
+		a.tick = 100
+		b.tick = a.tick+gap
+		a.craft.shot = true
+		var known := [0]
+		for step in range(1,gap+1):
+			b.craft.shot = step in [2,gap-6,gap]
+			history.command(b.craft,Z,Vector2.RIGHT,true,Z,false,false,false,INF,false)
+			if b.craft.shot and gap-step<history.HISTORY: known.append(step)
+		b.controls = history.controls
+		var span := Live.Span.new(a,b)
+		var observed := []
+		for step in gap+1:
+			span.pilot(observer,step)
+			if observer.shot: observed.append(step)
+		check(observed==known,"only recorded shots survive a %d-tick packet gap: %s"%[gap,observed])
+
 func hunter_rounds() -> void:
 	var source := Game.Sector.new()
 	var viewer := Game.Sector.new()
@@ -875,6 +897,7 @@ func _ready() -> void:
 	hunter_rounds()
 	projectile_history()
 	drift_replay()
+	lost_input_replay()
 	dock_packets()
 	graphical = DisplayServer.get_name()!="headless"
 	add_child(lab)

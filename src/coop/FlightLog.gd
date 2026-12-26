@@ -8,6 +8,7 @@ const HISTORY := 12
 const MAX_FLYING := 144
 const MAX_RETIRED := 64
 const STRIDE := 13
+const SHOT := 1<<4
 const CASING := ["rail","pressure","glass","ember","moon","guide","hot","white_core"]
 var controls := PackedByteArray()
 var flying: Dictionary[PlayerShot,Array] = {}
@@ -24,7 +25,8 @@ static func angle_at(data: PackedByteArray, offset: int) -> Vector2:
 func command(m: Model, drive: Vector2, look: Vector2, fire: bool, push: Vector2,
 		held: bool, rapid: bool, redirect: bool, turn: float, pulse: bool) -> void:
 	var flags := int(fire) | (int(held)<<1) | (int(rapid)<<2) | (int(redirect)<<3)
-	flags |= (int(m.shot)<<4) | (int(m.boosted)<<5) | (int(m.drift_ready)<<6) | (int(m.locked)<<7)
+	if m.shot: flags |= SHOT
+	flags |= (int(m.boosted)<<5) | (int(m.drift_ready)<<6) | (int(m.locked)<<7)
 	flags |= (int(push!=Vector2.ZERO)<<8) | (int(pulse)<<9) | (int(is_finite(turn))<<10)
 	flags |= (m.drift_phase()<<11) | (int(m.drift_ready and m.perfect_turn)<<15)
 	var at := controls.size()
@@ -39,6 +41,10 @@ func command(m: Model, drive: Vector2, look: Vector2, fire: bool, push: Vector2,
 	controls[at+12] = roundi(clampf(m.burst,0,1)*255)
 	if controls.size()>HISTORY*STRIDE: controls = controls.slice(STRIDE)
 
+static func fired(data: PackedByteArray, ticks_ago: int) -> bool:
+	var at := data.size()-(ticks_ago+1)*STRIDE
+	return at>=0 and ticks_ago>=0 and bool(data.decode_u16(at)&SHOT)
+
 # Reproduce movement, recoil and thrust only. A command cannot register
 # damage, create a real projectile, consume inventory or award a bounty.
 static func replay(m: Model, data: PackedByteArray, at: int) -> void:
@@ -47,13 +53,13 @@ static func replay(m: Model, data: PackedByteArray, at: int) -> void:
 	var push := angle_at(data,at+6) if f&256 else Vector2.ZERO
 	var turn := data.decode_s16(at+10)*(PI/32768.0) if f&1024 else INF
 	# Authoritative trigger edge includes heat locks and fractional fire rates.
-	m.fire_cd = 0 if f&16 else 2
+	m.fire_cd = 0 if f&SHOT else 2
 	m.locked = false
 	m.energy = m.pacts.heat
 	m.interval_error = 0.0
 	m.step(drive,angle_at(data,at+4),bool(f&1),push,bool(f&2),bool(f&4),turn,bool(f&8))
 	m.gun = angle_at(data,at+8)
-	m.shot = bool(f&16)
+	m.shot = bool(f&SHOT)
 	m.boosted = bool(f&32)
 	m.drift_ready = bool(f&64)
 	m.locked = bool(f&128)

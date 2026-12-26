@@ -89,7 +89,7 @@ func _init(first: Frame, last: Frame) -> void:
 # is unavailable to the replay and a quantized turn may cross a threshold.
 static func _pose(m: Model,controls: PackedByteArray,at: int) -> Array:
 	var flags := controls.decode_u16(at) if at>=0 else 0
-	return [m.pos,m.vel,m.heading,m.gun,m.thrust,m.exhaust_dir,m.burst,m.boosted,m.drift_ready,m.shot,flags>>11]
+	return [m.pos,m.vel,m.heading,m.gun,m.thrust,m.exhaust_dir,m.burst,m.boosted,m.drift_ready,flags>>11]
 
 func _pilot() -> void:
 	var model := Model.new()
@@ -143,8 +143,13 @@ func pilot(ship: Model, elapsed: float) -> int:
 	var pose: Array = old if t<0.5 else next
 	ship.boosted = pose[7]
 	ship.drift_ready = pose[8]
-	ship.shot = pose[9]
-	return pose[10]
+	# A firing edge belongs to exactly one physics tick. The tail of the
+	# command log is still authoritative when an entire span cannot replay.
+	var step := floori(elapsed)
+	if step<=0: ship.shot = a.craft.shot
+	elif step>=ticks: ship.shot = b.craft.shot
+	else: ship.shot = Logbook.fired(b.controls,ticks-step)
+	return pose[9]
 
 # Endpoint tangents use one physical step. Bound them near impacts so a
 # correction, sharp bounce or paused enemy cannot overshoot its endpoints.
