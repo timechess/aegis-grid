@@ -74,6 +74,23 @@ func reserve() -> int:
 	for n: int in s.core.get("reserve",{}).values(): total += n
 	return total
 
+static func _member(p: Dictionary) -> Dictionary:
+	return {"name":p.name,"strategy":p.strategy,"frame":p.frame,"life":p.life}
+
+static func _valid_roster(state: Dictionary) -> bool:
+	var roster: Variant = state.report.roster
+	if not state.win or state.stage!="end" or state.wave!=15 or not roster is Dictionary: return false
+	if roster.size()>Rules.CAPACITY or not roster.has_all(state.order): return false
+	for id: Variant in roster:
+		if not id is int or id<1 or id>Rules.CAPACITY: return false
+		var p: Variant = roster[id]
+		if not p is Dictionary or p.get("name") is not String: return false
+		if p.get("strategy") is not int or not Plans.valid(p.strategy): return false
+		if p.get("frame") is not int or p.frame<0 or p.frame>3: return false
+		if p.get("life") is not int or p.life<0 or p.life>Plans.limit(p.strategy): return false
+		if state.pilots.has(id) and p!=_member(state.pilots[id]): return false
+	return true
+
 # Check the shape and roster before replacing the last good state. In
 # particular a partial lobby or a stale captain cannot take over a voyage.
 static func readable(state: Dictionary, me: int) -> bool:
@@ -106,6 +123,7 @@ static func readable(state: Dictionary, me: int) -> bool:
 			if p.life<0 or p.life>Plans.limit(p.strategy): return false
 			if state.stage=="strategy" and p.life!=Plans.limit(p.strategy): return false
 			claimed.append(p.strategy)
+	if state.report.has("roster") and not _valid_roster(state): return false
 	if state.stage=="lobby": return state.wave==0 and state.bans.is_empty()
 	if not Rules.Stock.valid_bans(state.bans): return false
 	if state.bosses.size()!=Rules.WAVE.size(): return false
@@ -521,6 +539,11 @@ func _resolve(result: String) -> void:
 	# Both crew modes spend the final reserve on overtime only. A wipe is final.
 	if s.wave==15 or active().is_empty():
 		s.win = result=="boss_won"
+		# The live membership can change before all clients save a victory.
+		# Include spectators who stayed through the final battle.
+		if s.win:
+			report["roster"] = {}
+			for id: int in s.order: report.roster[id] = _member(s.pilots[id])
 		_stage("end")
 	elif result in ["boss_won","boss_lost"]: _stage("report",RANK_MS+(BREAK_MS if result=="boss_won" else 0))
 	else: _stage("report",REPORT_MS)

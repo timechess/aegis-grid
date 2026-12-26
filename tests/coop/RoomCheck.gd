@@ -484,6 +484,16 @@ func four() -> void:
 		if room.s.stage=="boss": hit(3,[],false,room.s.core.cap)
 	var parts := room.shares(1000)
 	check(parts[1]>0 and parts[1]+parts[2]+parts[3]+parts[4]==1000,"departed damage stays visible")
+	check(room.s.win and room.s.report.roster.keys()==[2,3,4],"a pre-victory departure stays in damage rankings only")
+	start(3)
+	room.s.pilots[3].life = 0
+	battle(15)
+	hit(1,ids(1))
+	for phase in 8:
+		if room.s.stage!="boss": break
+		hit(1,[],false,room.s.core.cap)
+	room.leave(3)
+	check(room.s.report.roster[3].life==0 and Room.readable(room.s,1),"a spectator who stayed for the win remains on the roster")
 
 func edge_cases() -> void:
 	start()

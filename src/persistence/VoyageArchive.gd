@@ -199,8 +199,10 @@ func record_team(run: Run,state: Dictionary,me: int) -> bool:
 	for row: Dictionary in records:
 		if row.get("run_id")==key: return false
 	var members := []
-	for id: int in state.order:
-		var pilot: Dictionary = state.pilots[id]
+	# Older captains send only the current membership in seat order.
+	var roster: Dictionary = state.report.get("roster",state.pilots)
+	for id: int in roster:
+		var pilot: Dictionary = roster[id]
 		members.append({"name":pilot.name,"strategy":pilot.strategy,"frame":pilot.get("frame",0),
 			"life":pilot.life,"self":id==me,"damage":int(state.core.get("damage",{}).get(id,0))})
 	records.push_front({"run_id":key,"date":Time.get_datetime_string_from_system(false,true),

@@ -73,17 +73,35 @@ func _ready() -> void:
 	run.cooperative = true
 	run.choose_strategy(24)
 	run.wave = 15
-	room.s.wave = 15
-	room.s.stage = "end"
-	room.s.core = {"damage":{first:828}}
+	room.s.wave = 14
+	room._port()
+	room._launch()
+	room._damage(3-first,828)
+	for shell in 8:
+		if not room.s.core.hp: break
+		room._damage(first,room.s.core.hp)
+	check(room.s.core.hp==0,"final shields and hull exhausted")
 	var plan := Run.new()
 	plan.run_id = stamp
 	plan.roll_bans()
 	reloaded.archive.remember(plan,"opening")
 	check(not reloaded.archive.record_team(run,room.s,first),"loss has no victory record")
-	room.s.win = true
+	room._resolve("boss_won")
 	check(reloaded.archive.record_team(run,room.s,first) and not reloaded.archive.record_team(run,room.s,first),"one team victory per room")
 	check(reloaded.strategy_clears()[24]==6 and reloaded.archive.records[0].team[first-1].frame==3,"victory retains the chosen border")
+	var previous := room.s.duplicate(true)
+	previous.report.erase("roster")
+	var legacy := Session.new().archive
+	check(Room.readable(previous,first) and legacy.record_team(run,previous,first)
+		and legacy.records[0].team==reloaded.archive.records[0].team,"older captains can still report a full team")
+	# A slow client can receive victory and a departure in the same poll.
+	room.leave(3-first)
+	var late := Session.new().archive
+	var after_exit: Dictionary = bytes_to_var(var_to_bytes(room.s))
+	check(Room.readable(after_exit,first) and late.record_team(run,after_exit,first),"save directly from the final handoff")
+	check(late.records[0].team==reloaded.archive.records[0].team,"a teammate leaving the results cannot erase their contribution")
+	after_exit.report.roster[3-first].frame = 4
+	check(not Room.readable(after_exit,first),"departed pilots also require a valid frame")
 	reloaded.archive.open("user://",Run.Mode.STANDARD)
 	check(reloaded.archive.resume().run_id==stamp and reloaded.strategy_clears()[24]==6,"team history cannot erase solo progress")
 	for mode: int in [Run.Mode.AUTO,Run.Mode.STANDARD]:
