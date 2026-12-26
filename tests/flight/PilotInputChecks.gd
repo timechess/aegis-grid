@@ -148,6 +148,48 @@ func sight() -> void:
 	check(clear.warnings.is_empty(),"spent plate also releases the advancing piston")
 	lab.flow.title()
 
+func prediction_range() -> void:
+	var d := Lab.Sector.new()
+	d.arena_size = Vector2(3200,1800)
+	d.half_size = d.arena_size/2
+	d.intro = 0
+	var ship := Lab.Sector.Model.new()
+	ship.pos = Vector2(1500,0)
+	ship.vel = Vector2(600,0)
+	var far := d.spawn(d.Kind.ROW,Vector2(-100,300),Vector2.UP*200,9,10,120)
+	far.seeking = true
+	var across := d.spawn(d.Kind.ROW,Vector2(-1430,0),Vector2.LEFT*250,9,10,120)
+	across.pattern = d.Path.ARC
+	across.curve = 0.02
+	var near := d.spawn(d.Kind.ROW,Vector2(1230,0),Vector2.RIGHT*600,9,10,120)
+	near.seeking = true
+	d.boss = Sight.ClockBoss.new()
+	d.boss.core = Lab.Sector.Unit.new()
+	d.boss.core.hp = 100
+	d.boss.action = "return"
+	var star := d.spawn(d.Kind.ROW,Vector2(0,650),Vector2.DOWN*200,9,10,120)
+	star.pattern = d.Path.HOUR
+	star.age = Sight.ClockBoss.CATCH_START-6
+	var current := Sight.new()
+	current.sample(d,ship,12,null,true)
+	check(current.shots.size()==4 and current.shots[0].speed==far.velocity and current.shots[0].path.is_empty(),
+		"distant missiles retain their observation without a steering forecast")
+	check(current.shots[1].path.size()==Sight.HORIZON+1 and current.shots[2].path.size()==Sight.HORIZON+1,
+		"forecast both an incoming missile and a curve across a seam")
+	check(current.stars==[current.shots[3]] and current.stars[0].path.is_empty() and current.stars[0].catch_in==6,
+		"preserve the capture window even for a distant star")
+	var route := Auto.Brain.Route.new()
+	route.project(current,12,[])
+	route.threats()
+	check(route.shots.has(current.shots[1]),"rank the curved threat from across the seam")
+	d.mirror = true
+	far.pos = ship.pos-Vector2(1040,0)
+	var reflected := Sight.new()
+	reflected.sample(d,ship,12,null,true)
+	check(reflected.shots[1].path.is_empty() and not reflected.shots[2].path.is_empty(),
+		"mirrors do not join opposite edges")
+	check(not reflected.shots[0].path.is_empty(),"include the exact 480 + 0.7 * (600 + 200) range limit")
+
 func passages() -> void:
 	# A regular pilot entering with lateral momentum has to brake or steer
 	# even when a boss is intangible and no gun target remains.
@@ -790,6 +832,7 @@ func _ready() -> void:
 	rhythm()
 	limits()
 	sight()
+	prediction_range()
 	passages()
 	loadout_changes()
 	revised_goals()

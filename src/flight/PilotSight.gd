@@ -12,6 +12,15 @@ const Kite := preload("res://src/enemies/bosses/SunKite.gd")
 const Shape := Zone.Shape
 const STRIDE := 6
 const HORIZON := 7
+const GLIDE_TIME := 0.63
+const FORECAST_TIME := STRIDE*HORIZON/60.0
+
+# The fresh ace observation and the delayed route must measure distance
+# on the same side of a crossing. Mirrored arenas have no seam.
+static func glide_jump(origin: Vector2, speed: Vector2, arena: Vector2, reflected: bool) -> Vector2:
+	if reflected: return Vector2.ZERO
+	var end := origin+speed*GLIDE_TIME
+	return Sector.Model.Tuning.crossing(end,speed,arena)
 
 class Contact:
 	var key: int
@@ -75,9 +84,14 @@ class Shot:
 	var catch_left := 0
 	var path := PackedVector2Array()
 
+	# Choose the nearer side of a crossing and reject out-of-range shots
+	# before either tracing their path or ranking them as threats.
+	func route_offset(delta: Vector2,jump: Vector2,pilot_speed: float) -> Vector2:
+		if jump!=Vector2.ZERO and (delta+jump).length_squared()<delta.length_squared(): delta += jump
+		var envelope := 480.0+FORECAST_TIME*(pilot_speed+speed.length())
+		return delta if delta.length_squared()<=envelope*envelope else Vector2.INF
+
 	func trace(b: Sector.Threat, target: Vector2, motion: Vector2) -> void:
-		speed = b.velocity
-		if not b.seeking and b.pattern==Sector.Path.STRAIGHT: return
 		var at := point
 		var v := speed
 		path.resize(HORIZON+1)
@@ -413,6 +427,8 @@ func sample(d: Sector,s: Sector.Model,step: int,previous: RefCounted,enhanced :=
 	for u in d.units:
 		if u.hp>0 and d.inside_arena(u.p,u.radius): _watch(u,previous,d.boss)
 	if intro: return
+	var jump := glide_jump(pos,velocity,span,mirror) if precise and not d.active.is_empty() else Vector2.ZERO
+	var pilot_speed := velocity.length()
 	for b in d.active:
 		if b.remaining<=0: continue
 		if b.kind==Sector.Kind.FIELD:
@@ -424,8 +440,12 @@ func sample(d: Sector,s: Sector.Model,step: int,previous: RefCounted,enhanced :=
 		if not d.inside_arena(b.pos,b.radius): continue
 		var shot := Shot.new()
 		shot.point = b.pos
-		if precise: shot.trace(b,pos,velocity)
-		else: shot.speed = _estimate(previous,-b.id,b.pos,3600.0)
+		shot.speed = b.velocity if precise else _estimate(previous,-b.id,b.pos,3600.0)
+		# Precise snapshots are consumed on the same tick. Keep every
+		# sighting and capture window even if the path will be discarded.
+		if precise and (b.seeking or b.pattern!=Sector.Path.STRAIGHT):
+			if shot.route_offset(b.pos-pos,jump,pilot_speed).is_finite():
+				shot.trace(b,pos,velocity)
 		if precise and b.pattern==Sector.Path.HOUR and d.boss is ClockBoss and d.boss.can_reverse():
 			shot.catch_in = ClockBoss.CATCH_START-b.age
 			shot.catch_left = shot.catch_in+ClockBoss.CATCH_SPAN

@@ -113,24 +113,20 @@ func threats() -> void:
 	# Rank by closest approach along the current glide, so a dense ring
 	# cannot push a nearby incoming shot out of the fixed work budget.
 	var ranked: Array[float] = []
-	var end := origin+velocity*0.63
-	var jump := end-bounds(end,velocity) if not view.mirror else Z
+	var jump := Sight.glide_jump(origin,velocity,view.span,view.mirror)
 	var speed := velocity.length()
 	var travel := velocity*DT
 	for b in view.shots:
-		var offset := b.point+b.speed*delay-origin
-		var envelope := 480.0+0.7*(speed+b.speed.length())
-		if jump!=Z and (offset+jump).length_squared()<offset.length_squared(): offset += jump
-		var distance_sq := offset.length_squared()
-		if distance_sq>envelope*envelope: continue
-		var risk := nearest(offset,(b.speed-velocity)*0.63)
+		var offset := b.route_offset(b.point+b.speed*delay-origin,jump,speed)
+		if not offset.is_finite(): continue
+		var risk := nearest(offset,(b.speed-velocity)*Sight.GLIDE_TIME)
 		if not b.path.is_empty():
 			for k in HORIZON:
 				var relative := b.path[k]-origin-velocity*(k*DT)
 				risk = minf(risk,nearest(relative,b.path[k+1]-b.path[k]-travel))
 		if risk<190.0*190.0: nearby += 1
 		if risk>510.0*510.0: continue
-		var score := risk+0.07*distance_sq
+		var score := risk+0.07*offset.length_squared()
 		var index := ranked.bsearch(score)
 		if index>=MAX_SHOTS: continue
 		ranked.insert(index,score)
