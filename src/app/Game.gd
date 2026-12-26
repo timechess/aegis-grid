@@ -1061,6 +1061,7 @@ func _keep_outbound_shot(shot: PlayerShot, start: Vector2) -> bool:
 		var seam := fx.edge(start,shot.velocity.normalized())
 		shot.stamp.seam = [seam,seam-shift]
 		shot.pos -= shift
+		if flight_log: flight_log.wrap(shot,tick)
 		return true
 	return duel.inside_arena(shot.pos,12)
 

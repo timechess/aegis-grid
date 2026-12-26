@@ -74,8 +74,17 @@ func clear() -> void:
 # Store the original trajectory in launch order. Pool reuse starts a new
 # record, even when the previous shot is still in the replay window.
 func launch(projectile: PlayerShot, tick: int) -> void:
+	_segment(projectile,tick,projectile.pos)
+
+func wrap(projectile: PlayerShot, tick: int) -> void:
+	# The exit and re-entry share a tick. Each wire segment describes the
+	# position before its first step, even for a late observer.
+	retire(projectile,tick)
+	_segment(projectile,tick,projectile.pos-projectile.velocity*Model.DT)
+
+func _segment(projectile: PlayerShot, tick: int, origin: Vector2) -> void:
 	serial += 1
-	flying[projectile] = [serial,tick,0,projectile.pos,projectile.velocity,projectile.kind,0]
+	flying[projectile] = [serial,tick,0,origin,projectile.velocity,projectile.kind,0]
 
 static func mask(info: Dictionary) -> int:
 	var flags := 0

@@ -567,6 +567,44 @@ func projectile_history() -> void:
 	check(shots.size()==Shots.SHOT*Shots.MAX_SHOTS and Shots.restore_shots(shots,22,index),"bounded shot history fits the wire decoder")
 	check(logbook.projectiles(22+Log.HISTORY+1).size()==Log.MAX_FLYING,"retired rounds age out of the replay window")
 
+func wrapped_projectile() -> void:
+	var lane := {"seat":1,"groups":["SS"],"hull":1.0,"hit":1.0,"basis":0,"cap":0,"extra":0,"bounty":0}
+	lab.flow.launch(Voyage.new(1,RandomNumberGenerator.new(),"",null,0,0,lane))
+	var run := Game.Run.new()
+	run.slots[0] = run.card(100)
+	run.rebuild()
+	lab.fx = Game.ModuleFX.new(lab,run)
+	lab.tick = 20
+	var edge := lab.sector.half_size.x
+	lab.emit_shot(Vector2(edge-40,0),Vector2.RIGHT*1920,Game.Round.BASIC,10,{"shield":true,"hot":true})
+	var first := Live.Frame.new()
+	var actual := []
+	for step in 6:
+		lab._advance_rounds(Z)
+		var shot := lab.bullets[0]
+		actual.append(shot.pos)
+		var frame := Live.Frame.new()
+		check(frame.decode(Live.Wire.unpack(Live.capture(lab,710,30000+step*16),true),710),"wrapped projectile snapshot")
+		if step==0: first = frame
+		var visible := []
+		for row: Dictionary in frame.shots.values():
+			if row.start<=lab.tick and row.stop>lab.tick:
+				visible.append(row.p+row.v*((lab.tick-row.start+1)/60.0))
+		check(visible.size()==1 and visible[0].distance_to(shot.pos)<0.1,"a late observer sees one shot on the correct side of the arena")
+		if step==5:
+			var span := Live.Span.new(first,frame)
+			var segments := span.shots.values()
+			check(segments.size()==2 and lab.flight_log.flying.size()==1 and actual[0].x>0 and actual[1].x<0
+				and segments[0].stop==first.tick+1 and segments[1].start==first.tick+1 and segments[1].info.has("hot"),
+				"the outgoing segment ends exactly when the return segment starts")
+		lab.tick += 1
+	lab.bullets[0].remaining = 1
+	lab._advance_rounds(Z)
+	check(lab.bullets.is_empty() and lab.flight_log.flying.is_empty() and lab.flight_log.expired.size()==2,
+		"retiring a wrapped round leaves no live segment")
+	lab.fx = null
+	lab.clear_rounds()
+
 func sonic_anchor() -> void:
 	var p := lab.ship.pacts
 	var saved := p.pieces.duplicate()
@@ -910,6 +948,7 @@ func _ready() -> void:
 	overlay.add_child(view)
 	if graphical: sky_warning()
 	impact_sounds()
+	wrapped_projectile()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 327
 	var epoch := 0
