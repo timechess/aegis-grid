@@ -54,7 +54,7 @@ var key_travel:=-10.
 var previous_touch:=Vector2.INF
 func install() -> void:
 	archive_link.connect(transfer)
-	get_window().focus_exited.connect(release)
+	get_window().focus_exited.connect(_focus_lost)
 	get_window().mouse_exited.connect(release)
 	material=shader("paper")
 	attach_projector()
@@ -287,6 +287,7 @@ func roll(step:int) -> void:
 	elif page in DB:archive_step(step)
 	elif page=="log":drum_select(item+step)
 	elif page=="settings":
+		if gain_drag or pressed_volume>=0:release()
 		var actions:=["default","back","apply"]
 		var count:=Settings.FIELDS.size() if rail_tab==0 else Settings.ACTIONS.size()
 		var current:=count+actions.find(pad_focus) if pad_focus!="" else digit%Settings.BIND
@@ -455,6 +456,12 @@ func _draw() -> void:
 		"profile","confirm":manifest()
 		_:destination()
 
+func _focus_lost() -> void:
+	release()
+	if capture>=0:
+		capture=-1
+		warning=""
+
 func release() -> void:
 	scrubbing=false
 	gain_drag=false
@@ -469,7 +476,8 @@ func handle(event:InputEvent) -> void:
 	if locked or not visible or requested!="" or phase<.71 or control_z<.97:
 		if event is InputEventMouseButton and not event.pressed:release()
 		return
-	if event is InputEventKey and (event.keycode==KEY_ESCAPE or event.echo):return
+	if event is InputEventKey and event.keycode==KEY_ESCAPE:return
+	if Settings.ignore_shortcut(event,capture>=0):return
 	if capture>=0:
 		if event is InputEventKey or event is InputEventMouseButton:
 			if not event.is_pressed():return
@@ -605,6 +613,8 @@ func act(id:String,from_press:=false) -> void:
 	if id=="back":previous();return
 	if id=="root":reset_home();return
 	if id in ["av","controls"]:
+		release()
+		buttons.clear()
 		pad_focus=""
 		rail_tab=int(id=="controls")
 		digit=Settings.BIND if rail_tab==1 else Settings.MASTER
@@ -674,7 +684,9 @@ func act(id:String,from_press:=false) -> void:
 					flow.lab.preview_mix(draft)
 					return
 			Settings.CAPTIONS:draft.captions_off=not draft.captions_off
-			_:capture=k-Settings.BIND
+			_:
+				release()
+				capture=k-Settings.BIND
 		if k in [5,6,7,Settings.VOICE]:preview_levels(k)
 
 func preview_levels(k:int) -> void:

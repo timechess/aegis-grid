@@ -177,6 +177,109 @@ func boot() -> void:
 	Driver.wake(lab)
 	flow.title()
 
+func modified_key(code: Key,modifier: String) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	for down: bool in [true,false]:
+		event.set(modifier,down)
+		event.pressed = down
+		lab._input(event)
+
+func mouse_at(point: Vector2,down: bool,index := MOUSE_BUTTON_LEFT,ctrl := false) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = point
+	event.button_index = index
+	event.ctrl_pressed = ctrl
+	event.pressed = down
+	lab._input(event)
+
+func drag_to(point: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	event.position = point
+	lab._input(event)
+
+func binding_shortcuts() -> void:
+	for code: Key in [KEY_CTRL,KEY_ALT,KEY_META]: key(code)
+	for modifier: String in ["ctrl_pressed","alt_pressed","meta_pressed","shift_pressed","echo"]:
+		modified_key(KEY_K,modifier)
+	mouse_at(Vector2.ZERO,true,MOUSE_BUTTON_MIDDLE,true)
+	mouse_at(Vector2.ZERO,false,MOUSE_BUTTON_MIDDLE)
+
+func settings_gestures() -> void:
+	var p := flow.bridge.panel
+	Driver.choose(lab,"settings")
+	# Headless does not draw the hit areas. Register one as the last frame would.
+	var track := Rect2(1440,700,270,48)
+	p.area(track,"opt8")
+	var point := flow.bridge.position+p.position+track.get_center()*p.scale
+	mouse_at(point,true)
+	var voice: int = p.draft.levels[3]
+	check(p.pressed_volume==p.Settings.VOICE and voice!=lab.preferences.levels[3],"voice drag previews a new level")
+	key(KEY_UP)
+	drag_to(point+Vector2(70,0))
+	check(p.digit==p.Settings.EFFECTS and p.draft.levels[3]==voice,"row navigation ends the previous slider gesture")
+	mouse_at(point,false)
+	mouse_at(point,true)
+	key(KEY_TAB)
+	drag_to(point+Vector2(70,0))
+	check(p.rail_tab==1 and p.digit==p.Settings.BIND and p.draft.levels[3]==voice,"Tab cancels an active drag before the next motion")
+	mouse_at(point,false)
+	check(p.point(track.get_center())!="opt8","old sliders cannot be pressed again before redraw")
+	back()
+
+	Driver.choose(lab,"settings")
+	key(KEY_TAB)
+	p.area(track,"opt10")
+	mouse_at(point,true)
+	key(KEY_ENTER)
+	mouse_at(point,false)
+	check(p.capture==0 and p.armed.is_empty() and p.warning.is_empty(),"entering capture drops the previous press and ignores its release")
+	key(KEY_M)
+	root.mouse_exited.emit()
+	check(p.capture==0 and not p.warning.is_empty(),"leaving the window with the pointer keeps keyboard focus")
+	root.focus_exited.emit()
+	root.focus_entered.emit()
+	check(p.capture<0 and p.warning.is_empty(),"focus loss cancels capture and its warning")
+	key(KEY_K)
+	check(p.draft.keys==lab.preferences.keys,"the first key after focus returns is not rebound")
+	back()
+
+	Driver.choose(lab,"settings")
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	binding_shortcuts()
+	check(p.capture==0 and p.draft.keys==lab.preferences.keys and p.warning.is_empty(),"modified presses, echoes and releases leave capture listening")
+	mouse_at(point,true,MOUSE_BUTTON_MIDDLE)
+	mouse_at(point,false,MOUSE_BUTTON_MIDDLE)
+	check(p.capture<0 and p.draft.keys[0]==-MOUSE_BUTTON_MIDDLE,"the next plain mouse click binds once")
+	if p.capture>=0: key(KEY_ESCAPE)
+	back()
+
+func in_flight_bindings() -> void:
+	var sheet := flow.settings
+	sheet.open()
+	var point := sheet.origin+sheet.knob(sheet.VOICE).get_center()
+	mouse_at(point,true)
+	var voice: int = sheet.edit.levels[3]
+	key(KEY_TAB)
+	drag_to(sheet.origin+sheet.rect(sheet.CAPTIONS).get_center())
+	check(sheet.focus==sheet.CAPTIONS and sheet.edit.levels[3]==voice,"in-flight Tab ends the voice drag")
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	check(sheet.capture==0 and sheet.dragging<0,"in-flight binding takes over from a volume drag")
+	mouse_at(point,false)
+	binding_shortcuts()
+	check(sheet.capture==0 and sheet.edit.keys==lab.preferences.keys and sheet.error.is_empty(),"both editors reject the same shortcuts")
+	if sheet.capture>=0: key(KEY_ESCAPE)
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	modified_key(KEY_SHIFT,"shift_pressed")
+	check(sheet.capture<0 and sheet.edit.keys[1]==KEY_SHIFT,"Shift alone is a valid dash binding")
+	modified_key(KEY_TAB,"shift_pressed")
+	check(sheet.focus==sheet.BIND,"Shift+Tab still navigates outside capture")
+	key(KEY_ESCAPE)
+
 func settings() -> void:
 	var p := flow.bridge.panel
 	check(Driver.choose(lab,"settings"),"open console settings")
@@ -352,6 +455,8 @@ func play() -> void:
 	for ch in "星轨协议借时者局前策略限池休整港插件筛选返航":
 		check(Type.BOLD.has_char(ch.unicode_at(0)) and Type.MEDIUM.has_char(ch.unicode_at(0)),"console glyph "+ch)
 	await boot()
+	settings_gestures()
+	in_flight_bindings()
 	settings()
 	await first_flight()
 	other_routes()

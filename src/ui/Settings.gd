@@ -48,6 +48,17 @@ func _ready() -> void:
 static func caption_state(d: Prefs) -> String:
 	return Lex.line("settings_subtitles_off" if d.captions_off else "settings_subtitles_on",d.english)
 
+# Bindings store one physical key or button. Shift alone is a valid binding,
+# and Shift+Tab still navigates when the editor isn't listening for a key.
+static func ignore_shortcut(event: InputEvent,capturing: bool) -> bool:
+	if event is InputEventKey:
+		if event.echo: return true
+	elif not (capturing and event is InputEventMouseButton): return false
+	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return true
+	if not capturing: return false
+	var code := Prefs.event_code(event)
+	return code in [KEY_CTRL,KEY_ALT,KEY_META] or (event.shift_pressed and code!=KEY_SHIFT)
+
 static func snapshot(lab: Node,window: Window,defaults := false) -> Prefs:
 	var current: Prefs = lab.preferences.draft(defaults)
 	if not defaults:
@@ -149,7 +160,9 @@ func choose(i: int) -> void:
 		edit = edit.draft(true)
 		edit.resolution = mini(limit,edit.resolution)
 		flow.lab.preview_mix(edit)
-	elif i>=BIND: capture = i-BIND
+	elif i>=BIND:
+		dragging = -1
+		capture = i-BIND
 	elif i in [MASTER,MUSIC]:
 		if i==MASTER: edit.muted = not edit.muted
 		else: edit.music_off = not edit.music_off
@@ -188,12 +201,12 @@ func handle(event: InputEvent) -> void:
 				queue_redraw()
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton): return
-	if event is InputEventKey and (event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed): return
 	if not event.is_pressed():
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and dragging>=0:
 			dragging = -1
 			flow.lab.audio.notify("ui_clasp")
 		return
+	if ignore_shortcut(event,capture>=0): return
 	if capture>=0:
 		bind_event(event)
 		return
@@ -202,6 +215,7 @@ func handle(event: InputEvent) -> void:
 		match key:
 			KEY_ESCAPE: finish(false)
 			KEY_TAB,KEY_DOWN,KEY_UP:
+				dragging = -1
 				var step := -1 if key==KEY_UP or (key==KEY_TAB and event.shift_pressed) else 1
 				focus = posmod(focus+step,APPLY+1)
 				if focus==2 and (web or edit.fullscreen): focus += step
