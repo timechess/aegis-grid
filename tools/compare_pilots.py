@@ -17,9 +17,31 @@ TITLES = ("新手", "普通", "王牌", "混合")
 SEED = 20261223
 RANGE_TICKS = 40 * 60
 DECISION_STEP = 6
+DEFAULT_ENGINE = os.environ.get("GODOT") or ("Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot")
 
 
-def collect(project, folder, engine):
+def run_stage(command, env, log, timeout):
+    # Dependency errors can go to the console alone, even on a zero exit.
+    try:
+        process = subprocess.run(command, env=env, timeout=timeout, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired as error:
+        message = f"{log.stem} timed out after {timeout:g}s"
+        with log.open("a", encoding="utf-8") as out:
+            if error.stdout and not out.tell():
+                data = error.stdout
+                out.write(data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data)
+            print(f"\n{message}", file=out)
+        raise ValueError(f"{message}. See {log}") from error
+    print(process.stdout, end="", flush=True)
+    logged = log.read_text("utf-8", errors="replace") if log.is_file() else ""
+    if process.returncode or not logged or "ERROR:" in logged or "ERROR:" in process.stdout:
+        if process.stdout and "ERROR:" not in logged:
+            log.write_text(process.stdout, encoding="utf-8")
+        raise ValueError(f"Godot failed at {log.stem} (exit {process.returncode}). See {log}")
+
+
+def collect(project, folder, engine, timeout=1200):
     """Never open the live game or import resources in a competitor's checkout."""
     project = project.resolve()
     if not (project / "project.godot").is_file():
@@ -28,11 +50,18 @@ def collect(project, folder, engine):
     folder.mkdir(parents=True, exist_ok=False)
     profile = folder / "profile"
     profile.mkdir()
-    env = dict(os.environ, APPDATA=str(profile), XDG_DATA_HOME=str(profile))
+    env = dict(os.environ, APPDATA=str(profile), XDG_DATA_HOME=str(profile),
+               XDG_CONFIG_HOME=str(profile), XDG_CACHE_HOME=str(profile))
+    if sys.platform == "darwin":
+        env["HOME"] = str(profile)
     bench = "res://tests/flight/AutopilotChecks.tscn"
     trials = "res://tests/flight/PilotTrials.gd"
     commands = {
         "import": ["--import"],
+        # Check both script trees before a long range study. An incompatible
+        # checkout can fail to initialize, so --quit-after alone cannot help.
+        "check-trials": ["--check-only", "--script", trials],
+        "check-range": ["--check-only", "--script", bench.removesuffix(".tscn") + ".gd"],
         "range": [bench, "--", f"range-output={folder / 'range.jsonl'}",
                   f"range-timing={folder / 'range-timing.jsonl'}",
                   f"range-seed={SEED}", "range-runs=6"],
@@ -60,11 +89,9 @@ def collect(project, folder, engine):
         for name, args in commands.items():
             log = folder / (name + ".log")
             command = [engine, "--headless", "--path", str(root), "--log-file", str(log)]
-            if name != "import":
+            if name not in ("import", "check-trials", "check-range"):
                 command.extend(["--quit-after", "2500"])
-            subprocess.run([*command, *args], check=True, env=env)
-            if "ERROR:" in log.read_text(encoding="utf-8"):
-                raise ValueError(f"Godot error in {log}")
+            run_stage([*command, *args], env, log, timeout)
 
 
 def source_diff(a, b):
@@ -280,13 +307,20 @@ def summarize(folders):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--collect", type=Path, metavar="GODOT_PROJECT")
-    parser.add_argument("--engine", default="Godot_v4.8-stable_win64_console.exe")
+    parser.add_argument("--engine", default=DEFAULT_ENGINE)
+    parser.add_argument("--timeout", type=float, default=1200, help="Seconds per Godot process (default 1200)")
     parser.add_argument("folders", nargs="+", type=Path)
     args = parser.parse_args()
     if args.collect:
         if len(args.folders) != 1:
             parser.error("--collect needs one new output directory")
-        collect(args.collect, args.folders[0], args.engine)
+        if not 0 < args.timeout < float("inf"):
+            parser.error("--timeout must be positive and finite.")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    summarize(args.folders)
+    try:
+        if args.collect:
+            collect(args.collect, args.folders[0], args.engine, args.timeout)
+        summarize(args.folders)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))

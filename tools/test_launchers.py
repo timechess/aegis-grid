@@ -7,11 +7,30 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
+import compare_pilots
 import test as runner
 import test_coop
 
 
 class SuiteChecks(unittest.TestCase):
+    def test_console_only_compile_errors_stop_a_pilot_collection(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "check-trials.log"
+            log.write_text("Godot 4.8", "utf-8")
+            failure = Mock(returncode=0, stdout="SCRIPT ERROR: Compile Error: dependency")
+            with patch.object(compare_pilots.subprocess, "run", return_value=failure), patch("sys.stdout", io.StringIO()):
+                with self.assertRaisesRegex(ValueError, "check-trials"):
+                    compare_pilots.run_stage(["godot"], {}, log, 10)
+            self.assertIn("Compile Error", log.read_text("utf-8"))
+
+    def test_unresponsive_pilot_trial_reports_the_stalled_stage(self):
+        timeout = compare_pilots.subprocess.TimeoutExpired(["godot"], 10, output=b"pilot started")
+        with TemporaryDirectory() as folder, patch.object(compare_pilots.subprocess, "run", side_effect=timeout):
+            log = Path(folder) / "voyages.log"
+            with self.assertRaisesRegex(ValueError, "voyages timed out after 10s"):
+                compare_pilots.run_stage(["godot"], {}, log, 10)
+            self.assertIn("pilot started\nvoyages timed out after 10s", log.read_text("utf-8"))
+
     def test_output_paths_cannot_overwrite_each_other(self):
         with TemporaryDirectory() as folder:
             dest = Path(folder) / "measurements.csv"
