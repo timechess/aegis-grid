@@ -10,6 +10,7 @@ const FX := preload("res://src/build/ModuleFX.gd")
 const PERIOD := 4 # physics ticks, not display frames
 const BUFFER := 8
 const DELAY := 117.0
+const EVENT_HISTORY := 192
 var frames: Array[Frame] = []
 var latest: Frame
 var span: Span
@@ -99,7 +100,7 @@ func reset(id: int) -> void:
 
 func accept(packet: PackedByteArray, seq: int, now: int, viewport: Vector2) -> bool:
 	var data := Wire.unpack(packet,true)
-	if data.size()!=Frame.LENGTH or data[0]!=seq or not data[1] is int or data[1]<=number: return false
+	if not Frame.newer(data,seq,number): return false
 	var frame := Frame.new()
 	if not frame.decode(data,seq) or (latest and frame.stamp<=latest.stamp): return false
 	# A newly subscribed pilot, a pause, or a long network stall all start
@@ -178,8 +179,7 @@ func present(now: int) -> void:
 		trail.set_heat_level((first.options>>Frame.FLAME_SHIFT)&255,bool(factions.advanced&(1<<FX.P.FLAME)))
 		incoming.duel = sector
 		(incoming.material as ShaderMaterial).set_shader_parameter("steady",steady)
-		Frame._read(rings,Frame.RING_FIELDS,first.gauges)
-		Frame._read(hull,Frame.HULL_FIELDS,first.lights)
+		first.show_instruments(rings,hull)
 		fx.heat.beam_live = bool(first.options&256)
 		fx.heat.beam_at = first.tick+((first.options>>9)&15)
 		fx.panel = first.panel
@@ -259,6 +259,11 @@ func _accent(key: String, at: Vector2) -> void:
 	audio.source_pos = at
 	audio.cue(key)
 
+# All repeated anchors share one bounded set of already presented events.
+func _remember(key: Variant) -> void:
+	seen[key] = true
+	if seen.size()>EVENT_HISTORY: seen.erase(seen.keys()[0])
+
 func _strikes(frame: Frame) -> void:
 	# Use interpolated ages and the sender's stable ID. A late subscription
 	# should never replay a whole chord, even if its shapes are still visible.
@@ -275,8 +280,7 @@ func _strikes(frame: Frame) -> void:
 					boss.phase_cues(step,_accent)
 				heard_until = z.age
 		if z.rail_cue.is_empty() or z.age<z.windup or z.age>=z.windup+6 or seen.has(id): continue
-		seen[id] = true
-		if seen.size()>192: seen.erase(seen.keys()[0])
+		_remember(id)
 		_accent(z.rail_cue,z.voice_position())
 	if audio is Frame.Audio and audio.crossing: audio.pan_pass(sector.zones,sector.half_size,1.0)
 
@@ -333,7 +337,7 @@ func _present_special(ray: Dictionary) -> void:
 	var start: int = ray.end-ray.life
 	var key := Vector2i(ray.kind,start)
 	if start>play_tick or play_tick-start>=8 or seen.has(key): return
-	seen[key] = true
+	_remember(key)
 	_ensure_clock()
 	spectacle.launch(ray,maxi(1,ray.slots),ray.threads)
 
@@ -343,8 +347,7 @@ func _events(frame: Frame) -> void:
 			var start: int = frame.accents[cue]
 			var key := Vector2i(-1-Frame.Audio.Bank.CLIPS.keys().find(cue),start)
 			if start>play_tick or play_tick-start>=Frame.Audio.Bank.HISTORY or seen.has(key): continue
-			seen[key] = true
-			if seen.size()>192: seen.erase(seen.keys()[0])
+			_remember(key)
 			var stars := floori(frame.panel[Frame.DisplayState.STAR]/48.0) if cue=="star_load" else 1
 			audio.trick(cue,stars)
 		for ray: Dictionary in frame.beams:
@@ -366,16 +369,14 @@ func _events(frame: Frame) -> void:
 			var start: int = ray.end-ray.life
 			var key := Vector2i(ray.kind,start)
 			if start>play_tick or play_tick-start>=6 or seen.has(key): continue
-			seen[key] = true
-			if seen.size()>192: seen.erase(seen.keys()[0])
+			_remember(key)
 			audio.trick(cue,1)
 	for id: int in frame.flashes:
 		if seen.has(id): continue
 		var flash: Feedback.Flash = frame.flashes[id]
 		var age := flash.age+(play_ms-frame.stamp)*0.001
 		if age<0: continue
-		seen[id] = true
-		if seen.size()>192: seen.erase(seen.keys()[0])
+		_remember(id)
 		if age>=flash.life: continue
 		flash.age = age
 		flash.reduced = steady

@@ -37,7 +37,9 @@ func _init(first: Frame, last: Frame) -> void:
 	# survive a discontinuity. Late joiners never need an earlier key.
 	for id: int in a.shots:
 		if not b.shots.has(id):
-			shots[id].stop = mini(shots[id].stop,b.tick)
+			if shots[id].stop>b.tick:
+				shots[id] = shots[id].duplicate()
+				shots[id].stop = b.tick
 		elif shots[id].info.has("guide") and shots[id].stop>a.tick:
 			# Replace just this interpolation span, never a shared keyframe.
 			var shot: Dictionary = shots[id].duplicate()
@@ -94,7 +96,7 @@ static func _pose(m: Model,controls: PackedByteArray,at: int) -> Array:
 func _pilot() -> void:
 	var model := Model.new()
 	model.tune = a.craft.tune
-	Frame._read(model,Frame.SHIP,Frame._sample(a.craft,Frame.SHIP))
+	for key: String in Frame.SHIP: model.set(key,a.craft.get(key))
 	var span := Model.Tuning.flight_span(a.sector.arena_size)
 	var target := b.craft.pos
 	if not a.sector.mirror:

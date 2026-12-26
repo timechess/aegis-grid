@@ -212,7 +212,7 @@ func phase_samples(key: String, epoch: int) -> void:
 			if step==2: hear_passage(key,phase,beat,epoch)
 			if step==2 and key=="K":
 				var packet := Live.Wire.unpack(Live.capture(lab,epoch,42000),true)
-				var zone: Array = packet[10][0]
+				var zone: Array = packet[Live.Frame.Field.ZONES][0]
 				zone[14][6] = "unknown"
 				check(not Live.Frame.new().decode(packet,epoch),"reject an unrecognised area sound")
 				zone[14][6] = "echo_flyby"
@@ -221,6 +221,15 @@ func phase_samples(key: String, epoch: int) -> void:
 				check(Live.Frame.new().decode(packet,epoch),"accept a quiet answering note")
 				zone.resize(14)
 				check(Live.Frame.new().decode(packet,epoch),"accept an old stationary area")
+				var invalid := packet.duplicate(true)
+				invalid[Live.Frame.Field.ZONES].append(zone)
+				check(not Live.Frame.new().decode(invalid,epoch),"zone ids must identify one area")
+				invalid = packet.duplicate(true)
+				invalid[Live.Frame.Field.UNITS][0][4][0] = null
+				check(not Live.Frame.new().decode(invalid,epoch),"a unit needs a position")
+				invalid = packet.duplicate(true)
+				invalid[Live.Frame.Field.BOSS][0][0] = null
+				check(not Live.Frame.new().decode(invalid,epoch),"the encounter phase cannot be omitted")
 			if graphical: await RenderingServer.frame_post_draw
 
 func impact_issue() -> String:
@@ -557,6 +566,15 @@ func projectile_history() -> void:
 	check(Shots.restore_shots(shots,21,index) and index.size()==2
 		and index[1].stop==20 and index[1].info.has("hot") and not index[2].info.has("hot")
 		and index[2].p==projectile.pos,"new launches do not change the history of a pooled shot")
+	var earlier := Live.Frame.new()
+	earlier.tick = 21
+	earlier.shots = index
+	var later := Live.Frame.new()
+	later.tick = 41
+	var original_stop: int = index[2].stop
+	var gap := Live.Span.new(earlier,later)
+	check(gap.shots[2].stop==later.tick and earlier.shots[2].stop==original_stop,
+		"clipping a missing round is local to one playback interval")
 	logbook.clear()
 	for i in Log.MAX_RETIRED+1:
 		logbook.launch(projectile,22)
@@ -669,6 +687,8 @@ func relay_show() -> void:
 	lab.fx.now = lab.tick
 	for kind: int in [52,107,127]:
 		lab.fx.rays.clear()
+		if kind==52:
+			for i in Live.EVENT_HISTORY: view.seen[i] = true
 		lab.fx.glow(lab.ship.pos,lab.ship.pos+Vector2.RIGHT*260,"ffffff",24,20,kind)
 		lab.fx.rays.back().merge({"slots":1,"threads":10,"contacts":[lab.ship.pos],"first":kind!=52})
 		var packet := Live.capture(lab,709,22500)
@@ -678,6 +698,7 @@ func relay_show() -> void:
 		if graphical: await RenderingServer.frame_post_draw
 		var show_fx := view.spectacle
 		if kind==52:
+			check(view.seen.size()==Live.EVENT_HISTORY and not view.seen.has(0),"special events share the playback history limit")
 			check(show_fx!=null and show_fx.active and show_fx.stage.full and not show_fx.hold_world(),"relay visual only")
 			if show_fx:
 				check(show_fx.stage.rays.size()==1,"single replay of pilot event")
@@ -823,6 +844,22 @@ func anchors() -> void:
 	var data := Live.Wire.unpack(Live.capture(lab,702,22000,counts),true)
 	var snap := Live.Frame.new()
 	check(snap.decode(data,702),"independent view anchor")
+	check(data.size()==27 and data[0]==702 and data[2]==22000,"retain the published frame layout")
+	for column in data.size():
+		var missing := data.duplicate()
+		missing[column] = null
+		check(not Live.Frame.new().decode(missing,702),"required frame column %d"%column)
+	for field: int in [Live.Frame.Field.DUEL,Live.Frame.Field.SHIP]:
+		var missing := data.duplicate(true)
+		missing[field][0] = null
+		check(not Live.Frame.new().decode(missing,702),"only tuning fields can omit a default in flight state")
+	for value: Variant in [0.0,-1.0,20001.0,true]:
+		var invalid := data.duplicate(true)
+		invalid[Live.Frame.Field.TUNING][Live.Frame.MOTION.find("turn")] = value
+		check(not Live.Frame.new().decode(invalid,702),"invalid turn override "+str(value))
+	var trailing := data.duplicate(true)
+	trailing[Live.Frame.Field.HULL].append(null)
+	check(not Live.Frame.new().decode(trailing,702),"unexpected trailing instrument field")
 	check(snap.tally==counts and snap.craft.tune.turn==720.0 and snap.craft.tune.gimbal==lab.ship.tune.gimbal,"restore per-seat counters and tuning")
 	var pose: Live.Feedback.Flash = snap.flashes.get(effect.get_instance_id())
 	check(pose!=null and pose.anchors==effect.anchors and pose.radius==86 and pose.encounter=="D","restore collapse")
