@@ -5,9 +5,12 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
-import export
-import export_signal
-import test_coop
+if __package__:
+    from . import export, export_signal, test_coop
+else:
+    import export
+    import export_signal
+    import test_coop
 
 
 def wsl_path(path):

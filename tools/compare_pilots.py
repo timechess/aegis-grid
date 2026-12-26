@@ -10,7 +10,10 @@ import subprocess
 import sys
 import tempfile
 
-from godot_env import DEFAULT_ENGINE, profile_env
+if __package__:
+    from .godot_env import DEFAULT_ENGINE, profile_env
+else:
+    from godot_env import DEFAULT_ENGINE, profile_env
 
 REFEREE = Path(__file__).resolve().parents[1]
 GRADES = ("ROOKIE", "REGULAR", "ACE", "MIXED")

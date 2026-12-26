@@ -10,13 +10,26 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import compare_pilots
-import godot_env
-import test as runner
-import test_coop
+if __package__:
+    from . import compare_pilots, godot_env, test as runner, test_coop
+else:
+    import compare_pilots
+    import godot_env
+    import test as runner
+    import test_coop
 
 
 class SuiteChecks(unittest.TestCase):
+    def test_entry_points_support_scripts_and_modules(self):
+        for tool in ("test", "test_coop", "test_desktop", "compare_pilots", "export", "export_signal"):
+            option = "--list" if tool == "test" else "--help"
+            for command in ([f"tools/{tool}.py"], ["-m", f"tools.{tool}"]):
+                with self.subTest(command=command):
+                    result = subprocess.run([sys.executable, *command, option], cwd=runner.ROOT,
+                                            capture_output=True, encoding="utf-8", errors="replace", timeout=20)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("Core" if tool == "test" else "--help", result.stdout)
+
     def test_a_timed_out_wave_cannot_be_a_win(self):
         wave = dict(wave=7, ticks=3600, hits=4, defense=3, gear=[0] * 8, won=True, timeout=False)
         self.assertTrue(compare_pilots.valid_wave(wave, 7))

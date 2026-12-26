@@ -11,7 +11,10 @@ import sys
 from tempfile import TemporaryDirectory, mkdtemp
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
-from godot_env import DEFAULT_ENGINE, profile_env
+if __package__:
+    from .godot_env import DEFAULT_ENGINE, profile_env
+else:
+    from godot_env import DEFAULT_ENGINE, profile_env
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_DIRS = (".git", ".github", ".godot", ".local", "src", "assets", "addons", "tests", "tools", "docs")

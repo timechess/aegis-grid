@@ -6,8 +6,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import export
-import export_signal
+if __package__:
+    from . import export, export_signal
+else:
+    import export
+    import export_signal
 
 
 class ExportChecks(unittest.TestCase):
@@ -15,10 +18,9 @@ class ExportChecks(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
-        for module in (export, export_signal):
-            change = patch.object(module, "ROOT", self.root)
-            change.start()
-            self.addCleanup(change.stop)
+        change = patch.object(export, "ROOT", self.root)
+        change.start()
+        self.addCleanup(change.stop)
 
     def test_both_exporters_reject_source_folders_before_building(self):
         for name in ("src", "assets", "addons", "tests", "tools", ".git", ".godot"):
