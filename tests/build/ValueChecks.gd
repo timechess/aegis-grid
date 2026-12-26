@@ -1,34 +1,4 @@
-extends "TriggerChecks.gd"
-# Direct port and flight event fixtures. No shop bot or timed pilot.
-
-func port_with(cards: Dictionary, tier: int, elite: bool) -> Run:
-	var r := Run.new()
-	r.wave = 10
-	r.tier = tier
-	r.p.funds = 30
-	for i: int in cards:
-		r.slots[i] = r.card(cards[i],elite)
-		r.pool[cards[i]] -= 3 if elite else 1
-	r.rebuild()
-	r.refill(false)
-	return r
-
-func list_offer(r: Run, slot: int, n: int) -> void:
-	if r.offers[slot]!=n: r.replace_offer(slot,n)
-
-func inventory(r: Run) -> bool:
-	var used := {}
-	for n in r.offers:
-		if n: used[n] = int(used.get(n,0))+1
-	for i in r.slots.size():
-		var n := r.at(i)
-		if n: used[n] = int(used.get(n,0))+r.stock_count(i)
-	for prize in r.waiting:
-		if prize.stock: used[prize.id] = int(used.get(prize.id,0))+1
-	for n: int in r.DATA:
-		var want := 0 if n in r.blocked else Run.Stock.supply(n)
-		if r.pool[n]<0 or want!=r.pool[n]+int(used.get(n,0)): return false
-	return true
+extends "res://tests/fixtures/ModuleFixture.gd"
 
 func chained_discovery() -> void:
 	const Save := preload("res://src/persistence/Checkpoint.gd")
@@ -653,10 +623,7 @@ func transition_checks(elite: bool) -> void:
 	check(r.p.active(P.RAM) and r.p.active(P.REPAIR) and P.REPAIR in r.stack_targets(47),"Ram pair can build Carapace without Honor")
 
 func _ready() -> void:
-	add_child(lab)
-	lab.audio.muted = true
-	lab.manual = false
-	lab.set_physics_process(false)
+	start_lab()
 	dispatch_checks()
 	chained_discovery()
 	transfers()
@@ -674,7 +641,4 @@ func _ready() -> void:
 	lab.ordnance.queue_redraw()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	lab.queue_free()
-	await get_tree().process_frame
-	print("Value checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	await finish_checks("Value")

@@ -1,4 +1,4 @@
-extends "ValueChecks.gd"
+extends "res://tests/fixtures/ModuleFixture.gd"
 
 # Exercise the same port, loadout and projectile paths as a live run.
 const Save := preload("res://src/persistence/Checkpoint.gd")
@@ -281,10 +281,7 @@ func ember(rank: int) -> void:
 	check(Save.restore_pacts(Save.pack_pacts(p)).ember_rank==rank,"ember rank survives retry")
 
 func _ready() -> void:
-	add_child(lab)
-	lab.audio.muted = true
-	lab.manual = false
-	lab.set_physics_process(false)
+	start_lab()
 	honor()
 	pulse_against_boss()
 	linear_layers()
@@ -294,7 +291,4 @@ func _ready() -> void:
 	for elite: bool in [false,true]:
 		port_events(elite)
 		combat_events(elite)
-	lab.queue_free()
-	await get_tree().process_frame
-	print("Relay checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	await finish_checks("Relay")

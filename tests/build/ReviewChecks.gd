@@ -1,4 +1,4 @@
-extends "TriggerChecks.gd"
+extends "res://tests/fixtures/ModuleFixture.gd"
 
 const S := Run.Strategy
 const Save := preload("res://src/persistence/Checkpoint.gd")
@@ -280,17 +280,11 @@ func revised_combat() -> void:
 	check(p.layers[P.FLAME]==4 and p.layers[P.FUEL]==2,"dash crossing and fuel")
 
 func _ready() -> void:
-	add_child(lab)
-	lab.audio.muted = true
-	lab.manual = false
-	lab.set_physics_process(false)
+	start_lab()
 	vouchers()
 	consumables()
 	revised_growth()
 	revised_strategies()
 	frozen_trade()
 	revised_combat()
-	lab.queue_free()
-	await get_tree().process_frame
-	print("Review checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	await finish_checks("Review")

@@ -1,4 +1,4 @@
-extends "TriggerChecks.gd"
+extends "res://tests/fixtures/ModuleFixture.gd"
 
 # Single event and boundary checks. No timed firing range or progression bot.
 const Values := preload("res://src/build/ModuleFX.gd")
@@ -391,10 +391,7 @@ func jobs() -> void:
 	check(p.layers[P.ETCH]==before+5 and run.gains[65]==10 and p.layers[P.AIM]>=5 and run.uses[65]==1,"65 only pays once for a plugin kill")
 
 func _ready() -> void:
-	add_child(lab)
-	lab.audio.muted = true
-	lab.manual = false
-	lab.set_physics_process(false)
+	start_lab()
 	neutral()
 	neutral_hull()
 	lines()
@@ -404,7 +401,4 @@ func _ready() -> void:
 	full_heat_combo()
 	ribbons()
 	jobs()
-	lab.queue_free()
-	await get_tree().process_frame
-	print("Power checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	await finish_checks("Power")

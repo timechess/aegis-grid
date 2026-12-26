@@ -1,4 +1,4 @@
-extends "TriggerChecks.gd"
+extends "res://tests/fixtures/ModuleFixture.gd"
 # Enter at the collision layer. Calling fx.block directly misses both the
 # arena and hitbox checks and cannot exercise actual interception.
 func reflect(elite: bool, offset: int, jet := false) -> void:
@@ -59,16 +59,10 @@ func guard_window(age: int,elite: bool) -> void:
 	check(d.style.guards==int(age<18),"20 parry until 0.3 s")
 
 func _ready() -> void:
-	add_child(lab)
-	lab.audio.muted = true
-	lab.manual = false
-	lab.set_physics_process(false)
+	start_lab()
 	for elite: bool in [false,true]:
 		for offset: int in [200,8,0]: reflect(elite,offset)
 		reflect(elite,200,true)
 		ember(elite)
 		for age: int in [8,9,17,18]: guard_window(age,elite)
-	lab.queue_free()
-	await get_tree().process_frame
-	print("LivePower checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	await finish_checks("LivePower")

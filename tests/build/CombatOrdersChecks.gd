@@ -1,4 +1,4 @@
-extends "TriggerChecks.gd"
+extends "res://tests/fixtures/ModuleFixture.gd"
 
 const S := Run.Strategy
 
@@ -238,15 +238,9 @@ func flip() -> void:
 	check(fx.terminal.frost==34 and fx.terminal.reserve==18.5 and fx.terminal.shield_hits==24,"endless restores resources and cadence")
 
 func _ready() -> void:
-	add_child(lab)
-	lab.audio.muted = true
-	lab.manual = false
-	lab.set_physics_process(false)
+	start_lab()
 	small_pacts()
 	utility()
 	generic()
 	flip()
-	lab.queue_free()
-	await get_tree().process_frame
-	print("CombatOrders checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	await finish_checks("CombatOrders")
