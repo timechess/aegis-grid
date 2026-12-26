@@ -54,6 +54,8 @@ func _process(_dt: float) -> bool:
 		quit(1)
 	elif not sent and host.connected(2) and peer.connected(1):
 		if not peer.writable(1,true) or not host.writable(2): push_error("open channels not writable")
+		if host.send(2,PackedByteArray()) or peer.send(1,PackedByteArray(),true):
+			push_error("an empty packet must not acknowledge a failed encoding")
 		print("connected in ",at-started,"ms")
 		sent = true
 		print("accepted ",host.send(2,"X".repeat(8192).to_ascii_buffer())," ",peer.send(1,"V".repeat(5120).to_ascii_buffer(),true))

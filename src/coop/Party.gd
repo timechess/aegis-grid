@@ -176,7 +176,7 @@ func action(kind: String, data: Array = []) -> bool:
 	if pending.size()>=MAX_PENDING: return false
 	var event := ["input",s.id,s.term,s.seq,serial,kind,data.duplicate(true)]
 	var packet := Wire.pack(event)
-	if packet.is_empty() or packet.size()>Radio.MAX_EVENT: return false
+	if packet.is_empty(): return false
 	pending[serial] = event
 	# WebRTC orders accepted writes only. A later serial must not overtake
 	# a rejected write because the captain acknowledges cumulatively.

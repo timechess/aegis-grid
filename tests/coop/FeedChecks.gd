@@ -287,6 +287,8 @@ func network_flight() -> void:
 		if i%Live.PERIOD==0:
 			var slot := int(i/float(Live.PERIOD))
 			var packet := Live.capture(lab,501,1000+at)
+			maximum = maxi(maximum,packet.size())
+			check(not packet.is_empty() and packet.size()<=Radio.MAX_VIEW,"deliverable view at tick %d"%lab.tick)
 			if slot%11==7 or slot in [32,33]:
 				dropped += 1
 			else:

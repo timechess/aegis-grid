@@ -11,8 +11,9 @@ const AUTO_PORT := 0
 const FIRST_USER_PORT := 1024
 const SIGNAL_MS := 18000
 const RETRY_MS := 5000
-const MAX_EVENT := 49152
-const MAX_VIEW := 24576
+const Wire := preload("Wire.gd")
+const MAX_EVENT := Wire.MAX_EVENT
+const MAX_VIEW := Wire.MAX_VIEW
 var service: Beacon
 var protocol := Routes.PROTOCOL
 var socket: WebSocketPeer
@@ -318,7 +319,7 @@ func writable(k: int, picture := false) -> WebRTCDataChannel:
 	return channel
 
 func send(k: int, packet: PackedByteArray, picture := false) -> bool:
-	if packet.size()>(MAX_VIEW if picture else MAX_EVENT): return false
+	if packet.is_empty() or packet.size()>(MAX_VIEW if picture else MAX_EVENT): return false
 	var channel := writable(k,picture)
 	return channel!=null and channel.put_packet(packet)==OK
 
@@ -341,9 +342,9 @@ func _poll_peer(k: int, now: int) -> void:
 		return
 	for i in mini(128,ctrl.get_available_packet_count()):
 		var event := ctrl.get_packet()
-		if event.size()>MAX_EVENT: continue
+		if event.is_empty() or event.size()>MAX_EVENT: continue
 		l.heard = now
-		if not event.is_empty(): events.append([k,event])
+		events.append([k,event])
 	for i in mini(16,view.get_available_packet_count()):
 		var data := view.get_packet()
 		if data.is_empty() or data.size()>MAX_VIEW: continue

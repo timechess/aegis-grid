@@ -8,7 +8,7 @@
       "Control", "Flight", "PilotInput", "Rebound", "Style", "Pilot", "Visual", "Signal",
       "Music", "Assistant", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown"
     ],
-    "Coop": ["Feed", "StrategyDraft", "Room", "RelayConsole", "Peers"],
+    "Coop": ["Feed", "StrategyDraft", "Room", "RelayConsole", "Peers", "Wire"],
     "AI": ["Autopilot"],
     "Balance": ["Output", "Curve"]
   },
