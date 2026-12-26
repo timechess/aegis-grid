@@ -1037,6 +1037,30 @@ func frozen_exit_order() -> void:
 	host._clear_pause()
 	check(state.pilots[2].ack==ack+2 and state.core.damage[2]==4,"thaw processes the later stale-shell input once")
 
+func frozen_relay_exit() -> void:
+	for owner: int in [1,3]:
+		start(4)
+		room.s.contracts[owner] = {"ships":"gN","amount":3,"taken":owner}
+		battle(5)
+		var ships := ids(owner)
+		ships.pop_back()
+		hit(owner,ships,true)
+		for seat: int in [2,4-owner,4]: hit(seat,ids(seat))
+		timeout()
+		check(room.s.stage=="relay" and room.s.pilot==2,"the last bounty ship goes to the relay pilot")
+		var host := replica(1)
+		var helper := replica(2)
+		host.paused = host.now
+		host.missing = 4
+		host.rejoin_left = Party.GRACE
+		check(helper.action("combat",[ids(owner),false,0,0,{}]),"the relay kill is in flight")
+		host._message(2,(helper.radio as TestLink).last)
+		if owner==1: host.leave()
+		else: host._message(owner,["leave"])
+		var state := host.room.s
+		check(state.report.result=="perfect" and state.pilots[2].earned==3,"a departing owner cannot erase a prior relay bounty")
+		check(Room.readable(state,2) and state.pilots[2].ack==helper.serial,"the surviving pilot receives the settled reward")
+
 func bounded_pause() -> void:
 	start(3)
 	battle(4)
@@ -1360,6 +1384,7 @@ func _initialize() -> void:
 	congested_exit()
 	departing_damage()
 	frozen_exit_order()
+	frozen_relay_exit()
 	bounded_pause()
 	frozen_handoff()
 	simultaneous_departures()

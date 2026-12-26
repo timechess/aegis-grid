@@ -114,12 +114,20 @@ func _defer_input(id: int, msg: Array) -> void:
 		count += 1
 	if count<MAX_PENDING: _frozen_inputs.append([id,msg])
 
-func _apply_frozen(departing := 0) -> void:
-	# Commit through the last command from the departing pilot. Skipping
+func _leave_seat(id: int) -> void:
+	if not _frozen_inputs.is_empty():
+		# A relay pilot can have killed the owner's last bounty ship
+		# before the withdrawal removes it, even on captain handoff.
+		var relay_target: bool = room.s.stage=="relay" and room.count(id)>0
+		_apply_frozen(room.s.pilot if relay_target else id)
+	room.leave(id)
+
+func _apply_frozen(through_pilot := 0) -> void:
+	# Commit through the last command from the affected pilot. Skipping
 	# earlier volleys from other seats would give the wrong pilot a shell break.
 	var through := _frozen_inputs.size()
-	if departing:
-		while through>0 and _frozen_inputs[through-1][0]!=departing:
+	if through_pilot:
+		while through>0 and _frozen_inputs[through-1][0]!=through_pilot:
 			through -= 1
 		if not through: return
 	for i in through:
@@ -311,8 +319,7 @@ func _message(k: int, msg: Array) -> void:
 			if captain() and room.s.pilots.has(k):
 				radio.retired[k] = true
 				_forget_viewer(k)
-				if paused: _apply_frozen(k)
-				room.leave(k)
+				_leave_seat(k)
 				_send(k,["bye"])
 		"bye":
 			if closing and joined() and k==room.s.host: close()
@@ -369,8 +376,7 @@ func _connection() -> void:
 		radio.retired[lost] = true
 		radio._drop(lost)
 		_forget_viewer(lost)
-		if captain(): _apply_frozen(lost)
-		room.leave(lost)
+		_leave_seat(lost)
 		_clear_pause()
 		radio.promoted = true
 		radio.captain = room.s.host
@@ -459,7 +465,7 @@ func _depart() -> void:
 		return
 	closing = now+1200
 	if captain():
-		room.leave(self_id)
+		_leave_seat(self_id)
 		radio._signal(["host",room.s.host])
 		_broadcast(true)
 	else:
