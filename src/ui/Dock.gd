@@ -1587,83 +1587,39 @@ static func berth(i: int) -> String:
 
 func execute(key: String) -> void:
 	if _locked(): return
-	if key=="terms" and modal==Msg.port_view_module_file:
+	var op := key.get_slice(" ",0)
+	var j := key.get_slice(" ",1).to_int() if key.contains(" ") else -1
+	if drafting and op not in ["exit","close","title","reward","claim","choice"]: return
+	if r.fitting and op not in ["strategy","exit","close","title","info","model","slot","tag","all","launch","bans"]: return
+	if r.endless and op not in ["exit","close","title","claim","reward"]: return
+	queue_redraw()
+	if op=="terms" and modal==Msg.port_view_module_file:
 		show_terms = not show_terms
 		flow.lab.audio.notify("ui_detent")
-		queue_redraw()
 		return
 	show_terms = false
-	# A purchased card or a discovery can itself form a triple. Show the
-	# actual winning slot after any chained discovery dialogs have closed.
 	keyboard_choice = -1
-	var before := r.triples
-	var previous: Array = flow.assistant.port_state(r) if flow and flow.dock==self else []
-	var slots := r.slots.duplicate()
-	var discovery: bool = key.begins_with("choice ") and not r.pending.is_empty() and r.pending[0].type==0
-	_action(key)
-	if not previous.is_empty(): flow.assistant.port_change(r,previous)
-	if not r.pending.is_empty() and key.get_slice(" ",0) =="choice":
-		sparkle = 0.0
-		hover_lift.clear()
-	if r.triples>before:
-		flow.lab.audio.notify("ui_discovery")
-		for i in slots.size():
-			if r.slots[i].get("elite",false) and not slots[i].get("elite",false):
-				promotion_slot = i
-				lights.promote(slot_rect(i))
-				break
-	elif discovery:
-		flow.lab.audio.notify("ui_clasp",1.20)
-		for i in slots.size():
-			if slots[i].is_empty() and r.at(i):
-				lights.deliver(slot_rect(i))
-				break
-	if visible and flow:
-		match key.get_slice(" ",0):
-			"ledger","receipt","dispatch","bans","info","model","config","tag","reward","trade":
-				flow.lab.audio.notify("ui_page")
-			"close","reselect": flow.lab.audio.notify("ui_page",0.86)
-			"slot","all": flow.lab.audio.notify("ui_detent",1.0 if selected>=0 else 0.84)
-			"set": flow.lab.audio.notify("ui_clasp")
-			"lock": flow.lab.audio.notify("freeze" if r.frozen else "thaw")
-	if visible and key.get_slice(" ",0) in ["offer","direct","claim","set","transfer","choice","trade","reselect","recast","lock","roll","up","sell","order_apply","order_clear"]:
-		checkpoint()
-
-func _action(key: String) -> void:
-	var a := key.split(" ")
-	var j := a[1].to_int() if a.size()>1 else -1
-	if drafting and a[0] not in ["exit","close","title","reward","claim","take","choice"]: return
-	if r.fitting and a[0] not in ["strategy","exit","close","title","info","model","slot","tag","all","launch","bans"]: return
-	if r.endless and a[0] not in ["exit","close","title","claim","reward"]: return
-	queue_redraw()
-	if a[0]=="strategy" or a[0].begins_with("order_"):
+	if op=="strategy" or op.begins_with("order_"):
 		armed_id = 0
 		focus = -1
-		orders.action(self,a[0],j)
+		if op in ["order_clear","order_apply"]: _commit(op,j)
+		else: orders.action(self,op,j)
 		return
-	if a[0]=="close" and modal==Msg.port_view_module_file and focus>=0:
+	if op=="close" and modal==Msg.port_view_module_file and focus>=0:
 		modal = Msg.dock_factions
+		flow.lab.audio.notify("ui_page",0.86)
 		return
 	modal = ""
-	if a[0]!="offer": armed_id = 0
-	match a[0]:
+	if op!="offer": armed_id = 0
+	match op:
 		"reward":
-			if r.endless:
-				if j>=0 and j<3: reward_index = j
-				return
-			if not drafting or j<0 or j>=r.burden.choices.size(): return
+			if j<0 or j>=r.burden.choices.size(): return
 			reward_index = j
+			if r.endless: return
+			if not drafting: return
 			current = r.burden.choices[j].id
 			archive_tags = draft_tags(r.burden.choices[j])
 			modal = Msg.port_view_module_file
-		"claim":
-			if r.endless:
-				if drafting and r.next_challenge(j):
-					flow.lab.audio.notify("upgrade")
-					hide()
-					flow.launch(r.voyage)
-			elif drafting: begin_claim(j)
-			return
 		"exit":
 			modal = Msg.build_panel_exit_run
 		"bans":
@@ -1683,118 +1639,25 @@ func _action(key: String) -> void:
 			archive_tags = [focus] if j==Run.TRANSFER else r.available_tags(j)
 			modal = Msg.port_view_module_file
 		"info":
+			if selected<0 and (offer<0 or offer>=r.offers.size()): return
 			current = r.at(selected) if selected>=0 else r.offers[offer]
+			if not current: return
 			archive_tags = r.tags(selected) if selected>=0 else r.offer_tags(offer)
 			modal = Msg.port_view_module_file
-		"set":
-			r.dispatch(current,j)
-			if r.config.has(current):
-				lights.deliver(slot_rect(r.owners[current]))
-		"trade":
-			r.trade(j)
-			if r.pending.is_empty(): lights.deliver(slot_rect(j))
-		"reselect":
-			if r.back_from_trade(): configure(59)
 		"use_token":
 			if r.at(selected)==Run.TRANSFER: select_transfer(selected)
 			elif r.at(selected)==28: select_recast(selected)
-		"direct":
-			if r.direct_buy(offer,j):
-				offer = -1
-				flow.lab.audio.notify("buy")
-		"transfer":
-			if r.transfer(selected,j):
-				r.note = L.fmt(Msg.dock_gained,[D[r.at(j)].name,P.NAMES[r.slots[j].added.back()]])
-				lights.deliver(slot_rect(j))
-				flow.lab.audio.notify("upgrade")
-				selected = j
-				offer = -1
-		"recast":
-			if r.recast(selected,j):
-				selected = -1
-				flow.lab.audio.notify("buy")
-				lights.deliver(slot_rect(j))
-			offer = -1
-		"choice":
-			var task: Dictionary = r.pending.front()
-			var dest: int = task.get("slot",-1)
-			r.choose(j)
-			keyboard_choice = -1
-			if task.type!=0: flow.lab.audio.notify("ui_clasp",1.18)
-			if task.type==59 and dest>=0: lights.deliver(slot_rect(dest))
-			if task.type==4 and dest>=0:
-				lights.stock(offer_rect(dest,r.offers.size()))
-			if drafting:
-				finish_draft()
-				return
 		"all": show_all = not show_all
 		"tag":
 			focus = j
 			modal = Msg.dock_factions
 		"close":
 			focus = -1
-		"offer":
-			selected = -1
-			if j==offer and armed_id!=0 and armed_id==r.offers[j]:
-				if armed_id==82:
-					current = 82
-					options.clear()
-					for t: int in r.direct_choices(): option(L.t(P.NAMES[t]),"direct %d"%t)
-					if options.size(): modal = L.msg("dock_relic_hunt_choose_a_faction_to")
-					else: r.note = Msg.dock_activate_a_faction_first
-				else:
-					r.buy(j)
-					if r.offers[j]!=armed_id:
-						flow.lab.audio.notify("buy")
-						if armed_id in DIRECTED: selected = r.owners.get(armed_id,-1)
-					offer = -1
-				armed_id = 0
-			else:
-				flow.lab.audio.notify("cursor")
-				offer = j
-				armed_id = r.offers[j]
-			focus = -1
 		"slot":
 			focus = -1
 			offer = -1
 			selected = -1 if selected==j else j
-		"lock": r.frozen = not r.frozen
-		"roll":
-			offer = -1
-			var prior := r.rolls
-			var coupons := int(r.uses.get(7,0))
-			var awarded := int(r.gains.get(73,0))
-			r.refresh()
-			if not r.at(selected): selected = -1
-			if r.rolls>prior:
-				# These cards have just arrived. Never shatter the old ice over them.
-				lights.market.reset(false)
-				lights.market.elapsed = 1.0
-				flow.lab.audio.notify("ui_ratchet")
-				for k in r.offers.size():
-					if r.offers[k]: lights.stock(offer_rect(k,r.offers.size()))
-				if r.uses.get(7,0)>coupons: lights.send(Vector2(910,654),Vector2(1417,654),AQUA)
-				if int(r.gains.get(73,0))>awarded:
-					var t: int = r.config[73]
-					var rows := faction_order()
-					var step := minf(89,792.0/rows.size())
-					var emblem := Vector2(89,176+(rows.find(t)+0.5)*step)
-					lights.send(slot_rect(r.owners[73]).get_center(),emblem,Color(EffectText.ACCENT[t]))
-		"up":
-			var prior := r.tier
-			r.upgrade()
-			if r.tier>prior: flow.lab.audio.notify("upgrade")
-		"sell":
-			if selected>=0 and r.at(selected):
-				flow.lab.audio.notify("ui_refund")
-				var from := slot_rect(selected).get_center()
-				lights.send(from,MONEY)
-				var extras := r.sale_sources(selected)
-				for n: int in extras: lights.send(slot_rect(r.owners[n]).get_center(),MONEY,AQUA,0.1)
-				if r.at(selected)!=70 and D[r.at(selected)].tier>=3 and r.stack_target(70)>=0 and r.eligible_economy(70):
-					lights.send(from,slot_rect(r.partner(70)).get_center(),AQUA)
-			r.sell(selected)
-			selected = -1
+		"offer": _select_offer(j)
 		"launch":
 			if r.pending.size(): return
 			arrival.finish()
@@ -1807,7 +1670,158 @@ func _action(key: String) -> void:
 			hide()
 			flow.launch(r.voyage,true)
 			return
-	r.rebuild()
+		_: _commit(op,j)
+	if not visible or not flow: return
+	match op:
+		"ledger","receipt","dispatch","bans","info","model","config","tag","reward","trade": flow.lab.audio.notify("ui_page")
+		"close","reselect": flow.lab.audio.notify("ui_page",0.86)
+		"slot","all": flow.lab.audio.notify("ui_detent",1.0 if selected>=0 else 0.84)
+		"set": flow.lab.audio.notify("ui_clasp")
+		"lock": flow.lab.audio.notify("freeze" if r.frozen else "thaw")
+
+func _select_offer(j: int) -> void:
+	if j<0 or j>=r.offers.size() or not r.offers[j]: return
+	selected = -1
+	focus = -1
+	if j!=offer or armed_id!=r.offers[j]:
+		flow.lab.audio.notify("cursor")
+		offer = j
+		armed_id = r.offers[j]
+		return
+	armed_id = 0
+	if r.offers[j]==82:
+		current = 82
+		options.clear()
+		for t: int in r.direct_choices(): option(L.t(P.NAMES[t]),"direct %d"%t)
+		if options.size(): modal = L.msg("dock_relic_hunt_choose_a_faction_to")
+		else: r.note = Msg.dock_activate_a_faction_first
+		return
+	offer = -1
+	_commit("offer",j)
+
+# Navigation never copies the loadout, rebuilds stats or publishes a checkpoint.
+# Only a successful transaction can change the assistant or promotion display.
+func _commit(op: String,j: int) -> void:
+	var wave := r.wave
+	var before := r.triples
+	var previous: Array = flow.assistant.port_state(r) if flow and flow.dock==self else []
+	var slots := r.slots.duplicate()
+	var discovery: bool = op=="choice" and not r.pending.is_empty() and r.pending[0].type==0
+	if not _change(op,j): return
+	# Opening the next dock or launching combat publishes its own checkpoint.
+	if not visible or r.wave!=wave: return
+	if not previous.is_empty(): flow.assistant.port_change(r,previous)
+	if not r.pending.is_empty() and op=="choice":
+		sparkle = 0.0
+		hover_lift.clear()
+	if r.triples>before:
+		flow.lab.audio.notify("ui_discovery")
+		for i in slots.size():
+			if r.slots[i].get("elite",false) and not slots[i].get("elite",false):
+				promotion_slot = i
+				lights.promote(slot_rect(i))
+				break
+	elif discovery:
+		flow.lab.audio.notify("ui_clasp",1.20)
+		for i in slots.size():
+			if slots[i].is_empty() and r.at(i):
+				lights.deliver(slot_rect(i))
+				break
+	checkpoint()
+
+func _change(op: String,j: int) -> bool:
+	match op:
+		"order_clear","order_apply": return orders.action(self,op,j)
+		"offer":
+			var id := r.offers[j]
+			if not r.buy(j): return false
+			flow.lab.audio.notify("buy")
+			if id in DIRECTED: selected = r.owners.get(id,-1)
+		"claim":
+			if not drafting: return false
+			if r.endless:
+				if not r.next_challenge(j): return false
+				flow.lab.audio.notify("upgrade")
+				hide()
+				flow.launch(r.voyage)
+			else: return begin_claim(j)
+		"set":
+			if not r.dispatch(current,j): return false
+			if r.config.has(current): lights.deliver(slot_rect(r.owners[current]))
+		"trade":
+			if not r.trade(j): return false
+			if r.pending.is_empty(): lights.deliver(slot_rect(j))
+		"reselect":
+			if not r.back_from_trade(): return false
+			configure(59)
+		"direct":
+			if not r.direct_buy(offer,j): return false
+			offer = -1
+			flow.lab.audio.notify("buy")
+		"transfer":
+			if not r.transfer(selected,j): return false
+			r.note = L.fmt(Msg.dock_gained,[D[r.at(j)].name,P.NAMES[r.slots[j].added.back()]])
+			lights.deliver(slot_rect(j))
+			flow.lab.audio.notify("upgrade")
+			selected = j
+			offer = -1
+		"recast":
+			offer = -1
+			if not r.recast(selected,j): return false
+			selected = -1
+			flow.lab.audio.notify("buy")
+			lights.deliver(slot_rect(j))
+		"choice":
+			if r.pending.is_empty(): return false
+			var task: Dictionary = r.pending.front()
+			var dest: int = task.get("slot",-1)
+			if not r.choose(j): return false
+			if task.type!=0: flow.lab.audio.notify("ui_clasp",1.18)
+			if task.type==59 and dest>=0: lights.deliver(slot_rect(dest))
+			if task.type==4 and dest>=0: lights.stock(offer_rect(dest,r.offers.size()))
+			if drafting: finish_draft()
+		"lock": r.frozen = not r.frozen
+		"roll": return _roll()
+		"up":
+			if not r.upgrade(): return false
+			flow.lab.audio.notify("upgrade")
+		"sell": return _sell()
+		_: return false
+	return true
+
+func _roll() -> bool:
+	offer = -1
+	var coupons := int(r.uses.get(7,0))
+	var awarded := int(r.gains.get(73,0))
+	if not r.refresh(): return false
+	if not r.at(selected): selected = -1
+	# These cards have just arrived. Never shatter the old ice over them.
+	lights.market.reset(false)
+	lights.market.elapsed = 1.0
+	flow.lab.audio.notify("ui_ratchet")
+	for k in r.offers.size():
+		if r.offers[k]: lights.stock(offer_rect(k,r.offers.size()))
+	if r.uses.get(7,0)>coupons: lights.send(Vector2(910,654),Vector2(1417,654),AQUA)
+	if int(r.gains.get(73,0))>awarded:
+		var t: int = r.config[73]
+		var rows := faction_order()
+		var step := minf(89,792.0/rows.size())
+		var emblem := Vector2(89,176+(rows.find(t)+0.5)*step)
+		lights.send(slot_rect(r.owners[73]).get_center(),emblem,Color(EffectText.ACCENT[t]))
+	return true
+
+func _sell() -> bool:
+	if not r.at(selected) or r.locked_port(): return false
+	flow.lab.audio.notify("ui_refund")
+	var from := slot_rect(selected).get_center()
+	lights.send(from,MONEY)
+	var extras := r.sale_sources(selected)
+	for n: int in extras: lights.send(slot_rect(r.owners[n]).get_center(),MONEY,AQUA,0.1)
+	if r.at(selected)!=70 and D[r.at(selected)].tier>=3 and r.stack_target(70)>=0 and r.eligible_economy(70):
+		lights.send(from,slot_rect(r.partner(70)).get_center(),AQUA)
+	if not r.sell(selected): return false
+	selected = -1
+	return true
 
 # A choice and its enemy modifier are one atomic transaction. A target
 # picker is reversible, including the replacement of an item in full cargo.
@@ -1909,13 +1923,13 @@ func ordeals() -> void:
 	label(184,978,L.msg("dock_ordeals_3")+CampaignText.summary(r.burden),21,warm,884)
 	label(1124,978,L.fmt(Msg.dock_score_multiplier,[r.ledger.score,r.ledger.multiplier(r.burden.score_rate)]),22,AQUA,610,HORIZONTAL_ALIGNMENT_RIGHT)
 
-func begin_claim(i: int) -> void:
-	if i<0 or i>=r.burden.choices.size(): return
+func begin_claim(i: int) -> bool:
+	if not r.burden.accept(r,i): return false
 	reward_index = i
-	if r.burden.accept(r,i):
-		flow.lab.audio.notify("upgrade")
-		options.clear()
-		finish_draft()
+	flow.lab.audio.notify("upgrade")
+	options.clear()
+	finish_draft()
+	return true
 
 func finish_draft() -> void:
 	if not drafting or r.burden.choices.size() or r.pending.size(): return

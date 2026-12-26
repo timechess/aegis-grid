@@ -127,6 +127,8 @@ func open_run() -> void:
 	check(profile.revision==initial+2,"freezing the new shelf commits exactly once")
 	var run := lab.campaign
 	check(run.at(8)>0 and run.frozen,"normal purchase and lock")
+	dock.execute("up")
+	check(not run.upgraded and not run.note.is_empty() and profile.revision==initial+2,"an unaffordable upgrade gives feedback without replacing the save")
 	var funds := run.p.funds
 	var shelf := run.offers.duplicate()
 	var gear := run.slots.duplicate(true)
@@ -213,7 +215,9 @@ func resume_and_finish() -> void:
 			var index := 0 if draft[0].id!=Run.TRANSFER else 1
 			var grant: int = draft[index].funds
 			multiplier *= 1+grant*0.05
+			var revision_before := profile.revision
 			dock.execute("claim %d"%index)
+			check(profile.revision==revision_before+1,"a contract and its resulting port commit once")
 			while run.pending.size(): dock.execute("choice 0")
 			var funds := run.p.funds
 			restart_at("dock")

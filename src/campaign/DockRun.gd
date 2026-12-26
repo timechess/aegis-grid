@@ -530,12 +530,14 @@ func dispatch_targets(n: int) -> Array:
 		73: return active_minor(range(6,P.NAMES.size()))
 	return result
 
-func dispatch(n: int, target: int) -> void:
-	if n not in [18,73,137] or not can_assign(n): return
-	if (n==18 and target==0) or (n==137 and target==-1) or config.get(n)==target: config.erase(n)
+func dispatch(n: int, target: int) -> bool:
+	if n not in [18,73,137] or not can_assign(n): return false
+	if (n==18 and target==0) or (n==137 and target==-1) or config.get(n)==target:
+		if not config.erase(n): return false
 	elif target in dispatch_targets(n): config[n] = target
-	else: return
+	else: return false
 	note = ""
+	return true
 
 # Only a confirmed copy consumes the stored voucher.
 func recast_targets() -> Array:
@@ -720,10 +722,10 @@ func pay(price: int) -> bool:
 		progress["ledger"] = paid
 	return true
 
-func refresh() -> void:
-	if locked_port(): return
+func refresh() -> bool:
+	if locked_port(): return false
 	var paid := p.free==0
-	if paid and not pay(1): return
+	if paid and not pay(1): return false
 	if not paid:
 		refunds += 1
 		events.erase("supply_roll")
@@ -739,10 +741,11 @@ func refresh() -> void:
 	unpack()
 	# Receipts and order badges are drawn on the actual goods and modules.
 	note = ""
+	return true
 
-func upgrade() -> void:
-	if locked_port(): return
-	if tier==6 or upgraded or not pay(cost): return
+func upgrade() -> bool:
+	if locked_port(): return false
+	if tier==6 or upgraded or not pay(cost): return false
 	tier += 1
 	cost = COST[tier]
 	upgraded = true
@@ -756,6 +759,7 @@ func upgrade() -> void:
 	port.upgraded()
 	if offers.size()>prior or actions.before_flip(Strategy.DELIVERY): _check_frequency()
 	note = ""
+	return true
 
 func base_price(n: int) -> int:
 	if DATA[n].get("consume",false) and n!=TRANSFER: return 1 if DATA[n].tier<=2 else 2
@@ -855,38 +859,39 @@ func transfer(j: int, i: int) -> bool:
 	note = ""
 	return true
 
-func buy(j: int) -> void:
-	if locked_port(): return
-	if j<0 or j>=offers.size(): return
+func buy(j: int) -> bool:
+	if locked_port(): return false
+	if j<0 or j>=offers.size(): return false
 	var n := offers[j]
-	if not n or n in blocked or pending.size(): return
+	if not n or n in blocked or pending.size(): return false
 	if n==82:
 		note = Msg.dock_run_select_an_active_faction_first
-		return
+		return false
 	var badge: int = badges.get(j,-1)
 	var traded: Dictionary = tactics.get("traded",{}).get(j,{})
 	var dest := space()
 	var instant: bool = DATA[n].get("instant",false)
 	if not instant and dest<8 and (triple_parts(n).size()<2 or traded.get("elite",false)):
 		note = Msg.dock_run_cargo_full_fit_or_sell_a
-		return
+		return false
 	var paid := price(j)
 	if p.funds<paid:
 		note = Msg.dock_run_not_enough_credits
-		return
+		return false
 	var options := []
 	if instant:
 		options = shop_draw(2)
 		if options.is_empty():
 			note = Msg.dock_run_no_eligible_models
-			return
-	if not pay(paid): return
+			return false
+	if not pay(paid): return false
 	take_offer(j,paid)
 	if instant:
 		pending.append({"type":n,"slot":j,"choices":options,"left":1})
 	else:
 		tactics.get("traded",{}).erase(j)
 		receive_offer(n,paid,dest,badge,traded)
+	return true
 
 # A frozen shelf can hold a previous trade. Both a purchase and a second
 # exchange must deliver the actual card, including badges and stock origin.
@@ -978,10 +983,10 @@ func trade_candidates(i: int) -> Array:
 	var n := at(i)
 	return eligible_cards(mini(6,DATA[n].tier+1),tags_needed,[n])
 
-func trade(i: int) -> void:
-	if locked_port() or not pending.is_empty() or not eligible_economy(59): return
+func trade(i: int) -> bool:
+	if locked_port() or not pending.is_empty() or not eligible_economy(59): return false
 	var candidates := trade_candidates(i)
-	if candidates.is_empty(): return
+	if candidates.is_empty(): return false
 	# Browsing a trade must neither spend the original nor reroll the shop.
 	var sample := RandomNumberGenerator.new()
 	sample.seed = stock_rng.seed
@@ -989,6 +994,7 @@ func trade(i: int) -> void:
 	var choices := Stock.draw(candidates,pool,sample,quality(59))
 	pending.append({"type":59,"slot":i,"choices":choices,"left":1,"after_trade":sample.state})
 	if quality(59)==1: choose(0)
+	return true
 
 func back_from_trade() -> bool:
 	if pending.is_empty() or pending.front().type!=59: return false
@@ -1009,13 +1015,13 @@ func refresh_discovery() -> void:
 			return
 		pending.pop_front()
 
-func choose(j: int) -> void:
-	if pending.is_empty() or j<0 or j>=pending[0].choices.size(): return
+func choose(j: int) -> bool:
+	if pending.is_empty() or j<0 or j>=pending[0].choices.size(): return false
 	var task: Dictionary = pending.front()
 	var n: int = task.choices[j]
 	if task.type==0 and pool.get(n,0)<=0:
 		refresh_discovery()
-		return
+		return true
 	task.choices.remove_at(j)
 	task.left -= 1
 	if not task.left or task.choices.is_empty(): pending.pop_front()
@@ -1042,6 +1048,7 @@ func choose(j: int) -> void:
 			slots[k] = {}
 			acquire(n,0,k)
 	refresh_discovery()
+	return true
 
 func replace_offer(j: int, n: int) -> void:
 	if n in blocked or pool[n]<=0: return
@@ -1097,9 +1104,9 @@ func resale(i: int) -> int:
 func sell_value(i: int) -> int:
 	return resale(i)+sale_bonus(i)
 
-func sell(i: int) -> void:
-	if locked_port(): return
-	if not at(i): return
+func sell(i: int) -> bool:
+	if locked_port(): return false
+	if not at(i): return false
 	var n := at(i)
 	var sources := sale_sources(i)
 	for item: int in sources: cash(item,sources[item])
@@ -1112,6 +1119,7 @@ func sell(i: int) -> void:
 	rebuild()
 	unpack()
 	note = ""
+	return true
 
 func leave() -> void:
 	if locked_port(): return

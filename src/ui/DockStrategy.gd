@@ -142,13 +142,13 @@ func _fire(c: Variant) -> bool:
 	c.flow.lab.audio.notify("ui_clasp",1.19)
 	return true
 
-func action(c: Variant,op: String,j: int) -> void:
+func action(c: Variant,op: String,j: int) -> bool:
 	var r: Run = c.r
-	if r.actions.preview().is_empty() or c.read_only or not r.pending.is_empty(): return
+	if r.actions.preview().is_empty() or c.read_only or not r.pending.is_empty(): return false
 	if op=="strategy":
 		open(r)
 		c.flow.lab.audio.notify("ui_page")
-	elif c.modal!=Msg.dock_strategy: return
+	elif c.modal!=Msg.dock_strategy: return false
 	else:
 		match op:
 			"order_pick":
@@ -156,7 +156,7 @@ func action(c: Variant,op: String,j: int) -> void:
 				c.flow.lab.audio.notify("ui_detent")
 			"order_page":
 				var next := clampi(page+j,0,maxi(0,(rows.size()-1)/PAGE))
-				if next==page: return
+				if next==page: return false
 				page = next
 				pick = []
 				cursor = -1
@@ -164,15 +164,19 @@ func action(c: Variant,op: String,j: int) -> void:
 				c.flow.lab.audio.notify("ui_page")
 			"order_back": _back(r)
 			"order_clear":
+				if not r.events.has("choice"): return false
 				r.actions.reset_assignment()
 				r.note = L.msg("dock_strategy_target_cleared")
 				c.modal = ""
-				return
+				return true
 			"order_apply":
-				if _fire(c): c.modal = ""
-				else: open(r)
-				return
+				if _fire(c):
+					c.modal = ""
+					return true
+				open(r)
+				return false
 	c.modal = Msg.dock_strategy
+	return false
 
 func _status(r: Run) -> String:
 	if r.actions.blocked(r.strategy): return L.msg("dock_strategy_this_core_faction_is_restricted_six")
