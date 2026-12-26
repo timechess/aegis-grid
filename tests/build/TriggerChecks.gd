@@ -317,7 +317,22 @@ func timing() -> void:
 	jump(240)
 	check(d.shield==p.shield-6,"119 settlement takes only the outstanding third")
 
+func guard_order() -> void:
+	for slow_first: bool in [true,false]:
+		for simultaneous: bool in [false,true]:
+			equip([20])
+			fx.ignite()
+			var original := d.shield
+			for slow: bool in [slow_first,not slow_first]:
+				var x := 70 if slow and not simultaneous else 64
+				d.spawn(d.Kind.DIRECT,R*x,-R*600,10,5 if slow else 30,1 if slow else 10)
+			d.resolve(s,Z)
+			var loss := 30 if simultaneous and slow_first else 5
+			check(d.style.guards==1 and d.taken==1 and is_equal_approx(original-d.shield,loss),
+				"the earlier impact spends the only guard, ties use launch order %s/%s"%[slow_first,simultaneous])
+
 func hull_modules() -> void:
+	guard_order()
 	equip([20,63])
 	s.fuel = 20
 	s.boost_dir = R

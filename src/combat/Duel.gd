@@ -142,11 +142,15 @@ class Threat:
 	var age := 0
 	var pattern := 0
 	var motif := 0
+	# Written only when this round enters the current tick's contact queue.
+	var contact_time: float
+	var contact_point: Vector2
 
 var single_hull := true
 var mirror := false
 var active: Array[Threat] = []
 var recycled: Array[Threat] = []
+var _contacts: Array[Threat] = []
 class Strike:
 	var tone := "hit"
 	var time: float
@@ -524,6 +528,26 @@ func rushing(ship: Model) -> bool:
 func contact_radius(rush: bool) -> float:
 	return RAM_RADIUS if rush and shield>0 and pacts.active(Pacts.RAM) else HIT_RADIUS
 
+# Only hits enter this short queue. Keep launch order on exact ties, just
+# like queue_strike, without reordering live shots or allocating per hit.
+func _queue_contact(b: Threat, time: float, point: Vector2) -> void:
+	b.contact_time = time
+	b.contact_point = point
+	var index := _contacts.size()
+	while index>0 and _contacts[index-1].contact_time>time: index -= 1
+	_contacts.insert(index,b)
+
+func _try_parry(ship: Model, b: Threat, impact: Vector2, toward: Vector2) -> bool:
+	if shield<=0 or not b.trail_blockable or (b.kind!=Kind.DIRECT and b.kind!=Kind.ROW): return false
+	var guard := style.now-style.ignition<9 and pacts.active(Pacts.RAM) and toward.dot(ship.boost_dir)>0.45
+	if not guard and mods: guard = mods.hull.parry(toward,impact)
+	if not guard: return false
+	b.remaining = 0
+	style.guards += 1
+	if mods: mods.flight.dodge(true,impact)
+	style.effect.emit("parry",b.contact_point,toward)
+	return true
+
 func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	ramming = rushing(ship)
 	# Sector has already resolved fleet collisions. An empty projectile
@@ -641,30 +665,25 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		if wall and time>1:
 			style.effect.emit("bloom",b.pos,-b.velocity.normalized())
 			continue
-		# A contact on the last segment can be parried until the same point
-		# where it could deal damage, including before crossing an arena wall.
-		if time<=1 and projectile and shield>0 and b.trail_blockable:
-			var impact := b.previous.lerp(b.pos,time)
-			var toward := point.direction_to(impact)
-			var guard := style.now-style.ignition<9 and pacts.active(Pacts.RAM) and toward.dot(ship.boost_dir)>0.45
-			if not guard and mods: guard = mods.hull.parry(toward,impact)
-			if guard:
-				b.remaining = 0
-				expired = true
-				style.guards += 1
-				if mods: mods.flight.dodge(true,impact)
-				style.effect.emit("parry",point,toward)
-				continue
 		if b.kind==Kind.FIELD and b.touching:
 			var closest := Geometry2D.get_closest_point_to_segment(ship.pos,b.pos,b.end)
 			if closest.distance_to(ship.pos)>HIT_RADIUS+b.radius: b.touching = false
-		if time<first:
-			first = time
+		if time<=1: _queue_contact(b,time,point)
+	# Limited guards must intercept the earliest incoming rounds. A round
+	# with its last point inside the arena still has a real final segment.
+	for b in _contacts:
+		var origin := Geometry2D.get_closest_point_to_segment(b.contact_point,b.pos,b.end) \
+			if b.kind==Kind.FIELD else b.previous.lerp(b.pos,b.contact_time)
+		var toward := b.contact_point.direction_to(origin)
+		if _try_parry(ship,b,origin,toward):
+			expired = true
+		elif b.contact_time<first:
+			first = b.contact_time
 			victim = b
 			source = b.kind
 			damage = b.damage
-			var origin := Geometry2D.get_closest_point_to_segment(point,b.pos,b.end) if source==Kind.FIELD else b.previous.lerp(b.pos,time)
-			normal = (origin-point).normalized()
+			normal = toward
+	_contacts.clear()
 	# Protection permits at most one damage event per tick.
 	var damage_pending := first<=1
 	for strike_event in strikes:
