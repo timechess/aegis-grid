@@ -631,6 +631,18 @@ func graze_windows() -> void:
 	route.view.graze_window = false
 	check(immune==base and skim<base,"only seek an eligible graze in the outer band")
 	check(close>base and close==route.risk(Vector2.RIGHT,false,false,0,false,null,INF),"graze rewards never reduce collision risk")
+	check(route.risk(Vector2.RIGHT,false,false,0,false,null,close)==close,"a route at the exact budget remains eligible")
+	check(is_inf(route.risk(Vector2.RIGHT,false,false,0,false,null,close-0.001)),"discard a route once its projectile cost exceeds the budget")
+	shot.point = Vector2.RIGHT
+	var direct := route.risk(Vector2.RIGHT,true,true,0,true,null,INF)
+	var target := Sight.Contact.new()
+	target.kind = "K"
+	target.solid = true
+	target.radius = 32
+	target.point = Vector2(118,0)
+	route.view.ships.append(target)
+	var budget := direct-route.RAM_BONUS
+	check(is_equal_approx(route.risk(Vector2.RIGHT,true,true,0,true,target,budget),budget),"reserve the ram bonus while scoring an earlier projectile")
 
 func handoff() -> void:
 	var brain := Auto.Brain.new()

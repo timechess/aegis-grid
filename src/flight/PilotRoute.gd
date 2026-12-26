@@ -246,6 +246,8 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 	var cost := 0.0
 	var danger := 0.0
 	var weight := 2.4 if precise else (1.45 if view.shield<16 else 0.82)
+	# Reserve the only possible bonus before pruning. All other ship,
+	# projectile and warning costs are nonnegative throughout the horizon.
 	if ram and boost: budget += RAM_BONUS
 	var close := INF
 	var hit := false
@@ -299,16 +301,18 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 				if (not boost and i>0) or (boost and i>=lag):
 					continue
 			var margin := sqrt(distance)-BODY-b.radius
-			var penalty := (5.3 if margin<0 else 0.0)+maxf(0,1.0-margin/52.0)*1.8
+			if margin>=52.0: continue
 			# Only discount a clean pass in the outer part of the graze zone.
 			# Never reduce the penalty for a near collision.
 			if view.graze_window and not view.urgent and b.blockable and i<3 and not jump \
 					and margin>=19 and margin<31 and vel.length_squared()>300*300 \
 					and gap.dot(relative)<0 and (gap+step-travel).dot(relative)>=0:
-				penalty = 0.0
+				continue
+			var penalty := (5.3 if margin<0 else 0.0)+(1.0-margin/52.0)*1.8
 			if precise and margin<12: penalty += 18.0
 			danger += penalty*trust
-			if margin<=0 or (penalty>0 and not precise): seen |= 1<<j
+			if cost+danger*weight>budget: return INF
+			if margin<=0 or not precise: seen |= 1<<j
 		elapsed += DT
 		for z in view.warnings:
 			if elapsed-DT>=z.end: continue
@@ -357,8 +361,6 @@ func risk(dir: Vector2,move: bool,boost: bool,lag: int,ram: bool,focus: Sight.Co
 			if dist<95:
 				var brush := maxf(0,1.0-dist/95.0)
 				cost += ((16.0 if dist<=6 else 0.0)+2.4*brush*brush)*trust
-		# All remaining penalties are nonnegative. Allow for the single
-		# possible ram bonus before discarding a route that cannot win.
 		if cost+danger*weight>budget: return INF
 		previous = pos
 	if hit: cost -= RAM_BONUS
