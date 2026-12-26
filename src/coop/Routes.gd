@@ -19,11 +19,10 @@ const RELAY_MS := 120000
 const APPROACH_MS := 4200
 const FORMATION_TICKS := 72
 const TURN_MS := {"module":10000,"bounty":20000}
-const WAVE := [4,8,14,15]
+const WAVE := Voyage.BOSS
 const TIER := {4:3,8:5,14:6}
 const CREW_HULL := 1.08
 const CREW_DAMAGE := 1.03
-const CORE := Voyage.BOSS
 const GROUPS := [[],[1,2],[2,2],[2,3],[2],[3,3],[3,3],[3,4],[2],[4,4],[4,4],[4,4],[4,5],[5,5],[3],[4]]
 const ELITE := [0.0,0.0,0.0,0.035,0.05,0.07,0.09,0.11,0.13,0.16,0.18,0.21,0.24,0.27,0.32,0.36]
 
@@ -78,11 +77,15 @@ static func route(wave: int, boss: String, bounty: String, rng: RandomNumberGene
 	elif bounty!="": result[-1] += bounty
 	return result
 
+static func eligible_reward(n: int, rank: int, bans: Array) -> bool:
+	if n not in DATA: return false
+	var card: Dictionary = DATA[n]
+	return card.tier==rank and not card.get("instant",false) and not card.get("stored",false) and Stock.blocked_by(n,bans).is_empty()
+
 static func modules(rank: int, bans: Array) -> Array:
 	var choices := []
 	for n: int in DATA:
-		if DATA[n].tier!=rank or DATA[n].get("instant",false) or DATA[n].get("stored",false): continue
-		if Stock.blocked_by(n,bans).is_empty(): choices.append(n)
+		if eligible_reward(n,rank,bans): choices.append(n)
 	return choices
 
 static func restrictions(rng: RandomNumberGenerator) -> Array:
@@ -96,17 +99,28 @@ static func restrictions(rng: RandomNumberGenerator) -> Array:
 	# Keep the 3+4 bans even if every draw was short of usable rewards.
 	return [0,2,3,9,10,13,14]
 
-static func bounties(rng: RandomNumberGenerator) -> Array:
-	var values := [1,2,3]
-	for i in 3: values.append(rng.randi_range(1,3))
-	# Support-only hulls can prolong a contract. Draw without replacement,
-	# including pairs in reversed order, while allowing up to four of a tier.
+# Support-only hulls can prolong a contract. The same decks define which
+# contracts can be offered and which ones a replica can accept.
+static var _bounty_decks := _build_bounty_decks()
+
+static func _build_bounty_decks() -> Dictionary:
 	var decks := {1:[],2:[],3:[]}
 	for key: String in Stats.NORMAL.replace("H",""): decks[1].append(key)
 	var elites := Stats.ELITE.replace("r","")
 	for i in elites.length():
 		decks[2].append(elites[i])
 		for j in range(i+1,elites.length()): decks[3].append(elites[i]+elites[j])
+	return decks
+
+static func valid_bounty(card: Dictionary) -> bool:
+	if card.get("amount") is not int or card.get("ships") is not String: return false
+	return _bounty_decks.has(card.amount) and card.ships in _bounty_decks[card.amount]
+
+static func bounties(rng: RandomNumberGenerator) -> Array:
+	var values := [1,2,3]
+	for i in 3: values.append(rng.randi_range(1,3))
+	# Draw without replacement, including pairs in reversed order.
+	var decks := _bounty_decks.duplicate(true)
 	var result := []
 	for amount: int in shuffled(values,rng):
 		var deck: Array = decks[amount]

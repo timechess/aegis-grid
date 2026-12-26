@@ -618,6 +618,67 @@ func abandoned() -> void:
 		check(room.s.order==[spectator] and room.s.stage=="end" and not room.s.win,"spectator sees withdrawal")
 		check(room.s.report.result=="withdrawn","no stale boss win after last pilot leaves")
 
+func draft_snapshots() -> void:
+	start(3)
+	var broken := room.s.duplicate(true)
+	broken.bosses[1] = "?"
+	check(not Room.readable(broken,2),"the schedule must name known bosses")
+	broken = room.s.duplicate(true)
+	broken.lanes.erase(2)
+	check(not Room.readable(broken,2),"a pilot cannot open a port without a lane")
+	battle(4)
+	hit(1,ids(1))
+	for i in 3:
+		if room.s.stage=="boss": hit(1,[],false,room.s.core.cap)
+	timeout()
+	check(room.s.stage=="module" and Room.readable(room.s,2),"module draft after a clear")
+	var peer := replica(2)
+	for cursor: int in [-1,4]:
+		broken = room.s.duplicate(true)
+		broken.rev += 1
+		broken.draft.cursor = cursor
+		peer._state(1,["state",broken,1,0,0])
+		check(peer.room.s==room.s and peer.room.remaining()==room.remaining(),"bad cursor %d leaves the previous snapshot and clock intact"%cursor)
+	broken = room.s.duplicate(true)
+	broken.draft.turns[1] = broken.draft.turns[0]
+	check(not Room.readable(broken,2),"one reward turn per seat")
+	broken = room.s.duplicate(true)
+	broken.draft.turns[0] = 4
+	check(not Room.readable(broken,2),"a missing pilot cannot hold the next turn")
+	for invalid: Variant in [null,{},{"module":-1,"taken":0},{"module":1,"taken":"1"}]:
+		broken = room.s.duplicate(true)
+		broken.draft.cards[0] = invalid
+		check(not Room.readable(broken,2),"incomplete module reward %s"%[invalid])
+	broken = room.s.duplicate(true)
+	broken.draft.cards[1] = broken.draft.cards[0].duplicate()
+	check(not Room.readable(broken,2),"the reward shelf has six distinct offers")
+	var first := room.current_pick()
+	send(first,"pick",[0])
+	broken = room.s.duplicate(true)
+	broken.draft.cards[1].taken = first
+	check(not Room.readable(broken,2),"one card per completed turn")
+	broken = room.s.duplicate(true)
+	broken.gifts.erase(first)
+	check(not Room.readable(broken,2),"the claim and its delivery must agree")
+	room.leave(first)
+	check(Room.readable(room.s,room.current_pick()) and not room.s.gifts.has(first),"a departing pilot keeps a historical turn without a delivery")
+	for i in 3: timeout()
+	var seat := room.current_pick()
+	check(room.s.stage=="bounty" and seat>0 and Room.readable(room.s,seat),"all remaining pilots advance to bounties")
+	for invalid: Variant in [{"ships":"?","amount":1,"taken":0},{"ships":"g","amount":3,"taken":0},{"ships":"E","amount":0,"taken":0}]:
+		broken = room.s.duplicate(true)
+		broken.draft.cards[0] = invalid
+		check(not Room.readable(broken,seat),"invalid bounty %s"%[invalid])
+	send(seat,"pick",[1])
+	broken = room.s.duplicate(true)
+	broken.contracts[seat].amount += 1
+	check(not Room.readable(broken,seat),"the contract must match the claimed bounty")
+	room.leave(seat)
+	check(Room.readable(room.s,room.current_pick()),"completed bounty turns survive a departure")
+	timeout()
+	timeout()
+	check(room.s.stage=="dock" and Room.readable(room.s,room.s.host),"the next port accepts the surviving pilot's rewards")
+
 func rewards() -> void:
 	var rng := RandomNumberGenerator.new()
 	# Every restricted faction, ship class and bounty size in each position.
@@ -1119,7 +1180,7 @@ func difficulty_checks() -> void:
 			check(plan.hp("S")==R.ordinary_hp("S",15,level),"relay HP bound matches combat")
 			check(not room.apply(1,room.s.seq,999,"difficulty",[(level+1)%3]),"cannot change difficulty in combat")
 	for level in Run.Voyage.LEVELS.size():
-		for wave: int in R.CORE:
+		for wave: int in R.WAVE:
 			for boss: String in R.Stats.BOSSES:
 				var solo := Run.Voyage.new(wave,room.rng,boss,null,0,0,{},level)
 				for pilots in range(1,5):
@@ -1137,6 +1198,7 @@ func _initialize() -> void:
 	slow_peer()
 	boss_batches()
 	shared_parts()
+	draft_snapshots()
 	voyage()
 	personal_entries()
 	arrival_contact()

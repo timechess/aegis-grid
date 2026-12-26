@@ -2,14 +2,14 @@ extends RefCounted
 
 # The captain is the only writer. All input (including the captain's own)
 # passes through apply(). No Node, file, clock or transport lives in a snapshot.
-const Rules := preload("Routes.gd")
+const Snapshot := preload("RoomSnapshot.gd")
+const Rules := Snapshot.Rules
 const Stats := Rules.Stats
-const Parts := preload("res://src/enemies/BossParts.gd")
-const Plans := preload("res://src/build/Strategies.gd")
-const Voyage := preload("res://src/campaign/Voyage.gd")
+const Parts := Snapshot.Parts
+const Plans := Snapshot.Plans
+const Voyage := Rules.Voyage
 const BATTLES := ["battle","boss","relay"]
-const PICKS := ["module","bounty"]
-const STAGES := ["lobby","strategy","dock","battle","boss","relay_intro","relay","report","module","bounty","end"]
+const PICKS := Snapshot.PICKS
 const START_MS := Rules.FORMATION_TICKS*1000/60
 const LONGEST_MS := START_MS+Rules.BOSS_MS+1000*Rules.CAPACITY*Plans.MAX_DEFENSE
 const INTRO_MS := 2100 # Leave a late defender time to see their own clear.
@@ -74,99 +74,8 @@ func reserve() -> int:
 	for n: int in s.core.get("reserve",{}).values(): total += n
 	return total
 
-static func _member(p: Dictionary) -> Dictionary:
-	return {"name":p.name,"strategy":p.strategy,"frame":p.frame,"life":p.life}
-
-static func _valid_roster(state: Dictionary) -> bool:
-	var roster: Variant = state.report.roster
-	if not state.win or state.stage!="end" or state.wave!=15 or not roster is Dictionary: return false
-	if roster.size()>Rules.CAPACITY or not roster.has_all(state.order): return false
-	for id: Variant in roster:
-		if not id is int or id<1 or id>Rules.CAPACITY: return false
-		var p: Variant = roster[id]
-		if not p is Dictionary or p.get("name") is not String: return false
-		if p.get("strategy") is not int or not Plans.valid(p.strategy): return false
-		if p.get("frame") is not int or p.frame<0 or p.frame>3: return false
-		if p.get("life") is not int or p.life<0 or p.life>Plans.limit(p.strategy): return false
-		if state.pilots.has(id) and p!=_member(state.pilots[id]): return false
-	return true
-
-# Check the shape and roster before replacing the last good state. In
-# particular a partial lobby or a stale captain cannot take over a voyage.
 static func readable(state: Dictionary, me: int) -> bool:
-	if state.get("auto") is not bool or state.get("difficulty") is not int: return false
-	if state.difficulty<Voyage.EASY or state.difficulty>Voyage.HARD: return false
-	if not state.get("id") is String or state.get("stage") not in STAGES or not state.get("win") is bool: return false
-	for key: String in ["host","term","rev","seq","wave","pilot","crew","rng"]:
-		if not state.get(key) is int: return false
-	for key: String in ["pilots","lanes","ships","core","wounds","draft","gifts","contracts","report"]:
-		if not state.get(key) is Dictionary: return false
-	for key: String in ["order","bans","bosses","queue","field","paid"]:
-		if not state.get(key) is Array: return false
-	if state.wave<0 or state.wave>15 or state.order.size()>Rules.CAPACITY or state.order.size()!=state.pilots.size(): return false
-	if me not in state.order or state.host not in state.order: return false
-	var claimed := []
-	var waiting := []
-	for id: Variant in state.order:
-		if not id is int or id<1 or id>Rules.CAPACITY or state.order.count(id)!=1: return false
-		var p: Variant = state.pilots.get(id)
-		if not p is Dictionary or not p.get("name") is String or not p.get("ready") is bool or not p.get("status") is String: return false
-		if not p.get("fallen",false) is bool: return false
-		for key: String in ["life","strategy","frame","ribbons","earned","pay","damage","ack"]:
-			if not p.get(key) is int: return false
-		if p.frame<0 or p.frame>3 or not Plans.valid_ribbons(p.ribbons): return false
-		if p.strategy==0:
-			if state.stage not in ["lobby","strategy"] or p.life!=0 or p.frame!=0: return false
-			waiting.append(id)
-		else:
-			if state.stage=="lobby" or p.ribbons or not Plans.valid(p.strategy) or p.strategy in claimed: return false
-			if p.life<0 or p.life>Plans.limit(p.strategy): return false
-			if state.stage=="strategy" and p.life!=Plans.limit(p.strategy): return false
-			claimed.append(p.strategy)
-	if state.report.has("roster") and not _valid_roster(state): return false
-	if state.stage=="lobby": return state.wave==0 and state.bans.is_empty()
-	if not Rules.Stock.valid_bans(state.bans): return false
-	if state.bosses.size()!=Rules.WAVE.size(): return false
-	if state.stage=="strategy":
-		var turn: Dictionary = state.draft
-		if state.wave!=0 or waiting.is_empty() or not turn.get("turns") is Array or not turn.get("passed") is Array: return false
-		if turn.turns.size()!=waiting.size(): return false
-		for seat: int in waiting:
-			if turn.turns.count(seat)!=1: return false
-		for seat: Variant in turn.passed:
-			if not seat is int or seat not in state.order or turn.passed.count(seat)!=1: return false
-		return true
-	if state.wave==0: return false
-	if state.wave==15 and state.stage not in ["dock","boss","end"]: return false
-	if state.stage in ["relay_intro","relay"] and state.pilot not in state.order: return false
-	if state.stage in PICKS:
-		if not state.draft.get("cards") is Array or state.draft.cards.size()!=6: return false
-		if not state.draft.get("turns") is Array or state.draft.turns.is_empty() or not state.draft.get("cursor") is int: return false
-	if state.stage=="boss" or not state.core.is_empty():
-		if not state.core.has_all(["key","cap","hp","phase","damage","names"]) or state.core.key not in Stats.BOSSES: return false
-		if not state.core.cap is int or state.core.cap<=0 or not state.core.hp is int or not state.core.damage is Dictionary: return false
-		var core: Dictionary = state.core
-		if not Rules.CORE.has(state.wave) or not Parts.readable(core,Rules.boss_hp(core.key,state.wave,1,state.difficulty)): return false
-		var final := int(state.wave)==15
-		if final and (not core.get("reserve") is Dictionary or core.reserve.size()!=state.crew): return false
-		if not final and core.has("reserve"): return false
-		if not core.get("plans") is Dictionary or core.plans.size()!=state.crew: return false
-		if not core.get("frames") is Dictionary or core.frames.size()!=state.crew: return false
-		if not core.names is Dictionary or core.names.size()!=state.crew or core.damage.size()!=state.crew: return false
-		if core.hp<0 or core.hp>core.cap or not core.phase is int or core.phase<1 or core.phase>Stats.PHASES[core.key].size()+1: return false
-		var total: int = core.hp
-		for id: Variant in core.damage:
-			if not id is int or id<1 or id>Rules.CAPACITY or not core.names.get(id) is String: return false
-			if not core.plans.get(id) is int or not Plans.valid(core.plans[id]): return false
-			if not core.frames.get(id) is int or core.frames[id]<0 or core.frames[id]>3: return false
-			if state.pilots.has(id) and (core.plans[id]!=state.pilots[id].strategy or core.frames[id]!=state.pilots[id].frame): return false
-			if not core.damage[id] is int or core.damage[id]<0 or core.damage[id]>core.cap: return false
-			if final:
-				var cap := Plans.limit(core.plans[id])
-				if not core.reserve.get(id) is int or core.reserve[id]<=0 or core.reserve[id]>cap: return false
-			total += core.damage[id]
-		if total!=core.cap: return false
-	return true
+	return Snapshot.readable(state,me)
 
 func restore(state: Dictionary, left: int, at: int) -> void:
 	s = state
@@ -543,7 +452,7 @@ func _resolve(result: String) -> void:
 		# Include spectators who stayed through the final battle.
 		if s.win:
 			report["roster"] = {}
-			for id: int in s.order: report.roster[id] = _member(s.pilots[id])
+			for id: int in s.order: report.roster[id] = Snapshot.member(s.pilots[id])
 		_stage("end")
 	elif result in ["boss_won","boss_lost"]: _stage("report",RANK_MS+(BREAK_MS if result=="boss_won" else 0))
 	else: _stage("report",REPORT_MS)
