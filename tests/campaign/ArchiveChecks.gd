@@ -281,14 +281,14 @@ func patch_save() -> void:
 	latest.open(dir)
 	check(latest.seen.has("R") and latest.progress==kept_patch and latest.resume().pool==run.pool,"fallback to the 0.9.0 voyage and sightings")
 	var released := Archive.new()
-	released.version = "0.9.2"
+	released.version = "0.9.3"
 	released.open(dir)
 	released.discover("Y")
 	released.remember(run,"dock")
 	kept_patch = released.progress.duplicate(true)
 	latest = Archive.new()
 	latest.open(dir)
-	check(latest.seen.has("Y") and latest.migrating and latest.progress==kept_patch and latest.prefix!=released.prefix,"0.9.3 reads the latest 0.9.2 files without sharing a destination")
+	check(latest.seen.has("Y") and latest.migrating and latest.progress==kept_patch and latest.prefix!=released.prefix,"0.10.0 reads the latest 0.9.3 files without sharing a destination")
 	var target := latest.path((latest.revision+1)%2)
 	latest.progress.erase("stop")
 	latest.dirty = true
@@ -304,7 +304,7 @@ func patch_save() -> void:
 	check(not latest.dirty and not FileAccess.file_exists(target+".pending"),"a successful migration replaces the incomplete staging file")
 	var again := Archive.new()
 	again.open(dir)
-	check(again.progress.is_empty() and again.seen.has("Y"),"0.9.3 retirement survives restart")
+	check(again.progress.is_empty() and again.seen.has("Y"),"0.10.0 retirement survives restart")
 	interrupted = FileAccess.open(target,FileAccess.WRITE)
 	interrupted.store_string("damaged")
 	interrupted.close()
@@ -314,7 +314,7 @@ func patch_save() -> void:
 	var untouched := Archive.new()
 	untouched.version = released.version
 	untouched.open(dir)
-	check(untouched.progress==kept_patch and untouched.seen.has("Y"),"0.9.2 save survives retirement in 0.9.3")
+	check(untouched.progress==kept_patch and untouched.seen.has("Y"),"0.9.3 save survives retirement in 0.10.0")
 	previous.open(dir)
 	check(previous.progress==kept,"0.8 save survives retirement in 0.9")
 	current.retire(run)

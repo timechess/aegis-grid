@@ -7,7 +7,7 @@
 </h1>
 
 <p align="center">
-  <strong>Windows x64 · Linux x64 · Web</strong> · Solo / 2–4 player desktop co-op · English / 简体中文 · Demo 0.9.3
+  <strong>Windows x64 · Linux x64 · Web</strong> · Solo / 2–4 player desktop co-op · English / 简体中文 · Demo 0.10.0
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 ## Desktop co-op
 
-In **Co-op voyage**, select **Open to LAN**. Leave the port blank for automatic selection or choose one yourself. Friends can select **Join** in the **LAN games** list or paste `IP:port` into the IP field and select **Join by IP**. Rooms have no password, so use a trusted network. The captain starts once everyone is ready. In both manual and Autopilot co-op, the captain chooses Easy, Normal or Hard in the lobby. LAN listings show the selected difficulty. Keep the WebRTC library beside the executable.
+Choose a mode under **Launch → Co-op**, then select **Open to LAN**. Leave the port blank for automatic selection or choose one yourself. Friends can select **Join** in the **LAN games** list or paste `IP:port` into the IP field and select **Join by IP**. Rooms have no password, so use a trusted network. The captain starts once everyone is ready. In both manual and Autopilot co-op, the captain chooses Easy, Normal or Hard in the lobby. LAN listings show the selected difficulty. Keep the WebRTC library beside the executable.
 
 Fit your own ship and defend your lane. If a pilot goes down, watch the rest of the crew take over in real time. During joint defense, your protocol stacks stay active but you can’t earn more. Bosses and their matching parts share health across lanes. The [standings](docs/images/coop-ranking-en.png) show each pilot’s share of the damage alongside your own stack gains. On wave 15, the crew pools its Defense. Each point buys one extra second after the three-minute countdown. See the [flight manual](docs/Play.md) for drafts, defense and co-op controls.
 
@@ -49,7 +49,7 @@ Fit your own ship and defend your lane. If a pilot goes down, watch the rest of 
 
 [Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/ageis-grid/releases)
 
-**[0.9.3 · Overall Improvements](docs/releases/0.9.3.md)**
+**[0.10.0 · Cockpit Redesign](docs/releases/0.10.0.md)** · Meet Ann, choose her personality and face new light ship formations.
 
 Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
@@ -61,7 +61,7 @@ Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole deskt
 
 If the Linux executable loses its permissions, run `chmod +x AegisGrid.x86_64`. For local Web play, run `python3 -m http.server 8000 --bind 127.0.0.1` inside the extracted Web folder and open [the local page](http://127.0.0.1:8000/) in a WebGL 2 browser. Click inside the game to enable input and audio.
 
-**Flight School** covers basic flight through chain rams. During a demo, click a lesson number or press <kbd>1</kbd> through <kbd>7</kbd> to jump to that lesson. On the [title screen](docs/images/title-en.jpg), choose **Start Run** to set out or **Continue** to pick up where you left off. The [flight manual](docs/Play.md) covers controls, builds and boss counters.
+Hold **Space** or the left mouse button to speed through startup. Press **1** or **2** to choose Ann’s personality. At the link prompt, press any key to enter the console. Choose **Launch → Solo → Aegis Grid** or open **Tutorial** on the left of the Solo menu. See the [flight manual](docs/Play.md) for controls, builds and boss counters.
 
 ## A run through the fleet
 
@@ -97,7 +97,7 @@ Solo voyages default to Normal and remember your last difficulty. The first voya
 
 **Choose a strategy before docking.** Pick one of 24 strategies in a regular voyage or Autopilot. In co-op, pilots pick in random order and each takes a different strategy. The picker shows your total clears. Your crew can see the frame on your chosen pennant. See [Strategies](docs/Play.md#strategies).
 
-**Build a ship that fits how you fly.** The catalog has 153 modules across 18 protocols. The shop pool changes each run. Collect three ordinary copies of a module to merge them into an elite and pick one of three rewards. A gold outline marks elite modules on your ship and in cargo. **Comet** turns your drift trail into waves of fire that detonate on repeated hits. **Vanguard** lets you boost after each rebound to chain up to five rams.
+**Build a ship that fits how you fly.** The catalog has 148 modules across 18 protocols. The shop pool changes each run. Collect three ordinary copies of a module to merge them into an elite and pick one of three rewards. A gold outline marks elite modules on your ship and in cargo. **Comet** turns your drift trail into waves of fire that detonate on repeated hits. **Vanguard** lets you boost after each rebound to chain up to five rams.
 
 **Scout the next wave.** Hover over the ships on the right side of the dock for tactical advice. Open [Enemies](docs/images/enemies-en.jpg) to see a maneuver diagram, then press Space to compare ships of the same class. Boss entries show the health thresholds for phase changes.
 
@@ -105,7 +105,7 @@ Solo voyages default to Normal and remember your last difficulty. The first voya
 
 ## Special Routes
 
-Open **Special Routes** on the title screen. All three routes are available for solo play in the browser. The [flight manual](docs/Play.md#special-routes) covers controls and saves.
+Select a route under **Launch → Solo**. All three routes are available for solo play in the browser. The [flight manual](docs/Play.md#special-routes) covers controls and saves.
 
 | Route | Pilot | Rules |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ Open **Special Routes** on the title screen. All three routes are available for 
 | Co-op stickers | Tap <kbd>T</kbd> to open the tray, or hold, point and release to send |
 | Mute all audio or just the music | <kbd>M</kbd> or <kbd>B</kbd> |
 
-Open **Settings** from the title screen or pause menu. The game starts in Simplified Chinese on Chinese systems and in English elsewhere. Switch language, go fullscreen, reduce motion or adjust the audio mix. Desktop builds offer window sizes. The Web build fits the embedded player. You can rebind eight actions. Aim and pause stay fixed. Choose **Apply** to save or <kbd>Esc</kbd> to cancel.
+Open **Settings** from the console or pause menu. The game starts in Simplified Chinese on Chinese systems and in English elsewhere. Switch language, go fullscreen, reduce motion or adjust the audio mix. Ann’s voice and captions have separate controls. Desktop builds offer window sizes. The Web build fits the embedded player. You can rebind eight actions. Aim and pause stay fixed. Choose **Apply** to save or <kbd>Esc</kbd> to cancel.
 
 <details>
 <summary>View settings</summary>
@@ -195,7 +195,7 @@ python tools/test_coop.py --godot Godot_v4.8-stable_win64_console.exe --players 
 Choose **Actions → Game Release → Run workflow** and select the branch. By default, the workflow reads the project version, runs the tests, builds all three ZIPs, checks the Web entry point and launches the desktop builds on Windows and Ubuntu. It then publishes all three ZIPs and `SHA256SUMS.txt` to GitHub Releases.
 
 - To test a build, uncheck **发布到 GitHub Releases**. The packages are available under **Artifacts** on the workflow run.
-- Pushing a matching version tag such as `v0.9.3` also publishes a release. Use a new build number such as `v0.9.3+1` to repackage the same version. The workflow leaves existing tags in place.
+- Pushing a matching version tag such as `v0.10.0` also publishes a release. Use a new build number such as `v0.10.0+1` to repackage the same version. The workflow leaves existing tags in place.
 
 [Release workflow](.github/workflows/release.yml) · [Flight manual](docs/Play.md)
 
