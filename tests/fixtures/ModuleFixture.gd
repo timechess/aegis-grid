@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 # Shared game state for module checks. Each suite drives its own test order.
 const Lab := preload("res://src/app/Game.gd")
@@ -9,8 +9,6 @@ const Z := Vector2.ZERO
 const R := Vector2.RIGHT
 const U := Vector2.UP
 
-var count := 0
-var failures := 0
 var lab := Lab.new()
 var d: Sector
 var run: Run
@@ -27,17 +25,10 @@ func start_lab() -> void:
 	lab.manual = false
 	lab.set_physics_process(false)
 
-func finish_checks(suite: String) -> void:
+func finish_checks() -> void:
 	lab.queue_free()
 	await get_tree().process_frame
-	print(suite," checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	failures += 1
-	push_error(label)
+	finish_suite()
 
 func equip(cards: Array, elite := false, plan := 0, group := "SS") -> void:
 	run = Run.new()

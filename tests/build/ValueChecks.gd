@@ -641,4 +641,4 @@ func _ready() -> void:
 	lab.ordnance.queue_redraw()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await finish_checks("Value")
+	await finish_checks()

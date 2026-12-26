@@ -1,17 +1,9 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 const Lab := preload("res://src/app/Game.gd")
 const Sector := preload("res://src/combat/Sector.gd")
 const Voyage := preload("res://src/campaign/Voyage.gd")
 var lab := Lab.new()
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	push_error(label)
-	failures += 1
 
 # Inspect actual spawn coordinates and objective accounting. Advance each
 # batch by removing its objectives directly, never by running a combat bot.
@@ -227,5 +219,4 @@ func _ready() -> void:
 	check(lab.campaign==null and lab.menu,"endless debrief closes the voyage")
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Voyage checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

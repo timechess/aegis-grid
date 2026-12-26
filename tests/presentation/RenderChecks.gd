@@ -1,19 +1,11 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Graphical smoke and frame diagnostics. No capture files.
 const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
 const Lab := preload("res://src/app/Game.gd")
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var count := 0
-var failures := 0
 var sample := 100
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	push_error(label)
-	failures += 1
 
 func measure(label: String, combat: bool, lock_position := false) -> void:
 	var samples: Array[float] = []
@@ -389,5 +381,4 @@ func _ready() -> void:
 	check(custom.excluded[1].size()==13 and custom.excluded[10].size()==7 and 101 in custom.excluded[10] and 19 not in custom.excluded[10],"restriction list keeps Coolant on open majors")
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Render checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

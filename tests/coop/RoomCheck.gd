@@ -1,18 +1,10 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 
 const Party := preload("res://src/coop/Party.gd")
 const Room := Party.Room
 const Run := preload("res://src/campaign/DockRun.gd")
 const R := Room.Rules
 var room := Room.new()
-var checks := 0
-var failures := 0
-
-func check(condition: bool, why: String) -> void:
-	checks += 1
-	if not condition:
-		failures += 1
-		if failures<10: push_error(why)
 
 func send(id: int, op: String, args: Array = []) -> void:
 	var n: int = room.s.pilots[id].ack+1
@@ -1068,5 +1060,4 @@ func _initialize() -> void:
 	edge_cases()
 	abandoned()
 	rewards()
-	print("Room checks: ",checks," failures: ",failures)
-	quit(1 if failures else 0)
+	finish_suite()

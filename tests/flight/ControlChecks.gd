@@ -1,18 +1,10 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Drive actual input handlers and fixed-step dispatch. Deliberately separate
 # from the ballistic fixtures which send a fully resolved aim to advance().
 const Lab := preload("res://src/app/Game.gd")
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	failures += 1
-	push_error(label)
 
 func key(code: Key, repeat := false) -> void:
 	var e := InputEventKey.new()
@@ -452,5 +444,4 @@ func _ready() -> void:
 	crew_palette()
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Control checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

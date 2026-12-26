@@ -1,15 +1,7 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
-var count := 0
-var failures := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	failures += 1
-	push_error(label)
 
 func build(parts: Dictionary, elite := false) -> Run:
 	var r := Run.new()
@@ -386,5 +378,4 @@ func _ready() -> void:
 	no_passive_growth()
 	for elite: bool in [false,true]: economy(elite)
 	docking()
-	print("Market checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

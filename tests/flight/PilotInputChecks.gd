@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Trait := preload("res://src/build/Modules.gd").Trait
 const Goal := preload("res://src/build/Modules.gd").Goal
@@ -10,14 +10,6 @@ const Sight := Auto.Sight
 const Keys := Auto.PilotKey
 var lab := Lab.new()
 var view := SubViewport.new()
-var failures := 0
-var checks := 0
-
-func check(ok: bool,why: String) -> void:
-	checks += 1
-	if ok: return
-	if failures<5: push_error(why)
-	failures += 1
 
 func start(mode: int,index := 1,faction := 4) -> void:
 	var run := Fixture.loadout(index,faction,0)
@@ -814,5 +806,4 @@ func _ready() -> void:
 	trick_flight()
 	view.queue_free()
 	await get_tree().process_frame
-	print("PilotInput checks: ",checks," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

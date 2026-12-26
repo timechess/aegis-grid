@@ -1,17 +1,9 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Forecast := preload("res://src/ui/DockForecast.gd")
 const Guns := preload("res://src/build/FireControl.gd")
 const Run := Forecast.Run
 const P := Run.P
-var count := 0
-var failures := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if not ok:
-		failures += 1
-		push_error(label)
 
 func _ready() -> void:
 	for elite: bool in [false,true]:
@@ -34,5 +26,4 @@ func _ready() -> void:
 				var heat := Forecast.mode(r,id)
 				var upper := 55.0 if id==164 else 75.0
 				check(("%.1f%%"%(upper*100/r.p.heat)) in heat and ("%.1f%%"%(4500/r.p.heat)) in heat,"live vent thresholds %d"%id)
-	print("RuleSource checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

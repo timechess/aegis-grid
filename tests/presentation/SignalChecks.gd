@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 # Run with the desktop renderer and --audio-driver Dummy. Capture scalar
 # levels from the mixer, never a file of the player's or machine's audio.
@@ -11,19 +11,11 @@ class MixClock extends Audio:
 		return at if at else super._clock_us()
 
 var sound := MixClock.new()
-var failures := 0
-var count := 0
 var frames := 0
 var peak := 0.0
 var energy := 0.0
 var over := 0
 var tap := AudioEffectCapture.new()
-
-func check(ok: bool, msg: String) -> void:
-	count += 1
-	if ok: return
-	push_error(msg)
-	failures += 1
 
 func consume() -> void:
 	var n := tap.get_frames_available()
@@ -267,8 +259,7 @@ func _ready() -> void:
 	else: print("Signal levels require a graphical display and the Dummy audio driver.")
 	sound.queue_free()
 	await get_tree().process_frame
-	print("Signal checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()
 
 func combat_layers() -> void:
 	var bank := sound.bank

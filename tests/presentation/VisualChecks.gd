@@ -1,15 +1,7 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Trail := preload("res://src/render/TrailView.gd")
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const Flow := preload("res://src/app/PilotFlow.gd")
-var passed := 0
-var failed := 0
-
-func check(ok: bool,label: String) -> void:
-	passed += 1
-	if ok: return
-	failed += 1
-	if failed<10: push_error(label)
 
 func menu() -> void:
 	var lab := preload("res://src/app/Game.gd").new()
@@ -486,5 +478,4 @@ func _ready() -> void:
 			var step := Vector2.from_angle(rng.randf_range(-PI,PI))*rng.randf_range(0.0,149.0)
 			path.append(path[-1]+step)
 		ribbon(path)
-	print("Visual checks: ",passed," failures: ",failed)
-	get_tree().quit(int(failed>0))
+	finish_suite()

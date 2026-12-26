@@ -1,18 +1,10 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Session := preload("res://src/app/CampaignSession.gd")
 const Room := preload("res://src/coop/Room.gd")
 const Run := Session.Run
 const S := Run.Strategy
 const Marks := preload("res://src/ui/StrategyMarks.gd")
-var count := 0
-var failures := 0
-
-func check(result: bool,detail: String) -> void:
-	count += 1
-	if not result:
-		push_error(detail)
-		failures += 1
 
 func _ready() -> void:
 	var game := Session.new()
@@ -98,5 +90,4 @@ func _ready() -> void:
 		for gen in 2:
 			var path := game.profile(mode).path(gen)
 			if FileAccess.file_exists(path) and path.contains(stamp): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("StrategyRecords checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

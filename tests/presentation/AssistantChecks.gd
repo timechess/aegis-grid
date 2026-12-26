@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 
 const Game := preload("res://src/app/Game.gd")
 const Driver := preload("BridgeDriver.gd")
@@ -9,17 +9,9 @@ const FontSet := preload("res://src/ui/bridge/Type.gd")
 var lab := Game.new()
 var flow: Game.Flow
 var ann: Ann
-var count := 0
-var failures := 0
 
 func _initialize() -> void:
 	call_deferred("play")
-
-func check(ok: bool, message: String) -> void:
-	count += 1
-	if ok: return
-	failures += 1
-	if failures<=10: push_error(message)
 
 func catalog() -> void:
 	var han := RegEx.create_from_string("[一-龥]")
@@ -412,5 +404,4 @@ func play() -> void:
 	lab.queue_free()
 	await process_frame
 	await process_frame
-	print("Assistant checks: ",count," failures: ",failures)
-	quit(int(failures>0))
+	finish_suite()

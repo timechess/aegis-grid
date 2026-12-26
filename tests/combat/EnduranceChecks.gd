@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Real port, flight and debrief controllers. Advance by removing targets, not
 # by scripting a play style. No sample here is interpreted as a win rate.
@@ -11,14 +11,6 @@ const P := Run.P
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var count := 0
-var failures := 0
-
-func check(condition: bool, message: String) -> void:
-	count += 1
-	if condition: return
-	if failures<10: push_error(message)
-	failures += 1
 
 func key(k: Key) -> void:
 	var e := InputEventKey.new()
@@ -593,5 +585,4 @@ func _ready() -> void:
 	endless_debt()
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Endurance checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

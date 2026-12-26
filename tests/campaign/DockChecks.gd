@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const EffectText := preload("res://src/ui/EffectText.gd")
 const Marks := preload("res://src/ui/ModuleMarks.gd")
@@ -8,14 +8,6 @@ const Lab := preload("res://src/app/Game.gd")
 const Z := Vector2.ZERO
 const R := Vector2.RIGHT
 var lab := Lab.new()
-var failures := 0
-var count := 0
-
-func check(ok: bool, msg: String) -> void:
-	count += 1
-	if not ok:
-		push_error(msg)
-		failures += 1
 
 func snap(_id: String) -> void:
 	await get_tree().process_frame
@@ -556,5 +548,4 @@ func _ready() -> void:
 	check(market.pending.is_empty() and market.at(8)>0,"discover")
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Dock checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

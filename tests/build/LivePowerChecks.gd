@@ -65,4 +65,4 @@ func _ready() -> void:
 		reflect(elite,200,true)
 		ember(elite)
 		for age: int in [8,9,17,18]: guard_window(age,elite)
-	await finish_checks("LivePower")
+	await finish_checks()

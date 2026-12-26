@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const EffectText := preload("res://src/ui/EffectText.gd")
 
@@ -8,14 +8,6 @@ const P := Lab.Pacts
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var errors := 0
-var total := 0
-
-func check(ok: bool, what: String) -> void:
-	total += 1
-	if not ok:
-		errors += 1
-		push_error(what)
 
 func slow_crossing() -> void:
 	for wrapped: bool in [false,true]:
@@ -278,5 +270,4 @@ func _ready() -> void:
 			check(font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=1728,"training line width")
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Style checks: ",total," failures: ",errors)
-	get_tree().quit(errors)
+	finish_suite()

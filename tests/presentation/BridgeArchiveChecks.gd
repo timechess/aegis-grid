@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 
 # Run with --script res://tests/presentation/BridgeArchiveChecks.gd.
 # The rendering build also drives the actual hit areas and drags the scope.
@@ -15,17 +15,9 @@ var panel: Terminal
 var rendered := DisplayServer.get_name()!="headless"
 var units := RegEx.create_from_string(r"[+×]? *[0-9]+(?:\.[0-9]+)?(?:%| *(?:点/秒|[秒层点发段次枚件种倍]))?|Shift")
 var han := RegEx.create_from_string("[一-鿿]")
-var failures := 0
-var checks := 0
 
 func _initialize() -> void:
 	run.call_deferred()
-
-func check(ok: bool, context: String) -> void:
-	checks += 1
-	if ok: return
-	failures += 1
-	push_error("Bridge archive: "+context)
 
 func run() -> void:
 	# A child instance uses in-memory profiles and never opens the player's saves.
@@ -44,8 +36,7 @@ func run() -> void:
 	lab.queue_free()
 	await process_frame
 	await process_frame
-	print("BridgeArchive checks: ",checks," failures: ",failures)
-	quit(int(failures!=0))
+	finish_suite()
 
 func selected() -> Variant:
 	return panel.current_list()[panel.item]

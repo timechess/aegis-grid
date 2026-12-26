@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 # Run the real sector at 60 Hz. No playback device, timeouts or user saves.
 const Moves := preload("res://tests/fixtures/BossSoundFixture.gd")
@@ -9,15 +9,7 @@ const Route := preload("res://src/flight/PilotRoute.gd")
 const Audio := preload("res://src/audio/FlightAudio.gd")
 const X := Vector2.RIGHT
 const Z := Vector2.ZERO
-var count := 0
-var failures := 0
 var sim := Moves.new()
-
-func check(ok: bool, note: String) -> void:
-	count += 1
-	if ok: return
-	if failures<12: push_error(note)
-	failures += 1
 
 func begin(key: String, phase: int, at := Vector2(-417,171)) -> Zone:
 	sim.setup(key,phase-1)
@@ -226,5 +218,4 @@ func _ready() -> void:
 	press()
 	chords()
 	openings()
-	print("Passage checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

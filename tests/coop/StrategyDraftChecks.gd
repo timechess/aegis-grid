@@ -1,18 +1,10 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Room := preload("res://src/coop/Room.gd")
 const Party := preload("res://src/coop/Party.gd")
 const Run := preload("res://src/campaign/DockRun.gd")
 const Save := preload("res://src/persistence/Checkpoint.gd")
 const S := Run.Strategy
-var faults := 0
-var checks := 0
-
-func check(ok: bool,what: String) -> void:
-	checks += 1
-	if not ok:
-		faults += 1
-		if faults<10: push_error(what)
 
 func act(r: Room,id: int,command: String,payload := []) -> bool:
 	return r.apply(id,r.s.seq,r.s.pilots[id].ack+1,command,payload)
@@ -126,5 +118,4 @@ func _ready() -> void:
 	withdraw()
 	randomize_drafts()
 	solo()
-	print("StrategyDraft checks: %d failures: %d"%[checks,faults])
-	get_tree().quit(int(faults>0))
+	finish_suite()

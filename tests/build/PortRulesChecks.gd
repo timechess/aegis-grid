@@ -1,16 +1,8 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Run := preload("res://src/campaign/DockRun.gd")
 const Save := preload("res://src/persistence/Checkpoint.gd")
 const S := Run.Strategy
 const P := Run.P
-var checks := 0
-var faults := 0
-
-func check(ok: bool,msg: String) -> void:
-	checks += 1
-	if not ok:
-		faults += 1
-		print("Fail: ",msg)
 
 func sample(ids: Array,strategy := 0,wave := 3) -> Run:
 	var r := Run.new()
@@ -298,5 +290,4 @@ func _ready() -> void:
 	layout()
 	shops()
 	saved_orders()
-	print("PortRules checks: %d failures: %d"%[checks,faults])
-	get_tree().quit(int(faults>0))
+	finish_suite()

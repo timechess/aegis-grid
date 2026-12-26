@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 
 # Run headless or with the renderer. Keep profiles in memory and step just
 # the presentation clock, independently of the host machine's frame rate.
@@ -8,17 +8,9 @@ const Party := preload("res://src/coop/Party.gd")
 const Run := Game.Run
 const S := Run.Strategy
 var lab := Game.new()
-var checks := 0
-var failures := 0
 
 func _initialize() -> void:
 	run.call_deferred()
-
-func check(ok: bool,label: String) -> void:
-	checks += 1
-	if ok: return
-	failures += 1
-	push_error("PortArrival "+label)
 
 func click(at: Vector2) -> void:
 	var event := InputEventMouseButton.new()
@@ -184,14 +176,13 @@ func run() -> void:
 	root.add_child(lab)
 	lab.set_physics_process(false)
 	opening(Run.Mode.STANDARD,false)
-	if not failures: return_to_port()
-	if not failures: opening(Run.Mode.AUTO,true)
+	if not _report.failures: return_to_port()
+	if not _report.failures: opening(Run.Mode.AUTO,true)
 	lab.flow.title()
 	lab.steady = false
-	if not failures: team()
+	if not _report.failures: team()
 	await lab.audio.shutdown()
 	lab.queue_free()
 	await process_frame
 	await process_frame
-	print("PortArrival checks: ",checks," failures: ",failures)
-	quit(int(failures!=0))
+	finish_suite()

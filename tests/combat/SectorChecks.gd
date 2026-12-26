@@ -1,15 +1,7 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
 var lab := preload("res://src/app/Game.gd").new()
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	push_error(label)
-	failures += 1
 
 func snap(id: String) -> void:
 	if DisplayServer.get_name()=="headless" or not OS.has_environment("AGEIS_TEST_CAPTURE"): return
@@ -494,5 +486,4 @@ func _ready() -> void:
 			check(d.hit_unit(target,target.p-R*target.radius,-R,false,100) and target.hp<hp,"first primary reaches the hull")
 	lab.queue_free()
 	for i in 4: await get_tree().process_frame
-	print("Sector checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 # Algebraic comparisons plus a real launch step for each simulated loadout.
 const D := preload("res://tests/balance/DamageBudget.gd")
 const Run := D.Run
@@ -11,14 +11,6 @@ const CHOICES := [
 	[P.HEAT,85,1],[P.HEAT,72,62],[P.HEAT,96,80],
 	[P.RAM,63,53],[P.TIME,88,33],[P.TIME,52,33],[P.TIME,99,33],
 	[P.ETCH,116,65],[P.FLAME,35,39],[P.FLAME,97,44],[P.FOLD,51,67]]
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	push_error(label)
-	failures += 1
 
 func supply_mix() -> void:
 	var pure := 0
@@ -229,5 +221,4 @@ func _ready() -> void:
 	var choices := []
 	for spec: Array in CHOICES: choices.append(comparison(spec))
 	print("BUDGET,",JSON.stringify({"choices":choices,"hulls":bosses,"loads":rows,"cases":CASES}))
-	print("Output checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

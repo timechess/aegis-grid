@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Hints := preload("res://src/ui/CombatHints.gd")
 
 const Sector := preload("res://src/combat/Sector.gd")
@@ -9,14 +9,6 @@ const UP := Vector2.UP
 var d: Sector
 var s: Sector.Model
 var tick := 0
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	push_error(label)
-	failures += 1
 
 func setup(key: String, delay: int) -> Unit:
 	d = Sector.new()
@@ -587,5 +579,4 @@ func _ready() -> void:
 	elite()
 	crossings()
 	formations()
-	print("Fleet checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

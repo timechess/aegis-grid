@@ -307,4 +307,4 @@ func _ready() -> void:
 	frozen_trade()
 	elite_purchase()
 	revised_combat()
-	await finish_checks("Review")
+	await finish_checks()

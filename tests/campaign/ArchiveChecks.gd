@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Archive := preload("res://src/persistence/VoyageArchive.gd")
 const Reports := preload("res://src/ui/archive/ClearRecords.gd")
@@ -6,16 +6,8 @@ const Run := Archive.Run
 const Snapshot := Archive.Checkpoint
 const V := Run.Voyage
 const P := Run.P
-var count := 0
-var failures := 0
 var stamp := "isolated-test-"+Crypto.new().generate_random_bytes(12).hex_encode()
 var profile := Archive.new()
-
-func check(result: bool, detail: String) -> void:
-	count += 1
-	if not result:
-		if failures<10: push_error(detail)
-		failures += 1
 
 func fresh(bans := [1,3,4,8,9,12,16]) -> Run:
 	var r := Run.new()
@@ -507,5 +499,4 @@ func _ready() -> void:
 	for index in 2:
 		var name := profile.path(index)
 		if FileAccess.file_exists(name) and name.contains(stamp): DirAccess.remove_absolute(ProjectSettings.globalize_path(name))
-	print("Archive checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

@@ -1,17 +1,9 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Model := preload("res://src/flight/FlightModel.gd")
 const Lab := preload("res://src/app/Game.gd")
 const Z := Vector2.ZERO
 const R := Vector2.RIGHT
 var lab: Lab
-var failures := 0
-var total := 0
-
-func check(ok: bool, title: String) -> void:
-	total += 1
-	if not ok:
-		failures += 1
-		push_error(title)
 
 func shot_reuse() -> void:
 	lab.clear_rounds()
@@ -80,8 +72,7 @@ func _ready() -> void:
 		await preview()
 	lab.queue_free()
 	for j in 6: await get_tree().process_frame
-	print("Flight checks: ",total," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()
 
 func cruise() -> void:
 	var m := Model.new()

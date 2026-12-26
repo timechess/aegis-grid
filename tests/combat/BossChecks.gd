@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 # Deterministic probes. Hit protection keeps pattern sampling independent of
 # the survival benchmark, which runs with the normal shield and armor rules.
@@ -9,18 +9,10 @@ const P := Sector.Pacts
 const Zone := Sector.Zone
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
-var count := 0
-var failures := 0
 var d: Sector
 var s: Sector.Model
 var b: Variant
 var tick := 0
-
-func check(ok: bool, msg: String) -> void:
-	count += 1
-	if ok: return
-	push_error(msg)
-	failures += 1
 
 func arena(level: int) -> void:
 	d = Sector.new()
@@ -744,5 +736,4 @@ func _ready() -> void:
 	pursuit()
 	coil()
 	await get_tree().process_frame
-	print("Boss checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

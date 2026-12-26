@@ -297,4 +297,4 @@ func _ready() -> void:
 	for elite: bool in [false,true]:
 		port_events(elite)
 		combat_events(elite)
-	await finish_checks("Relay")
+	await finish_checks()

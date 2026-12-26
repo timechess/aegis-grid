@@ -1,17 +1,9 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const P := preload("res://src/build/Pacts.gd")
 const D := preload("res://src/combat/Duel.gd")
 const Z := Vector2.ZERO
 const R := Vector2.RIGHT
 var lab := preload("res://src/app/Game.gd").new()
-var errors := 0
-var tests := 0
-
-func check(ok: bool, label: String) -> void:
-	tests += 1
-	if not ok:
-		push_error(label)
-		errors += 1
 
 func click(at: Vector2,button := MOUSE_BUTTON_LEFT,shift := false) -> void:
 	var e := InputEventMouseButton.new()
@@ -280,5 +272,4 @@ func _ready() -> void:
 	lab.flow.title()
 	lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(1))
 	check(not lab.campaign and lab.duel.pacts.extra==0,"no leak")
-	print("Pact checks: ",tests," failures: ",errors)
-	get_tree().quit(int(errors>0))
+	finish_suite()

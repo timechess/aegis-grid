@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const RangeGame := preload("RangeGame.gd")
 const Field := RangeGame.Field
@@ -63,8 +63,6 @@ class ControlBrain extends RangeGame.AutoPilot.Brain:
 
 var control := false
 var game := RangeGame.new()
-var checks := 0
-var errors := 0
 var totals := {}
 var patterns := {}
 var covered := {}
@@ -89,13 +87,6 @@ static func write_record(file: FileAccess,row: Dictionary) -> bool:
 		if file.get_error()==OK: return true
 	push_error("Cannot write pilot report %s"%file.get_path())
 	return false
-
-func verify(ok: bool,why: String) -> void:
-	checks += 1
-	if not ok:
-		errors += 1
-		if errors<10: push_error(why)
-
 
 func build(ids: Array,value: int) -> Run:
 	var r := Run.new()
@@ -139,7 +130,7 @@ func fight(label: String,grade: int,value: int) -> Dictionary:
 		var ok := r.effect_enabled(n) and Run.Catalog.prerequisites_met(n,r.p)
 		if spec.kind=="叠层" and n!=125:
 			ok = ok and r.growth_possible(n) and not r.stack_targets(n).is_empty()
-		verify(ok,"%s inactive equipment %d"%[label,n])
+		check(ok,"%s inactive equipment %d"%[label,n])
 		if ok: covered[n] = true
 	var decisions := 0
 	var controls := 0
@@ -162,18 +153,18 @@ func fight(label: String,grade: int,value: int) -> Dictionary:
 	var damage := 0
 	for amount: int in field.dealt: damage += amount
 	var key := "%s/%d/%d"%[label,grade,value]
-	verify(game.tick==DURATION and not field.finished and game.ship.pos.is_finite(),key+" full window")
+	check(game.tick==DURATION and not field.finished and game.ship.pos.is_finite(),key+" full window")
 	var expected := ceili(float(DURATION)/RangeGame.AutoPilot.BEAT)
-	verify(pinned and decisions==expected and (controls&7)==7,key+" grade, decision cadence and controls")
-	verify(landed>0 and landed<=fired and damage>0,key+" cannon accounting")
+	check(pinned and decisions==expected and (controls&7)==7,key+" grade, decision cadence and controls")
+	check(landed>0 and landed<=fired and damage>0,key+" cannon accounting")
 	var lost := field.kills*Field.HULL
 	for target in field.units: lost += target.cap-target.hp
-	verify(lost==damage,key+" real target HP losses equal the combat breakdown")
-	verify(field.shots_sent>0 and field.skills_sent>0 and field.shot_hits>=0 and field.shot_hits<=field.shots_sent
+	check(lost==damage,key+" real target HP losses equal the combat breakdown")
+	check(field.shots_sent>0 and field.skills_sent>0 and field.shot_hits>=0 and field.shot_hits<=field.shots_sent
 		and field.skill_hits>=0 and field.skill_hits<=field.skills_sent,key+" valid attacks")
-	verify(field.taken==field.shot_hits+field.skill_hits+field.collisions,key+" contacts reconciled")
+	check(field.taken==field.shot_hits+field.skill_hits+field.collisions,key+" contacts reconciled")
 	var pattern := hash(field.pattern)
-	verify(patterns.get_or_add(value,pattern)==pattern,key+" matching attack schedule")
+	check(patterns.get_or_add(value,pattern)==pattern,key+" matching attack schedule")
 	var effects := game.observed(ids)
 	for id: int in ids:
 		if effects[id].seen: observed[id] = true
@@ -196,15 +187,15 @@ func check_counters() -> void:
 	game.laser_hits = 0
 	(game.sector as Field).far = 1
 	game.sample_effects()
-	verify(not game.triggers.has(106) and not game.triggers.has(166),"ordinary hits are not optical or etching procs")
+	check(not game.triggers.has(106) and not game.triggers.has(166),"ordinary hits are not optical or etching procs")
 	var cuts := PackedVector2Array([Vector2.ZERO,Vector2.RIGHT])
 	for kind: int in [85,101,106,166]:
 		game.fx.rays.append({"kind":kind,"life":12,"end":game.tick+12,"contacts":cuts})
 	game.fx.rays.append({"kind":85,"life":12,"end":game.tick+12,"contacts":PackedVector2Array()})
 	game.fx.rays.append({"kind":101,"life":12,"end":game.tick+11,"contacts":cuts})
 	game.sample_effects()
-	verify(game.laser_hits==2,"only new cannon beams count, at most once per beam")
-	verify(game.triggers.has_all([85,101,106,166]),"attribute each effect to its emitted kind")
+	check(game.laser_hits==2,"only new cannon beams count, at most once per beam")
+	check(game.triggers.has_all([85,101,106,166]),"attribute each effect to its emitted kind")
 	game.fx.rays.clear()
 
 func _ready() -> void:
@@ -254,26 +245,25 @@ func _ready() -> void:
 			await get_tree().process_frame
 	if out: out.close()
 	if timing: timing.close()
-	for t: int in Run.P.COMBAT: verify(factions.has(t),"missing faction %d"%t)
+	for t: int in Run.P.COMBAT: check(factions.has(t),"missing faction %d"%t)
 	var missing := []
 	for n: int in Run.DATA:
 		var d: Dictionary = Run.DATA[n]
 		if d.kind!="战力" and not (d.kind=="叠层" and not d.has("when") and d.get("relay","limit")=="limit"): continue
-		verify(covered.has(n),"missing combat module %d"%n)
+		check(covered.has(n),"missing combat module %d"%n)
 		if not observed.has(n): missing.append(n)
 	print("Pilot range: ",total," runs, ",covered.size()," modules, not observed: ",missing)
 	for grade: String in totals:
 		var v: Dictionary = totals[grade]
 		print("Range ",grade," drifts ",v.drifts," perfect ",v.perfect)
-		verify(v.drifts>v.perfect and v.perfect>0,grade+" uses both drift grades")
+		check(v.drifts>v.perfect and v.perfect>0,grade+" uses both drift grades")
 		print("Range %s (%d) cannon %.2f%%   bullets %.2f%%   skills %.2f%%   damage/40s %.1f   shots %.1f"%[
 			grade,v.count,100.0*v.hits/maxi(1,v.shots),100.0*v.bullet_hits/maxi(1,v.bullets),
 			100.0*v.skill_hits/maxi(1,v.skills),float(v.damage)/v.count,float(v.shots)/v.count])
-	verify(total==repeats*GRADES.size()*BUILDS.size(),"all paired runs completed")
+	check(total==repeats*GRADES.size()*BUILDS.size(),"all paired runs completed")
 	view.queue_free()
 	await get_tree().process_frame
-	print("Autopilot checks: ",checks," failures: ",errors)
-	get_tree().quit(int(errors>0))
+	finish_suite()
 
 func record(row: Dictionary) -> void:
 	var group: Dictionary = totals.get_or_add(row.grade,{"count":0})

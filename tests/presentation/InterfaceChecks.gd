@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const CampaignText := preload("res://src/ui/CampaignText.gd")
 
@@ -11,15 +11,7 @@ const S := Lab.Sector
 const V := Run.Voyage
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var passed := 0
-var faults := 0
 var scratch := OS.get_environment("AGEIS_UI_QA")
-
-func check(ok: bool, what: String) -> void:
-	passed += 1
-	if ok: return
-	faults += 1
-	if faults<12: push_error(what)
 
 func paint(label: String) -> void:
 	lab.flow.queue_redraw()
@@ -775,5 +767,4 @@ func _ready() -> void:
 	await crew_controls()
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Interface checks: ",passed," failures: ",faults)
-	get_tree().quit(int(faults>0))
+	finish_suite()

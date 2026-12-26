@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Save := preload("res://src/persistence/Checkpoint.gd")
 const Fields := Save.Fields
@@ -11,14 +11,6 @@ const TRANSIENT := ["port","actions","lane","unpacking","last_loss","final_reser
 const DERIVED := ["armor","shield","armor_regen","shield_regen","immune","heat","fuel","cost",
 	"no_heat","base","bonus","crit","rate","extra","attached","trail","durability","life","duration"]
 var rng := RandomNumberGenerator.new()
-var count := 0
-var failures := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if not ok:
-		failures += 1
-		push_error(label)
 
 func verify(source: Object, target: Object, keys: Array, exceptions: Array) -> void:
 	var remaining := keys + exceptions
@@ -88,5 +80,4 @@ func _ready() -> void:
 	verify(r.voyage,Save.Plan.new(1,rng),Schema.FORMATION,
 		["mode","difficulty","cooperative","seat","core_hp","part_basis","bounty","extra"])
 	verify(r,other,Run.FORECAST_STATE,SPECIAL+TRANSIENT)
-	print("SchemaCoverage checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

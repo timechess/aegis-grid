@@ -1,16 +1,8 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Music := preload("res://src/audio/FlightMusic.gd")
 const Cue := Music.Cue
 var lab := preload("res://src/app/Game.gd").new()
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	failures += 1
-	push_error(label)
 
 func key(code: Key) -> void:
 	var event := InputEventKey.new()
@@ -364,5 +356,4 @@ func _ready() -> void:
 	arrangements()
 	music.stop()
 	await get_tree().create_timer(0.25).timeout
-	print("Music checks ",count," failures ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

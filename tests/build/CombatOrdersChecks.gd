@@ -243,4 +243,4 @@ func _ready() -> void:
 	utility()
 	generic()
 	flip()
-	await finish_checks("CombatOrders")
+	await finish_checks()

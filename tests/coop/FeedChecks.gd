@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 # Exercise the real rendering samples, including subassemblies and casts
 # that appear well after the start of each encounter.
@@ -10,8 +10,6 @@ const Voyage := Game.Sector.Voyage
 const Z := Vector2.ZERO
 var lab := Game.new()
 var view := Live.new()
-var checks := 0
-var failures := 0
 var maximum := 0
 var frames := 0
 var graphical := false
@@ -97,12 +95,6 @@ func impact_sounds() -> void:
 	check(view.seen.is_empty(),"pilot switch clears event stamps")
 	view.audio = null
 	probe.free()
-
-func check(ok: bool, detail: String) -> void:
-	checks += 1
-	if ok: return
-	if failures<6: push_error(detail)
-	failures += 1
 
 func sky_warning() -> void:
 	var flight := Game.Sector.new()
@@ -203,7 +195,7 @@ func phase_samples(key: String, epoch: int) -> void:
 			lab.advance(Z,Vector2.RIGHT,false,Z)
 			if step%19!=2 and step!=beat: continue
 			sample(key,epoch)
-			if failures>0: return
+			if _report.failures>0: return
 			var snap := view.latest
 			check(snap.sector.boss.phase_field!=null,label+" downbeat lost")
 			for original: Game.Sector.Zone in d.zones:
@@ -849,8 +841,8 @@ func _ready() -> void:
 			if step%24==1 or (key=="D" and step==157):
 				sample(key,epoch)
 				if graphical: await RenderingServer.frame_post_draw
-			if failures>8: break
-		if failures>8: break
+			if _report.failures>8: break
+		if _report.failures>8: break
 		if d.boss: await phase_samples(key,epoch)
 		elif not hp: check(d.wave==1 and not d.relief and d.escorts()==6,"both lane batches arrived")
 	network_flight()
@@ -862,6 +854,5 @@ func _ready() -> void:
 	module_anchor()
 	inbound_anchor()
 	print("Feed frames ",frames," largest ",maximum," bytes")
-	print("Feed checks: ",checks," failures: ",failures)
 	await lab.audio.shutdown()
-	get_tree().quit(1 if failures else 0)
+	finish_suite()

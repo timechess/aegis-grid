@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 # Run the production encounters. A protected pilot lets us inspect every
 # attack clock without measuring or tuning around an autopilot.
 const S := preload("res://src/combat/Sector.gd")
@@ -9,14 +9,6 @@ const MOVES := {"A":["clamp","charge","boil","tamp"],
 var d: S
 var s: S.Model
 var b: Variant
-var checks := 0
-var faults := 0
-
-func check(ok: bool, what: String) -> void:
-	checks += 1
-	if ok: return
-	if faults<14: push_error(what)
-	faults += 1
 
 func boot(key: String, id:=15) -> void:
 	d = S.new()
@@ -244,5 +236,4 @@ func _ready() -> void:
 	mirror_reset()
 	wing()
 	crossfire()
-	print("NewFleet checks: ",checks," failures: ",faults)
-	get_tree().quit(int(faults>0))
+	finish_suite()

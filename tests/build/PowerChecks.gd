@@ -401,4 +401,4 @@ func _ready() -> void:
 	full_heat_combo()
 	ribbons()
 	jobs()
-	await finish_checks("Power")
+	await finish_checks()

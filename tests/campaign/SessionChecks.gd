@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Two invocations can share a disposable directory. The first quits in combat.
@@ -12,17 +12,9 @@ const Z := Vector2.ZERO
 const X := Vector2.RIGHT
 var lab := Lab.new()
 var profile: Archive
-var count := 0
-var failures := 0
 var folder := ""
 var part := "all"
 var exit_result := 0
-
-func check(ok: bool, description: String) -> void:
-	count += 1
-	if ok: return
-	if failures<12: push_error(description)
-	failures += 1
 
 func key(k: Key) -> void:
 	var event := InputEventKey.new()
@@ -352,5 +344,4 @@ func _ready() -> void:
 		for i in 2:
 			if FileAccess.file_exists(profile.path(i)): DirAccess.remove_absolute(ProjectSettings.globalize_path(profile.path(i)))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
-	print("Session checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 
 # Exercise the actual PilotFlow, not a duplicate boot or a second simulation.
 # A child Game has no persistent profile. Only the driver advances the clocks.
@@ -8,18 +8,10 @@ const Mode := Game.Run.Mode
 const Type := preload("res://src/ui/bridge/Type.gd")
 var lab := Game.new()
 var flow: Game.Flow
-var checks := 0
-var failures := 0
 var gpu := DisplayServer.get_name()!="headless"
 
 func _initialize() -> void:
 	call_deferred("play")
-
-func check(ok: bool,message: String) -> void:
-	checks += 1
-	if ok: return
-	if failures<8: push_error(message)
-	failures += 1
 
 func key(code: Key) -> void:
 	Driver.key(lab,code)
@@ -464,5 +456,4 @@ func play() -> void:
 	lab.queue_free()
 	await process_frame
 	await process_frame
-	print("Bridge checks: ",checks," failures: ",failures)
-	quit(int(failures>0))
+	finish_suite()

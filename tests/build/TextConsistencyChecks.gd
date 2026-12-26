@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const S := preload("res://src/build/Strategies.gd")
 const M := preload("res://src/build/Modules.gd")
@@ -28,14 +28,6 @@ var grant := RegEx.new()
 var percent := RegEx.new()
 var han := RegEx.create_from_string("[一-龥]")
 var fields := RegEx.create_from_string("%[-+0-9.]*[sdxXf]|[{][a-zA-Z0-9_]+[}]")
-var count := 0
-var failures := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if not ok:
-		failures += 1
-		push_error(label)
 
 func numbers(line: String) -> Array:
 	var result := []
@@ -141,5 +133,4 @@ func _ready() -> void:
 		for line: String in [card.note,CARDS[id][3]]:
 			for n: Variant in numbers(line):
 				check(values.any(func(v: Variant) -> bool: return is_equal_approx(v,n)),"%d / %s" % [id,line])
-	print("TextConsistency checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

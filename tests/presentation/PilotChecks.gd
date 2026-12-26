@@ -1,16 +1,8 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 const R := Vector2.RIGHT
 const Z := Vector2.ZERO
 var lab := preload("res://src/app/Game.gd").new()
-var failures := 0
-var count := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if ok: return
-	push_error(label)
-	failures += 1
 
 func snap(id: String) -> void:
 	if DisplayServer.get_name()=="headless" or "--pilot-captures" not in OS.get_cmdline_user_args(): return
@@ -429,5 +421,4 @@ func _ready() -> void:
 	lab.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	print("Pilot checks: ", count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

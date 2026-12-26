@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Console := preload("res://tests/presentation/BridgeDriver.gd")
 # Exercise real transitions including an on-disk reload. Speed up only the
@@ -14,14 +14,6 @@ const X := Vector2.RIGHT
 var lab := Lab.new()
 var flow: Lab.Flow
 var folder := ""
-var checks := 0
-var failures := 0
-
-func check(value: bool,why: String) -> void:
-	checks += 1
-	if value: return
-	if failures<8: push_error(why)
-	failures += 1
 
 func reopen() -> void:
 	flow.title()
@@ -528,5 +520,4 @@ func _ready() -> void:
 	for path in names:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
-	print("ModeFlow checks: ",checks," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

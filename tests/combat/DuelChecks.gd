@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Duel := preload("res://src/combat/Duel.gd")
 const Model := preload("res://src/flight/FlightModel.gd")
@@ -8,14 +8,6 @@ const R := Vector2.RIGHT
 var lab: Lab
 var ship: Model
 var d: Duel
-var failures := 0
-var total := 0
-
-func check(ok: bool, title: String) -> void:
-	total += 1
-	if not ok:
-		failures += 1
-		push_error(title)
 
 func reset() -> void:
 	d = Duel.new()
@@ -599,8 +591,7 @@ func _ready() -> void:
 		check(color.r>0.8 and color.g>0.65,"gold row visible beyond origin")
 	lab.queue_free()
 	for j in 6: await get_tree().process_frame
-	print("Duel checks: ",total," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()
 
 func snap(id: String) -> void:
 	await get_tree().process_frame

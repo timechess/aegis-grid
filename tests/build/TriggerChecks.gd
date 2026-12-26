@@ -1411,4 +1411,4 @@ func _ready() -> void:
 	low_shield()
 	port()
 	visible_receipts()
-	await finish_checks("Trigger")
+	await finish_checks()

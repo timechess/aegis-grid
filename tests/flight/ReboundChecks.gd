@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 # All maneuvers below use real Ship.step, the input buffer, sweep and meter.
 const Lab := preload("res://src/app/Game.gd")
 const Model := Lab.Model
@@ -7,16 +7,8 @@ const R := Vector2.RIGHT
 const U := Vector2.UP
 const Z := Vector2.ZERO
 var lab := Lab.new()
-var count := 0
-var failures := 0
 var d: D
 var ship: Model
-
-func check(ok: bool, what: String) -> void:
-	count += 1
-	if ok: return
-	push_error(what)
-	failures += 1
 
 func contact(side := 0.0, powered := true) -> void:
 	lab.flow._start(6,false)
@@ -209,5 +201,4 @@ func _ready() -> void:
 	transfer()
 	lab.queue_free()
 	await get_tree().process_frame
-	print("Rebound checks: ",count," failures: ",failures)
-	get_tree().quit(failures)
+	finish_suite()

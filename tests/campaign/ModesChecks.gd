@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/fixtures/TestSuite.gd"
 
 const Archive := preload("res://src/persistence/VoyageArchive.gd")
 const Snapshot := Archive.Checkpoint
@@ -6,14 +6,6 @@ const Run := Archive.Run
 const S := Run.Survival
 const V := Run.Voyage
 const P := Run.P
-var count := 0
-var failures := 0
-
-func check(ok: bool,reason: String) -> void:
-	count += 1
-	if not ok:
-		failures += 1
-		if failures<12: push_error(reason)
 
 func fresh() -> Run:
 	var run := Run.new()
@@ -233,5 +225,4 @@ func _ready() -> void:
 	sequence()
 	rack()
 	circuit()
-	print("Modes checks: ",count," failures: ",failures)
-	get_tree().quit(int(failures>0))
+	finish_suite()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 const Renderer := preload("res://src/render/ModuleRenderer.gd")
 var view := SubViewport.new()
 var canvas := Node2D.new()
@@ -21,8 +21,6 @@ func sample() -> void:
 	root.add_child(view)
 	view.add_child(canvas)
 	canvas.draw.connect(paint)
-	var checks := 0
-	var failures := 0
 	for sample_at: Array in [[0,5],[153,5],[153,23],[153,34],[153,LIFE]]:
 		length = sample_at[0]
 		age = sample_at[1]
@@ -35,10 +33,6 @@ func sample() -> void:
 			for x in img.get_width():
 				if img.get_pixel(x,y).a>0.25: pixels += 1
 		print("93 length=",length," age=",age," pixels=",pixels)
-		checks += 1
 		var valid := pixels==0 if age==LIFE else pixels>=(10 if age==34 else 100)
-		if not valid:
-			failures += 1
-			push_error("Unexpected impact coverage at length %d age %d: %d pixels"%[length,age,pixels])
-	print("ImpactPixels checks: ",checks," failures: ",failures)
-	quit(int(failures>0))
+		check(valid,"Unexpected impact coverage at length %d age %d: %d pixels"%[length,age,pixels])
+	finish_suite()

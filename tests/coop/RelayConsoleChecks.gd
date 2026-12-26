@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/fixtures/TestTree.gd"
 
 # DirectoryCheck covers UDP/WebRTC. Here feed the same announcements into
 # the real panel and exercise Game's input router without opening sockets.
@@ -15,17 +15,9 @@ class Connected extends "res://src/coop/Party.gd":
 
 var lab := Game.new()
 var ui: Session
-var faults := 0
-var checks := 0
 
 func _initialize() -> void:
 	run.call_deferred()
-
-func check(ok: bool,what: String) -> void:
-	checks += 1
-	if ok: return
-	faults += 1
-	push_error(what)
 
 func refresh() -> void:
 	# Headless SceneTrees do not receive _draw callbacks.
@@ -145,5 +137,4 @@ func run() -> void:
 	lab.queue_free()
 	await process_frame
 	await process_frame
-	print("RelayConsole checks: ",checks," failures: ",faults)
-	quit(0 if faults==0 else 1)
+	finish_suite()
