@@ -501,6 +501,41 @@ func relay_exit() -> void:
 	ui.party.close()
 	ui.party = null
 
+func watch_choice() -> void:
+	var ui := lab.flow.coop
+	ui.lab = lab
+	ui.party = ui.Party.new()
+	ui.party.self_id = 1
+	ui.party.room.create("watch",1,"A",732)
+	ui.party.room.add(2,"B")
+	var s := ui.state
+	s.pilot = 2
+	s.pilots[1].status = "down"
+	s.pilots[2].life = 1
+	for stage: String in ["battle","boss","relay"]:
+		s.stage = stage
+		s.pilots[2].status = "relay" if stage=="relay" else "fly"
+		ui.observer = false
+		s.pilots[1].life = 1
+		ui._spectate()
+		check(ui.party.watching==(0 if stage=="battle" else 2),"automatic follow for a surviving pilot in "+stage)
+		s.pilots[1].life = 0
+		ui._spectate()
+		check(ui.party.watching==0 and ui.live.subject==0,"no hidden subscription before choosing to watch "+stage)
+		ui.execute("watch")
+		ui._spectate()
+		check(ui.party.watching==2 and ui.live.subject==2,"spectate selected in "+stage)
+	s.stage = "report"
+	ui.tail_epoch = s.seq
+	ui.tail_until = ui.clock+1
+	ui._spectate()
+	check(ui.party.watching==2,"keep the final relay sample through the report transition")
+	ui.tail_epoch = -1
+	ui.observer = false
+	ui._spectate()
+	ui.party.close()
+	ui.party = null
+
 func projectile_history() -> void:
 	const Log := Live.Frame.FlightLog
 	const Shots := Live.Frame.Ordnance
@@ -899,6 +934,7 @@ func _ready() -> void:
 	module_anchor()
 	inbound_anchor()
 	relay_exit()
+	watch_choice()
 	print("Feed frames ",frames," largest ",maximum," bytes")
 	await lab.audio.shutdown()
 	finish_suite()

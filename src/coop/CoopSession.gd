@@ -542,8 +542,10 @@ func _spectate() -> void:
 	# captures it before live.reset() returns to the report.
 	if clearing and state.stage=="report": return
 	var target := 0
-	if state.stage=="relay" and state.pilot!=me: target = state.pilot
-	elif state.stage in ["battle","boss"] and (observer or state.stage=="boss"):
+	# A downed pilot follows the joint fight. Eliminated pilots choose first.
+	var can_follow: bool = observer or state.pilots[me].life>0
+	if state.stage=="relay" and can_follow and state.pilot!=me: target = state.pilot
+	elif (state.stage=="boss" and can_follow) or (state.stage=="battle" and observer):
 		for id: int in state.order:
 			if not party.room.playing(id) or id==me: continue
 			if target==0 or chosen_camera==id: target = id
