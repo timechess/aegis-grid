@@ -1,6 +1,6 @@
 """Run the real Godot scenes in isolated processes. No production debug switches."""
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import os
 from pathlib import Path
 import socket
@@ -11,8 +11,19 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def stop(child):
+    if child.poll() is not None:
+        return
+    child.terminate()
+    try:
+        child.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
+
+
 @contextmanager
-def rendezvous(args, work):
+def rendezvous(args, work, service=None):
     """Use the standalone beacon, isolated on loopback, for a short-code run."""
     if not getattr(args, "short_code", False):
         yield None
@@ -23,33 +34,67 @@ def rendezvous(args, work):
     user = work / "signal"
     user.mkdir()
     env = dict(os.environ, APPDATA=str(user), XDG_DATA_HOME=str(user), XDG_CONFIG_HOME=str(user))
-    if getattr(args, "signal_bin", None):
-        command = [str(args.signal_bin.resolve()), "--headless", "--", str(port)]
+    if service:
+        command = service(user)
+    elif getattr(args, "signal_bin", None):
+        command = [str(args.signal_bin.resolve())]
     else:
-        command = [args.godot, "--headless", "--path", str(ROOT), "--script", "res://tools/SignalServer.gd", "--", str(port)]
+        command = [args.godot, "--path", str(ROOT), "--script", "res://tools/SignalServer.gd"]
+    command += ["--headless", "--", str(port)]
     if getattr(args, "autopilot", False):
         command.append("--autopilot")
-    with (user / "signal.log").open("wb") as output:
+    log = user / "signal.log"
+    with log.open("wb") as output:
         server = subprocess.Popen(command, env=env, stdout=output, stderr=subprocess.STDOUT,
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         try:
-            for _ in range(200):
-                if server.poll() is not None:
-                    break
-                if "signaling ready" in (user / "signal.log").read_text("utf-8", errors="replace"):
-                    yield f"ws://127.0.0.1:{port}"
-                    return
-                time.sleep(0.1)
-            raise SystemExit("Local signaling failed to start")
+            # Release builds may buffer stdout until exit. Wait for the
+            # loopback listener that the players will actually connect to.
+            deadline = time.monotonic() + 20
+            while server.poll() is None and time.monotonic() < deadline:
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                        pass
+                except OSError:
+                    time.sleep(0.1)
+                    continue
+                yield f"ws://127.0.0.1:{port}"
+                return
+            raise SystemExit("Local signaling failed to start\n" + log.read_text("utf-8", errors="replace")[-1600:])
         finally:
-            if server.poll() is None:
-                server.terminate()
-            server.wait(timeout=10)
+            stop(server)
 
 
-def run(args, work, launcher=None):
-    with rendezvous(args, work) as signal:
+def run(args, work, launcher=None, service=None):
+    with rendezvous(args, work, service) as signal:
         run_crew(args, work, launcher, signal)
+
+
+def wait_for_crew(children, logs, timeout=315):
+    deadline = time.monotonic() + timeout
+    with ExitStack() as stack:
+        readers = [stack.enter_context(open(log.name, "rb")) for log in logs]
+        while time.monotonic() < deadline:
+            codes = [child.poll() for child in children]
+            for seat, (code, stream) in enumerate(zip(codes, readers), 1):
+                if code not in (None, 0):
+                    return f"Pilot {seat} exited with code {code}"
+                # Read new bytes only, allowing for a diagnostic split across writes.
+                stream.seek(max(0, stream.tell() - len(b"SCRIPT ERROR")))
+                chunk = stream.read()
+                if b"SCRIPT ERROR" in chunk or b"ERROR:" in chunk:
+                    return f"Pilot {seat} logged an engine error"
+            if all(code == 0 for code in codes):
+                return None
+            time.sleep(0.25)
+    return f"Co-op voyage timed out after {timeout}s"
+
+
+def result_for(seat, lines):
+    results = [line for line in lines if line.startswith("RESULT ")]
+    if len(results) == 1 and results[0].startswith(f"RESULT {seat} PASS "):
+        return results[0]
+    return None
 
 
 def run_crew(args, work, launcher, signal):
@@ -60,7 +105,7 @@ def run_crew(args, work, launcher, signal):
             user = work / f"profile-{i}"
             user.mkdir()
             env = dict(os.environ, APPDATA=str(user), XDG_DATA_HOME=str(user), XDG_CONFIG_HOME=str(user))
-            cmd, location = ([args.godot, "--path", str(ROOT)], str(work)) if launcher is None else launcher(i, user)
+            cmd, location = ([args.godot, "--path", str(ROOT)], str(work)) if launcher is None else launcher(i, user, signal)
             cmd += ["--audio-driver", "Dummy", "--max-fps", "90"]
             if args.verbose:
                 cmd += ["--verbose"]
@@ -86,33 +131,22 @@ def run_crew(args, work, launcher, signal):
             logs.append(log)
             children.append(subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env,
                                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
-        start = time.monotonic()
-        success = False
-        while time.monotonic() - start < 315:
-            results = [p.poll() for p in children]
-            files = [Path(log.name).read_text(encoding="utf-8", errors="replace") for log in logs]
-            if any("SCRIPT ERROR" in file or "ERROR:" in file for file in files):
-                break
-            if any(code not in (None, 0) for code in results):
-                break
-            if all(code == 0 for code in results):
-                success = all(" PASS " in file for file in files)
-                break
-            time.sleep(0.25)
-        for log in logs:
+        failure = wait_for_crew(children, logs)
+        for seat, log in enumerate(logs, 1):
             rows = Path(log.name).read_text(encoding="utf-8", errors="replace").splitlines()
-            if success:
-                print(next(line for line in rows if line.startswith("RESULT")))
+            result = result_for(seat, rows)
+            if result and not failure:
+                print(result)
             else:
+                failure = failure or f"Pilot {seat} did not produce one matching PASS result"
                 cursor = next((i for i, line in enumerate(rows) if "ERROR" in line or " FAIL " in line), len(rows))
+                print(f"Pilot {seat} log")
                 print(*rows[max(0, cursor-9):cursor+12], sep="\n")
-        if not success:
-            raise SystemExit("Co-op voyage failed")
+        if failure:
+            raise SystemExit(failure)
     finally:
         for child in children:
-            if child.poll() is None:
-                child.terminate()
-            child.wait(timeout=10)
+            stop(child)
         for log in logs:
             log.close()
         (work / "room").unlink(missing_ok=True)
@@ -120,7 +154,7 @@ def run_crew(args, work, launcher, signal):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--godot", default="Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot")
+    parser.add_argument("--godot", default=os.environ.get("GODOT") or ("Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot"))
     parser.add_argument("--players", type=int, choices=[2, 3, 4], default=2)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--visual", action="store_true")
