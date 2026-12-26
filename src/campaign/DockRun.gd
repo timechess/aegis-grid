@@ -1063,10 +1063,11 @@ func unbind(i: int, merging := false, spent_order := false) -> void:
 			if other!=i and at(other)==n: return
 	config.erase(n)
 
-func exchange(i: int, j: int) -> void:
-	if endless or not burden.choices.is_empty(): return
-	if i==j: return
-	if (i<8 and at(j) in [28,TRANSFER]) or (j<8 and at(i) in [28,TRANSFER]): return
+func exchange(i: int, j: int) -> bool:
+	if endless or not burden.choices.is_empty(): return false
+	if i<0 or i>=slots.size() or j<0 or j>=slots.size() or i==j: return false
+	if not at(i) and not at(j): return false
+	if (i<8 and at(j) in [28,TRANSFER]) or (j<8 and at(i) in [28,TRANSFER]): return false
 	if config.get(137,-1)==i: config[137] = j
 	elif config.get(137,-1)==j: config[137] = i
 	var temp := slots[i]
@@ -1077,6 +1078,7 @@ func exchange(i: int, j: int) -> void:
 	rebuild()
 	unpack()
 	note = ""
+	return true
 
 func sale_sources(i: int) -> Dictionary:
 	var items := {}

@@ -454,6 +454,7 @@ func _notification(what: int) -> void:
 		get_tree().quit()
 
 func _lost_focus() -> void:
+	if flow and flow.dock and flow.dock.visible: flow.dock.cancel_pointer()
 	if flow and flow.bridge.departing: flow.bridge.finish_departure(true)
 	if flow and flow.coop.visible:
 		flow.comms.cancel()

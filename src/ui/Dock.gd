@@ -1454,16 +1454,20 @@ func key_at(pt: Vector2) -> String:
 		if zones[j][0].has_point(pt): return zones[j][1]
 	return ""
 
+func cancel_pointer() -> void:
+	pressed = ""
+	drag_from = -1
+	armed_id = 0
+	pointer = Vector2.INF
+	queue_redraw()
+
 func seal_market() -> void:
 	# Discard half a click or drag. Only committed orders travel with the ship.
 	arrival.finish()
 	modal = ""
 	options.clear()
-	pressed = ""
-	drag_from = -1
-	armed_id = 0
+	cancel_pointer()
 	keyboard_choice = -1
-	pointer = Vector2.INF
 	selected = -1
 	offer = -1
 	focus = -1
@@ -1559,17 +1563,16 @@ func handle(event: InputEvent) -> void:
 	if drag_from>=0:
 		if key.begins_with("slot "):
 			var dest := key.get_slice(" ",1).to_int()
-			if dest!=drag_from:
-				r.exchange(drag_from,dest)
+			if r.exchange(drag_from,dest):
 				if dest<8 and r.at(dest):
 					lights.pulse(slot_rect(dest),tint(r.at(dest),r.tags(dest)))
 				elif drag_from<8 and r.at(drag_from):
 					lights.pulse(slot_rect(drag_from),tint(r.at(drag_from),r.tags(drag_from)))
 				checkpoint()
 				flow.lab.audio.notify("fit" if dest<8 else "ui_clasp",1.0 if dest<8 else 0.81)
-			selected = dest
-			offer = -1
-			focus = -1
+				selected = dest
+				offer = -1
+				focus = -1
 	elif key!="" and key==pressed: execute(key)
 	drag_from = -1
 	pressed = ""
