@@ -877,6 +877,69 @@ func dock_packets() -> void:
 	check(port.r.offers==run.offers and not port.r.config.has(82),"legacy shelf data cannot reactivate a retired configuration")
 	port.free()
 
+class MarketPeer extends "res://src/coop/Party.gd":
+	var messages := {}
+
+	func _send(id: int, event: Array) -> bool:
+		messages.get_or_add(id,[]).append(Wire.unpack(Wire.pack(event)))
+		return true
+
+func market_quotes() -> void:
+	var port := preload("res://src/coop/PortView.gd").new()
+	add_child(port)
+	var run := Game.Run.new()
+	run.choose_strategy(run.Strategy.TRADE)
+	run.set_bans([1,2,5,8,9,10,14])
+	run.stock_rng.seed = 404
+	run.enter()
+	run.p.funds = 100
+	run.slots[0] = run.card(1,true)
+	run.slots[6] = run.card(50)
+	run.rebuild()
+	for i in 4: run.replace_offer(i,[5,72,78,16][i])
+	check(run.add_badge(0,run.P.ETCH) and run.use_strategy([0,0]),"exchange a badged elite for a shelf model")
+	check(run.buy(1) and run.buy(2) and run.uses[50]==2,"use both purchase discounts")
+	var seller := MarketPeer.new()
+	seller.self_id = 1
+	seller.room.create("market",1,"A",912)
+	seller.room.add(2,"B")
+	seller.room.add(3,"C")
+	var state := seller.room.s
+	state.stage = "dock"
+	state.seq = 2
+	state.bans = run.bans
+	state.wave = run.wave
+	state.pilots[1].strategy = run.strategy
+	state.pilots[1].life = 2
+	for id: int in [2,3]: state.pilots[id].life = 0
+	var viewer := MarketPeer.new()
+	viewer.self_id = 2
+	viewer.room = seller.room
+	viewer.watching = 1
+	viewer.radio.links[1] = {}
+	viewer._pulse()
+	for msg: Array in viewer.messages[1]: seller._message(2,msg)
+	seller._message(3,["watch",1,2])
+	seller._message(3,["watch_market",1])
+	var base := port.snapshot(run)
+	seller.publish_dock(base,port.market_quotes(run))
+	check(seller.messages[3]==[["dock_view",2,base]] and base.size()==17,"legacy viewers and stale capability requests keep the original shape")
+	viewer._message(1,seller.messages[2][0])
+	var full: Array = viewer.dock_inbox[0][1]
+	port.accept(full,state,1)
+	check(port.r.price(3)==run.price(3),"viewer sees the price after consuming both discounts")
+	check(port.r.offer_elite(0) and port.r.offer_tags(0)==run.offer_tags(0),"viewer sees the traded rank and extra badge")
+	for bad: Array in [[-1,true,[1]],[1,true,[999]],[3,1,[]],[2,false,null]]:
+		var malformed := full.duplicate(true)
+		malformed[-1][0] = bad
+		check(not port.valid(malformed),"invalid public offer rejected "+str(bad))
+	port.accept(base,state,1)
+	check(not port.r.offer_elite(0) and run.P.ETCH not in port.r.offer_tags(0),"a legacy update clears prior trade details")
+	seller._message(2,["watch",0,2])
+	seller._message(2,["watch_market",2])
+	check(not seller.dock_viewers.has(2),"requesting an extension never starts a subscription")
+	port.free()
+
 func drift_replay() -> void:
 	var logbook := Live.Span.Logbook.new()
 	var a := Live.Frame.new()
@@ -937,6 +1000,7 @@ func _ready() -> void:
 	drift_replay()
 	lost_input_replay()
 	dock_packets()
+	market_quotes()
 	graphical = DisplayServer.get_name()!="headless"
 	add_child(lab)
 	lab.set_physics_process(false)

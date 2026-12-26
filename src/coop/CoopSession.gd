@@ -562,7 +562,7 @@ func _spectate() -> void:
 func publish_port() -> void:
 	if not party or not party.joined() or party.dock_viewers.is_empty() or party.paused: return
 	if state.stage!="dock" or state.pilots[me].life<=0 or not lab.campaign or lab.campaign.wave!=state.wave: return
-	party.publish_dock(PortView.snapshot(lab.campaign))
+	party.publish_dock(PortView.snapshot(lab.campaign),PortView.market_quotes(lab.campaign))
 
 func _dock_view(target: int) -> void:
 	if state.pilots[me].life>0:

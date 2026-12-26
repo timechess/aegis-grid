@@ -245,10 +245,17 @@ func _message(k: int, msg: Array) -> void:
 			if msg.size()==3 and msg[1] is int and msg[2] is int:
 				viewers[k] = msg[1]
 				if msg[1]==self_id and msg[2]>=0 and joined() and room.s.stage=="dock" and msg[2]==room.s.seq and room.s.pilots.has(k) and room.s.pilots[k].life==0:
-					dock_viewers[k] = msg[2]
+					if not dock_viewers.has(k) or dock_viewers[k].seq!=msg[2]:
+						dock_viewers[k] = {"seq":msg[2],"quotes":false}
+						dock_sent.erase(k)
 				else:
 					dock_viewers.erase(k)
 					dock_sent.erase(k)
+		"watch_market":
+			# A capability is never a subscription. Older viewers accept
+			# exactly the original number of fields in a dock snapshot.
+			if msg.size()==2 and msg[1] is int and dock_viewers.has(k) and dock_viewers[k].seq==msg[1]:
+				dock_viewers[k].quotes = true
 		"dock_view":
 			if not joined() or room.s.stage!="dock" or watching!=k or room.s.pilots[self_id].life!=0: return
 			if not room.s.pilots.has(k) or room.s.pilots[k].life<=0: return
@@ -336,11 +343,14 @@ func _forget_viewer(id: int) -> void:
 	dock_sent.erase(id)
 
 # Reliable, atomic shop results. Re-send after a subscription or reconnection.
-func publish_dock(snapshot: Array) -> void:
+func publish_dock(snapshot: Array, quotes: Array) -> void:
+	var detailed := snapshot+[quotes]
 	for id: int in dock_viewers:
-		if dock_viewers[id]!=room.s.seq or not room.s.pilots.has(id) or room.s.pilots[id].life!=0: continue
-		if dock_sent.has(id) and dock_sent[id][0]==snapshot and now-dock_sent[id][1]<2000: continue
-		if _send(id,["dock_view",room.s.seq,snapshot]): dock_sent[id] = [snapshot,now]
+		var viewer: Dictionary = dock_viewers[id]
+		if viewer.seq!=room.s.seq or not room.s.pilots.has(id) or room.s.pilots[id].life!=0: continue
+		var payload := detailed if viewer.quotes else snapshot
+		if dock_sent.has(id) and dock_sent[id][0]==payload and now-dock_sent[id][1]<2000: continue
+		if _send(id,["dock_view",room.s.seq,payload]): dock_sent[id] = [payload,now]
 
 func _pulse() -> void:
 	var heartbeat := now-last_beat>=HEARTBEAT
@@ -349,7 +359,9 @@ func _pulse() -> void:
 	last_watch = watching
 	var epoch: int = room.s.seq if joined() and room.s.stage=="dock" else -1
 	for k: int in radio.links:
-		if not radio.retired.has(k): _send(k,["watch",watching,epoch])
+		if radio.retired.has(k): continue
+		_send(k,["watch",watching,epoch])
+		if epoch>=0 and k==watching: _send(k,["watch_market",epoch])
 	if heartbeat and captain() and not holding_damage() and now-last_state>=HEARTBEAT: _broadcast(true)
 
 func pump(at: int) -> void:
