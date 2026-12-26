@@ -87,25 +87,8 @@ func run_cases() -> void:
 func fight(label: String,grade: String,value: int) -> Dictionary:
 	seed(value)
 	var spec: Array = CASES[label]
-	var r := Run.new()
-	r.wave = spec[0]
-	r.mode = V.Mode.AUTO
-	r.fleet_rng.seed = value
-	r.p.rng.seed = value
-	r.stock_rng.seed = value
-	r.voyage = V.new(r.wave,r.fleet_rng,spec[1],null,0,0,{},V.NORMAL,V.Mode.AUTO)
-	# Isolate bosses so low-output fleets still face their mechanics.
-	if spec[1]!="":
-		r.voyage.groups = PackedStringArray([spec[1]])
-		r.voyage.total = r.voyage.hp(spec[1])
 	var build: String = spec[2+(value+1)%2]
-	var ids: Array = Bench.BUILDS[build]
-	for i in ids.size(): r.slots[i] = r.card(ids[i])
-	r.rebuild()
-	for t in Run.P.NAMES.size():
-		if r.p.active(t): r.p.layers[t] = 12
-	r.p.compile_stats()
-	r.leave()
+	var r := Bench.build(Bench.BUILDS[build],value,spec[0],spec[1])
 	var initial := r.gains.duplicate()
 	game.campaign = r
 	game.current_plan = r.voyage

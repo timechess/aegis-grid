@@ -89,13 +89,19 @@ static func write_record(file: FileAccess,row: Dictionary) -> bool:
 	push_error("Cannot write pilot report %s"%file.get_path())
 	return false
 
-func build(ids: Array,value: int) -> Run:
+# Both the range and live trials use the same seeded loadout and layers.
+static func build(ids: Array,value: int,wave := 9,boss := "") -> Run:
 	var r := Run.new()
-	r.wave = 9
+	r.wave = wave
 	r.mode = V.Mode.AUTO
 	r.p.rng.seed = value
 	r.fleet_rng.seed = value
-	r.voyage = V.new(9,r.fleet_rng,"",null,0,0,{},V.NORMAL,V.Mode.AUTO)
+	r.stock_rng.seed = value
+	r.voyage = V.new(wave,r.fleet_rng,boss,null,0,0,{},V.NORMAL,V.Mode.AUTO)
+	# Isolate bosses so low-output fleets still face their mechanics.
+	if boss!="":
+		r.voyage.groups = PackedStringArray([boss])
+		r.voyage.total = r.voyage.hp(boss)
 	for i in ids.size(): r.slots[i] = r.card(ids[i])
 	r.rebuild()
 	for t in Run.P.NAMES.size():
