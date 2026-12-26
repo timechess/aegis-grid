@@ -6,6 +6,10 @@ var length := 0
 var age := 0
 const LIFE := Renderer.TrailArt.Exhaust.AFTERGLOW
 func _initialize() -> void:
+	if DisplayServer.get_name()=="headless":
+		push_error("ImpactPixels requires a graphical display")
+		quit(1)
+		return
 	call_deferred("sample")
 func paint() -> void:
 	var a := Vector2(96,96)
@@ -17,7 +21,8 @@ func sample() -> void:
 	root.add_child(view)
 	view.add_child(canvas)
 	canvas.draw.connect(paint)
-	var failed := false
+	var checks := 0
+	var failures := 0
 	for sample_at: Array in [[0,5],[153,5],[153,23],[153,34],[153,LIFE]]:
 		length = sample_at[0]
 		age = sample_at[1]
@@ -30,6 +35,10 @@ func sample() -> void:
 			for x in img.get_width():
 				if img.get_pixel(x,y).a>0.25: pixels += 1
 		print("93 length=",length," age=",age," pixels=",pixels)
-		if age==LIFE: failed = failed or pixels>0
-		elif pixels<(10 if age==34 else 100): failed = true
-	quit(int(failed))
+		checks += 1
+		var valid := pixels==0 if age==LIFE else pixels>=(10 if age==34 else 100)
+		if not valid:
+			failures += 1
+			push_error("Unexpected impact coverage at length %d age %d: %d pixels"%[length,age,pixels])
+	print("ImpactPixels checks: ",checks," failures: ",failures)
+	quit(int(failures>0))

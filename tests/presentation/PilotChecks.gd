@@ -192,8 +192,14 @@ func training() -> void:
 	check(lab.training and lab.sector and not lab.duel.dummy and not lab.campaign and lab.sector.units[0].k=="W","start a live gate drill")
 	lab.flow.gate.finish()
 	var start := lab.sector
-	for i in 158: lab.advance(Z,R,i>80,Z)
-	check(lab.hits>0 and start.zones.size()==2,"live drill has standard hits and a warning")
+	var target := start.units[0]
+	# The visible arena controls the entry point. Track the moving hull
+	# instead of assuming the gate will cross the horizontal centre line.
+	for i in 158:
+		var travel := lab.ship.pos.distance_to(target.p)/lab.Model.MUZZLE_SPEED
+		lab.advance(Z,lab.ship.pos.direction_to(target.p+target.v*travel),i>80,Z)
+	check(lab.hits>0,"live drill registers a primary hit")
+	check(start.zones.size()==2,"live drill warns on both sides of the gate")
 	var prior := lab.hits
 	key(KEY_C)
 	check(lab.hits==prior,"dummy meter reset cannot clear live results")

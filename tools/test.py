@@ -1,154 +1,102 @@
-"""Cross-platform headless test entry for Aegis Grid.
+"""Cross-platform Aegis Grid checks using the same suite list as Test-FlightLab.ps1.
 
-Mirrors the suite groups of tools/Test-FlightLab.ps1 without requiring PowerShell 7.
-Session (two processes), Peers (multi-process LAN/WebRTC) and BossTrace (trace
-validation) still need the PowerShell runner or a dedicated follow-up task.
-
-Usage:
     python tools/test.py --list
     python tools/test.py --group AI
-    python tools/test.py --group Core --suite Power,Value
+    python tools/test.py --suite Power,Value
     python tools/test.py --group Balance --runs 60 --seed 20261222 --report report.json
 """
 import argparse
+from collections import Counter
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_GODOT = "Godot_v4.8-stable_win64_console.exe"
-
-# Same ownership as tools/Test-FlightLab.ps1: each suite belongs to one group.
-GROUPS = {
-    "Core": [
-        "CombatOrders", "Pact", "PortRules", "RuleSource", "TextConsistency", "SchemaCoverage", "Power", "LivePower", "Relay", "Review", "Trigger", "Value",
-        "Archive", "Dock", "Market", "ModeFlow", "Modes", "Session", "StrategyRecords",
-        "Voyage", "Boss", "Duel", "Endurance", "Fleet", "NewFleet", "Passage", "Sector",
-        "BossTrace", "Control", "Flight", "PilotInput", "Rebound", "Style", "Pilot", "Visual", "Signal",
-        "Music", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown",
-    ],
-    "Coop": ["Feed", "StrategyDraft", "Room", "RelayConsole", "Peers"],
-    "AI": ["Autopilot"],
-    "Balance": ["Output", "Curve"],
-}
-GPU_ONLY = {"Render", "Interface", "Shutdown"}
-VIDEO_FLAGS = [
-    "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
-    "--resolution", "1920x1080", "--position", "-3200,-1800", "--disable-vsync",
-]
-SCRIPT_SUITES = {
-    "Room": "res://tests/coop/RoomCheck.gd",
-    "RelayConsole": "res://tests/coop/RelayConsoleChecks.gd",
-    "Bridge": "res://tests/presentation/BridgeChecks.gd",
-    "BridgeArchive": "res://tests/presentation/BridgeArchiveChecks.gd",
-    "PortArrival": "res://tests/presentation/PortArrivalChecks.gd",
-}
-UNSUPPORTED = {
-    "Session": "two-process save/load check; run tools/Test-FlightLab.ps1 -Suite Session",
-    "Peers": "multi-process LAN/WebRTC checks; run tools/Test-FlightLab.ps1 -Group Coop",
-    "BossTrace": "trace validation; run tools/Test-FlightLab.ps1 -Suite BossTrace",
-}
-PROBLEM = re.compile(r"ERROR:|WARNING:|SCRIPT ERROR|^Fail:")
-CURVE_ROW_COUNT = 15
-
-
-def scene_suites() -> dict:
-    found = {}
-    for scene in sorted((ROOT / "tests").rglob("*Checks.tscn")):
-        name = scene.stem[: -len("Checks")]
-        found[name] = scene.relative_to(ROOT).as_posix()
-    return found
+TESTS = ROOT / "tests"
+DEFAULT_GODOT = "Godot_v4.8-stable_win64_console.exe" if os.name == "nt" else "godot"
+PLAN = json.loads(Path(__file__).with_name("test_suites.json").read_text("utf-8"))
+GROUPS = PLAN["groups"]
+GPU_ONLY = set(PLAN["graphics"]["required"])
+GRAPHICAL = GPU_ONLY | set(PLAN["graphics"]["optional"])
+PROBLEM = re.compile(r"ERROR:|WARNING:|SCRIPT ERROR|^Fail:| failures:? [1-9][0-9]*$")
 
 
 def available_suites() -> dict:
-    suites = scene_suites()
-    trace = ROOT / "tests" / "combat" / "BossTrace.tscn"
-    if trace.exists():
-        suites["BossTrace"] = trace.relative_to(ROOT).as_posix()
-    for name in SCRIPT_SUITES:
-        suites[name] = None
+    """Prefer a check's scene when present, otherwise run its standalone script."""
+    if not PLAN["peers"] or not PLAN["traces"]:
+        raise SystemExit("Peers and BossTrace need test cases in test_suites.json.")
+    files = {name: TESTS / path for name, path in PLAN["special"].items()}
+    peers = {TESTS / "coop" / (case["check"] + "Check.gd") for case in PLAN["peers"]}
+    for path in sorted(TESTS.rglob("*Check*")):
+        if path.suffix not in (".gd", ".tscn") or path in peers or not path.stem.endswith(("Check", "Checks")):
+            continue
+        if path.suffix == ".gd" and path.with_suffix(".tscn").is_file():
+            continue
+        name = re.sub(r"Checks?$", "", path.stem)
+        if name in files or name == "Peers":
+            raise SystemExit(f"Duplicate test suite: {name}")
+        files[name] = path
+    for path in peers.union(files.values()):
+        if not path.is_file():
+            raise SystemExit(f"Missing test file: {path}")
+
+    suites = {name: "res://" + path.relative_to(ROOT).as_posix() for name, path in files.items()}
     suites["Peers"] = None
-    suites["Curve"] = None
+    declared = Counter(name for group in GROUPS.values() for name in group)
+    duplicates = sorted(name for name, count in declared.items() if count > 1)
+    missing = sorted((declared.keys() | GRAPHICAL) - suites.keys())
+    unowned = sorted(suites.keys() - declared.keys())
+    if duplicates or missing or unowned:
+        raise SystemExit(f"Invalid test_suites.json: duplicates={duplicates} missing={missing} unowned={unowned}")
     return suites
 
 
-def check_groups() -> None:
-    available = set(available_suites())
-    declared = [name for members in GROUPS.values() for name in members]
-    duplicates = sorted({name for name in declared if declared.count(name) > 1})
-    missing = sorted(set(declared) - available)
-    unowned = sorted(available - set(declared))
-    if duplicates or missing or unowned:
-        raise SystemExit(
-            "Test groups must match the available suites exactly once. "
-            f"duplicates={duplicates} missing={missing} unowned={unowned}"
-        )
+def split_names(value: str) -> set:
+    return {part.strip() for part in value.split(",") if part.strip()}
 
 
-def select(args) -> tuple:
+def select(args, suites: dict) -> list:
+    curve = args.runs is not None or args.seed is not None or args.curve_csv
     if args.suite:
-        selected = sorted({part.strip() for part in args.suite.split(",") if part.strip()})
+        selected = split_names(args.suite)
     else:
         if args.group:
-            requested = [part.strip() for part in args.group.split(",") if part.strip()]
-        elif args.runs is not None or args.seed is not None:
+            requested = split_names(args.group)
+        elif args.list:
+            requested = GROUPS
+        elif curve or args.damage_log:
             requested = ["Balance"]
         else:
-            requested = ["Core", "Coop", "AI"]
-        for key in requested:
-            if key not in GROUPS:
-                raise SystemExit(f"Unknown group '{key}'. Choose Core, Coop, AI or Balance.")
-        selected = sorted({name for key in requested for name in GROUPS[key]})
-    if not selected:
-        raise SystemExit("No suites selected. Use --list to see the groups.")
-    available = available_suites()
-    unknown = [name for name in selected if name not in available]
-    if unknown:
-        raise SystemExit(f"Unknown suite '{unknown[0]}'. Use --list to see the groups.")
-    if not args.graphics and not args.list:
-        blocked = [name for name in selected if name in GPU_ONLY]
-        if blocked:
-            raise SystemExit(f"Suite '{blocked[0]}' needs --graphics (or use --list).")
+            requested = PLAN["default"]
+        unknown = set(requested) - GROUPS.keys()
+        if unknown:
+            raise SystemExit(f"Unknown groups {sorted(unknown)}. Use --list to see the groups.")
+        selected = {name for group in requested for name in GROUPS[group]}
+        if not args.list and not args.graphics:
+            selected -= GPU_ONLY
+    if not selected or selected - suites.keys():
+        raise SystemExit(f"Unknown or empty suite selection {sorted(selected - suites.keys())}. Use --list.")
+    if not args.list and not args.graphics and selected & GPU_ONLY:
+        raise SystemExit(f"Suites {sorted(selected & GPU_ONLY)} need --graphics.")
     if args.damage_log and "Output" not in selected:
         raise SystemExit("--damage-log requires Output in the selection.")
-    if (args.runs is not None or args.seed is not None) and "Curve" not in selected:
-        raise SystemExit("--runs/--seed require Curve in the selection (use --group Balance).")
-    return selected, bool(args.suite)
+    if curve and "Curve" not in selected:
+        raise SystemExit("--runs/--seed/--curve-csv require Curve in the selection (use --group Balance).")
+    return sorted(selected)
 
 
 def resolve_godot(value: str) -> str:
     candidate = value or os.environ.get("GODOT") or DEFAULT_GODOT
     found = shutil.which(candidate)
-    if found:
-        return found
-    path = Path(candidate)
-    if path.is_file():
-        return str(path)
-    raise SystemExit(f"Godot executable not found: '{candidate}'. Pass --godot or set GODOT.")
-
-
-def run_engine(godot: str, label: str, flags: list, work: Path, timeout: float) -> tuple:
-    log = work / f"{label}.log"
-    stdout = work / f"{label}.stdout"
-    command = [godot, "--path", str(ROOT), "--log-file", str(log), *flags]
-    started = time.monotonic()
-    with stdout.open("wb") as out:
-        try:
-            code = subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, timeout=timeout).returncode
-        except subprocess.TimeoutExpired:
-            code = -1
-    elapsed = time.monotonic() - started
-    lines = []
-    for source in (log, stdout):
-        if source.exists():
-            lines += source.read_text("utf-8", errors="replace").splitlines()
-    return code, elapsed, lines
+    if not found:
+        raise SystemExit(f"Godot executable not found: '{candidate}'. Pass --godot or set GODOT.")
+    return str(Path(found).resolve())
 
 
 def prepare_extension_list() -> None:
@@ -158,145 +106,196 @@ def prepare_extension_list() -> None:
         extensions.write_text("res://addons/webrtc_native/webrtc_native.gdextension\n", "utf-8")
 
 
-def scene_flags(name: str, scene: str, graphics: bool) -> list:
-    if graphics and name in {"Render", "Signal", "Interface", "Shutdown", "Feed"}:
-        flags = list(VIDEO_FLAGS)
-        if name == "Signal":
-            flags += ["--max-fps", "120"]
-    else:
-        flags = ["--headless"]
-    limit = 9000 if name == "Render" else 3000
-    return flags + ["--quit-after", str(limit), f"res://{scene}"]
+class CheckFailure(RuntimeError):
+    def __init__(self, label, problems, lines):
+        self.problems = problems[:8]
+        self.tail = [line for line in lines if line.strip()][-8:]
+        super().__init__(f"{label}: {problems[0]}")
 
 
-def curve_run(godot: str, args, work: Path) -> dict:
-    csv = work / "curve.csv"
-    flags = [
-        "--headless", "--script", "res://tests/balance/CurveStudy.gd", "--",
-        f"runs={args.runs}", f"seed={args.seed}", f"out={csv.as_posix()}",
-    ]
-    code, elapsed, lines = run_engine(godot, "Curve", flags, work, args.timeout)
-    summary = next((line for line in reversed(lines) if line.startswith("CURVE complete ")), "")
-    problems = [line for line in lines if PROBLEM.search(line)]
-    rows = sum(1 for _ in csv.open("r", encoding="utf-8", errors="replace")) if csv.exists() else 0
-    expected = 1 + CURVE_ROW_COUNT * args.runs
-    ok = code == 0 and bool(summary) and not problems and rows == expected
-    return {
-        "name": "Curve", "status": "pass" if ok else "fail", "seconds": round(elapsed, 1),
-        "checks": None, "message": summary or (problems[:1] or [f"rows {rows}/{expected}"])[0],
-        "rows": rows,
-    }
+def diagnostics(lines):
+    for index, line in enumerate(lines):
+        if PROBLEM.search(line):
+            yield line
+            if index + 1 < len(lines) and lines[index + 1].lstrip().startswith("at:"):
+                yield lines[index + 1]
 
 
-def run_suite(godot: str, name: str, args, work: Path, suites: dict) -> dict:
+def run_engine(args, work: Path, label: str, flags: list, finish=None) -> tuple:
+    profile = work / ("profile-" + label)
+    profile.mkdir()
+    env = dict(os.environ, APPDATA=str(profile), XDG_DATA_HOME=str(profile),
+               XDG_CONFIG_HOME=str(profile), XDG_CACHE_HOME=str(profile))
+    if sys.platform == "darwin":
+        env["HOME"] = str(profile)
+    if os.name == "nt" and label == "Shutdown":
+        game = re.search(r'^config/name="([^"]+)"', (ROOT / "project.godot").read_text("utf-8"), re.M)[1]
+        user = profile / "Godot/app_userdata" / game
+        user.mkdir(parents=True)
+        (user / "settings.cfg").write_text('[display]\nwidth=960\nlanguage="en"\n', "utf-8")
+        flags = [*flags, "--", "restored-window"]
+
+    log = work / f"{label}.log"
+    stdout = work / f"{label}.stdout"
+    command = [args.godot, "--path", str(ROOT), "--log-file", str(log), *flags]
+    problems = []
+    with stdout.open("wb") as out:
+        try:
+            code = subprocess.run(command, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=args.timeout).returncode
+            if code:
+                problems.append(f"exit {code}")
+        except subprocess.TimeoutExpired:
+            problems.append(f"timed out after {args.timeout:g}s")
+
+    # Godot echoes log rows to stdout. Count summaries and traces once, check both for errors.
+    lines = log.read_text("utf-8", errors="replace").splitlines() if log.is_file() else []
+    console = stdout.read_text("utf-8", errors="replace").splitlines()
+    problems.extend(dict.fromkeys(diagnostics(lines + console)))
+    if not lines:
+        problems.append("missing Godot log")
+    if finish:
+        matches = [m for line in lines if (m := re.match(finish, line))]
+        if len(matches) != 1:
+            problems.append(f"expected one summary matching {finish}, found {len(matches)}")
+    if problems:
+        raise CheckFailure(label, problems, lines or console)
+    return lines, matches[0] if finish else None
+
+
+def run_suite(args, work: Path, name: str, path) -> dict:
+    def invoke(label, flags, finish):
+        return run_engine(args, work, label, flags, finish)
+
+    pattern = rf"^{re.escape(name)} checks:? ([1-9][0-9]*) failures:? 0$"
+    if name == "Session":
+        checkpoint = work / "session"
+        checkpoint.mkdir()
+        checks = 0
+        for part in ("save", "load"):
+            flags = ["--headless", "--quit-after", "500", path, "--", f"part={part}", f"folder={checkpoint}"]
+            _, summary = invoke(f"Session-{part}", flags, pattern)
+            checks += int(summary[1])
+        return {"checks": checks, "message": f"Session checks: {checks} failures: 0"}
+
+    if name == "Peers":
+        for case in PLAN["peers"]:
+            check = case["check"]
+            flags = ["--headless", "--max-fps", "120", "--quit-after", "5000",
+                     "--script", f"res://tests/coop/{check}Check.gd"]
+            if "arg" in case:
+                flags += ["--", case["arg"]]
+                check += "-" + case["arg"]
+            invoke(check, flags, r"^PASS .+")
+        return {"checks": None, "message": f"{len(PLAN['peers'])} LAN and WebRTC checks passed."}
+
+    if name == "BossTrace":
+        counts = []
+        for trace in PLAN["traces"]:
+            flags = ["--headless", "--quit-after", "60", path, "--", trace["arg"]]
+            lines, _ = invoke("BossTrace-" + trace["arg"], flags, r"^Boss trace failures: 0$")
+            marker = trace["marker"]
+            rows = sum(line.startswith(marker + ",") for line in lines)
+            if rows != trace["rows"]:
+                raise CheckFailure(name, [f"expected {trace['rows']} {marker} rows, found {rows}"], lines)
+            counts.append(f"{rows} {marker}")
+        return {"checks": None, "message": ", ".join(counts)}
+
     if name == "Curve":
-        return curve_run(godot, args, work)
-    if name in SCRIPT_SUITES:
-        backend = VIDEO_FLAGS if args.graphics and name != "Room" else ["--headless"]
-        flags = [*backend, "--quit-after", "3000", "--script", SCRIPT_SUITES[name]]
-    else:
-        flags = scene_flags(name, suites[name], args.graphics)
-    code, elapsed, lines = run_engine(godot, name, flags, work, args.timeout)
-    problems = [line for line in lines if PROBLEM.search(line)]
-    match = None
-    pattern = re.compile(rf"^{re.escape(name)} checks:? ([1-9][0-9]*) failures:? 0$")
-    for line in lines:
-        found = pattern.match(line.strip())
-        if found:
-            match = found
-    ok = code == 0 and match is not None and not problems
-    checks = int(match.group(1)) if match else None
-    message = match.group(0) if match else ""
-    if name == "Autopilot" and ok:
-        metrics = [line for line in lines if line.startswith(("Pilot range:", "Range "))]
-        message = "\n".join([*metrics, message])
-    if not ok:
-        message = (problems[:1] or [line for line in lines if line.strip()][-1:] or ["no output"])[0]
-    return {
-        "name": name, "status": "pass" if ok else "fail", "seconds": round(elapsed, 1),
-        "checks": checks, "message": message.strip(),
-        "tail": [] if ok else [line for line in lines if line.strip()][-8:],
-        "problems": problems[:8],
-    }
+        csv = work / "curve.csv"
+        flags = ["--headless", "--script", path, "--", f"runs={args.runs}", f"seed={args.seed}", f"out={csv.as_posix()}"]
+        lines, summary = invoke(name, flags, r"^CURVE complete .+")
+        rows = 0
+        if csv.is_file():
+            with csv.open("r", encoding="utf-8") as stream:
+                rows = sum(1 for _ in stream)
+        expected = 1 + 15 * args.runs
+        if rows != expected:
+            raise CheckFailure(name, [f"expected {expected} CSV rows, found {rows}"], lines)
+        if args.curve_csv:
+            shutil.copyfile(csv, args.curve_csv)
+        return {"checks": None, "message": summary[0], "rows": rows}
+
+    flags = list(PLAN["graphics"]["flags"]) if args.graphics and name in GRAPHICAL else ["--headless"]
+    if args.graphics and name == "Signal":
+        flags += ["--max-fps", "120"]
+    flags += ["--quit-after", "9000" if name == "Render" else "3000"]
+    if path.endswith(".gd"):
+        flags.append("--script")
+    lines, summary = invoke(name, [*flags, path], pattern)
+    metrics = [line for line in lines if line.startswith(("Pilot range:", "Range ", "Frame ", "Mixer "))]
+    return {"checks": int(summary[1]), "message": "\n".join([*metrics, summary[0]])}
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Headless Aegis Grid test runner (no PowerShell required).")
+    parser = argparse.ArgumentParser(description="Run Aegis Grid checks without PowerShell.")
     parser.add_argument("--godot", default="", help="Godot console executable (default: $GODOT or %s)" % DEFAULT_GODOT)
     parser.add_argument("--group", default="", help="Core, Coop, AI, Balance (comma separated)")
     parser.add_argument("--suite", default="", help="Comma separated suite names; overrides --group")
     parser.add_argument("--graphics", action="store_true", help="Include GPU/audio suites and video flags")
     parser.add_argument("--list", action="store_true", help="Print groups and exit")
     parser.add_argument("--skip-import", action="store_true", help="Skip the --headless --import warm-up")
-    parser.add_argument("--runs", type=int, default=None, help="CurveStudy sample count (implies Balance)")
-    parser.add_argument("--seed", type=int, default=None, help="CurveStudy seed (implies Balance)")
-    parser.add_argument("--damage-log", default="", help="Copy Output suite log to this path")
-    parser.add_argument("--report", default="", help="Write a JSON report to this path")
-    parser.add_argument("--timeout", type=float, default=600.0, help="Seconds per suite (default 600)")
+    parser.add_argument("--runs", type=int, help="CurveStudy sample count (implies Balance)")
+    parser.add_argument("--seed", type=int, help="CurveStudy seed (implies Balance)")
+    parser.add_argument("--curve-csv", help="Copy CurveStudy data to this path (implies Balance)")
+    parser.add_argument("--damage-log", help="Copy Output suite log to this path (implies Balance)")
+    parser.add_argument("--report", help="Write a JSON report to this path")
+    parser.add_argument("--timeout", type=float, default=600.0, help="Seconds per Godot process (default 600)")
     args = parser.parse_args()
-    if args.runs is not None and args.runs < 1:
-        raise SystemExit("--runs must be positive.")
+    if args.runs is not None and not 1 <= args.runs <= 100_000:
+        parser.error("--runs must be between 1 and 100000.")
+    if not 0 < args.timeout < float("inf"):
+        parser.error("--timeout must be positive and finite.")
 
-    check_groups()
-    if args.list:
-        for key, members in GROUPS.items():
-            print(f"{key} ({len(members)})  {', '.join(members)}")
-        print(f"Default: Core + Coop + AI. Requires --graphics: {', '.join(sorted(GPU_ONLY))}.")
-        return 0
-
-    selected, explicit = select(args)
-    if args.runs is None and "Curve" in selected:
-        args.runs = 60
-    if args.seed is None and "Curve" in selected:
-        args.seed = 20261222
-    godot = resolve_godot(args.godot)
+    suites = available_suites()
+    selected = select(args, suites)
     for key, members in GROUPS.items():
         chosen = [name for name in members if name in selected]
         if chosen:
             print(f"{key} ({len(chosen)})  {', '.join(chosen)}")
+    if args.list:
+        print(f"Default: {' + '.join(PLAN['default'])}. Requires --graphics: {', '.join(sorted(GPU_ONLY))}.")
+        return 0
 
-    suites = available_suites()
+    args.runs = args.runs or 60
+    if args.seed is None:
+        args.seed = 20261222
+    args.godot = resolve_godot(args.godot)
     started = time.monotonic()
-    report = {"godot": godot, "selected": selected, "suites": [], "skipped": [], "total_checks": 0}
-    with tempfile.TemporaryDirectory(prefix="Ageis-Check-") as temp:
+    report = {"godot": args.godot, "selected": selected, "suites": [], "skipped": [], "total_checks": 0, "failed": 0}
+    with tempfile.TemporaryDirectory(prefix="Aegis-Check-") as temp:
         work = Path(temp)
         if not args.skip_import:
             prepare_extension_list()
-            code, elapsed, lines = run_engine(godot, "Import", ["--headless", "--import"], work, args.timeout)
-            problems = [line for line in lines if PROBLEM.search(line)]
-            if code != 0 or problems:
-                print(f"Import failed (exit {code}).")
-                for line in (problems[:8] or lines[-8:]):
-                    print(line)
+            try:
+                run_engine(args, work, "Import", ["--headless", "--import"])
+            except CheckFailure as error:
+                print(f"Import failed: {error}", *error.problems[1:], *error.tail, sep="\n")
                 return 1
-            print(f"Import ok ({elapsed:.1f}s)")
-        failed = 0
+            print(f"Import ok ({time.monotonic() - started:.1f}s)")
         for name in selected:
-            if name in UNSUPPORTED:
-                print(f"SKIP {name}: {UNSUPPORTED[name]}")
-                report["skipped"].append({"name": name, "reason": UNSUPPORTED[name]})
-                continue
-            result = run_suite(godot, name, args, work, suites)
-            report["suites"].append(result)
-            if result["status"] == "pass":
-                report["total_checks"] += result["checks"] or 0
-                if result["checks"] is None:
-                    print(f"{name} ok  {result['seconds']}s  {result['message']}")
-                else:
-                    print(f"{result['message']}  ({result['seconds']}s)")
+            start = time.monotonic()
+            try:
+                result = run_suite(args, work, name, suites[name])
+            except CheckFailure as error:
+                result = {"status": "fail", "checks": None, "message": str(error),
+                          "problems": error.problems, "tail": error.tail}
+                report["failed"] += 1
+                print(f"FAIL {error}", *error.problems[1:], *error.tail, sep="\n")
             else:
-                failed += 1
-                print(f"FAIL {name} (exit problems, {result['seconds']}s)")
-                for line in (result.get("problems") or []) + result.get("tail", [])[-4:]:
-                    print("  " + line)
-            if name == "Output" and args.damage_log:
+                result.update(status="pass", problems=[], tail=[])
+                report["total_checks"] += result["checks"] or 0
+                label = f"{name} ok  " if result["checks"] is None else ""
+                print(f"{label}{result['message']}  ({time.monotonic() - start:.1f}s)", flush=True)
+            result.update(name=name, seconds=round(time.monotonic() - start, 1))
+            report["suites"].append(result)
+            if name == "Output" and args.damage_log and (work / "Output.log").is_file():
                 shutil.copyfile(work / "Output.log", args.damage_log)
     report["seconds"] = round(time.monotonic() - started, 1)
-    report["failed"] = failed
-    passed = sum(1 for item in report["suites"] if item["status"] == "pass")
-    if report["skipped"]:
-        print(f"{len(report['skipped'])} suite(s) skipped: {', '.join(item['name'] for item in report['skipped'])}")
-    print(f"{report['total_checks']} checks passed in {passed} suites; {failed} failed; {report['seconds']}s total.")
+    failed = report["failed"]
+    passed = len(selected) - failed
+    suites_passed = f"{passed} suite{'s' if passed != 1 else ''}"
+    summary = f"{report['total_checks']} checks passed in {suites_passed}" if report["total_checks"] else f"{suites_passed} passed"
+    print(f"{summary}, {failed} failed in {report['seconds']}s.")
     if args.report:
         Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
     return 1 if failed else 0

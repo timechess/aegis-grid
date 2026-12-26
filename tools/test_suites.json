@@ -1,0 +1,43 @@
+{
+  "groups": {
+    "Core": [
+      "CombatOrders", "Pact", "PortRules", "RuleSource", "TextConsistency", "SchemaCoverage",
+      "Power", "LivePower", "Relay", "Review", "Trigger", "Value", "ImpactPixels",
+      "Archive", "Dock", "Market", "ModeFlow", "Modes", "Session", "StrategyRecords", "Voyage",
+      "Boss", "Duel", "Endurance", "Fleet", "NewFleet", "Passage", "Sector", "BossTrace",
+      "Control", "Flight", "PilotInput", "Rebound", "Style", "Pilot", "Visual", "Signal",
+      "Music", "Assistant", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown"
+    ],
+    "Coop": ["Feed", "StrategyDraft", "Room", "RelayConsole", "Peers"],
+    "AI": ["Autopilot"],
+    "Balance": ["Output", "Curve"]
+  },
+  "default": ["Core", "Coop", "AI"],
+  "graphics": {
+    "required": ["ImpactPixels", "Interface", "Render", "Shutdown"],
+    "optional": ["Dock", "Pilot", "Signal", "Feed", "RelayConsole", "Assistant", "Bridge", "BridgeArchive", "PortArrival"],
+    "flags": [
+      "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
+      "--resolution", "1920x1080", "--position", "-3200,-1800", "--disable-vsync"
+    ]
+  },
+  "special": {
+    "ImpactPixels": "build/ImpactPixels.gd",
+    "BossTrace": "combat/BossTrace.tscn",
+    "Curve": "balance/CurveStudy.gd"
+  },
+  "peers": [
+    {"check": "Radio"},
+    {"check": "Radio", "arg": "retry"},
+    {"check": "Directory"},
+    {"check": "Directory", "arg": "auto"},
+    {"check": "Lobby"},
+    {"check": "Party"},
+    {"check": "Volley"},
+    {"check": "Network"}
+  ],
+  "traces": [
+    {"arg": "feedback", "marker": "CLOCK", "rows": 21},
+    {"arg": "escort", "marker": "ESCORT", "rows": 6}
+  ]
+}
