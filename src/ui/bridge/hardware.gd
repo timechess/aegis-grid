@@ -1,10 +1,10 @@
 extends "res://src/ui/bridge/optics.gd"
 # The carriage and index pointer share one angular coordinate. All stops are
-# projected from that angle, including the shortened self-pilot quadrant.
+# projected from that angle, across all three difficulty levels.
 var drag_rail:=false
 var launching_at:=-100.
 func stops() -> int:
-	return 3 if mode!=0 else Voyage.LEVELS.size()
+	return Voyage.LEVELS.size()
 func stop_angle(i:int) -> float:
 	return (i-(stops()-1)*.5)*.247
 func detent(i:int) -> void:

@@ -267,6 +267,29 @@ func kite_recovery() -> void:
 	run(1)
 	check(not b.breaks and not b.gate_ticks and b.recovery>0,"an expired gate cannot be banked")
 
+func jelly_salvos() -> void:
+	for phase: int in [1,2]:
+		arena(8)
+		b.phase = phase
+		b.sequence = 1
+		b.still = 35
+		b.range_to_ship = 850
+		b.next_skill(d)
+		check(b.action=="veil","sample the actual decoy pattern")
+		var full := d.shot*0.78
+		for frames: int in [82,61,61]:
+			var start := d.serial
+			run(frames)
+			var core := 0
+			var shades := 0
+			for shot in d.active:
+				if shot.id<=start: continue
+				if shot.pattern==d.Path.ARC and is_equal_approx(shot.damage,full): core += 1
+				if shot.pattern==d.Path.STRAIGHT and is_equal_approx(shot.damage,full*0.1): shades += 1
+			check(core==9 and shades==3*(phase+1),"each Mirage salvo keeps the core at full damage and decoys at 10%")
+		b.fan(d,Z,R,1,0.29,425,0.012)
+		check(is_equal_approx(d.active.back().damage,full),"the next curtain fan still deals full damage")
+
 func jelly() -> void:
 	arena(8)
 	run(1)
@@ -709,6 +732,7 @@ func _ready() -> void:
 	skill_coverage()
 	kite()
 	kite_recovery()
+	jelly_salvos()
 	jelly()
 	dragon()
 	moving_gate()

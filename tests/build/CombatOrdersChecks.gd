@@ -19,10 +19,11 @@ func small_pacts() -> void:
 		check(fx.terminal.seekers.is_empty(),"no rockets early")
 		fx.terminal.fire(Z,R)
 		check(fx.terminal.seekers.size()==4,"four seekers")
+		check(fx.cooldown[147]==lab.tick+24,"Backbeat ready after ten shots at 25 Hz")
 		for i in 26:
 			jump(1)
 			fx.terminal.step()
-		var volley := roundi(p.base*(2.4 if elite else 1.55))*4
+		var volley := roundi(p.base*(2.3 if elite else 1.5))*4
 		check(is_equal_approx(a.hp,3000-volley) and b.hp==3000,"four missiles on nearest target")
 		equip([148,138],elite)
 		p.layers[P.REPAIR] = 20
@@ -37,12 +38,12 @@ func small_pacts() -> void:
 		var wave: Dictionary = fx.rays.back()
 		check(wave.kind==148 and wave.a==Z and wave.b==R*380 and wave.radius==380 and wave.contacts==[b.p],"gun hit behind the ship only hammers the bow sector")
 		check(wave.layers==10 and wave.petals==(2 if elite else 1),"hammer growth and grade snapshot")
-		var hammer := p.armor*(0.52 if elite else 0.35)+(21 if elite else 14)
+		var hammer := p.armor*(0.624 if elite else 0.42)+(72 if elite else 48)
 		check(not fx.ready(148) and a.hp==3000 and is_equal_approx(b.hp,3000-roundi(hammer)),"cone follows the bow, not gun aim")
-		jump(89)
+		jump(59)
 		check(not fx.ready(148),"148 still reloading")
 		jump(1)
-		check(fx.ready(148),"148 rearms after 90 frames")
+		check(fx.ready(148),"148 rearms after 60 frames")
 		for stacks: int in [0,120,240,360]:
 			equip([148,138],elite)
 			p.layers[P.REPAIR] = stacks
@@ -62,7 +63,7 @@ func small_pacts() -> void:
 		for i in 15:
 			jump(1)
 			fx.terminal.step()
-		check(is_equal_approx(a.hp,3000-roundi(p.base*(7.2 if elite else 4.6))),"ember hit")
+		check(is_equal_approx(a.hp,3000-roundi(p.base*(9.0 if elite else 5.5))),"ember hit")
 		equip([150,140],elite)
 		s.cooled = 28
 		s.heat_waivers = 1
@@ -83,30 +84,57 @@ func small_pacts() -> void:
 		check(a.hp==3000 and fx.terminal.reserve==40,"a thrust cannot pay for itself")
 		p.layers[P.FUEL] = 10
 		fx.terminal.ignition()
-		check(is_equal_approx(a.hp,3000-roundi(p.base*(10.2 if elite else 6.8))) and b.hp==3000 and fx.terminal.reserve==20,"fuel jet length and cost")
+		check(is_equal_approx(a.hp,3000-roundi(p.base*(16.5 if elite else 11.0))) and a.hp==b.hp and fx.terminal.reserve==20,"fuel jet length and cost")
+		b.p = R*940
+		var distant_hp := b.hp
+		fx.terminal.ignition()
+		check(b.hp==distant_hp and fx.terminal.reserve==0,"fuel jet stops before distant hull")
+		equip([151,141,23],elite)
+		p.layers[P.FUEL] = 300
+		p.compile_stats()
+		s.fuel_spent = 0
+		fx.terminal.flight_step()
+		check(not fx.terminal.jet_ready() and fx.terminal.reserve==0,"no jet credit for a free ignition or debt repayment")
+		s.fuel_spent = 9*p.cost
+		fx.terminal.flight_step()
+		check(is_equal_approx(fx.terminal.reserve,9) and not fx.terminal.jet_ready(),"only the part actually paid earns credit")
+		s.fuel_spent = 11*p.cost
+		fx.terminal.flight_step()
+		check(fx.terminal.jet_ready() and is_equal_approx(fx.terminal.reserve,20),"advanced Longburn keeps the same jet cycle at 300 layers")
+		fx.terminal.ignition()
+		check(not fx.terminal.jet_ready() and is_zero_approx(fx.terminal.reserve),"one stored shot pays once")
+		equip([87,149,23],elite)
+		check(p.active(P.ASH) and p.active(P.FUEL),"Return Arc can bridge Ember and Longburn")
+		p.layers[P.FUEL] = 300
+		check(is_equal_approx(run.magnitude(87),66.0 if elite else 42.0),"Return Arc scales at 300 Longburn")
 		equip([154,144,169],elite)
 		p.layers[P.WAVE] = 10
 		d.shield = 11.99
 		hit(a)
 		check(fx.ready(154),"lance needs 12 shield")
 		d.shield = 12
+		d.safe_ticks = 173
 		hit(a)
-		var lance := p.shield*(0.9 if elite else 0.6)+(18 if elite else 12)
+		check(d.safe_ticks==173,"a Tides spear spends shields without resetting recovery")
+		var lance := p.shield*(0.9 if elite else 0.6)+(27 if elite else 18)
 		check(is_equal_approx(a.hp,3000-roundi(lance)) and d.shield==6 and fx.terminal.shield_cash==0,"secondary lance is not a paid cannon round")
 		equip([164,137,140,101],elite)
 		p.layers[P.COOL] = 10
 		p.layers[P.VOLLEY] = 3
-		s.energy = p.heat*0.30
+		s.energy = p.heat-54.0
 		fx.terminal.flight_step()
-		s.cooled = p.heat*0.29
+		check(not fx.terminal.organ_warm,"Steam Organ stays idle below 55 heat")
+		s.energy = p.heat-60.0
+		fx.terminal.flight_step()
+		s.cooled = 19.0
 		s.energy += s.cooled
 		fx.terminal.flight_step()
-		check(fx.cooldown.get(164,0)==lab.tick+180,"vent to 41 percent arms waves for three seconds")
+		check(fx.cooldown.get(164,0)==lab.tick+180,"vent to 41 heat arms waves for three seconds")
 		for i in 7: fx.terminal.fire(Z,R)
 		check(is_equal_approx(b.hp,3000-6*roundi(p.base*(4.8 if elite else 3.2))),"six piercing waves scale with active Coolant")
 		equip([164,137,140],elite)
 		p.layers[P.COOL] = 120
-		s.energy = p.heat*0.30
+		s.energy = p.heat*0.40
 		fx.terminal.flight_step()
 		s.cooled = p.heat*0.4
 		s.energy += s.cooled
@@ -145,20 +173,22 @@ func utility() -> void:
 
 func generic() -> void:
 	equip([1,2,19,47,62,53],false,S.CROSS)
-	check(is_equal_approx(p.base,1.6*P.CANNON),"three cross-major bridges")
+	check(is_equal_approx(p.base,1.75*P.CANNON) and is_equal_approx(p.hull_bonus,0.36),"three cross-major bridges")
+	equip([1,2,19,47],false,S.CROSS)
+	check(p.cannon_bonus==0 and p.hull_bonus==0,"crossing requires both majors active")
 	equip([146,136,147,137,148,138,149,139],false,S.FIREPOWER)
-	check(is_equal_approx(p.base,1.20*P.CANNON),"four combat factions")
+	check(is_equal_approx(p.base,1.32*P.CANNON),"four combat factions")
 	equip([146,136,147,137,7,142,160,143],false,S.FIREPOWER)
-	check(is_equal_approx(p.base,1.1*P.CANNON),"economy is not firepower")
+	check(is_equal_approx(p.base,1.16*P.CANNON),"economy is not firepower")
 	check(not S.valid(S.TURRET),"turret retired")
 	equip([1,2],true,S.BARRIER)
-	check(is_equal_approx(p.base,1.3*P.CANNON) and is_equal_approx(p.armor,1.3*P.ARMOR),"low-tier elites add base gun and armor")
+	check(is_equal_approx(p.base,1.18*P.CANNON) and is_equal_approx(p.armor,1.18*P.ARMOR),"low-tier elites add base gun and armor")
 
 func flip() -> void:
 	equip([1,19,46,62,68],false,S.FURNACE)
 	check(fx.terminal.bonus(true)==1 and run.actions.before_flip(S.FURNACE),"no upgrade before six")
 	equip([1,19,46,62,68,80],false,S.FURNACE)
-	check(fx.terminal.bonus(true)==1.25 and fx.terminal.bonus(false)==1,"overload only")
+	check(fx.terminal.bonus(true)==1.45 and fx.terminal.bonus(false)==1,"overload only")
 	run.slots[5] = {}
 	run.rebuild()
 	check(not run.actions.battle(S.FURNACE) and not run.actions.before_flip(S.FURNACE),"losing the sixth pauses the upgrade without restoring the discount")
@@ -171,12 +201,14 @@ func flip() -> void:
 	check(d.style.impact(d,s,a.get_instance_id(),R) and a.hp==3000-roundi(ram*1.5),"precise ram bonus")
 	equip([3,33,38,48,64,132],false,S.DELIVERY)
 	d.pulse = 300
+	d.shield = 0
 	for j in 3: fx.terminal.overdrive()
+	check(d.shield==minf(24,p.shield),"delivery repairs once per activation")
 	check(d.pulse==660 and fx.terminal.bursts==3,"all overdrives")
 	equip([10,16,34,43,65,77],false,S.ANALYSIS)
 	for j in p.etch_limit(): a.etch.apply(R,p.etch_limit())
 	hit(a)
-	check(a.hp==3000-roundi(p.tick_damage()*p.etch_limit()*2),"additional mark damage")
+	check(a.hp==3000-roundi(p.tick_damage()*p.etch_limit()*0.65),"additional mark damage")
 	equip([5,11,39,44,60,134],false,S.FORECAST)
 	s.drift_count = 1
 	s.drift_ready = true
@@ -189,12 +221,12 @@ func flip() -> void:
 	check(not fx.terminal.shield_hits and a.hp==3000,"unshielded hits excluded")
 	d.shield = 2
 	var paid := 0
-	for j in 18:
+	for j in 24:
 		hit(a)
 		# Live Fold layers change the bonus while the streak continues.
-		if (j+1)%6==0: paid += roundi(p.attached)
-		check(a.hp==3000-paid and d.shield==2+4*((j+1)/6),"six-hit cadence %d"%(j+1))
-	check(d.shield==14 and fx.terminal.shots[-S.PRISM]==3,"prism repeats instead of expiring after six hits")
+		if (j+1)%8==0: paid += roundi(p.attached)
+		check(a.hp==3000-paid and d.shield==2+4*((j+1)/8),"eight-hit cadence %d"%(j+1))
+	check(d.shield==14 and fx.terminal.shots[-S.PRISM]==3,"prism repeats instead of expiring after eight hits")
 	run.endless = true
 	fx.terminal.frost = 34.0
 	fx.terminal.reserve = 18.5
@@ -203,7 +235,7 @@ func flip() -> void:
 	fx.terminal.reserve = 0.0
 	fx.terminal.shield_hits = 0
 	lab.restore_endless(run.transition)
-	check(fx.terminal.frost==34 and fx.terminal.reserve==18.5 and fx.terminal.shield_hits==18,"endless restores resources and cadence")
+	check(fx.terminal.frost==34 and fx.terminal.reserve==18.5 and fx.terminal.shield_hits==24,"endless restores resources and cadence")
 
 func _ready() -> void:
 	add_child(lab)

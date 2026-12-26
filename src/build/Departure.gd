@@ -96,7 +96,6 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 			qty = 0
 			for i in range(8,18):
 				if not r.at(i): qty += 1
-			qty = qty/2
 		159: qty = r.events.get("free_rolls",0)
 		157: assist = 0 if r.at(0) else 1
 	var charge: int = spec.get("payment",0)

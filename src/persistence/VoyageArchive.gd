@@ -89,6 +89,7 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 			payload.progress = {}
 		else:
 			if not Checkpoint.valid(payload.progress): return {}
+			Checkpoint.migrate_level(payload.progress)
 	return payload
 
 # Throttle only background writes. Checkpoints and explicit exits always try now.

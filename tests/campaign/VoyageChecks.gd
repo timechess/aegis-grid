@@ -72,17 +72,17 @@ func deployment(d: Sector, plan: Voyage) -> void:
 func difficulty_checks() -> void:
 	check(Voyage.HULL_CURVE.slice(1,6)==[1.0,1.12,1.29,1.72,2.46],"early durability unchanged")
 	check(is_equal_approx(Voyage.HULL_CURVE[15],29.27*1.4) and is_equal_approx(Voyage.HIT_CURVE[15],2.21*1.15),"final curve")
-	for kind: int in [Voyage.Mode.AUTO,Voyage.Mode.SURVIVAL]:
-		var capped := Voyage.new(15,RandomNumberGenerator.new(),"R",null,0,0,{},Voyage.ACE,kind)
+	for kind: int in [Voyage.Mode.STANDARD,Voyage.Mode.AUTO,Voyage.Mode.SURVIVAL]:
+		var capped := Voyage.new(15,RandomNumberGenerator.new(),"R",null,0,0,{},4,kind)
 		check(capped.difficulty==Voyage.HARD,"manual difficulties excluded")
-	for level in 5:
-		var scale: float = [0.8,0.9,1.0,1.05,1.1][level]
-		var rate: float = [0.7,0.85,1.0,1.0,1.0][level]
+	for level in Voyage.LEVELS.size():
+		var scale: float = [0.8,0.9,1.0][level]
+		var rate: float = [0.7,0.85,1.0][level]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 9823
 		var plan := Voyage.new(1,rng,"",null,0,0,{},level)
 		var ledger := Lab.Run.new().ledger
-		var expected: int = [64,81,100,125,150][level]
+		var expected: int = [64,81,100][level]
 		check(is_equal_approx(Voyage.score_multiplier(level),expected/100.0) and ledger.award(plan)==expected,"difficulty multiplier matches first wave receipt")
 		plan.groups = PackedStringArray(["S"])
 		plan.total = plan.hp("S")
@@ -93,7 +93,7 @@ func difficulty_checks() -> void:
 		ship.equip(p)
 		d.setup(plan)
 		var u := d.units[0]
-		check(u.cap==roundi(216*scale) and is_equal_approx(u.attack,11*[0.8,0.9,1.0,1.04,1.08][level]),"scaled deployed HP and damage")
+		check(u.cap==roundi(216*scale) and is_equal_approx(u.attack,11*scale),"scaled deployed HP and damage")
 		check(u.cd==roundi(80/rate) and d.cycle("E")==roundi(268/rate),"initial delay and elite cycle scale with attack frequency")
 		u.cd = 1
 		d.pilot(u,ship)
@@ -106,9 +106,8 @@ func difficulty_checks() -> void:
 			check(Lab.Run.new().ledger.award(sample)==roundi(base*Voyage.score_multiplier(level)),"wave score independent of threat ramp")
 			var damage := Voyage.wave_damage(level,wave)
 			check(is_equal_approx(sample.hull_scale,Voyage.HULL_CURVE[wave]*factor) and is_equal_approx(sample.hit_scale,Voyage.HIT_CURVE[wave]*damage),"separate hull and damage ramps")
-			if level>Voyage.HARD and wave>1: check(factor>Voyage.wave_strength(level,wave-1),"progressive difficulty")
-		check(is_equal_approx(Voyage.wave_strength(level,8),[0.8,0.9,1.0,1.1625,1.325][level]) and is_equal_approx(Voyage.wave_strength(level,15),Voyage.STRENGTH[level]),"midpoint and final strength")
-		check(is_equal_approx(Voyage.wave_damage(level,8),[0.8,0.9,1.0,1.13,1.26][level]),"midpoint damage")
+		check(is_equal_approx(Voyage.wave_strength(level,8),scale) and is_equal_approx(Voyage.wave_strength(level,15),Voyage.STRENGTH[level]),"midpoint and final strength")
+		check(is_equal_approx(Voyage.wave_damage(level,8),scale),"midpoint damage")
 		finale.score_rate = 1.15
 		var standard: float = 100.0*Voyage.HULL_CURVE[15]*Voyage.HIT_CURVE[15]
 		check(ledger.award(finale)==roundi(standard*Voyage.score_multiplier(level)*1.15),"score multiplier stacks with an ordeal exactly once")
@@ -117,7 +116,7 @@ func difficulty_checks() -> void:
 		d.setup(finale)
 		d._next() # Advance past the escorts to the shared boss implementation.
 		var b := d.boss
-		check(b.core.cap==roundi(2580*Voyage.HULL_CURVE[15]*Voyage.STRENGTH[level]) and is_equal_approx(b.core.attack,10*Voyage.HIT_CURVE[15]*[0.8,0.9,1.0,1.4,1.8][level]),"final boss uses chosen balance")
+		check(b.core.cap==roundi(2580*Voyage.HULL_CURVE[15]*Voyage.STRENGTH[level]) and is_equal_approx(b.core.attack,10*Voyage.HIT_CURVE[15]*scale),"final boss uses chosen balance")
 		b.step(d,ship)
 		var gap := roundi(b.length/rate)-b.length
 		check(b.recovery==gap and b.regalia.next==roundi(158/rate)-1,"boss skill gap and final signature scale")

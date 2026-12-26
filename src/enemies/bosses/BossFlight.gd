@@ -216,11 +216,11 @@ func summon(d: Variant, key: String, p: Vector2, portion := 0.0) -> Unit:
 	u.solid = false
 	return u
 
-func fan(d: Variant, p: Vector2, dir: Vector2, n: int, spacing: float, speed: float, curve := 0.0) -> void:
+func fan(d: Variant, p: Vector2, dir: Vector2, n: int, spacing: float, speed: float, curve := 0.0, damage_scale := 1.0) -> void:
 	for i in n:
 		var angle := (i-(n-1)*0.5)*spacing
 		var v := dir.rotated(angle)
-		d.round_at(p,v,speed,d.Path.ARC if curve!=0 else d.Path.STRAIGHT,curve)
+		d.round_at(p,v,speed,d.Path.ARC if curve!=0 else d.Path.STRAIGHT,curve,damage_scale)
 
 func interrupt(d: Variant, duration: int, at: Vector2) -> void:
 	if stun>0 or transition>0 or core.hp<=0: return

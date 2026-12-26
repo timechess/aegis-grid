@@ -119,6 +119,7 @@ func transfer() -> void:
 		lab.flow.launch(lab.campaign.voyage)
 		lab.waiting = false
 		var field := lab.sector
+		field.setup(r.voyage) # Place both rebound targets before the sweep.
 		field.intro = 0
 		var first := field.units[0]
 		var second := field.units[1]
@@ -151,7 +152,7 @@ func transfer() -> void:
 			if second.hp<second.cap: break
 			lab.advance(Z,to,false,Z)
 		check(second.hp<second.cap and style.chain==2 and not style.repeat_contact,"transfer hit on moving escort")
-		check(r.p.layers[Lab.Pacts.RAM]==(12 if elite else 6) and not r.p.layers[Lab.Pacts.SHARE],"47 grants only Vanguard stacks on the second impact")
+		check(r.p.layers[Lab.Pacts.RAM]==(16 if elite else 8) and not r.p.layers[Lab.Pacts.SHARE],"47 grants only Vanguard stacks on the second impact")
 		check(style.targets.size()==2 and field.protected_ticks==24 and ship.rebound_left>0,"new hull keeps guard, decay and fresh window")
 		check(style.redirect>style.now,"another ignition is available")
 		lab.flow.title()

@@ -230,19 +230,19 @@ func triggers(elite: bool) -> void:
 	check(not run.uses.has(5) and not run.uses.has(80),"plain ignition gives no drift stacks")
 	s.perfect_turn = false
 	fx.drift(false)
-	check(p.layers[P.FLAME]==(4 if elite else 2) and run.uses[80]==1,"80 accepts only a real hot drift")
+	check(p.layers[P.FLAME]==(6 if elite else 3) and run.uses[80]==1,"80 accepts only a real hot drift")
 	s.perfect_turn = true
 	s.fuel = p.fuel*0.5-0.01
 	fx.drift(false)
 	check(run.uses[5]==2 and not run.uses.has(78),"5 perfect, 78 resource shortfall")
 	s.fuel = p.fuel*0.5
 	fx.drift(false)
-	check(run.uses[5]==2 and run.uses[78]==1 and run.gains[5]==(8 if elite else 4),"5 caps after two drifts, 78 still awards at half fuel")
+	check(run.uses[5]==2 and run.uses[78]==1 and run.gains[5]==(12 if elite else 6),"5 caps after two drifts, 78 still awards at half fuel")
 	equip([43,10,16,19],elite)
 	for j in 5: d.hit_unit(a,a.p,R,false,1,P.Source.MAIN)
 	check(not run.uses.has(43),"43 waits for six marks")
 	d.hit_unit(a,a.p,R,false,1,P.Source.MAIN)
-	check(run.gains.get(43)==(12 if elite else 6) and p.layers[P.ETCH]==p.layers[P.COOL],"43 six marks pay both active tags")
+	check(run.gains.get(43)==(16 if elite else 8) and p.layers[P.ETCH]==p.layers[P.COOL],"43 six marks pay both active tags")
 	equip([6,79,86],elite)
 	d.shield = 2
 	d.protected_ticks = 0
@@ -277,7 +277,7 @@ func triggers(elite: bool) -> void:
 	var zero: Dictionary = fx.fire(Z,R,false,false,false,10.0)
 	d.shield = 0.01
 	var charged: Dictionary = fx.fire(Z,R,false,true,false,10.0)
-	check(is_equal_approx(charged.moon,p.attached*(1.18 if elite else 0.77)),"51 linearly scales with active precision")
+	check(is_equal_approx(charged.moon,p.attached*(0.86 if elite else 0.56)),"51 linearly scales with active precision")
 	d.shield = 0
 	jump(60)
 	check(is_equal_approx(zero.moon,charged.moon) and is_equal_approx(fx.fire(Z,R,false,false,false,10.0).moon,zero.moon),"51 full bonus at zero shield")
@@ -301,7 +301,7 @@ func triggers(elite: bool) -> void:
 	b.p = R*900
 	fx.step()
 	fx.step()
-	check(3000-a.hp==roundi(p.trail*(9 if elite else 6)) and b.hp==3000,"87 reacquires at range and pays once")
+	check(3000-a.hp==roundi(p.trail*(18.0 if elite else 12)) and b.hp==3000,"87 reacquires at range and pays once")
 	jump(121)
 	fx.drift(false)
 	s.pos = R*400
@@ -315,7 +315,7 @@ func triggers(elite: bool) -> void:
 	check(fx.exhaust.rings.size()==1 and fx.exhaust.rings[0].pos==Z,"87 reentering a newer ring fires even with the old one outside")
 	s.pos = Z
 	fx.step()
-	check(fx.exhaust.rings.is_empty() and 3000-a.hp==3*roundi(p.trail*(9 if elite else 6)),"87 either ring can be collected first")
+	check(fx.exhaust.rings.is_empty() and 3000-a.hp==3*roundi(p.trail*(18.0 if elite else 12)),"87 either ring can be collected first")
 	equip([101,107,103,1,100],elite)
 	var segment := d.make("scale",R*320,1000)
 	segment.owner = a
@@ -326,7 +326,7 @@ func triggers(elite: bool) -> void:
 	fx.heat.anneal_end = lab.tick+240
 	var shot: Dictionary = fx.fire(Z,R,false,true,false,10)
 	fx.laser(shot)
-	var ray := roundi(p.shot(false)*0.8)
+	var ray := roundi(p.shot(false)*(1.3 if elite else 1.1))
 	check(a.hp==3000-ray and b.hp==3000-ray,"101 firing releases a single beam through both ships")
 	check(segment.hp==1000 and pod.hp==1000 and bell.hp==1000-ray,"101 no overlapping hull damage, free-standing objects still take damage")
 	p.pieces[P.HEAT] = 3
@@ -552,7 +552,7 @@ func transfers() -> void:
 	r.rebuild()
 	check(r.add_badge(6,P.WAVE),"121 also fits an open-ended effect")
 	r.award(43)
-	check(r.p.layers[P.WAVE]==3,"an unqualified active faction effect includes a transferred badge")
+	check(r.p.layers[P.WAVE]==4,"an unqualified active faction effect includes a transferred badge")
 	r.leave()
 	r._restore_berth()
 	check(r.berth.is_empty() and r.p.active(P.WAVE) and not r.offers[0] and inventory(r),"refitting cannot refund a committed transfer")
@@ -566,7 +566,7 @@ func audit_samples() -> void:
 	s.energy = 0
 	d.protected_ticks = 9
 	lab.advance(Z,R,true,Z)
-	check(meter.row.heat_breaks==1 and is_equal_approx(meter.row.heat_shield,0.025) and is_equal_approx(meter.row.heat_armor,5.0/60-0.025),"only actual paid heat contributes")
+	check(meter.row.heat_breaks==1 and is_equal_approx(meter.row.heat_shield,0.025) and is_equal_approx(meter.row.heat_armor,P.HEAT_DRAIN/60-0.025),"only actual paid heat contributes")
 	check(meter.row.enemy_armor==0 and meter.row.enemy_shield==0,"self cost is not incoming damage")
 	s.pos = Z
 	d.shield = 0
@@ -622,6 +622,36 @@ func live_guides() -> void:
 	run.exchange(0,8)
 	check(dock.receivers(1)=="赤线重工（预存）","fixed awards visibly bank before activation")
 
+func terminal_scaling_checks(elite: bool) -> void:
+	var r := port_with({0:35,1:99,2:150,3:151},6,elite)
+	var p := r.p
+	for tag: int in [P.TIME,P.VOLLEY,P.ASH,P.COOL,P.FUEL]:
+		p.pieces[tag] = 0
+		p.layers[tag] = 300
+	check(is_equal_approx(r.magnitude(99),240.0 if elite else 160.0),"99 ignores inactive stacks")
+	check(is_equal_approx(r.magnitude(35),75.0),"35 keeps base splash")
+	for tag: int in [P.TIME,P.VOLLEY,P.ASH,P.COOL,P.FUEL]:
+		p.pieces[tag] = p.required(tag)
+		if tag==P.TIME:
+			check(is_equal_approx(r.magnitude(99),840.0 if elite else 520.0),"99 Chronos alone")
+	check(is_equal_approx(r.magnitude(99),1440.0 if elite else 880.0),"99 both active")
+	p.pieces[P.TIME] = 0
+	check(is_equal_approx(r.magnitude(99),840.0 if elite else 520.0),"99 Volley alone")
+	check(is_equal_approx(r.magnitude(35),585.0 if elite else 345.0),"35 at 300 Ember")
+	check(is_equal_approx(r.magnitude(150),90.0 if elite else 60.0),"150 at 300 Coolant")
+	check(is_equal_approx(r.magnitude(151),150.0 if elite else 100.0),"151 at 300 Longburn")
+
+func transition_checks(elite: bool) -> void:
+	var rank := 2 if elite else 1
+	var r := port_with({0:3},5,elite)
+	var grants := Run.Port.Departure.quote(r,3).grants
+	check(grants=={P.TIME:3*rank,P.WAVE:3*rank} and not r.p.active(P.WAVE),"Twin Clock banks both before activation")
+	r = port_with({0:3,1:95},5,elite)
+	grants = Run.Port.Departure.quote(r,3).grants
+	check(grants=={P.TIME:5*rank,P.WAVE:5*rank} and r.p.active(P.WAVE),"Clock and pulse guard activate Tides")
+	r = port_with({0:91,1:47,4:2},5,elite)
+	check(r.p.active(P.RAM) and r.p.active(P.REPAIR) and P.REPAIR in r.stack_targets(47),"Ram pair can build Carapace without Honor")
+
 func _ready() -> void:
 	add_child(lab)
 	lab.audio.muted = true
@@ -633,6 +663,8 @@ func _ready() -> void:
 	live_guides()
 	audit_samples()
 	for elite: bool in [false,true]:
+		terminal_scaling_checks(elite)
+		transition_checks(elite)
 		relay_opening(elite)
 		market_items(elite)
 		triggers(elite)

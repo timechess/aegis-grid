@@ -63,13 +63,14 @@ func trigger(n: int) -> void:
 	if n>0: fx.cooldown[n] = now+Run.DATA[n].cd
 
 func bonus(hot: bool) -> float:
-	return direct_multiplier*(1.25 if hot and is_furnace else 1.0)
+	return direct_multiplier*(1.45 if hot and is_furnace else 1.0)
 
 func overdrive() -> void:
 	if not is_delivery: return
 	bursts += 1
 	lab.duel.pulse += 120
 	lab.duel.bridge_ticks += 120
+	restore(8)
 	fx.glow(ship.pos,ship.pos,"e3bcff",101,27,181)
 
 func paid(amount: float) -> void:
@@ -88,27 +89,33 @@ func restore(amount: float) -> void:
 	lab.duel.shield = minf(p.shield,lab.duel.shield+amount)
 	fx.glow(ship.pos,ship.pos,"68e4f7",52,16)
 
+const JET_COST := 20.0
+
+func jet_ready() -> bool:
+	return reserve+0.000001>=JET_COST and r.has(151) and p.active(P.FUEL)
+
 func ignition() -> void:
-	if not p.active(P.FUEL) or not r.has(151) or reserve<20.0: return
-	reserve -= 20.0
+	if not jet_ready(): return
+	reserve = maxf(0.0,reserve-JET_COST)
 	trigger(151)
-	var damage := p.base*(level(151,5,7.5)+level(151,0.18,0.27)*p.layers[P.FUEL])
-	fx.beam(ship.pos,ship.pos+ship.boost_dir*540,damage,"ff9b58",false,null,23,151)
+	var damage := p.base*r.magnitude(151)
+	fx.beam(ship.pos,ship.pos+ship.boost_dir*800,damage,"ff9b58",false,null,23,151)
 
 func flight_step() -> void:
 	# The newly paid ignition can fund the next jet, never itself.
-	if r.has(151) and p.active(P.FUEL): reserve = minf(40.0,reserve+ship.fuel_spent)
+	# Restore only the discount on an actual payment. The flight receipt
+	# excludes free ignitions, the borrowed portion and all repayments.
+	if ship.fuel_spent>0 and r.has(151) and p.active(P.FUEL):
+		reserve = minf(2.0*JET_COST,reserve+ship.fuel_spent/ship.fuel_cost())
 	if r.has(150) and p.active(P.COOL):
 		frost = minf(60.0,frost+ship.cooled+2.0*ship.heat_waivers)
-	var fraction := ship.heat/p.heat
 	if ship.locked:
 		organ_warm = false
 		return
-	if fraction>=0.65: organ_warm = true
-	var prior := (ship.heat+ship.cooled)/p.heat
-	if fraction<=0.45 and organ_warm:
+	if ship.heat>=Ship.ORGAN_AT: organ_warm = true
+	if ship.heat<=Ship.VENT_AT and organ_warm:
 		organ_warm = false
-		if prior>0.45 and fx.ready(164) and p.active(P.VOLLEY):
+		if ship.natural_vent() and fx.ready(164) and p.active(P.VOLLEY):
 			trigger(164)
 			organ_until = now+180
 			organ_rounds = 6
@@ -116,14 +123,13 @@ func flight_step() -> void:
 func fire(at: Vector2,dir: Vector2) -> void:
 	if organ_rounds>0 and organ_until>now:
 		organ_rounds -= 1
-		var stacks := p.active_layers(P.COOL)
-		var force := p.base*(level(164,2.4,3.6)+level(164,0.08,0.12)*stacks)
+		var force := p.base*r.magnitude(164)
 		fx.beam(at,fx.edge(at,dir),force,"9dc9ff",false,null,6,164)
 	if p.active(P.VOLLEY) and r.tick(147,10) and fx.ready(147):
 		var u: Unit = fx.nearest(at)
 		if not u: return
 		trigger(147)
-		var force := p.base*(level(147,1.3,1.9)+level(147,0.025,0.05)*p.layers[P.VOLLEY])
+		var force := p.base*(level(147,1.3,1.9)+level(147,0.02,0.04)*p.layers[P.VOLLEY])
 		for j in 4: seek(u,at,dir.rotated((j-1.5)*0.5),force,147)
 
 func seek(u: Unit,at: Vector2,dir: Vector2,amount: float,n: int) -> void:
@@ -163,7 +169,7 @@ func hammer() -> void:
 		if ship.heading.dot(ship.pos.direction_to(other.p))>=0.5: targets.append(other)
 	if targets.is_empty(): return
 	trigger(148)
-	var amount := p.armor*level(148,0.35,0.52)+level(148,0.7,1.05)*p.layers[P.REPAIR]
+	var amount := p.armor*level(148,0.42,0.624)+level(148,2.4,3.6)*p.layers[P.REPAIR]
 	fx.glow(ship.pos,ship.pos+ship.heading*reach,"ffc596",reach,30,148)
 	var wave: Dictionary = fx.rays.back()
 	wave.layers = clampi(roundi(p.layers[P.REPAIR]*0.5),0,120)
@@ -185,7 +191,7 @@ func begin_etch(u: Unit,side: Vector2) -> void:
 func primary(u: Unit,point: Vector2,info: Dictionary,_count: int,shielded: bool) -> void:
 	if is_prism and shielded:
 		shield_hits += 1
-		if shield_hits%6==0:
+		if shield_hits%8==0:
 			trigger(-r.strategy)
 			restore(4)
 			fx.glow(ship.pos,point,"77f7d6",0,17,184)
@@ -201,16 +207,15 @@ func primary(u: Unit,point: Vector2,info: Dictionary,_count: int,shielded: bool)
 	if frost>=30 and p.active(P.COOL) and r.has(150):
 		frost -= 30
 		trigger(150)
-		fx.blast(point,180,p.base*(level(150,5,7.5)+level(150,0.18,0.27)*p.layers[P.COOL]),"97ecff",150,32)
+		fx.blast(point,180,p.base*r.magnitude(150),"97ecff",150,32)
 	if fx.ready(154) and p.active(P.WAVE) and lab.duel.shield>=12 and fx.valid(u):
 		trigger(154)
 		lab.duel.shield -= 6
-		lab.duel.safe_ticks = 0
 		fx.observe_shield(lab.duel.shield)
 		fx.glow(ship.pos,point,"46ddee",0,22,154)
-		fx.damage(u,p.shield*level(154,0.6,0.9)+level(154,1.2,1.8)*p.layers[P.WAVE],ship.pos)
+		fx.damage(u,p.shield*level(154,0.6,0.9)+level(154,1.8,2.7)*p.layers[P.WAVE],ship.pos)
 	if is_analysis and u.etch.stacks>=p.etch_limit() and fx.valid(u):
-		fx.etch.strike(u,p.tick_damage()*u.etch.stacks*2,116)
+		fx.etch.strike(u,p.tick_damage()*u.etch.stacks*0.65,116)
 		fx.glow(point,u.p,"e4b6ff",u.radius,12,182)
 
 func trail_contact(key: int,point: Vector2,_u: Unit = null) -> void:
@@ -222,4 +227,4 @@ func trail_contact(key: int,point: Vector2,_u: Unit = null) -> void:
 		if target:
 			seen[149] = true
 			trigger(149)
-			seek(target,point,point.direction_to(target.p),p.shot(lab.duel.pulse>0,ship.redline())*(level(149,4,6)+level(149,0.06,0.12)*p.layers[P.ASH]),149)
+			seek(target,point,point.direction_to(target.p),p.shot(lab.duel.pulse>0,ship.redline())*(level(149,4,6)+level(149,0.15,0.30)*p.layers[P.ASH]),149)

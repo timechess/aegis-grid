@@ -59,6 +59,7 @@ static func describe(build: P,t: int) -> Array[String]:
 			second = [points(build.armor*P.RAM_SHIELD),pct(P.RAM_SHIELD)]
 		P.TIME:
 			first = [pct(p.time_rate_bonus()),pct(p.shot(true)/p.base-1)]
+			second = [int(P.TIME_DRAIN)]
 		P.ETCH:
 			p.base = build.base
 			first = [points(p.tick_damage()),build.etch_limit()]
@@ -73,7 +74,7 @@ static func describe(build: P,t: int) -> Array[String]:
 		P.VOLLEY: first = [pct(p.rate-1)]
 		P.REPAIR: first = [pct(p.armor/P.ARMOR-1)]
 		P.ASH: first = [pct(p.trail/p.base-1),p.durability-P.TRAIL_HP]
-		P.COOL: first = [pct(p.heat/P.HEAT_CAPACITY-1)]
+		P.COOL: first = [pct(p.heat/P.HEAT_CAPACITY-1),pct(p.cooling_bonus())]
 		P.FUEL: first = [pct(p.fuel/P.TANK-1)]
 		P.LUCK: first = [pct(p.refresh_chance())]
 		P.WAVE: first = [pct(p.shield/P.SHIELD-1),points(p.shield_regen-P.REGEN)]

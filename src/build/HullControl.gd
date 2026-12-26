@@ -165,5 +165,5 @@ func pickup(drops: Array[Dictionary]) -> void:
 	drops.remove_at(best)
 	last_pick = now
 	var prior: float = lab.duel.shield
-	lab.duel.shield = minf(p.shield,prior+fx.flight.level(112,11,17))
+	lab.duel.shield = minf(p.shield,prior+fx.flight.level(112,16,24))
 	fx.glow(taken.pos,ship.pos,"87cde8",lab.duel.shield-prior,16,112)

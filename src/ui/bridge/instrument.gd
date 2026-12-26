@@ -178,7 +178,7 @@ func target_angle() -> float:
 	if page in DB:return PI-(.183*((0 if page=="plugins" and item==catalog.size()-1 else item%8)-3.5))
 	if page=="log":return .356*(item-2)
 	if page=="settings":return option_angle(posmod(digit,Settings.BIND),digit>=Settings.BIND)
-	if page=="mission" and mode!=3:return (category-(1. if mode!=0 else 2.))*.247
+	if page=="mission" and mode!=3:return (category-(Voyage.LEVELS.size()-1)*.5)*.247
 	return .0
 func mark(p:Vector2,r:float,c:=Ice) -> void:
 	arc(p,r,-1.2,4.07,Color(c,.65),1.6)

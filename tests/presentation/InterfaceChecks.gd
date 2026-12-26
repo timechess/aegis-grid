@@ -394,6 +394,7 @@ func range_display() -> void:
 	lab.flow.launch(lab.campaign.voyage)
 	lab.waiting = false
 	lab.manual = true
+	lab.sector.setup(r.voyage) # Fixed target for the distance indicator.
 	lab.sector.intro = 0
 	lab.ship.pos = Vector2(-450,0)
 	lab.ship.vel = Vector2(340,0)
@@ -431,7 +432,7 @@ func strategy_controls() -> void:
 		Sg.VETERANS:[2,[24,51]],Sg.TRADE:[2,[3,103]],Sg.FOCUS:[2,[24,51,30]],
 		Sg.REQUISITION:[12,[24,51,30]],
 		Sg.REMOTE:[2,[37,3,90,149,15]],Sg.GRADUATE:[3,[90,149]],
-		Sg.PRISM:[3,[0,0,0,0,3]]}
+		Sg.PRISM:[4,[0,0,0,0,3]]}
 	var original := Lab.L.english
 	for lang: bool in [false,true]:
 		Lab.L.english = lang

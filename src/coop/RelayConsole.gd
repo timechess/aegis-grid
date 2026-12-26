@@ -203,8 +203,8 @@ func present() -> bool:
 		if c.party.ready_links():
 			c.zones["ready"] = _ready_key(host)
 			if host and state.order.size()>1 and c.party.room.ready(): c.zones["start"] = _start_key()
-		if host and not c.automatic:
-			for i in 3: c.zones["difficulty %d"%(i+Routes.Voyage.HARD)] = _level(i)
+		if host:
+			for i in Routes.Voyage.LEVELS.size(): c.zones["difficulty %d"%i] = _level(i)
 		if c.party.radio.invite!="": c.zones["copy"] = COPY
 		c.zones["exit"] = QUIT
 	if page=="link" and not c.party.closing: c.zones["back"] = JOIN
@@ -591,10 +591,9 @@ func _crew() -> void:
 			if own: _text(1559,y,Lex.line("relay_console_you",Lex.english),18,Ice,62)
 		_text(1633,y,status,20,Lit if locks.has(id) else (Dim if active else WAIT),110,HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(1187,665,Lex.line("relay_console_difficulty",Lex.english),20,Dim,218)
-	if host and not c.automatic:
-		for i in 3:
-			var level := i+Routes.Voyage.HARD
-			_key(_level(i),"difficulty %d"%level,Language.t(Routes.Voyage.LEVELS[level]),level==state.difficulty)
+	if host:
+		for level in Routes.Voyage.LEVELS.size():
+			_key(_level(level),"difficulty %d"%level,Language.t(Routes.Voyage.LEVELS[level]),level==state.difficulty)
 	else:
 		_text(1187,727,Language.t(Routes.Voyage.LEVELS[state.difficulty]),26,Lit,555)
 	_key(_ready_key(host),"ready",Lex.line("relay_console_unready",Lex.english) if ready else Lex.line("relay_console_ready_2",Lex.english),not ready,Lex.legend("stand_down") if ready else Lex.legend("ready"))

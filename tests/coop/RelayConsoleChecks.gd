@@ -106,10 +106,10 @@ func crew() -> void:
 	Driver.key(lab,KEY_T)
 	check(comms.picking,"Crew comms shortcut")
 	Driver.key(lab,KEY_ESCAPE)
-	check(("difficulty 4" in ui.zones)!=ui.automatic,"Fixed autopilot difficulty")
-	if not ui.automatic:
-		click(ui.console._level(2).get_center())
-		check(room.s.difficulty==Game.Run.Voyage.ACE,"Difficulty selector")
+	check("difficulty 0" in ui.zones and "difficulty 2" in ui.zones and "difficulty 3" not in ui.zones,"Three host levels in both modes")
+	click(ui.console._level(0).get_center())
+	check(room.s.difficulty==Game.Run.Voyage.EASY,"Difficulty selector")
+	click(ui.console._level(2).get_center())
 	ui.party.self_id = 2
 	refresh()
 	check("difficulty 2" not in ui.zones and "start" not in ui.zones,"Guest permissions")

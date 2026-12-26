@@ -689,7 +689,7 @@ func execute(key: String) -> void:
 			DisplayServer.clipboard_set(party.radio.invite)
 			_note(Lex.line("coop_session_ip_and_port_copied",Lex.english))
 		"difficulty":
-			if party and party.captain() and not automatic: party.action("difficulty",[index])
+			if party and party.captain(): party.action("difficulty",[index])
 		"ready": toggle_ready()
 		"start": party.action("start")
 		"pick","inspect":

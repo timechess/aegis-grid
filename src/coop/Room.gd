@@ -73,7 +73,7 @@ func reserve() -> int:
 # particular a partial lobby or a stale captain cannot take over a voyage.
 static func readable(state: Dictionary, me: int) -> bool:
 	if state.get("auto") is not bool or state.get("difficulty") is not int: return false
-	if state.difficulty<Voyage.HARD or state.difficulty>(Voyage.HARD if state.auto else Voyage.ACE): return false
+	if state.difficulty<Voyage.EASY or state.difficulty>Voyage.HARD: return false
 	if not state.get("id") is String or state.get("stage") not in STAGES or not state.get("win") is bool: return false
 	for key: String in ["host","term","rev","seq","wave","pilot","crew","rng"]:
 		if not state.get(key) is int: return false
@@ -230,8 +230,8 @@ func apply(id: int, seq: int, serial: int, kind: String, data: Array = []) -> bo
 	if seq!=s.seq or serial<=p.ack or (p.life<=0 and s.stage not in ["lobby","strategy"]): return false
 	match kind:
 		"difficulty":
-			if id!=s.host or s.stage!="lobby" or s.auto or data.size()!=1 or data[0] is not int: return false
-			if data[0]<Voyage.HARD or data[0]>Voyage.ACE or data[0]==s.difficulty: return false
+			if id!=s.host or s.stage!="lobby" or data.size()!=1 or data[0] is not int: return false
+			if data[0]<Voyage.EASY or data[0]>Voyage.HARD or data[0]==s.difficulty: return false
 			s.difficulty = data[0]
 			for member: int in s.order: s.pilots[member].ready = false
 		"ready":
@@ -322,9 +322,8 @@ func _port() -> void:
 		var task: Dictionary = s.contracts.get(id,{})
 		var extra: String = task.get("ships","")
 		var groups: Array = Rules.route(s.wave,head(),extra,rng)
-		var scale: float = Voyage.wave_strength(s.difficulty,s.wave)
 		s.lanes[id] = {"seat":id,"groups":groups,"difficulty":s.difficulty,
-			"hull":Rules.HULL[s.wave]*scale,"hit":Rules.HIT[s.wave]*Voyage.wave_damage(s.difficulty,s.wave),
+			"hull":Rules.lane_hull(s.wave,s.difficulty),"hit":Rules.lane_damage(s.wave,s.difficulty),
 			"basis":0,"cap":0,"bounty":task.get("amount",0),"extra":extra.length()}
 		for batch: int in Rules.GROUPS[s.wave].size():
 			var row: String = groups[batch]

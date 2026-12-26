@@ -28,6 +28,14 @@ func plan(v: Sight,pact: P,traits: Dictionary,safe: bool,last_enemy: bool) -> vo
 	if v.laser:
 		phase = Phase.BEAM
 		return
+	# Finish one real cooling cycle. When both guns are fitted, build
+	# through the organ's early threshold so the same vent primes both.
+	if (v.organ_due or v.anneal) and pact.active(P.COOL) and not last_enemy and not v.urgent:
+		if v.cooling or (v.organ_warm and not v.anneal and not v.wants(Goal.COOL)):
+			phase = Phase.ANNEAL
+		elif safe:
+			phase = Phase.BUILD_HEAT
+		return
 	var ace := last_grade==Rhythm.Grade.ACE
 	if ace and v.follow_up and (v.urgent or last_enemy):
 		phase = Phase.VOLLEY
@@ -50,8 +58,8 @@ func plan(v: Sight,pact: P,traits: Dictionary,safe: bool,last_enemy: bool) -> vo
 		return
 	# Without a beam or discharge payoff, only force the first purely
 	# economic cycle. Earn the rest during natural breaks in fire.
-	if v.anneal or v.organ or (v.wants(Goal.COOL) and (not v.cooled_once or v.wants(Goal.FIRE))):
-		if v.cooling or (v.organ and v.organ_warm and not v.anneal and not v.wants(Goal.COOL)):
+	if v.anneal or v.organ_due or (v.wants(Goal.COOL) and (not v.cooled_once or v.wants(Goal.FIRE))):
+		if v.cooling or (v.organ_due and v.organ_warm and not v.anneal and not v.wants(Goal.COOL)):
 			phase = Phase.ANNEAL
 		elif fraction<0.9 and (ace or fraction>0.35):
 			phase = Phase.BUILD_HEAT
@@ -67,6 +75,10 @@ func keep_firing(frame: int,aimed: bool,v: Sight) -> bool:
 		if v.wants(Goal.RECOVERY_SHOT): return true
 		return frame-last_aim<=18
 	if phase==Phase.BUILD_HEAT:
+		# The trigger uses absolute heat. A large tank can cycle the beam
+		# even when brief breaks in aim would otherwise cool it too soon.
+		if (v.organ_due or v.anneal) and v.heat_max>=120.0: return true
+		if (v.anneal or v.wants(Goal.COOL)) and v.organ_due and v.organ_warm and not v.cooling: return true
 		if ace and (v.anneal or v.wants(Goal.HOT_WRAP)): return true
 		return frame-last_aim<=(12 if ace else 6)
 	return aimed

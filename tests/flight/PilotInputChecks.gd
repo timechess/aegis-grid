@@ -391,6 +391,102 @@ func cool_down() -> void:
 	brain._fire()
 	check(brain.pulse and not brain.trigger,"cancel paid extension without a target even with deferred hits")
 
+func equipment_routes() -> void:
+	var b := Auto.Brain.new()
+	b.pact = Run.P.new()
+	b.rhythm = Auto.Rhythm.new()
+	b.rhythm.grade = Auto.Rhythm.Grade.ACE
+	b.route.tune = Auto.Brain.Model.Tuning.profile(0)
+	var v := Sight.new()
+	v.span = Vector2(2200,1200)
+	v.armor = 100
+	v.fuel = 80
+	v.shield_max = 50
+	v.shield = 50
+	v.frame = 40
+	b.now = 40
+	b.route.view = v
+	b.route.heading = Vector2.RIGHT
+	b.route.gun = Vector2.RIGHT
+	b.target = Sight.Contact.new()
+	b.target.point = Vector2(490,0)
+	b.target.radius = 40
+	b.range_ = 450
+	b.can_dash = true
+	b._equipment_routes(v,Vector2.RIGHT,0)
+	check(b.plan.is_empty(),"no paid jet route before it is charged")
+	v.jet_ready = true
+	v.fuel = 35
+	b._equipment_routes(v,Vector2.RIGHT,0)
+	check(b.plan.is_empty(),"a charged jet leaves emergency fuel")
+	v.fuel = 80
+	b.can_dash = false
+	b._equipment_routes(v,Vector2.RIGHT,0)
+	check(b.plan.is_empty(),"no jet during ignition cooldown")
+	b.can_dash = true
+	b.hand = Vector2(1,1).normalized()
+	b._equipment_routes(v,Vector2.RIGHT,0)
+	check(b.plan=="line_jet" and not b.burst and not b.commit,"turn before dash, never force the beam direction")
+	b.hand = Vector2.RIGHT
+	b.best = INF
+	b._equipment_routes(v,Vector2.RIGHT,0)
+	check(b.plan=="jet" and b.burst and b.next_dir==Vector2.RIGHT,"ignite only after alignment")
+	v.jet_ready = false
+	v._markers([{"pos":Vector2(310,0),"left":-1,"end":240},{"pos":Vector2(200,0),"left":1,"end":40}],[{"pos":Vector2(200,0),"expires":180}])
+	check(not v.ring.is_finite() and not v.buoy.is_finite(),"still inside, expired and full-shield markers are ignored")
+	v.shield = 12
+	v._markers([{"pos":Vector2(310,0),"left":10,"end":120}],[{"pos":Vector2(200,0),"expires":180}])
+	check(v.ring_until==120 and v.buoy_until==180,"track visible pickup deadlines")
+	b.plan = ""
+	b.best = INF
+	b._pickup(v.ring,41,140,-3.0)
+	check(b.plan.is_empty(),"a ring outside travel time cannot divert the ship")
+	b._equipment_routes(v,Vector2.RIGHT,0)
+	check(b.plan=="retrieve" and not b.burst,"reachable pickup follows the regular route planner")
+	b.pact.pieces[Run.P.COOL] = 2
+	b.pact.layers[Run.P.COOL] = 300
+	b.pact.compile_stats()
+	check(is_equal_approx(b.pact.cooling_bonus(),0.75),"high Coolant stacks reduce natural vent time")
+	b.tactics.begin(b.rhythm.grade,0)
+	v.organ_due = true
+	v.organ_warm = true
+	v.cool = 40
+	b.tactics.plan(v,b.pact,{},true,false)
+	check(b.tactics.phase==Auto.Brain.Tactics.Phase.ANNEAL,"organ alone vents at its own threshold")
+	v.anneal = true
+	b.tactics.plan(v,b.pact,{},true,false)
+	check(b.tactics.phase==Auto.Brain.Tactics.Phase.BUILD_HEAT,"keep building for the 75 point annealer threshold")
+	v.cooling = true
+	b.tactics.plan(v,b.pact,{},true,false)
+	check(b.tactics.phase==Auto.Brain.Tactics.Phase.ANNEAL,"one natural cooldown serves both weapons")
+	v.organ_due = false
+	v.organ_warm = false
+	v.cooling = false
+	v.heat_max = b.pact.heat
+	v.cool = v.heat_max-16.0
+	b.tactics.begin(Auto.Rhythm.Grade.REGULAR,60)
+	b.tactics.plan(v,b.pact,{},true,false)
+	check(b.tactics.keep_firing(60,false,v),"a large coolant tank can charge the annealer alone between firing passes")
+	v.cooling = true
+	b.tactics.plan(v,b.pact,{},true,false)
+	check(b.tactics.phase==Auto.Brain.Tactics.Phase.ANNEAL and not b.tactics.keep_firing(61,false,v),"stop firing to finish a primed vent")
+	v.cooling = false
+	b.tactics.plan(v,b.pact,{},false,false)
+	check(b.tactics.phase==Auto.Brain.Tactics.Phase.AIM,"no off-axis heat building in danger")
+	b.tactics.plan(v,b.pact,{},true,true)
+	check(b.tactics.phase==Auto.Brain.Tactics.Phase.AIM,"the last shot takes precedence over charging a beam")
+	b.best = INF
+	b.plan = ""
+	b._slipstream(Vector2.INF)
+	b._slipstream(Vector2(1200,0))
+	check(b.plan.is_empty(),"a missing or distant gate cannot divert the pilot")
+	b._slipstream(Vector2(870,0))
+	check(b.plan=="gate" and b.burst and b.next_dir==Vector2.RIGHT,"a long crossing uses a clear boost line")
+	b.best = INF
+	b.can_dash = false
+	b._slipstream(Vector2(580,0))
+	check(b.plan=="gate" and b.thrust and not b.burst,"coast into the gate under thrust when ignition is unavailable")
+
 func attack_windows() -> void:
 	var brain := Auto.Brain.new()
 	brain.pact = Run.P.new()
@@ -707,6 +803,7 @@ func _ready() -> void:
 	revised_goals()
 	ram_run()
 	cool_down()
+	equipment_routes()
 	attack_windows()
 	crossing_windows()
 	graze_windows()

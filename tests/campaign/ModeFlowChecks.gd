@@ -61,7 +61,7 @@ func receipt() -> void:
 	r._obtain(16,false)
 	r.leave()
 	var first := Report.Stacks.new(r)
-	check(first.combat==0 and first.launch==3 and first.modules.is_empty(),"exclude port purchases and separate departure stacks")
+	check(first.combat==0 and first.launch==6 and r.p.layers[14]==3 and first.modules.is_empty(),"exclude port purchases and separate departure stacks")
 	lab.campaign = r
 	flow.launch(r.voyage)
 	flow.gate.finish()
@@ -476,8 +476,11 @@ func wave_titles() -> void:
 	var cue := flow.wave_cue
 	flow.bridge.request("mission",Mode.STANDARD)
 	Console.settle(lab)
+	var initial := flow.bridge.panel.category
 	key(KEY_5)
-	check(flow.bridge.panel.stops()==5 and flow.bridge.panel.category==V.ACE,"five manual difficulties")
+	check(flow.bridge.panel.stops()==3 and flow.bridge.panel.category==initial,"retired shortcuts ignored")
+	key(KEY_3)
+	check(flow.bridge.panel.category==V.HARD,"hard is the top level")
 	flow.title()
 	for mode: int in [Mode.STANDARD,Mode.AUTO]:
 		cue.enter(V.new(15,rng,"R",null,0,0,{},V.HARD,mode),mode==Mode.AUTO)

@@ -22,11 +22,10 @@ const FORMATION_TICKS := 72
 const TURN_MS := {"module":10000,"bounty":20000}
 const WAVE := [4,8,14,15]
 const TIER := {4:3,8:5,14:6}
-const SCALE := [0.0,1.0,1.5,2.0,2.5]
+const CREW_HULL := 1.08
+const CREW_DAMAGE := 1.03
 const CORE := Voyage.BOSS
 const GROUPS := [[],[1,2],[2,2],[2,3],[2],[3,3],[3,3],[3,4],[2],[4,4],[4,4],[4,4],[4,5],[5,5],[3],[4]]
-const HULL := [0.0,1.0,1.12,1.29,1.72,2.51,2.7248,3.0456,3.6512,4.2804,5.952,8.432,12.6464,18.15,29.3624,42.616]
-const HIT := Voyage.HIT_CURVE
 const ELITE := [0.0,0.0,0.0,0.035,0.05,0.07,0.09,0.11,0.13,0.16,0.18,0.21,0.24,0.27,0.32,0.36]
 
 static func shuffled(items: Array, rng: RandomNumberGenerator) -> Array:
@@ -38,11 +37,19 @@ static func shuffled(items: Array, rng: RandomNumberGenerator) -> Array:
 		deck[k] = item
 	return deck
 
+static func lane_hull(wave: int, level: int) -> float:
+	return Voyage.HULL_CURVE[wave]*Voyage.wave_strength(level,wave)*CREW_HULL
+
+static func lane_damage(wave: int, level: int) -> float:
+	return Voyage.HIT_CURVE[wave]*Voyage.wave_damage(level,wave)*CREW_DAMAGE
+
 static func boss_hp(key: String, wave: int, count: int, level := Voyage.HARD) -> int:
-	return roundi(Stats.ROWS[key][Stats.HP]*Voyage.HULL_CURVE[wave]*SCALE[count]*Voyage.wave_strength(level,wave))
+	# Round the solo pool first so every pilot contributes exactly one copy.
+	var scale: float = Voyage.HULL_CURVE[wave]*Voyage.wave_strength(level,wave)
+	return count*roundi(Stats.ROWS[key][Stats.HP]*scale)
 
 static func ordinary_hp(key: String, wave: int, level := Voyage.HARD) -> int:
-	return roundi(Stats.ROWS[key][Stats.HP]*(HULL[wave]*Voyage.wave_strength(level,wave)))
+	return roundi(Stats.ROWS[key][Stats.HP]*lane_hull(wave,level))
 
 static func formation(wave: int, count: int, rng: RandomNumberGenerator) -> String:
 	var normals := "SCV" if wave==1 else ("SCBTLV" if wave==2 else Stats.NORMAL)

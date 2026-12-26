@@ -186,6 +186,10 @@ func _try(action: String,dir: Vector2,move: bool,dash: bool,bias: float) -> void
 	if action==choice and direction.dot(dir)>0.82: cost -= 0.78
 	if dash and route.view.fuel<39 and not pact.free_ignition(route.view.rapid): cost += 1.75
 	if dash and growth.reserve_fuel and not threatened_soon(): cost += 4.5
+	# Save a charged jet for a firing pass. Emergency movement and
+	# collision breaks always retain their full priority.
+	if dash and route.view.jet_ready and not threatened_soon() and not route.collision and action in ["curve","drift","ignition"] and range_<930:
+		cost += 3.2
 	if cost>=best and not (use_ram and dash): return
 	cost += route.risk(dir,move,dash,lag,use_ram,target,best-cost,action in ["counter","approach_star"])
 	if cost>=best: return
@@ -277,11 +281,12 @@ func _exhaust(speed: float) -> void:
 			if jet or absf(out.angle_to(route.velocity))>0.65:
 				_try("screen",out,false,true,-6.5)
 				break
-	if (free and not view.rapid and range_<540) or (growth.trail_hit and range_<360):
+	var combine := view.colony and target.marks>=6 and view.fuel>=39 and range_<430
+	if (free and not view.rapid and range_<540) or (growth.trail_hit and range_<360) or combine:
 		var lead_time := clampf((range_+target.radius)/Sight.Sector.TrailRules.JET_SPEED,0.08,0.65)
 		var away := (target.point+target.speed*(route.delay+lead_time)).direction_to(route.origin)
 		if jet or absf(away.angle_to(route.velocity))>0.65:
-			_try("trail",away,false,true,-6.0 if view.locked or venting else -5.1)
+			_try("trail",away,false,true,-6.0 if view.locked or venting or combine else -5.1)
 
 # Close for one decision at a time. Wait for a high-speed flyby to
 # finish. A paid return cancels lateral motion and the rebound.
@@ -298,6 +303,60 @@ func _attack_run(closing: float, distance: float) -> void:
 	var drift := Z if returning else route.velocity*travel
 	var intercept := route.origin.direction_to(target.at(route.delay+travel)-drift)
 	_try("ram",intercept,false,true,-8.0 if returning else -2.0)
+
+# Marker detours compete with the regular shot, obstacle and hazard
+# checks. Ignore stale observations, full shields and unreachable pickups.
+func _pickup(point: Vector2,expires: int,radius: float,bias: float) -> void:
+	if expires<=now or not point.is_finite(): return
+	var delta := point-route.origin
+	var distance := delta.length()-radius
+	if distance<=0 or distance>(expires-now)*float(route.tune.speed)/60.0: return
+	var back := (delta-route.velocity*0.12).normalized()
+	_try("retrieve",back,true,false,bias)
+
+func _equipment_routes(view: Sight,line: Vector2,closing: float) -> void:
+	if not view.urgent and not can_ram:
+		if view.buoy.is_finite() and view.shield<0.65*view.shield_max:
+			_pickup(view.buoy,view.buoy_until,92.0,-4.0 if view.shield<15 else -2.5)
+		# A return is valuable with a trail engine. Otherwise collect
+		# nearby rings en route and preserve a charged jet's line of fire.
+		if view.ring.is_finite() and not (view.jet_ready and range_<800):
+			var arc := pact.active(P.FLAME) or pact.active(P.ASH)
+			if arc or view.ring.distance_squared_to(route.origin)<320.0*320.0:
+				_pickup(view.ring,view.ring_until,140.0,-4.4 if arc else -1.7)
+	if can_dash and view.jet_ready and view.fuel>38 and not target.guarded and range_>230 and range_<800:
+		# A beam follows actual ignition, not projectile lead. Turn the
+		# mouse first and check the target again before pressing dash.
+		var axis := route.origin.direction_to(target.at(route.delay))
+		if hand.dot(axis)>0.97:
+			_try("jet",axis,false,true,-6.0)
+		elif hand.dot(axis)>0.35:
+			_try("line_jet",axis,false,false,-3.6)
+	if profile_ram or not target.main: return
+	if view.sand and can_dash and view.fuel>42 and not view.jet_ready and range_>440 and view.shield<15 and not view.urgent:
+		_try("sand",line.orthogonal()*coast_side,false,true,-3.2)
+	if view.chord or view.hammer:
+		var reach := 200.0 if view.chord else 325.0
+		if range_>reach and range_<reach+325 and closing<330:
+			_try("close_hit",line,true,false,-2.9)
+	elif view.lens and not drift_fit and range_<740 and closing>0:
+		_try("long_shot",(-line+line.orthogonal()*coast_side).normalized(),true,false,-3.1)
+
+# The visible slipstream needs a crossing at speed. Lead less on a short
+# dash than on a long approach. Both paths still pay the normal hazard cost.
+func _slipstream(gate: Vector2) -> void:
+	if not gate.is_finite(): return
+	var delta := gate-route.origin
+	var gap := delta.length()
+	if gap>=1100: return
+	if gap<740:
+		_try("gate",(delta-route.velocity*0.24).normalized(),true,false,-9.0)
+		if gap>110:
+			_try("gate",(delta-route.velocity*0.12).normalized(),false,true,-9.25)
+	else:
+		var approach := (delta-route.velocity*0.28).normalized()
+		_try("gate",approach,true,false,-7.8)
+		_try("gate",approach,false,true,-8.7)
 
 func _routes() -> void:
 	var view := route.view
@@ -347,6 +406,8 @@ func _routes() -> void:
 				_try("approach_star",counter,true,false,-9.0)
 	_break_away()
 	if view.intro or not target: return
+	if not threatened and rhythm.grade!=Grade.ROOKIE and not route.collision:
+		_equipment_routes(view,line,drifting_in)
 	if rhythm.grade==Grade.ROOKIE:
 		# Long straight chases and late, decisive breaks. Do not ask this
 		# pilot to pursue a boost combo at the same time as evading.
@@ -364,7 +425,7 @@ func _routes() -> void:
 			_try("sidestep",line.orthogonal()*coast_side,true,false,-2.9)
 			_try("sidestep",-line.orthogonal()*coast_side,true,false,-2.9)
 	if threatened and (route.precise or not view.warnings.is_empty()): _evade()
-	if rhythm.grade!=Grade.ROOKIE and (pact.active(P.FLAME) or growth.intercept or growth.trail_hit): _exhaust(speed)
+	if rhythm.grade!=Grade.ROOKIE and (pact.active(P.FLAME) or growth.intercept or growth.trail_hit or view.colony): _exhaust(speed)
 	if rhythm.grade!=Grade.ROOKIE and growth.cross:
 		var exit := growth.shortcut(route,target.point,hand)
 		if exit!=Z:
@@ -388,9 +449,9 @@ func _routes() -> void:
 		var slide := Z if route.return_left>0 else route.velocity*0.09
 		var hit := route.origin.direction_to(target.point+target.speed*(route.delay+0.12)-slide)
 		_try("ram",hit,false,true,-4.6 if growth.impact or route.return_left>0 else -3.2)
-	if view.gate.is_finite() and route.origin.distance_to(view.gate)<740:
-		var gate := (view.gate-route.origin-route.velocity*0.24).normalized()
-		_try("gate",gate,true,false,-2.7)
+	_slipstream(view.gate)
+	if target.kind=="K" and range_<445 and not can_ram:
+		_try("breakaway",-line,true,false,-4.7)
 	var lead := 0.52 if exposed_front or range_>1000 else (-0.82 if close else -0.14)
 	var prefer := 0.35
 	if speed<255 or (boss and speed<390): prefer -= 3.15
@@ -437,6 +498,8 @@ func _contact_burn(v: Sight) -> bool:
 # until the next input plus the cost of getting hit once.
 func _can_spend(v: Sight) -> bool:
 	var guard := minf(14.0,v.shield_max*0.28)
+	if v.shield_due: guard += 6.0
+	if v.rapid and pact.advanced(P.TIME): guard = maxf(guard,v.shield_max*0.50)
 	if growth.conserve or route.shelter: return false
 	var per_second := P.TIME_DRAIN if v.rapid else 0.0
 	if not v.rapid and pact.advanced(P.HEAT): per_second += P.HEAT_DRAIN
@@ -512,7 +575,10 @@ func _fire(gauges: Sight = null) -> void:
 			# A pulse would cancel the primed beam before the first shot.
 			if v.anneal: pulse = false
 		Tactics.Phase.BUILD_HEAT,Tactics.Phase.RESTART:
-			if pulse and (v.cool>v.heat_max*0.60 or v.recovered): return
+			# Keep the last part of a real vent cycle intact. A large heat
+			# tank alone does not mean we are far from a 55/75 point target.
+			var near_vent := (v.anneal or v.organ_due or v.wants(Goal.COOL)) and v.heat_max-v.cool>=Model.VENT_AT
+			if pulse and not near_vent and (v.cool>v.heat_max*0.60 or v.recovered): return
 			pulse = false
 			if not route.shelter and not exposed_front and not growth.conserve:
 				trigger = tactics.keep_firing(now,trigger,v)
@@ -543,7 +609,7 @@ func _aimed_fire(gauges: Sight = null) -> void:
 			# Freeze the gold band. An early burst would pin the reactor cold.
 			pulse = not red or v.hot
 		elif expiring:
-			pulse = not steady or not spare or exposed_front
+			pulse = not steady or not spare or exposed_front or v.clock_full
 		elif time and v.rapid and route.shelter and not capabilities.has(Trait.DEFER_DAMAGE):
 			pulse = true
 	var meter := gauges if gauges else v

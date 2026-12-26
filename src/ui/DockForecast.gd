@@ -9,6 +9,7 @@ const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
 const Mod := preload("res://src/build/ModuleRules.gd")
 const D := Run.DATA
+const Ship := preload("res://src/flight/FlightModel.gd")
 
 # A private transaction for the particular command under the pointer. No
 # voyage, persistence, live card dictionaries or stock RNG are shared.
@@ -201,6 +202,15 @@ static func mode(r: Run,n: int) -> String:
 			return L.msg("dock_forecast_partner_earns_no_stacks_in_combat")
 		return L.fmt(Msg.dock_forecast_trigger_limit,[D[id].name,D[id].cap,r.trigger_limit(id)])
 	match n:
+		31,101,164:
+			if n==164 and not r.p.active(P.VOLLEY): return L.msg("forecast_volley")
+			var target := Ship.ORGAN_AT if n==164 else Ship.ANNEAL_AT
+			return L.msg("forecast_cooling")%[100*target/r.p.heat,100*Ship.VENT_AT/r.p.heat]
+		87:
+			return L.msg("forecast_return")%(r.p.trail*r.magnitude(87))
+		151:
+			if not r.p.active(P.FUEL): return L.msg("forecast_fuel")
+			return L.msg("forecast_jet")%(r.p.base*r.magnitude(151))
 		41:
 			return L.msg("dock_forecast_extra_shots_after_drifting")%int(r.magnitude(41)) if r.effect_enabled(41) else L.msg("dock_forecast_fit_in_an_engine_slot")
 		51:

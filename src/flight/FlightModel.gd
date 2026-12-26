@@ -18,6 +18,11 @@ const DRIFT_FLASH := 9
 const DRIFT_STEPS := 36
 const COOL_RATE := 45.0
 const COOL_WAIT := 12
+# Vent modules measure raw heat. Growing the heat tank never moves a
+# target away from the pilot during a cooldown.
+const ANNEAL_AT := 75.0
+const ORGAN_AT := 55.0
+const VENT_AT := 45.0
 const LOCK_STEPS := 186
 const SHOT_HEAT := 4.0
 const REBOUND_STEPS := 21
@@ -338,6 +343,9 @@ func vent(amount: float) -> void:
 		quiet = maxi(quiet,COOL_WAIT+ceili(energy/pacts.heat*(lock_steps-COOL_WAIT)))
 		if energy>=pacts.heat: locked = false
 
+func natural_vent() -> bool:
+	return not locked and heat<=VENT_AT and heat+cooled>VENT_AT
+
 func _cool(trigger: bool, rapid: bool) -> void:
 	quiet = 0 if shot else quiet+1
 	if locked: locked_ticks += 1
@@ -351,7 +359,7 @@ func _cool(trigger: bool, rapid: bool) -> void:
 		energy = pacts.heat*(quiet-COOL_WAIT)/(lock_steps-COOL_WAIT)
 	else:
 		var prior := energy
-		energy = minf(pacts.heat,energy+COOL_RATE*DT)
+		energy = minf(pacts.heat,energy+COOL_RATE*(1.0+pacts.cooling_bonus())*DT)
 		cooled = energy-prior
 	if energy>=pacts.heat-0.00001:
 		energy = pacts.heat

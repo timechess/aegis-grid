@@ -56,7 +56,7 @@ const CARDS := [
 		"note": Msg.strategies_replaces_the_initial_effect_pauses_below, "name": Msg.strategies_sampling, "active": false, "defense": 26, "effect": Msg.strategies_each_dock_your_first_etch_purchase, "upgrade": Msg.strategies_direct_cannon_hits_at_full_marks},
 	{"id": FORECAST, "targets": &"none", "hook": &"forecast", "cost": 0,
 		"note": Msg.strategies_replaces_the_initial_effect_pauses_below, "name": Msg.strategies_star_chart, "active": false, "defense": 27, "effect": Msg.strategies_freeze_the_row_to_prioritize_comet, "upgrade": Msg.strategies_flame_streams_from_perfect_drifts_deal},
-	{"id": PRISM, "targets": &"owned", "hook": &"prism", "cost": 1,
+	{"id": PRISM, "targets": &"owned", "hook": &"prism", "cost": 2,
 		"note": Msg.strategies_replaces_the_initial_effect_pauses_below, "name": Msg.strategies_refraction, "active": true, "defense": 24, "effect": Msg.strategies_once_per_dock_spend_credit_to_2, "upgrade": Msg.strategies_while_shielded_every_direct_cannon_hits}
 ]
 const DRAFT_MS := 30000

@@ -41,7 +41,7 @@ func distribution() -> void:
 			check(limit>0 and d.amount>0 and (d.target<0 or d.target in tags),"valid award "+str(n))
 		if n!=Run.TRANSFER and not tags.is_empty():
 			if tags[0]<6:
-				check((P.REPAIR in tags)==(n in [20,110]) and (P.WAVE in tags)==(n in [2,60,106,108,109]),"limited shield bridges only")
+				check((P.REPAIR in tags)==(n in [20,47,91,110]) and (P.WAVE in tags)==(n in [2,3,60,95,106,108,109]),"limited shield bridges only")
 			elif P.REPAIR in tags or P.WAVE in tags:
 				check((P.AIM in tags or P.VOLLEY in tags or P.ASH in tags)==(n in [157,161]),"dedicated bridges between offensive and defensive small factions")
 
@@ -97,7 +97,7 @@ func pools() -> void:
 					return
 	check(largest==11 and 360.0/largest>=30,"densest minor exclusion list fits the panel")
 	check(combinations==4200 and carry>0,"all choices of three majors and four minors")
-	check(minimum==79 and maximum==93,"restricted major supply preserved")
+	check(minimum==80 and maximum==93,"restricted major supply preserved")
 	print("Market pools ",combinations," inventories, ",minimum,"..",maximum," models, ",carry," retained restricted minors")
 
 # Advance all fifteen ports with active major and Share badges. Earn nothing

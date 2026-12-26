@@ -121,7 +121,7 @@ func check_etch_preview(ui: Control) -> void:
 	check(ui.Effects.etch_readout(p)=="10 层刻痕    每次 237    每秒 474","unmodified ten stacks")
 	p.lens_rank = 1
 	p.compile_stats()
-	check(ui.Effects.etch_readout(p)=="14 层刻痕    每次 401    每秒 802","lens extends the cap and increases damage")
+	check(ui.Effects.etch_readout(p)=="14 层刻痕    每次 378    每秒 756","lens extends the cap and increases damage")
 	p.lens_rank = 2
 	p.pieces[p.AIM] = 2
 	p.layers[p.AIM] = 60
@@ -265,7 +265,7 @@ func _ready() -> void:
 		var text := ui.Effects.describe(demo,t)
 		chs += text[0]+text[1]
 		check("{" not in text[0]+text[1] and not text[0].is_empty() and bool(Run.P.SECOND[t])==(not text[1].is_empty()),"effect tiers %d"%t)
-		if t==0: check("111.2%" in text[0] and "308.2%" in text[0] and "75%" in text[0] and "5 点" in text[1] and "冷却" in text[1],"heat tiers")
+		if t==0: check("111.2%" in text[0] and "308.2%" in text[0] and "75%" in text[0] and "4 点" in text[1] and "冷却" in text[1],"heat tiers")
 		if t==3: check("13.2" in text[0] and "17.16" in text[1],"etch tiers")
 		if t==16: check("+11" in text[0],"share gift")
 	for ch in chs:
@@ -439,13 +439,13 @@ func _ready() -> void:
 	r.rebuild()
 	ui.execute("launch")
 	for i in 2: lab.fx.drift(false)
-	check(r.p.layers[4]==4,"ordinary drifts each grant two stacks")
+	check(r.p.layers[4]==6,"ordinary drifts each grant three stacks")
 	lab.ship.perfect_turn = true
 	lab.fx.drift(false)
-	check(r.p.layers[4]==4 and r.p.layers[9]==0 and r.p.layers[11]==0,"perfect drift shares the two-drift cap and only Comet gains stacks")
+	check(r.p.layers[4]==6 and r.p.layers[9]==0 and r.p.layers[11]==0,"perfect drift shares the two-drift cap and only Comet gains stacks")
 	check(not r.p.active(4) and r.p.trail==10 and lab.fx.gains.size()==1,"stored layers do not activate stats")
 	for i in 3: lab.fx.drift(false)
-	check(lab.fx.gains[4].amount==4,"same tick gains merge at the cap")
+	check(lab.fx.gains[4].amount==6,"same tick gains merge at the cap")
 	lab.restart()
 	check(r.p.layers[4]==0 and lab.fx.gains.is_empty(),"no stale gain after restart")
 	r.p.layers[4] = 998
@@ -472,9 +472,9 @@ func _ready() -> void:
 	gate.rebuild()
 	gate.p.pieces[Run.P.SHARE] = 2
 	gate.award(43,2)
-	check(gate.gains[43]==6 and not gate.p.layers[Run.P.SHARE],"share waits until launch")
+	check(gate.gains[43]==8 and not gate.p.layers[Run.P.SHARE],"share waits until launch")
 	gate.award(43)
-	check(gate.gains[43]==9,"no mid-port share bonus")
+	check(gate.gains[43]==12,"no mid-port share bonus")
 	for n: int in Run.DATA:
 		if Run.DATA[n].get("instant",false) or Run.DATA[n].get("stored",false): continue
 		for elite: bool in [false,true]:

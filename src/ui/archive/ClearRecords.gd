@@ -203,7 +203,7 @@ func draw_history(history: Array,saved: Dictionary) -> void:
 			Pennant.paint(self,plan,Vector2(104,y),48,Color.WHITE,item.get("frame",0))
 			start = 140
 		text(start,y-7,item.date,19,DIM,213)
-		text(355,y-7,Msg.clear_records_multiplayer if item.has("team") else Run.Voyage.LEVELS[item.get("difficulty",Run.Voyage.HARD)],19,MINT,126,HORIZONTAL_ALIGNMENT_RIGHT)
+		text(355,y-7,Msg.clear_records_multiplayer if item.has("team") else _level(item),19,MINT,126,HORIZONTAL_ALIGNMENT_RIGHT)
 		if item.has("team"):
 			text(start,y+24,Msg.clear_records_co_op_clear,22,WHITE,155)
 		else: text(start,y+25,L.msg("dock_pts")%score,24,WHITE,189)
@@ -252,7 +252,7 @@ func _portrait(i: int,key: String,p: Vector2,radius: float,hue: Color) -> void:
 
 func _attempt_row(item: Dictionary,b: Rect2) -> void:
 	var trial := mode==Run.Mode.RUSH
-	var level: String = L.msg("instruments_round")%_round(item) if trial else Run.Voyage.LEVELS[item.difficulty]
+	var level: String = L.msg("instruments_round")%_round(item) if trial else _level(item)
 	var result := L.t(Msg.mode_panel_streak if trial else Msg.clear_records_waves_cleared)%item.cleared
 	var y := b.get_center().y
 	text(92,y-7,item.get("date",""),20,DIM,226)
@@ -275,6 +275,13 @@ func _best(best: Dictionary) -> void:
 		var y := top+49+i*48
 		text(86,y,Run.Voyage.LEVELS[i],22,DIM,180)
 		text(261,y,L.msg("clear_records_waves_cleared")%best[i] if best.has(i) else "-",23,WHITE,222,HORIZONTAL_ALIGNMENT_RIGHT)
+
+# Keep the original label on completed runs, including retired levels.
+static func _level(item: Dictionary) -> String:
+	var level: int = item.get("difficulty",Run.Voyage.HARD)
+	if level==3: return Msg.voyage_extreme
+	if level==4: return Msg.voyage_ace
+	return Run.Voyage.LEVELS[clampi(level,Run.Voyage.EASY,Run.Voyage.HARD)]
 
 static func _round(item: Dictionary) -> int:
 	# The last boss may have ended the streak. A round contains at most one loss.

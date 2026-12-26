@@ -80,7 +80,7 @@ static func draw(c: Node2D,h: Heat) -> void:
 		var ratio := (h.thunder_end-now)/180.0
 		c.draw_arc(p,74,v.angle()-0.7,v.angle()-0.7+1.4*ratio,26,ICE,2.8,true)
 	if h.r.has(101) and h.fx.cooling:
-		var t := clampf((ship.heat/h.p.heat-0.45)/0.30,0,1)
+		var t := clampf((ship.heat-ship.VENT_AT)/(ship.ANNEAL_AT-ship.VENT_AT),0,1)
 		for side: int in [-1,1]:
 			var axis := Vector2.LEFT.rotated(-0.06+side*(0.39*t+0.08))
 			Mark.cut(c,p+axis*68,p+axis*82,ICE,3.6)

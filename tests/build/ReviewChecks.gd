@@ -96,7 +96,7 @@ func consumables() -> void:
 			if merge:
 				check(r.p.funds==before-cost and r.triples==1 and r.at(8)==n and r.slots[8].elite and not r.at(9),"third ranked consumable merges even with full cargo %d"%n)
 				check(r.pending.size()==1 and r.pending[0].left==1 and not r.uses.has(42),"self merge grants ordinary discovery %d"%n)
-				check(r.gains.get(136)==10,"two repeat buys plus one triple bonus")
+				check(r.gains.get(136)==12,"two repeat buys plus one triple bonus")
 				continue
 			check(r.p.funds==before-cost and r.pending.is_empty(),"paid once, no discovery %d"%n)
 			check(not r.triples and r.triple_parts(n).size()==(purchase+1 if ranked else 0) and not r.uses.has(42),"no triple effects %d"%n)
@@ -212,7 +212,7 @@ func revised_strategies() -> void:
 	r = dock([1],S.BARRIER)
 	r.slots[0].elite = true
 	r.rebuild()
-	check(is_equal_approx(r.p.base,P.CANNON*1.15) and is_equal_approx(r.p.shield,P.SHIELD*1.15) and r.p.trail==P.CANNON,"elite stat bonuses")
+	check(is_equal_approx(r.p.base,P.CANNON*1.09) and is_equal_approx(r.p.shield,P.SHIELD*1.09) and r.p.trail==P.CANNON,"elite stat bonuses")
 
 func revised_combat() -> void:
 	equip([117,125,86])
@@ -228,15 +228,15 @@ func revised_combat() -> void:
 	equip([101])
 	fx.heat.anneal()
 	var shot: Dictionary = fx.fire(Z,R,false,false,false,10.0)
-	check(shot.get("laser")==101 and shot.main==8,"annealed shot")
+	check(shot.get("laser")==101 and shot.main==11,"annealed shot")
 	fx.laser(shot)
-	check(a.hp==2992 and b.hp==2992,"pierce both hulls")
+	check(a.hp==2989 and b.hp==2989,"pierce both hulls")
 	equip([85])
 	fx.guns.pierce_end = 300
 	shot = fx.fire(Z,R,false,false,false,10.0)
-	check(shot.get("laser")==85 and shot.main==15,"overheat shot")
+	check(shot.get("laser")==85 and shot.main==20,"overheat shot")
 	fx.laser(shot)
-	check(a.hp==2985 and b.hp==2985,"pierce both hulls after heat lock")
+	check(a.hp==2980 and b.hp==2980,"pierce both hulls after heat lock")
 	equip([104,166,34])
 	for i in 5: d.hit_unit(a,a.p,-R,true,10,P.Source.MAIN)
 	check(a.etch.stacks==10,"extra marks on every hit")

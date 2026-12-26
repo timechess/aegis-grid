@@ -856,6 +856,11 @@
 		"flight_style_singularity": "Singularity",
 		"flight_style_supernova": "Supernova",
 		"flight_text_lmb": "LMB",
+		"forecast_cooling": "With current capacity, cool naturally from %.1f%% to %.1f%%.",
+		"forecast_fuel": "Requires active Longburn",
+		"forecast_jet": "Damage per jet    %.1f",
+		"forecast_return": "Return blast damage    %.1f",
+		"forecast_volley": "Requires active Volley",
 		"forge_crab_breakwater": "Breakwater",
 		"forge_crab_cross_press": "Cross Press",
 		"forge_crab_crucible": "Crucible",
@@ -990,7 +995,7 @@
 		"lantern_break_two_gold_pearls_on_the": "Break two gold pearls on the threads to interrupt",
 		"lantern_bubble_secured_you_can_leave_the": "Bubble secured. You can leave the ring.",
 		"lantern_dive": "Dive",
-		"lantern_find_the_gold_eyes_break_a": "Find the gold eyes. Break a decoy to strike back.",
+		"lantern_find_the_gold_eyes_break_a": "Track the gold eyes. Decoy shots deal 10% damage.",
 		"lantern_glow_sea": "Glow Sea",
 		"lantern_mirage": "Mirage",
 		"lantern_one_pearl_down_break_another_to": "One pearl down    ·    Break another to interrupt",
@@ -1124,6 +1129,7 @@
 		"modules_trade": "Trade",
 		"modules_utility": "Utility",
 		"modules_weapon_terminal": "Weapon terminal",
+		"natural_cooling": "Natural cooling bonus",
 		"optics_files": "%d  FILES",
 		"optics_joint_defense": "Joint defense",
 		"optics_solo_pilot": "Solo pilot",
@@ -1160,13 +1166,13 @@
 		"pact_effects_marks_per_tick_dps": "Marks %d    %d per tick    %d DPS",
 		"pact_effects_max_armor": "Max armor +{0}%.",
 		"pact_effects_max_fuel": "Max fuel +{0}%.",
-		"pact_effects_max_heat": "Max heat +{0}%.",
+		"pact_effects_max_heat": "Max heat +{0}%, natural cooling speed +{1}%.",
 		"pact_effects_max_shields_regenerate_an_extra_shields": "Max shields +{0}%. Regenerate an extra {1} shields/s.",
 		"pact_effects_on_launch_each_active_stackable_faction": "On launch, each active stackable faction gains {0} stacks. Gain 1 more per {1} Research stacks. Cargo counts.",
 		"pact_effects_repair_armor_per_second_in_combat": "Repair {0} armor per second in combat.",
 		"pact_effects_rerolls_have_a_chance_to_grant": "Rerolls have a {0}% chance to grant a free reroll, capped at 75%. At 100 stacks, each reroll includes a module at the shop tier. Cargo counts.",
 		"pact_effects_shielded_rams_deal_max_current_shields": "Shielded rams deal (40% max + 60% current shields) × {0}% damage and reduce collision damage by {1}%. Dash rams prevent collision damage and restore {2}% shields, or {3}% on a precision ram. Cooldown 0.8s. Aim and press {dash} within 0.6s to chain up to 5 rams.",
-		"pact_effects_start_overdrive_at_charge_ending_early": "Start Overdrive at 25 charge. Ending early refunds unused charge. At zero, spend 10 shields per second for up to 3s, then armor down to 1. Each payment pauses shield recovery for 1s.",
+		"pact_effects_start_overdrive_at_charge_ending_early": "Start Overdrive at 25 charge. Ending early refunds unused charge. At zero, spend {0} shields per second for up to 3s, then armor down to 1. Each payment pauses shield recovery for 1s.",
 		"pact_effects_trail_damage_each_trail_gains_durability": "Trail damage +{0}%. Each trail gains {1} durability.",
 		"pact_effects_trail_hits_also_apply_marks_mark": "Trail hits also apply marks. Mark damage rises by 30% to {0} per stack every 0.5s.",
 		"pact_effects_while_shielded_gain_a_chance_to": "While shielded, gain a {0}% chance to avoid a hit.",
@@ -1539,12 +1545,12 @@
 		"strategies_choose_a_module_with_limited_combat": "Choose a module with limited combat stack triggers.",
 		"strategies_crosslink": "Crosslink",
 		"strategies_crosswind": "Crosswind",
-		"strategies_direct_cannon_hits_at_full_marks": "Direct cannon hits at full marks trigger 2 extra ticks of mark damage.",
-		"strategies_direct_cannon_hits_deal_more_damage": "Direct cannon hits deal 25% more damage during overload.",
+		"strategies_direct_cannon_hits_at_full_marks": "Direct cannon hits at full marks deal an extra 65% of a mark damage tick.",
+		"strategies_direct_cannon_hits_deal_more_damage": "Direct cannon hits deal 45% more damage during overload.",
 		"strategies_each_dock_the_first_sale_of": "Each dock, the first sale of a module from last wave grants a free refresh with priority for Vanguard.",
 		"strategies_each_dock_your_first_etch_purchase": "Each dock, your first Etch purchase restocks that slot with a module of the same tier at 1 credit off.",
-		"strategies_each_fitted_elite_of_tier_or": "Each fitted Elite of tier 3 or lower grants 15% more base gun damage, max armor and max shields.",
-		"strategies_each_partner_pair_belonging_to_two": "Each partner pair belonging to two different active core factions adds 20% base gun damage.",
+		"strategies_each_fitted_elite_of_tier_or": "Each fitted Elite of tier 3 or lower grants 9% more base gun damage, max armor and max shields.",
+		"strategies_each_partner_pair_belonging_to_two": "Each partner pair belonging to two different active major factions adds 25% base gun damage and 12% max armor and shields.",
 		"strategies_each_shop_upgrade_stocks_a_chronos": "Each shop upgrade stocks a Chronos module.",
 		"strategies_each_wave_raise_one_module_s": "Each wave, raise one module's combat stack limit by 1 trigger.",
 		"strategies_every_docks_spend_credit_for_a": "Every 3 docks, spend 1 credit for a random combat module, favoring active factions.",
@@ -1553,7 +1559,7 @@
 		"strategies_flame_streams_from_perfect_drifts_deal": "Flame streams from perfect drifts deal 50% more damage.",
 		"strategies_freeze_the_row_to_prioritize_comet": "Freeze the row to prioritize Comet on the first manual refresh next dock.",
 		"strategies_furnace": "Furnace",
-		"strategies_gain_base_gun_damage_for_every": "Gain 10% base gun damage for every 2 active combat factions.",
+		"strategies_gain_base_gun_damage_for_every": "Gain 16% base gun damage for every 2 active combat factions.",
 		"strategies_graduation": "Graduation",
 		"strategies_joint_fire": "Joint Fire",
 		"strategies_link_two_fitted_modules_in_different": "Link two fitted modules in different sections as additional partners.",
@@ -1561,9 +1567,9 @@
 		"strategies_needs_free_cargo_space_limited_to": "Needs free cargo space. Limited to your shop tier. If none match, draw from other combat modules.",
 		"strategies_on_time": "On Time",
 		"strategies_once_per_dock_spend_credit_to": "Once per dock, spend 1 credit to treat a fitted standard module as Elite in the next battle.",
-		"strategies_once_per_dock_spend_credit_to_2": "Once per dock, spend 1 credit to replace any standard module with a random Prism module of the same tier.",
+		"strategies_once_per_dock_spend_credit_to_2": "At even docks, spend 2 credits to swap a standard module for a random Prism module of the same tier.",
 		"strategies_once_per_dock_swap_a_module": "Once per dock, swap a module you own for one in the shop.",
-		"strategies_overdrive_lasts_extra_seconds": "Overdrive lasts 2 extra seconds.",
+		"strategies_overdrive_lasts_extra_seconds": "Overdrive lasts 2 extra seconds and restores 8 shield on activation.",
 		"strategies_precise_rams_deal_an_extra_ram": "Precise rams deal an extra 50% ram damage.",
 		"strategies_receive_a_random_transfer_certificate_at": "Receive a random transfer certificate at docks 4, 8 and 12.",
 		"strategies_receive_a_recast_order_at_docks": "Receive a Recast Order at docks 5 and 10.",
@@ -1589,7 +1595,7 @@
 		"strategies_transfer_grant": "Transfer Grant",
 		"strategies_twin_samples": "Twin Samples",
 		"strategies_veteran_corps": "Veteran Corps",
-		"strategies_while_shielded_every_direct_cannon_hits": "While shielded, every 6 direct cannon hits apply Prism bonus damage again and restore 4 shield.",
+		"strategies_while_shielded_every_direct_cannon_hits": "While shielded, every 8 direct cannon hits apply Prism bonus damage again and restore 4 shield.",
 		"strategies_you_can_change_your_pick_until": "You can change your pick until departure. Only the final choice counts.",
 		"strategies_you_cannot_switch_trainees_removing_the": "You cannot switch trainees. Removing the module resets progress and frees the assignment.",
 		"strategies_your_first_paid_refresh_at_each": "Your first paid refresh at each dock grants a free refresh.",
@@ -1621,6 +1627,7 @@
 		"strategy_orders_set_target": "Set target",
 		"strategy_orders_set_target_2": "Set target",
 		"strategy_orders_spend_credit": "Spend 1 credit",
+		"strategy_orders_spend_two": "Spend 2 credits",
 		"strategy_orders_strategy_activated": "Strategy activated",
 		"strategy_orders_strategy_target_set": "Strategy target set",
 		"strategy_orders_the_traded_module_goes_on_the": "The traded module goes on the shelf.",
@@ -1665,7 +1672,7 @@
 		"systems_loadout_and_fleet": "Loadout and fleet",
 		"systems_next": "Next",
 		"systems_previous": "Previous",
-		"systems_review_the_available_factions_then_choose": "Review the available factions, then choose one of 21 strategies. Extreme and Ace are available in solo manual flight.",
+		"systems_review_the_available_factions_then_choose": "Review the available factions, then choose one of 21 strategies.",
 		"systems_strategy_and_difficulty": "Strategy and difficulty",
 		"systems_the_database_now_contains_modules_in": "The database now contains 148 modules. In a fleet, pilots draft in random order. Each turn lasts 30 seconds with one pass on your first turn.",
 		"terminal_could_not_save_preferences": "Could not save preferences",
@@ -1691,8 +1698,8 @@
 		"training_desk_free_reroll": "Free reroll %.1f%%",
 		"training_desk_full_ram_resist": "Full ram %.2f    Resist %.1f%%",
 		"training_desk_full_s_damage_shots_s": "Full %.1fs    %.2f damage    %.2f shots/s",
-		"training_desk_gun_damage_and_fire_rate_peak": "Gun damage and fire rate peak at 75% heat. Overdrive holds heat steady. Once advanced, fire through overheat for 5 shield per second, then armor. Release to cool.",
-		"training_desk_gun_hits_build_energy_a_full": "Gun hits build 3 energy. A full Overdrive lasts 8s. Advance to start at 25 energy and extend for up to 3s at 10 shields/s.",
+		"training_desk_gun_damage_and_fire_rate_peak": "Gun damage and fire rate peak at 75% heat. Overdrive holds heat steady. Once advanced, fire through overheat for 4 shield per second, then armor. Release to cool.",
+		"training_desk_gun_hits_build_energy_a_full": "Gun hits build 3 energy. A full Overdrive lasts 8s. Advance to start at 25 energy and extend for up to 3s at 8 shields/s.",
 		"training_desk_gun_hits_leave_marks_for_s": "Gun hits leave marks for 10s, ticking every 0.5s, up to 10 marks. Upgrade lets trails mark too and adds 30% per mark.",
 		"training_desk_hit_durability": "Hit %.2f    Durability %d    ",
 		"training_desk_inactive": "Inactive",
@@ -1714,7 +1721,7 @@
 		"training_desk_raises_armor_cap_upgrade_adds_continuous": "Raises armor cap. Upgrade adds continuous repairs.",
 		"training_desk_raises_fuel_cap_upgrade_lowers_dash": "Raises fuel cap. Upgrade lowers dash and boost costs.",
 		"training_desk_raises_gun_damage_upgraded_gun_shots": "Raises gun damage. Upgraded gun shots can crit for 200% damage.",
-		"training_desk_raises_heat_cap_upgrade_gives_a": "Raises heat cap. Upgrade gives a chance to skip heat gain.",
+		"training_desk_raises_heat_cap_upgrade_gives_a": "Raises heat capacity and natural cooling speed. Upgrade gives a chance to skip heat gain.",
 		"training_desk_raises_shield_capacity_and_regen_upgrade": "Raises shield capacity and regen. Upgrade can negate a hit when shielded.",
 		"training_desk_raises_trail_damage_and_durability_upgrade": "Raises trail damage and durability. Upgrade grants free ignition during Overdrive.",
 		"training_desk_repair_s": "Repair %.2f/s",
@@ -1724,7 +1731,7 @@
 		"training_desk_shots_s": "%.2f shots/s    ",
 		"training_desk_side_shots": "Side shots  +%d",
 		"training_desk_skip_heat": "Skip heat %.1f%%",
-		"training_desk_spend_shield_per_shot_for_max": "Spend 1 shield per shot for 10% max shields + 0.3 damage per stack. Advance to fire free below half shields.",
+		"training_desk_spend_shield_per_shot_for_max": "Spend 1 shield per shot for 10% max shields + 0.65 damage per stack. Advance to fire free below half shields.",
 		"training_desk_stacks": "Stacks",
 		"training_desk_stacks_this_wave_credits": "%d stacks this wave    +%d credits",
 		"training_desk_start_practice": "Start practice",
@@ -1788,15 +1795,15 @@
 		},
 		"m002": {
 			"name": "First Light",
-			"normal": "In a shield slot, dash with shields to gain 3 Vanguard stacks.",
-			"elite": "In a shield slot, dash with shields to gain 6 Vanguard stacks.",
+			"normal": "In a shield slot, dash with shields to gain 4 Vanguard stacks.",
+			"elite": "In a shield slot, dash with shields to gain 8 Vanguard stacks.",
 			"note": "Shields are checked at ignition. Restoring them mid-dash is too late.",
 			"story": "When the first shot arrived, the field had been waiting all night."
 		},
 		"m003": {
 			"name": "Twin Clock",
-			"normal": "On launch, +3 Chronos. Gain 1 more with a Chronos partner.",
-			"elite": "On launch, +6 Chronos. Gain 2 more with a Chronos partner.",
+			"normal": "On launch, +3 Chronos and Tides. Gain 2 more of each with a Chronos partner.",
+			"elite": "On launch, +6 Chronos and Tides. Gain 4 more of each with a Chronos partner.",
 			"note": "An added Chronos badge counts. Honor does not.",
 			"story": "Sometimes two hearts beat as one. That is when the fleet sets sail."
 		},
@@ -1809,8 +1816,8 @@
 		},
 		"m005": {
 			"name": "Crescent",
-			"normal": "Drifting grants +2 Comet.",
-			"elite": "Drifting grants +4 Comet.",
+			"normal": "Drifting grants +3 Comet.",
+			"elite": "Drifting grants +6 Comet.",
 			"note": "Normal and perfect drifts count even when Comet is inactive.",
 			"story": "The first pilots steered by the moon. We draw our own crescent with the engines."
 		},
@@ -1942,22 +1949,22 @@
 		},
 		"m031": {
 			"name": "Afterglow",
-			"normal": "Cool naturally from 75% to 45% heat for +4 Coolant.",
-			"elite": "Cool naturally from 75% to 45% heat for +8 Coolant.",
+			"normal": "Cool naturally from 75 to 45 heat for +4 Coolant.",
+			"elite": "Cool naturally from 75 to 45 heat for +8 Coolant.",
 			"note": "Release fire before overheating and let the gun cool.",
 			"story": "The smith rested a hand on the barrel. “Two more seconds.”"
 		},
 		"m032": {
 			"name": "Ram Oath",
-			"normal": "Graze or block within 0.4s of a shielded dash for +1 to each active badge here.",
-			"elite": "Graze or block within 0.4s of a shielded dash for +2 to each active badge here.",
+			"normal": "Graze or block within 0.4s of a shielded dash for +2 to each active badge here.",
+			"elite": "Graze or block within 0.4s of a shielded dash for +4 to each active badge here.",
 			"note": "Once per dash.",
 			"story": "Touch bows. Exchange momentum. The oldest greeting in the Vanguard fleet."
 		},
 		"m033": {
 			"name": "Late Bell",
-			"normal": "Launch with a Chronos partner. Next dock, +6 Chronos and +3 Volley if active.",
-			"elite": "Launch with a Chronos partner. Next dock, +12 Chronos and +6 Volley if active.",
+			"normal": "Launch with a Chronos partner. Next dock, +6 Chronos and +5 Volley if active.",
+			"elite": "Launch with a Chronos partner. Next dock, +12 Chronos and +10 Volley if active.",
 			"note": "Uses the launch partner. You can swap it out on arrival. Requires a next dock.",
 			"story": "Long after Overdrive ended, the station received every letter we had sent in those few seconds."
 		},
@@ -1970,8 +1977,8 @@
 		},
 		"m035": {
 			"name": "Comet Clip",
-			"normal": "For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 1 percentage point per Ember stack.",
-			"elite": "For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 2 percentage points per Ember stack.",
+			"normal": "For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 0.9 percentage points per Ember stack.",
+			"elite": "For 4s after wrapping or drifting, gun hits splash for 75% trail damage, plus 1.7 percentage points per Ember stack.",
 			"note": "Splash radius is 260 px. Hits on parts count. Wrapping or drifting refreshes the window without resetting the cooldown.",
 			"story": "As you turn, load the sparks from the last stretch of your wake back into the gun."
 		},
@@ -2013,7 +2020,7 @@
 		"m041": {
 			"name": "Void Drive",
 			"normal": "In engines, each salvo fires 2 extra side shots for 3s after drifting.",
-			"elite": "In engines, each salvo fires 4 extra side shots for 3s after drifting.",
+			"elite": "In engines, each salvo fires 3 extra side shots for 3s after drifting.",
 			"note": "Each side shot deals 40% of that shot’s damage.",
 			"story": "Under the engine cowling sat two rows of tiny barrels."
 		},
@@ -2026,8 +2033,8 @@
 		},
 		"m043": {
 			"name": "Deep Probe",
-			"normal": "When a ship first reaches 6 or 10 marks, +3 to each active faction here.",
-			"elite": "When a ship first reaches 6 or 10 marks, +6 to each active faction here.",
+			"normal": "When a ship first reaches 6 or 10 marks, +4 to each active faction here.",
+			"elite": "When a ship first reaches 6 or 10 marks, +8 to each active faction here.",
 			"note": "Each hull counts separately.",
 			"story": "The probe descends into a bullet hole. A millimeter is a geological age."
 		},
@@ -2054,8 +2061,8 @@
 		},
 		"m047": {
 			"name": "Resonator",
-			"normal": "Chain 2 or 4 rams for +6 Vanguard if active.",
-			"elite": "Chain 2 or 4 rams for +12 Vanguard if active.",
+			"normal": "Chain 2 or 4 rams for +8 Vanguard if active.",
+			"elite": "Chain 2 or 4 rams for +16 Vanguard if active.",
 			"note": "A single chain can trigger at both the second and fourth ram.",
 			"story": "On the second blow to the bow, an empty crate jumped in the stern."
 		},
@@ -2075,8 +2082,8 @@
 		},
 		"m051": {
 			"name": "Moonwell",
-			"normal": "Raise Prism damage by 45%, plus 0.8 percentage points per Focus stack. Works at zero shields.",
-			"elite": "Raise Prism damage by 70%, plus 1.2 percentage points per Focus stack. Works at zero shields.",
+			"normal": "Raise Prism damage by 32%, plus 0.6 percentage points per Focus stack. Works at zero shields.",
+			"elite": "Raise Prism damage by 50%, plus 0.9 percentage points per Focus stack. Works at zero shields.",
 			"note": "Requires Prism. Bonus damage uses maximum shields.",
 			"story": "The shield went dark. Half a moon still shone at the bottom of the well."
 		},
@@ -2103,8 +2110,8 @@
 		},
 		"m055": {
 			"name": "Last Lens",
-			"normal": "Raise the mark cap by 4. Each mark increases all damage taken by 1.5%.",
-			"elite": "Raise the mark cap by 6. Each mark increases all damage taken by 3%.",
+			"normal": "Raise the mark cap by 4. Each mark increases all damage taken by 1%.",
+			"elite": "Raise the mark cap by 6. Each mark increases all damage taken by 2%.",
 			"note": "Requires Etch. This stacks additively with Time Seal and applies to mark damage.",
 			"story": "Ten scars, one atop another, polished a lens. Through it we saw the stars behind the hull."
 		},
@@ -2313,8 +2320,8 @@
 		},
 		"m085": {
 			"name": "Fifth Line",
-			"normal": "After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 150% gun damage plus 1.5 percentage points per Focus stack.",
-			"elite": "After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 150% gun damage plus 3 percentage points per Focus stack.",
+			"normal": "After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 200% gun damage plus 1.5 percentage points per Focus stack.",
+			"elite": "After overheat lockout, fire piercing lasers for 5s at 50% fire rate. Each deals 200% gun damage plus 3 percentage points per Focus stack.",
 			"note": "Ice-blue glow signals readiness. Width grows from 6 to 44 px at 240 Focus stacks.",
 			"story": "The gunner drew four lines on the chart. The fifth was etched across the enemy hulls as the barrel cooled."
 		},
@@ -2327,8 +2334,8 @@
 		},
 		"m087": {
 			"name": "Return Arc",
-			"normal": "Return to the drift ring within 4s for 600% trail damage plus 6 percentage points per Longburn stack.",
-			"elite": "Return to the drift ring within 4s for 900% trail damage plus 12 percentage points per Longburn stack.",
+			"normal": "Return to the drift ring within 4s for 1200% trail damage plus 10 percentage points per Longburn stack.",
+			"elite": "Return to the drift ring within 4s for 1800% trail damage plus 16 percentage points per Longburn stack.",
 			"note": "Drifting leaves a ring of radius 140 at your position. Blast radius 290.",
 			"story": "The last drop of fuel we lost in the turn took a shortcut through time and met us ahead."
 		},
@@ -2355,8 +2362,8 @@
 		},
 		"m091": {
 			"name": "Bow Wave",
-			"normal": "Ram with shields to send a shockwave dealing 130% of your pre-ram shields.",
-			"elite": "Ram with shields to send a shockwave dealing 260% of your pre-ram shields.",
+			"normal": "Ram with shields to send a shockwave dealing 180% of your pre-ram shields.",
+			"elite": "Ram with shields to send a shockwave dealing 360% of your pre-ram shields.",
 			"note": "Pierces along the ram direction. From 0 to 240 Vanguard stacks, span grows from 160 to 400 px, thickness from 18 to 54 px and range from 328 to 688 px.",
 			"story": "Before the bow arrived, the dust had already carried the shape of impact down the line."
 		},
@@ -2404,22 +2411,22 @@
 		},
 		"m099": {
 			"name": "Trio",
-			"normal": "Every 0.6s of Overdrive fire emits three beams. Each deals 70% gun damage plus 1 percentage point per Volley stack.",
-			"elite": "Every 0.6s of Overdrive fire emits three beams. Each deals 105% gun damage plus 2 percentage points per Volley stack.",
+			"normal": "Every 0.6s of Overdrive fire emits three beams. Each deals 160% gun damage plus 1.2 percentage points per active Chronos or Volley stack.",
+			"elite": "Every 0.6s of Overdrive fire emits three beams. Each deals 240% gun damage plus 2 percentage points per active Chronos or Volley stack.",
 			"note": "First hit per aim at −0.4s, −0.2s and now. Width grows from 6 to 36 px at 240 Volley stacks.",
 			"story": "Our last three bearings kept a little time each. When they arrived together the enemy heard a chord."
 		},
 		"m100": {
 			"name": "Sun Arrow",
-			"normal": "A shielded shot retraces its path 0.4s after impact for 500% gun damage plus 2 percentage points per Carapace stack.",
-			"elite": "A shielded shot retraces its path 0.4s after impact for 800% gun damage plus 3 percentage points per Carapace stack.",
+			"normal": "A shielded shot retraces its path 0.4s after impact for 500% gun damage plus 7 percentage points per Carapace stack.",
+			"elite": "A shielded shot retraces its path 0.4s after impact for 800% gun damage plus 11 percentage points per Carapace stack.",
 			"note": "Checks shields on launch. The return shot pierces ships, crosses arena edges and stops at its firing point.",
 			"story": "The gunner added a column to the firing log for return trips."
 		},
 		"m101": {
 			"name": "Annealer",
-			"normal": "Cool naturally from 75% to 45%, then fire within 4s for 3s of piercing lasers. Each deals 80% gun damage plus 1 percentage point per Coolant stack.",
-			"elite": "Cool naturally from 75% to 45%, then fire within 4s for 3s of piercing lasers. Each deals 80% gun damage plus 2 percentage points per Coolant stack.",
+			"normal": "Cool naturally from 75 to 45 heat, then fire within 4s for 3s of piercing lasers. Each deals 110% gun damage plus 1 percentage point per Coolant stack.",
+			"elite": "Cool naturally from 75 to 45 heat, then fire within 4s for 3s of piercing lasers. Each deals 130% gun damage plus 2 percentage points per Coolant stack.",
 			"note": "Fire when the hull glows blue. Uses normal gun cadence and counts as overload with Redline.",
 			"story": "The smith said the shot really began the instant you let go."
 		},
@@ -2460,8 +2467,8 @@
 		},
 		"m108": {
 			"name": "Tide Anchor",
-			"normal": "Shielded rams link your ship to the dash origin for 2s. The tether deals 210% of max shields as damage to ships it touches.",
-			"elite": "Shielded rams link your ship to the dash origin for 2s. The tether deals 420% of max shields as damage to ships it touches.",
+			"normal": "Shielded rams link your ship to the dash origin for 2s. The tether deals 300% of max shields as damage to ships it touches.",
+			"elite": "Shielded rams link your ship to the dash origin for 2s. The tether deals 600% of max shields as damage to ships it touches.",
 			"note": "One end stays at the dash origin. The other follows your ship. Hits each enemy once and breaks on wrap.",
 			"story": "So long as the anchor holds, the whole sea turns with the bow."
 		},
@@ -2481,8 +2488,8 @@
 		},
 		"m112": {
 			"name": "Night Buoy",
-			"normal": "When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 11 shields.",
-			"elite": "When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 17 shields.",
+			"normal": "When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 16 shields.",
+			"elite": "When a hit breaks your shield, launch buoys in three directions. Collect 1 within 5s to restore 24 shields.",
 			"note": "Buoys appear 232 pixels away. Move within 92 to collect. Expiring buoys take priority.",
 			"story": "Three lights come on in turn along the darkest lane."
 		},
@@ -2509,8 +2516,8 @@
 		},
 		"m116": {
 			"name": "Transcribe",
-			"normal": "Gun hits on a target with at least 10 marks trigger 4 extra ticks of mark damage.",
-			"elite": "Gun hits on a target with at least 10 marks trigger 8 extra ticks of mark damage.",
+			"normal": "Gun hits on a target with at least 10 marks trigger 3 extra ticks of mark damage.",
+			"elite": "Gun hits on a target with at least 10 marks trigger 6 extra ticks of mark damage.",
 			"note": "Marks stay in place. Includes the mark from that shot.",
 			"story": "A line of burnt text became a fresh heading on the next page."
 		},
@@ -2551,8 +2558,8 @@
 		},
 		"m122": {
 			"name": "Star Gauge",
-			"normal": "On pickup, +3 Focus.",
-			"elite": "On pickup, +6 Focus.",
+			"normal": "On pickup, +4 Focus.",
+			"elite": "On pickup, +8 Focus.",
 			"note": "Stacks on pickup, even in cargo. Moving slots does not trigger it again.",
 			"story": "Out here the shortest distance between two points is a clean hit."
 		},
@@ -2579,9 +2586,9 @@
 		},
 		"m126": {
 			"name": "Star Lance",
-			"normal": "Every fifth salvo fires a piercing laser at the nearest enemy for 60% gun damage plus 2 percentage points per Focus or Volley stack.",
-			"elite": "Every fifth salvo fires a piercing laser at the nearest enemy for 90% gun damage plus 4 percentage points per Focus or Volley stack.",
-			"note": "Side shots do not count. Width grows from 12 to 58 px at 240 active Focus + Volley stacks.",
+			"normal": "Every fifth salvo fires a piercing laser at the nearest enemy for 60% gun damage plus 1.4 percentage points per Focus or Volley stack.",
+			"elite": "Every fifth salvo fires a piercing laser at the nearest enemy for 90% gun damage plus 2.8 percentage points per Focus or Volley stack.",
+			"note": "Active stacks only. Base, Focus and Skybridge at full power, other bonuses halved. No side shots. Width 12 to 58 px, max at 240 stacks.",
 			"story": "Five stars aligned. A seam of light split the shipping lane."
 		},
 		"m127": {
@@ -2642,8 +2649,8 @@
 		},
 		"m136": {
 			"name": "Double Sight",
-			"normal": "Buy a match for a standard module for +4 Focus. Add 2 more if it makes a triple.",
-			"elite": "Buy a match for a standard module for +8 Focus. Add 4 more if it makes a triple.",
+			"normal": "Buy a match for a standard module for +5 Focus. Add 2 more if it makes a triple.",
+			"elite": "Buy a match for a standard module for +10 Focus. Add 4 more if it makes a triple.",
 			"note": "Own the standard copy before buying. Copy effects are not purchases.",
 			"story": "As two stars aligned, the gunner closed both eyes."
 		},
@@ -2677,10 +2684,10 @@
 		},
 		"m141": {
 			"name": "Light Tank",
-			"normal": "On launch, +1 Longburn per 2 empty cargo slots.",
-			"elite": "On launch, +2 Longburn per 2 empty cargo slots.",
+			"normal": "On launch, +1 Longburn per empty cargo slot.",
+			"elite": "On launch, +2 Longburn per empty cargo slot.",
 			"note": "Counts empty slots on launch.",
-			"story": "Two crates out, one fuel tank in."
+			"story": "One crate out, one fuel tank in."
 		},
 		"m142": {
 			"name": "Draw Cup",
@@ -2719,44 +2726,44 @@
 		},
 		"m147": {
 			"name": "Backbeat",
-			"normal": "With Volley, every 10 gun shots fire 4 seekers for 130% base gun damage plus 2.5 percentage points per Volley stack each.",
-			"elite": "With Volley, every 10 gun shots fire 4 seekers for 190% base gun damage plus 5 percentage points per Volley stack each.",
+			"normal": "With Volley, every 10 gun shots fire 4 seekers for 130% base gun damage plus 2 percentage points per Volley stack each.",
+			"elite": "With Volley, every 10 gun shots fire 4 seekers for 190% base gun damage plus 4 percentage points per Volley stack each.",
 			"note": "Targets the nearest ship to the firing position.",
 			"story": "The tenth beat is left open for an echo."
 		},
 		"m148": {
 			"name": "Keel Hammer",
-			"normal": "With Carapace, gun hits blast a cone ahead for 35% max armor + 0.7 per stack.",
-			"elite": "With Carapace, gun hits blast a cone ahead for 52% max armor + 1.05 per stack.",
+			"normal": "With Carapace, gun hits blast a cone ahead for 42% max armor + 2.4 per stack.",
+			"elite": "With Carapace, gun hits blast a cone ahead for 62.4% max armor + 3.6 per stack.",
 			"note": "No ram needed. 120° bow arc. Range 360 px + 1 per Carapace stack, capped at 600 px at 240 stacks. No target, no cooldown.",
 			"story": "Every rib remembered how to pass the impact along."
 		},
 		"m149": {
 			"name": "Firebird",
-			"normal": "With Ember, a trail hit or block fires a seeker for 400% gun damage plus 6 percentage points per Ember stack.",
-			"elite": "With Ember, a trail hit or block fires a seeker for 600% gun damage plus 12 percentage points per Ember stack.",
+			"normal": "With Ember, a trail hit or block fires a seeker for 400% gun damage plus 15 percentage points per Ember stack.",
+			"elite": "With Ember, a trail hit or block fires a seeker for 600% gun damage plus 30 percentage points per Ember stack.",
 			"note": "Once per drift. Seeks the nearest ship. No target, no charge used.",
 			"story": "The envelope still smoldered when the reader saw the light."
 		},
 		"m150": {
 			"name": "Ice Battery",
-			"normal": "With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 500% base gun damage, plus 18 percentage points per Coolant stack.",
-			"elite": "With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 750% base gun damage, plus 27 percentage points per Coolant stack.",
+			"normal": "With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 600% base gun damage, plus 18 percentage points per Coolant stack.",
+			"elite": "With Coolant, cool 30 heat naturally. The next direct hit triggers an ice ring for 900% base gun damage, plus 27 percentage points per Coolant stack.",
 			"note": "Stores 2 rings. One per hit, radius 180. Each Coolant heat waiver counts as 2 heat.",
 			"story": "Even waste heat had a magazine of its own."
 		},
 		"m151": {
 			"name": "Jet Lance",
-			"normal": "With Longburn, spend 20 fuel. The next dash fires a piercing jet for 500% base gun damage, plus 18 percentage points per Longburn stack.",
-			"elite": "With Longburn, spend 20 fuel. The next dash fires a piercing jet for 750% base gun damage, plus 27 percentage points per Longburn stack.",
-			"note": "Stores 2 jets. One per dash, range 540. Fuel debt and repayment do not count.",
+			"normal": "With Longburn, spend 20 fuel. The next dash fires a piercing jet for 1000% base gun damage, plus 30 percentage points per Longburn stack.",
+			"elite": "With Longburn, spend 20 fuel. The next dash fires a piercing jet for 1500% base gun damage, plus 45 percentage points per Longburn stack.",
+			"note": "Stores 2 jets. One per dash, range 800. Paid fuel counts at its pre-discount cost. Free ignition, debt and repayment do not count.",
 			"story": "The fuel burned once and lit the way twice."
 		},
 		"m154": {
 			"name": "Tide Spear",
-			"normal": "With Tides and 12+ shields, gun hits spend 6 shields on a spear for 60% max shields + 1.2 per stack.",
-			"elite": "With Tides and 12+ shields, gun hits spend 6 shields on a spear for 90% max shields + 1.8 per stack.",
-			"note": "Requires 12 shields. The cost counts as neither a hit nor gun spending.",
+			"normal": "With Tides and 12+ shields, gun hits spend 6 shields on a spear for 60% max shields + 1.8 per stack.",
+			"elite": "With Tides and 12+ shields, gun hits spend 6 shields on a spear for 90% max shields + 2.7 per stack.",
+			"note": "Requires 12 shields. The cost counts as neither a hit nor gun spending and does not interrupt shield regeneration.",
 			"story": "The tide drew back to make room for a second gun."
 		},
 		"m157": {
@@ -2796,8 +2803,8 @@
 		},
 		"m164": {
 			"name": "Steam Organ",
-			"normal": "With Volley, cool naturally from 65% to 45%. The next 6 shots fire waves for 240% base gun damage + 8 points per Coolant stack.",
-			"elite": "With Volley, cool naturally from 65% to 45%. The next 6 shots fire waves for 360% base gun damage + 12 points per Coolant stack.",
+			"normal": "With Volley, cool naturally from 55 to 45 heat. The next 6 shots fire waves for 240% base gun damage + 8 points per Coolant stack.",
+			"elite": "With Volley, cool naturally from 55 to 45 heat. The next 6 shots fire waves for 360% base gun damage + 12 points per Coolant stack.",
 			"note": "Heat lock resets the charge. Unused waves expire after 3s.",
 			"story": "The first row of pipes exhaled mist. The next began to sing."
 		},

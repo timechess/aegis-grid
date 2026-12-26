@@ -63,7 +63,7 @@ func arrive() -> void:
 
 	if r.has(33) and old.get("chronos",false):
 		var gifts := {P.TIME:value(33)}
-		if r.p.active(P.VOLLEY): gifts[P.VOLLEY] = rank(33,3,6)
+		if r.p.active(P.VOLLEY): gifts[P.VOLLEY] = rank(33,5,10)
 		r.distribute(33,gifts)
 	r.award(61)
 	for slot: int in r.partners(123):

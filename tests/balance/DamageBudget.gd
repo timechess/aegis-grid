@@ -40,7 +40,7 @@ static func cannon(run: Run, pulse: bool, hot: bool) -> float:
 	# Critical hits only apply to the main round. Parked minor stacks add nothing.
 	var direct := 1.0+p.crit+p.SIDE_RATIO*p.extra+p.sparks(hot)*p.spark_ratio()
 	if hot and p.active(P.HEAT) and run.has(107): direct += Mod.piston_ratio(run.quality(107))/Mod.PISTON_INTERVAL
-	var lance := shot*Mod.lance(run.p,run.quality(126))*(1.0/Mod.LANCE_INTERVAL) if run.has(126) else 0.0
+	var lance := Mod.lance_damage(run.p,run.quality(126),shot,p.bridge_power() if pulse else 0.0)*(1.0/Mod.LANCE_INTERVAL) if run.has(126) else 0.0
 	if hot and run.has(96): direct += run.magnitude(96)*0.01*minf(1.0,1.0/(hz*0.65))
 	var shield := p.attached*(1.0+Mod.well_bonus(run.p,run.quality(51)) if run.has(51) else 1.0)
 	return hz*(shot*direct+shield+lance)

@@ -370,7 +370,7 @@ static func _stats(p: P,id: int) -> Dictionary:
 		P.VOLLEY: return {Msg.dock_fire_rate:Effects.points(P.BASE_HZ*p.rate),Msg.mode_panel_side_shots:str(p.extra)}
 		P.REPAIR: return {Msg.build_panel_max_armor:Effects.points(p.armor),Msg.mode_panel_armor_s:Effects.points(p.armor_regen)}
 		P.ASH: return {Msg.dock_trail_damage:Effects.points(p.trail),Msg.effect_text_durability:str(p.durability),Msg.mode_panel_overdrive_ignition_cost:_pct(0.0 if p.free_ignition(true) else p.cost)}
-		P.COOL: return {Msg.build_panel_max_heat:Effects.points(p.heat),Msg.mode_panel_heat_bypass:_pct(p.no_heat)}
+		P.COOL: return {Msg.build_panel_max_heat:Effects.points(p.heat),Msg.natural_cooling:_pct(p.cooling_bonus()),Msg.mode_panel_heat_bypass:_pct(p.no_heat)}
 		P.FUEL: return {Msg.build_panel_max_fuel:Effects.points(p.fuel),Msg.mode_panel_dash_cost:_pct(p.cost)}
 		P.WAVE: return {Msg.build_panel_max_shields:Effects.points(p.shield),Msg.mode_panel_shield_s:Effects.points(p.shield_regen),Msg.mode_panel_block_chance:_pct(p.immune)}
 	return {}
