@@ -16,7 +16,6 @@ var focused := true
 var idle := 0.
 var idle_place := ""
 var idle_sent := false
-var pointer := Vector2.INF
 var departure_line := ""
 var pilot_interval := -1
 var last_grade := -1
@@ -62,15 +61,6 @@ func _start() -> void:
 	if active.begins_with("first_link_") and not lab.preferences.met_ann:
 		lab.preferences.met_ann = true
 		lab.preferences.save()
-
-func activity(event: InputEvent) -> void:
-	if not enabled: return
-	if event is InputEventMouseMotion:
-		if pointer.distance_squared_to(event.position)<144.: return
-		pointer = event.position
-	elif not event.is_pressed() or event.is_echo(): return
-	idle = 0.
-	if next_priority==IDLE: next = ""
 
 func join_crew() -> void:
 	if not enabled: return

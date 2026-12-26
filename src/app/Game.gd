@@ -616,7 +616,6 @@ func toggle_sound() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not manual: return
-	if flow: flow.assistant.activity(event)
 	if flow.bridge.visible and (flow.bridge.cold or flow.bridge.closing or flow.bridge.departing or flow.bridge.panel.page=="settings"):
 		flow.bridge.handle(event)
 		return

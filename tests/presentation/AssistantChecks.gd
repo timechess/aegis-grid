@@ -107,6 +107,19 @@ func admission() -> void:
 	flow.title()
 	advance(9.)
 	check(ann.active=="" and ann.next=="","ordinary return has no second greeting")
+	var elapsed := ann.idle
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(50,50)
+	lab._input(motion)
+	Driver.key(lab,KEY_DOWN)
+	var click := InputEventMouseButton.new()
+	click.position = motion.position
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	lab._input(click)
+	click.pressed = false
+	lab._input(click)
+	check(elapsed>0. and ann.idle==elapsed and ann._where()=="home","input on the same screen preserves dwell time")
 	lab.preferences.captions_off = true
 	advance(.1)
 	check(ann.reserve("console",1,Ann.IDLE,"home",0.,1.),"audio-only call")
