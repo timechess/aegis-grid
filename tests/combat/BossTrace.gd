@@ -73,10 +73,12 @@ func setup_sortie(id: int, layers: int, small: int, lens := 1, transfer := true,
 	var d := lab.sector
 	verify(d.pacts.advanced(id) and d.pacts.layers[id]==layers,"loadout")
 	verify(not d.boss if escort else d.boss.core.k==Fixture.KEYS[target_index],"encounter setup")
-	var at := d.units[0].p if escort else d.boss.core.p
+	# A staggered escort has a marker before its first hull lands.
+	var at := d.sentry if escort else d.boss.core.p
 	for i in d.intro:
 		lab.advance(Vector2.ZERO,lab.ship.pos.direction_to(at),false,Vector2.ZERO)
 	verify(not d.intro and d.battle==0,"clean entry")
+	if escort: verify(not d.units.is_empty() and d.units[0].k==d.waves[0][0],"first escort landed")
 	return d
 
 func stop_fire(layers: int, full: bool, lens: int, transfer: bool, small := 0) -> void:
@@ -172,8 +174,9 @@ func formation(id: int) -> void:
 	var d := setup_sortie(id,350,0,1,true,true)
 	var base := d.health
 	var hulls := {}
-	for u in d.units:
-		if d._main(u): hulls[u.k] = u.hp
+	# Later ships are still approaching. Report the entire wave budget.
+	for key in d.waves[0]: hulls[key] = d.voyage.hp(key)
+	verify(base==d.voyage.strength(d.waves[0]),"escort health includes later arrivals")
 	var losses := PackedInt32Array()
 	for i in WINDOW*60:
 		if d.finished: break

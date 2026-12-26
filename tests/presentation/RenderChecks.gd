@@ -179,11 +179,11 @@ func rebound() -> void:
 func routes() -> void:
 	lab.manual = true
 	var bridge := lab.flow.bridge
-	Console.path(lab,["launch","solo"])
+	check(Console.path(lab,["launch","solo"]) and bridge.panel.page=="solo","open the orbital chart")
 	for i in 5:
 		bridge.panel.choose(i)
 		await measure("route-%d"%i,false)
-		check(bridge.visible and bridge.panel.chosen==i and not lab.flow.modes.visible,"orbital chart follows focus")
+		check(bridge.visible and bridge.panel.chosen==i and not lab.flow.modes.visible,"orbital chart follows focus on route %d"%i)
 	bridge.cover()
 	lab.manual = false
 	var panel := lab.flow.modes
@@ -201,6 +201,9 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	add_child(lab)
+	# This benchmark drives the panel directly. A desktop mouse event during
+	# the frame sample must not change the route under measurement.
+	lab.set_process_input(false)
 	lab.set_physics_process(false)
 	lab.manual = false
 	lab.audio.muted = true
