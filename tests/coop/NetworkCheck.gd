@@ -18,6 +18,7 @@ var switched := 0
 var failed := false
 var offset := 0
 var life_before_disconnect := 0
+var signal_drained := false
 
 func _initialize() -> void:
 	Engine.max_fps = 120
@@ -48,7 +49,7 @@ func finish(why := "") -> void:
 		printerr("Failure at step ",next," / ",why)
 		quit(1)
 	else:
-		print("PASS short code, lobby rejoin, launch lock, WebRTC recovery, relay transfer, withdrawal, host timeout")
+		print("PASS short code, lobby rejoin, launch lock, signaling outage, WebRTC recovery, relay transfer, withdrawal, host timeout, expiry")
 		quit()
 
 func onboard() -> void:
@@ -67,7 +68,9 @@ func together(stage: String, members: Array) -> bool:
 func _process(_delta: float) -> bool:
 	if failed: return false
 	var now := Time.get_ticks_msec()+offset
-	if now-offset-started>32000: finish("timeout")
+	if now-offset-started>32000:
+		finish("timeout")
+		return false
 	service.poll(now)
 	for entry in fleet:
 		entry.pump(now)
@@ -104,12 +107,23 @@ func _process(_delta: float) -> bool:
 				late.open("Late",ticket)
 				next += 1
 		5:
-			late.pump(now)
-			if late.problem!="":
-				if late.problem!="closed":
-					finish("late join "+late.problem)
+			if not late.closed:
+				late.pump(now)
+				if late.problem=="closed":
+					late.close()
+					for pilot in fleet: pilot.radio.socket.close()
+				elif late.problem!="": finish("late join "+late.problem)
+				return false
+			# A signal outage must not end the room or freeze a working mesh.
+			if not service.rooms.has(a.radio.token) or not together("dock",crew):
+				finish("lost the sealed room during signaling outage")
+				return false
+			var count: int = service.rooms[a.radio.token].peers.size()
+			if count==0: signal_drained = true
+			if signal_drained and count==crew.size():
+				if not service.vacant.is_empty():
+					finish("restored peers still marked offline")
 					return false
-				late.close()
 				left = a.room.remaining()
 				a.radio.links[2].pc.close()
 				next += 1
@@ -169,5 +183,12 @@ func _process(_delta: float) -> bool:
 			if d.captain() and d.room.active()==[4]:
 				if d.room.s.pilots[4].life!=life_before_disconnect or d.room.s.wave!=2: finish("grace mutated progress")
 				elif d.room.remaining()<Rules.PORT_MS-2000: finish("grace consumed port time")
+				else:
+					d.radio.socket.close()
+					next += 1
+		17:
+			if service.vacant.has(d.radio.token):
+				service.poll(service.rooms[d.radio.token].expiry+1)
+				if not service.rooms.is_empty() or not service.vacant.is_empty(): finish("expired reservations retained")
 				else: finish()
 	return false

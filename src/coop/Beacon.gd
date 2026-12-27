@@ -11,9 +11,12 @@ const MAX_CONNECTIONS := 128
 const MAX_SIGNAL := 16384
 const HANDSHAKE_MS := 8000
 const LOBBY_MS := 1800000
+const VOYAGE_MS := 10800000
 var server := TCPServer.new()
 var sockets: Array[Dictionary] = []
 var rooms := {}
+var vacant := {}
+var next_expiry := 0
 var version := ""
 var limit := 0
 var private_code := ""
@@ -28,12 +31,15 @@ func stop() -> void:
 	for link in sockets: link.socket.close()
 	sockets.clear()
 	rooms.clear()
+	vacant.clear()
+	next_expiry = 0
 	server.stop()
 
-func adopt(captain: int, order: Array, at: int) -> Dictionary:
-	# Reserve the exact surviving seats during a LAN lobby move. Each
-	# single-use assignment goes directly to the corresponding WebRTC peer.
-	var room := {"peers":{},"locked":false,"resumes":{},"host":captain,"expiry":at+LOBBY_MS}
+func adopt(captain: int, order: Array, at: int, locked := false) -> Dictionary:
+	# Reserve only the survivors. An in-flight listener starts sealed,
+	# before it accepts its first connection.
+	var lifetime := VOYAGE_MS if locked else LOBBY_MS
+	var room := {"peers":{},"locked":locked,"resumes":{},"host":captain,"expiry":at+lifetime}
 	var keys := {}
 	for id: int in order:
 		var key := Crypto.new().generate_random_bytes(16).hex_encode()
@@ -102,6 +108,7 @@ func _register(c: Dictionary, message: Array, at: int) -> void:
 	c.label = label
 	c.id = id
 	c.nonce = nonce
+	vacant.erase(code)
 	r.resumes[nonce] = id
 	_write(c,["welcome",id,r.host,_names(r)])
 	for other: Dictionary in r.peers.values(): _write(other,["peer",id,label])
@@ -121,7 +128,7 @@ func _message(c: Dictionary, msg: Array, at: int) -> void:
 		"lock":
 			if c.id==r.host:
 				r.locked = true
-				r.expiry = at+10800000
+				r.expiry = at+VOYAGE_MS
 		"host":
 			if c.id==r.host and msg.size()==2 and msg[1] is float and r.peers.has(int(msg[1])):
 				r.host = int(msg[1])
@@ -129,17 +136,38 @@ func _message(c: Dictionary, msg: Array, at: int) -> void:
 			r.resumes.erase(c.nonce)
 			c.socket.close()
 
-func _remove(c: Dictionary) -> void:
+func _remove(c: Dictionary, at: int) -> void:
 	sockets.erase(c)
 	if not rooms.has(c.key): return
 	var r: Dictionary = rooms[c.key]
 	r.peers.erase(c.id)
 	if not r.locked: r.resumes.erase(c.nonce)
-	if r.peers.is_empty(): rooms.erase(c.key)
-	elif c.id==r.host: r.host = r.peers.keys().min()
+	if r.peers.is_empty():
+		if r.resumes.is_empty() or not r.locked or at>r.expiry:
+			rooms.erase(c.key)
+			return
+		# All signaling sockets can drop together while the game channels
+		# stay open. Bound the number of disconnected rooms and retain
+		# their original expiry, even after repeated reconnects.
+		if vacant.size()>=MAX_CONNECTIONS:
+			var oldest: String = vacant.keys().front()
+			vacant.erase(oldest)
+			rooms.erase(oldest)
+		vacant[c.key] = r.expiry
+		if not next_expiry or next_expiry>r.expiry: next_expiry = r.expiry
+		return
+	if c.id==r.host: r.host = r.peers.keys().min()
 	for other: Dictionary in r.peers.values(): _write(other,["offline",c.id])
 
 func poll(at: int) -> void:
+	if next_expiry and at>next_expiry:
+		next_expiry = 0
+		for code: String in vacant.keys():
+			if at>vacant[code]:
+				vacant.erase(code)
+				rooms.erase(code)
+			elif not next_expiry or next_expiry>vacant[code]:
+				next_expiry = vacant[code]
 	while server.is_connection_available():
 		var stream := server.take_connection()
 		if sockets.size()>=MAX_CONNECTIONS:
@@ -155,10 +183,10 @@ func poll(at: int) -> void:
 		ws.poll()
 		if (not c.id and at>c.until) or (rooms.has(c.key) and at>rooms[c.key].expiry):
 			ws.close()
-			_remove(c)
+			_remove(c,at)
 			continue
 		if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED:
-			_remove(c)
+			_remove(c,at)
 			continue
 		if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN: continue
 		for j in mini(ws.get_available_packet_count(),32):
