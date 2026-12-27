@@ -33,7 +33,7 @@ var next_port_sync := 0
 var fallen_at := {}
 var distant := Live.Feedback.new()
 var defeating := false
-var previews: Array[Node2D] = []
+var previews := Node2D.new()
 var bounty_cue := preload("BountyCue.gd").new()
 var input_name := LineEdit.new()
 var host_port := LineEdit.new()
@@ -80,11 +80,8 @@ func _ready() -> void:
 	add_child(console)
 	add_child(distant)
 	distant.hide()
-	for j in 12:
-		var preview_ship := Live.Fleet.new()
-		preview_ship.hide()
-		previews.append(preview_ship)
-		add_child(preview_ship)
+	previews.hide()
+	add_child(previews)
 	add_child(bounty_cue)
 	for box: LineEdit in [input_name,host_port,input_ip,join_port]:
 		box.max_length = 12 if box==input_name else (48 if box==input_ip else 10)
@@ -397,6 +394,7 @@ func _finish_defeat() -> void:
 	distant.hide()
 
 func _announce_pick() -> void:
+	if state.stage=="bounty": art.prepare_bounty(state.draft.cards)
 	var mine := party.room.current_pick()==me
 	if mine and state.stage=="bounty":
 		bounty_cue.begin(lab.steady)

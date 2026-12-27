@@ -832,6 +832,7 @@ func crew_controls() -> void:
 	strategy_key(KEY_ESCAPE)
 	dock.hide()
 	await crew_prompts()
+	check(ui.previews.get_child_count()==0,"the crew menu defers ship canvases until a bounty draft")
 	room.s.wave = 4
 	for kind: String in ["module","bounty"]:
 		room._draft(kind)
@@ -839,6 +840,22 @@ func crew_controls() -> void:
 		ui._transition()
 		ui.queue_redraw()
 		await paint("choose-"+kind)
+		if kind=="bounty":
+			var needed := 0
+			for card: Dictionary in room.s.draft.cards: needed += card.ships.length()
+			check(ui.previews.visible and ui.previews.get_child_count()==needed,"one preview per bounty ship")
+			var changes := [0]
+			var first_ship := ui.previews.get_child(0)
+			first_ship.visibility_changed.connect(func() -> void: changes[0] += 1)
+			ui.queue_redraw()
+			await paint("")
+			check(changes[0]==0,"redrawing the draft keeps its ship canvases mounted")
+			ui.execute("confirm")
+			await paint("")
+			check(not first_ship.is_visible_in_tree(),"the leave prompt covers bounty ships")
+			ui.execute("cancel")
+			await paint("")
+			check(first_ship.is_visible_in_tree() and changes[0]==2,"cancel restores bounty ships once")
 		var first: Rect2 = ui.zones["pick 0"]
 		click(first.get_center()+ui.offset)
 		check(ui.preview==0 and not ui.pick_sent and room.s.draft.cursor==0,"initial click only inspects "+kind)
@@ -872,6 +889,7 @@ func crew_controls() -> void:
 	ui._transition()
 	ui.queue_redraw()
 	await paint("final-loss")
+	check(not ui.previews.visible,"bounty ships cannot overlap the final standings")
 	check(not ui.receipt and not f.last_report and not ui.defeating and ui.zones.has("exit"),"final defeat shows standings without stacks or a clear animation")
 	check(ui.focus=="exit","the finished voyage has a keyboard return action")
 	ui.defeating = true

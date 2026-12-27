@@ -477,28 +477,28 @@ func bounty_turns() -> void:
 	room.create("draft",1,"North",42)
 	room.add(2,"South")
 	room.s.wave = 4
-	room.s.draft = {"turns":[1,2],"cursor":0,"cards":[{"taken":0}]}
-	room._stage("module",10000)
+	room._draft("module")
 	crew._transition()
 	check(not crew.bounty_cue.visible,"no bounty reminder for module picks")
-	room._stage("bounty",20000)
+	room._draft("bounty")
+	room.s.draft.turns.assign([1,2])
 	crew._transition()
 	check(crew.bounty_cue.visible and crew.bounty_cue.mouse_filter==Control.MOUSE_FILTER_IGNORE,"first bounty seat sees a nonblocking reminder")
 	check(lab.audio.cues.ui_bounty.get_length()>0.5,"bounty chime loaded")
 	crew.execute("pick 0")
 	check(not crew.bounty_cue.visible and crew.preview==0 and not crew.pick_sent,"first input previews immediately without confirming")
 	room.s.draft.turns = [2,1]
-	room._stage("bounty",20000)
+	room._advance_pick("bounty")
 	crew._transition()
 	check(not crew.bounty_cue.visible,"no reminder for another seat")
 	room.s.draft.cursor = 1
-	room._stage("bounty",20000)
+	room._advance_pick("bounty")
 	crew._transition()
 	check(crew.bounty_cue.visible,"later bounty seat also gets the reminder")
 	crew.bounty_cue._process(1.21)
 	check(not crew.bounty_cue.visible and room.remaining()==20000,"reminder expires independently of room time")
 	room.s.draft.cursor = 2
-	room._stage("bounty",crew.Room.REVEAL_MS)
+	room._advance_pick("bounty")
 	crew._transition()
 	check(not crew.bounty_cue.visible,"no reminder during the final reveal")
 	crew.party = null

@@ -13,6 +13,7 @@ const Module := preload("res://src/ui/ModuleArt.gd")
 const Effect := preload("res://src/ui/EffectText.gd")
 const Badges := preload("res://src/render/FactionBadges.gd").BADGES
 const Files := preload("res://src/enemies/EnemyFiles.gd")
+const Fleet := preload("res://src/render/FleetArt.gd")
 const L := preload("res://src/ui/FlightText.gd")
 const Room := preload("Room.gd")
 const Rules := Room.Rules
@@ -36,6 +37,7 @@ var s := {}
 var me := 0
 var t := 0.0
 var sticker_seats: Array[int] = []
+var preview_scale := 0.0
 
 func _text(x: float, y: float, message: String, pt := 24, color := WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Lettering.display() if pt>=30 else Lettering.body()
@@ -148,6 +150,44 @@ static func crest(canvas: CanvasItem, p: Vector2, index: int, radius: float, hue
 	for j in index:
 		Chart.flare(canvas,p+Vector2((j-(index-1)*0.5)*radius*0.29,-radius*0.95),radius*0.13,Color(WHITE,alpha))
 
+static func _card_origin(i: int) -> Vector2:
+	return Vector2(96+i%3*584,325+floori(i/3.0)*257)
+
+# Only a bounty draft needs ship canvases. Cards keep their positions across
+# turns, so the live overlay only has to advance their animation clocks.
+func prepare_bounty(cards: Array) -> void:
+	var layer: Node2D = c.previews
+	var used := 0
+	for i in cards.size():
+		var keys: String = cards[i].ships
+		for j in keys.length():
+			if used==layer.get_child_count(): layer.add_child(Fleet.new())
+			var icon: Fleet = layer.get_child(used)
+			used += 1
+			var key := keys[j]
+			var outline: Rect2 = Archive.FOOTPRINT[key]
+			var size := Vector2(75,99) if keys.length()>1 else Vector2(140,118)
+			var factor := minf(size.x/outline.size.x,size.y/outline.size.y)
+			var at := _card_origin(i)+Vector2(142+(j*84-42 if keys.length()>1 else 0),110)
+			icon.position = at-outline.get_center()*factor
+			icon.scale = Vector2.ONE*factor
+			icon.rotation = Archive.ROTATE.get(key,-0.36)
+			icon.preview = key
+			icon.show()
+			icon.queue_redraw()
+	for j in range(used,layer.get_child_count()): layer.get_child(j).hide()
+
+func _animate_previews() -> void:
+	var layer: Node2D = c.previews
+	layer.position = c.offset
+	var scale := layer.get_screen_transform().x.length_squared()
+	for i in layer.get_child_count():
+		var icon: Fleet = layer.get_child(i)
+		if icon.visible and (icon.preview_clock!=t or preview_scale!=scale):
+			icon.preview_clock = t
+			icon.queue_redraw()
+	preview_scale = scale
+
 func _draft() -> void:
 	var is_module: bool = s.stage=="module"
 	var active: int = c.party.room.current_pick()
@@ -192,10 +232,11 @@ func _draft() -> void:
 	var subtitle := Lex.line("squad_art_your_module_arrives_at_the_next",Lex.english) if is_module else Lex.line("squad_art_reinforcements_arrive_in_the_second_group",Lex.english)
 	_text(99,287,subtitle,23,DIM,1710)
 	for row in 2: deck.stations(Rect2(84,325+257*row,1752,234),3)
-	for i in 6:
+	for i: int in s.draft.cards.size():
 		var card: Dictionary = s.draft.cards[i]
-		var x := 96.0+i%3*584
-		var y := 325.0+floori(i/3.0)*257
+		var origin := _card_origin(i)
+		var x := origin.x
+		var y := origin.y
 		var box := Rect2(x,y,560,234)
 		var taken: int = card.taken
 		var pick := "pick %d"%i
@@ -226,18 +267,6 @@ func _draft() -> void:
 			Chart.coin(c,Vector2(x+251,y+63),GOLD)
 			_text(x+278,y+74,"+%d"%card.amount,30,GOLD,244)
 			for j in keys.length():
-				var icon: Node2D = c.previews[2*i+j]
-				icon.preview = keys[j]
-				icon.preview_clock = t
-				var outline: Rect2 = Archive.FOOTPRINT[keys[j]]
-				var size := Vector2(75,99) if keys.length()>1 else Vector2(140,118)
-				var factor := minf(size.x/outline.size.x,size.y/outline.size.y)
-				var at := Vector2(x+142+(j*84-42 if keys.length()>1 else 0),y+110)
-				icon.position = c.offset+at-outline.get_center()*factor
-				icon.scale = Vector2.ONE*factor
-				icon.rotation = Archive.ROTATE.get(keys[j],-0.36)
-				icon.show()
-				icon.queue_redraw()
 				_text(x+240,y+119+j*36,L.t(Rules.Stats.caption(keys[j])),22,WHITE,301)
 		if taken:
 			_portrait(taken,Vector2(x+46,y+204),18,hue)
@@ -701,7 +730,6 @@ func _port() -> void:
 
 func _modal() -> void:
 	c.zones.clear()
-	for node: Node2D in c.previews: node.hide()
 	var title: String
 	var hint: String
 	var action := ""
@@ -743,7 +771,7 @@ func draw() -> void:
 	s = c.state
 	me = c.me
 	t = 0.0 if c.lab.steady else c.clock
-	for node: Node2D in c.previews: node.hide()
+	var bounty := false
 	c.draw_set_transform(c.offset)
 	if c.console.present():
 		if s.get("stage","")=="lobby": sticker_seats.assign(s.order)
@@ -756,12 +784,17 @@ func draw() -> void:
 	elif c.tail_epoch>=0: _bar()
 	elif s.stage=="relay_intro": _relay_intro()
 	elif s.stage=="report": _report()
-	elif s.stage in ["module","bounty"]: _draft()
+	elif s.stage in ["module","bounty"]:
+		_draft()
+		bounty = s.stage=="bounty"
 	elif s.stage=="dock" and s.pilots[me].life>0: _port()
 	elif s.stage=="dock": _watch_port()
 	elif (c.party.room.playing(me) and not c.local_done) or c.party.watching>0: _bar()
 	else: _wait()
-	if c.prompt in ["watch","cancel","reconnect"]:
+	var modal: bool = c.prompt in ["watch","cancel","reconnect"]
+	c.previews.visible = bounty and not modal
+	if c.previews.visible: _animate_previews()
+	if modal:
 		_modal()
 	elif c.toast!="" and c.clock<c.toast_until and s.get("stage","") not in ["report","end"]:
 		Chart.plate(c,Rect2(565,956,790,70),PANEL,MINT)
