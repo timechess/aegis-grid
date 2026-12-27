@@ -659,6 +659,7 @@ func crew_prompts() -> void:
 	ui._transition()
 	ui.queue_redraw()
 	await paint("crew-out")
+	check(ui.art.sticker_seats.is_empty(),"a spectator prompt leaves messages in the inbox")
 	check(ui.focus=="watch" and ui.zones.has("watch"),"spectating is the safe default after elimination")
 	var comms := lab.flow.comms
 	comms._process(0.0)
@@ -704,6 +705,7 @@ func crew_prompts() -> void:
 	click(ui.offset+ui.zones.watch.get_center())
 	check(ui.observer and ui.zones.is_empty(),"spectating immediately retires both old targets")
 	await paint("crew-watch")
+	check(ui.art.sticker_seats==[2],"only the watched crew's active portrait can replace its inbox message")
 	click(ui.offset+ui.zones["switch 2"].get_center())
 	check(ui.chosen_camera==2 and ui.focus=="switch 2","clicks update keyboard focus even without prior mouse motion")
 	strategy_key(KEY_ESCAPE)
@@ -811,6 +813,12 @@ func crew_controls() -> void:
 	room.s.pilots[1].ready = true
 	ui.queue_redraw()
 	await paint("crew-ready")
+	check(ui.art.sticker_seats==[1,2],"ready portraits embed each pilot's sticker once")
+	room.s.pilots[2].fallen = true
+	ui.queue_redraw()
+	await paint("")
+	check(ui.art.sticker_seats==[1],"a fallen pilot keeps their crossed portrait and uses the inbox")
+	room.s.pilots[2].fallen = false
 	var over := InputEventMouseMotion.new()
 	over.position = ui.offset+ui.zones.ready.get_center()
 	f.handle(over)

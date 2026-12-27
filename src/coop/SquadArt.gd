@@ -35,7 +35,7 @@ var deck := preload("CrewDeck.gd").new()
 var s := {}
 var me := 0
 var t := 0.0
-var embedded := false
+var sticker_seats: Array[int] = []
 
 func _text(x: float, y: float, message: String, pt := 24, color := WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Lettering.display() if pt>=30 else Lettering.body()
@@ -488,7 +488,9 @@ func _badge(id: int, pos: Vector2, radius: float, alpha := 1.0) -> void:
 	var fallen: bool = pilot.get("fallen",false)
 	var burst := (loss>0 if out else fallen) and elapsed<0.8
 	var hue: Color = DIM if out or fallen else COLORS[id-1]
-	if out or fallen or not c.flow.comms.sticker(c,id,pos,radius*2.55,alpha):
+	var can_embed := not out and not fallen
+	if can_embed: sticker_seats.append(id)
+	if not can_embed or not c.flow.comms.sticker(c,id,pos,radius*2.55,alpha):
 		_portrait(id,pos,radius,hue,alpha)
 	if burst:
 		var u := elapsed/0.8
@@ -516,7 +518,6 @@ func _badge(id: int, pos: Vector2, radius: float, alpha := 1.0) -> void:
 		_text(pos.x+radius+3,pos.y+8-lift,"−%d"%loss,21 if radius<30 else 29,Color(ROSE,fade),30 if radius<30 else 65)
 
 func _roster(y: float,compact := false) -> void:
-	embedded = true
 	var counts := _relay_tally(Time.get_ticks_msec())
 	var n: int = s.order.size()
 	var width := minf(470,1556.0/n)
@@ -584,7 +585,6 @@ func _bar(finished := false) -> void:
 		c.draw_line(Vector2(697,y+15),Vector2(1223,y+15),Color(LINE,alpha),6)
 		if fraction>0: c.draw_line(Vector2(697,y+15),Vector2(697+526*fraction,y+15),GOLD,6)
 	if finished: return
-	embedded = true
 	var counts := _relay_tally(now)
 	var relay := not counts.is_empty()
 	var pool: int = c.party.room.reserve() if boss else 0
@@ -738,14 +738,15 @@ func _modal() -> void:
 		_button(Rect2(956,624,474,86),action,c.prompt,true)
 
 func draw() -> void:
-	embedded = false
+	sticker_seats.clear()
 	deck.c = c
 	s = c.state
 	me = c.me
 	t = 0.0 if c.lab.steady else c.clock
 	for node: Node2D in c.previews: node.hide()
 	c.draw_set_transform(c.offset)
-	if c.console.present(): embedded = s.get("stage","")=="lobby"
+	if c.console.present():
+		if s.get("stage","")=="lobby": sticker_seats.assign(s.order)
 	elif s.stage=="strategy": pass # BanPanel underneath draws the shared selector.
 	elif c.awaiting_watch(): _sky()
 	elif c.defeating: _bar(true)

@@ -215,12 +215,12 @@ func _call_button() -> void:
 func _inbox() -> void:
 	var board: bool = crew.flow.builds.visible
 	var intro: bool = crew.flow.approach.visible
-	if crew.art.embedded and not crew.hands_off() and not party.paused and not intro and not crew.flow.gate.visible: return
+	var covered: bool = crew.hands_off() or party.paused or intro or crew.flow.gate.visible
 	var row := _market() and not board
 	var draft: bool = party.room.s.stage in Party.Room.PICKS and not board
 	var index := 0
 	for id: int in party.room.s.order:
-		if not party.emotes.has(id): continue
+		if not party.emotes.has(id) or (not covered and id in crew.art.sticker_seats): continue
 		var pilot: Dictionary = party.room.s.pilots[id]
 		if intro and pilot.life>0: continue
 		if row:
