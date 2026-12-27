@@ -20,7 +20,7 @@
 
 [在 itch.io 玩单人版](https://timechess.itch.io/aegis-grid) · [查看已发布版本](https://github.com/timechess/ageis-grid/releases)
 
-**[0.10.1 安的通讯频道](docs/releases/0.10.1.md)** · 新增战斗与休整港语音，安会在舷窗、主控台和图鉴与你分享故事。
+**[0.10.1 安的通讯频道](docs/releases/0.10.1.md)** · 安会在座舱里与你分享故事，交火与休整时也有新的提醒。后半程战场扩大，给闪避留出更多空间。
 
 下载时在 **Assets** 中选择对应的 ZIP。使用键盘和鼠标，桌面版请完整解压。
 

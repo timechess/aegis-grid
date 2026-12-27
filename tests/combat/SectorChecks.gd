@@ -305,6 +305,45 @@ func plume_bounds() -> void:
 	check(near.hp<near.cap and far.hp==far.cap and faded.hp==faded.cap,"a residual plume still burns a hull exactly on its outer edge")
 	trail.free()
 
+# Keep expected sizes independent of the production table.
+const SCALES := [1.,1.,1.,1.25,1.25,1.25,1.25,1.25,1.30,1.30,1.30,1.30,1.30,1.30,1.35]
+
+func check_arena(scale: float) -> void:
+	var field := lab.sector
+	var span := field.arena_size
+	var view := lab.get_viewport_rect().size
+	var stage := str(field.voyage.id)+"+"+str(field.voyage.endless)
+	check(is_equal_approx(span.y,1260.*scale),"arena height "+stage)
+	check((span*lab.camera.current_zoom).is_equal_approx(view),"camera fits the whole arena "+stage)
+	check(field.half_size.is_equal_approx(span*.5),"spawn bounds follow the camera "+stage)
+	var pilot := Sector.Model.new()
+	pilot.vel = Vector2.DOWN*400.
+	if scale>1.:
+		pilot.pos = Vector2(0,630.)
+		check(field.crossing(pilot)==Z,"old edge remains flyable "+stage)
+	pilot.pos = Vector2(0,span.y*.5)
+	check(field.crossing(pilot).y>0,"new edge still wraps "+stage)
+	lab._resize_arena()
+	check(field.arena_size==span,"resize preserves world space "+stage)
+
+func arena_progression() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 951
+	for mode: int in [Sector.Voyage.Mode.AUTO,Sector.Voyage.Mode.SURVIVAL]:
+		for id: int in [5,9,13]:
+			lab.flow.launch(Sector.Voyage.new(id,rng,"",null,0,0,{},Sector.Voyage.NORMAL,mode))
+			check_arena(1.25 if id==5 else 1.30)
+	var lane := {"seat":0,"hull":1.,"hit":1.,"cap":0,"basis":0,"groups":["SS"]}
+	lab.flow.launch(Sector.Voyage.new(9,rng,"",null,0,0,lane))
+	check_arena(1.30)
+	for wins: int in [0,1,2,12]:
+		lab.flow.launch(Sector.Voyage.new(15,rng,"",null,1+wins*Sector.Voyage.ENDLESS_PERIOD,wins))
+		check_arena(1.40 if wins==0 else (1.45 if wins==1 else 1.50))
+	lab.flow.launch(Sector.Voyage.new(4,rng,"K",null,0,30,{},Sector.Voyage.NORMAL,Sector.Voyage.Mode.RUSH))
+	check_arena(1.25)
+	lab.flow.launch(Sector.Voyage.new(1,rng))
+	check_arena(1.)
+
 func _ready() -> void:
 	if capture_dir.is_empty() and OS.has_environment("AGEIS_TEST_CAPTURE"): capture_dir = OS.get_environment("TEMP")
 	frame_order()
@@ -314,6 +353,7 @@ func _ready() -> void:
 	add_child(lab)
 	lab.set_physics_process(false)
 	lab.audio.muted = true
+	arena_progression()
 	last_salvo()
 	light_wing_checks()
 	stream_salvos()
@@ -322,7 +362,7 @@ func _ready() -> void:
 		lab.flow.launch(preload("res://tests/fixtures/BuildFixture.gd").plan(id))
 		var d := lab.sector
 		check(d.health==d.voyage.total,"budget")
-		check(is_equal_approx(d.arena_size.y,1260.0*float(Sector.ZOOM.get(id,1.0))),"camera")
+		check_arena(SCALES[id-1])
 		for w in d.waves.size():
 			check(d.wave==w and d.intro==72,"warp")
 			fly(72)

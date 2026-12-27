@@ -8,7 +8,13 @@ const Tactics := preload("res://src/enemies/FleetTactics.gd")
 
 const Stats := preload("res://src/enemies/EnemyStats.gd")
 const Shell := preload("ShellConductor.gd")
-const ZOOM := {4:1.25,8:1.25,14:1.3,15:1.35}
+# World height relative to the opening sector. Keep the boss arenas and
+# give the formations between them room to spread out.
+const ZOOM := {
+	4:1.25, 5:1.25, 6:1.25, 7:1.25, 8:1.25,
+	9:1.30, 10:1.30, 11:1.30, 12:1.30, 13:1.30, 14:1.30,
+	15:1.35
+}
 const Journal := preload("res://src/campaign/FlightLog.gd")
 var ledger := Journal.new()
 var audit: Journal.Audit
@@ -110,6 +116,13 @@ signal target_destroyed(key: String, primary: bool)
 
 func wing_salvos() -> bool:
 	return stream!=null and stream.alternate_salvos
+
+static func arena_scale(plan: Voyage) -> float:
+	if not plan: return 1.
+	# Endless waves share stage 15. Enlarge only on a fresh launch after
+	# a boss, not between live batches. Cap the zoom for bullet visibility.
+	if plan.endless>0: return 1.40+.05*mini(plan.cleared,2)
+	return float(ZOOM.get(plan.id,1.))
 
 func setup(plan: Voyage, campaign := false) -> void:
 	# Standalone encounters and drills supply their own starting positions.

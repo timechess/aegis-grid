@@ -133,7 +133,9 @@ Leaving a supply drop preserves the same three cards. Ace Trials keeps a separat
 
 ## Flying and fighting
 
-The blue ring marks the 52-pixel hit radius even when shields are down. Shielded dash rams with Vanguard active retain their 58-pixel reach.
+The camera stays wide after the first boss. The arena is 25% wider and taller than at launch on waves 5–7 and 30% wider and taller on waves 9–13. In Endless, each dimension starts at 140% of its opening size and grows by 5 percentage points per boss, up to 150%.
+
+Pixel distances in this guide refer to the game world. Zooming out leaves them unchanged. The blue ring marks the 52-pixel hit radius even when shields are down. Shielded dash rams with Vanguard active retain their 58-pixel reach.
 
 - Move the **mouse** to turn the ship. Hold **W** for thrust. Release it to coast while aiming in another direction. The green arrow shows your velocity. The round reticle follows the gun. Fly outward near a wrap edge to emerge on the opposite side. Blue arcs mark the crossing. Inward gold arrows mark a bouncing edge.
 - Hold the **left mouse button** to fire. Aim at the cyan lead marker for moving targets. The left arc and gun vents turn red as heat rises. Two red muzzle marks mean the gun is cooling. The cyan arc tracks shield. Red wingtips and four ticks mark an unshielded ship.

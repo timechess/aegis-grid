@@ -127,6 +127,13 @@ func sample(key: String, epoch: int) -> void:
 	if first: check(not view.accept(frame,epoch,now,viewport),"duplicate dropped")
 	view.set_process(false)
 	view.present(now)
+	if first:
+		var arena := source.arena_size
+		check(view.sector.arena_size.is_equal_approx(arena),"spectator receives full arena "+key)
+		view.viewport_size = Vector2(1280,1024)
+		var fit := minf(1280./arena.x,1024./arena.y)
+		check(view.scale.is_equal_approx(Vector2.ONE*fit),"spectator sees both edges on a narrow display "+key)
+		view.viewport_size = viewport
 	if graphical and first:
 		lab._sky()
 		var local: Vector4 = lab.sky.get_shader_parameter("encounter")

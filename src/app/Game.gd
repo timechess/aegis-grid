@@ -207,9 +207,10 @@ func _resize_arena() -> void:
 	_sync(true)
 
 func _frame_arena() -> void:
-	var scale := float(Sector.ZOOM.get(stage_id,1))
-	camera.frame_arena(maxf(arena_height*scale,900.0*get_viewport_rect().size.y/get_viewport_rect().size.x))
-	duel.arena_size = get_viewport_rect().size/camera.current_zoom
+	var view := get_viewport_rect().size
+	var height := maxf(arena_height,900.*view.y/view.x)
+	camera.frame_arena(height*Sector.arena_scale(current_plan))
+	duel.arena_size = view/camera.current_zoom
 
 func _wrap_player(travel := false) -> void:
 	if sector and sector.mirror:
