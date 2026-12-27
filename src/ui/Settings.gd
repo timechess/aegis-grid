@@ -283,7 +283,7 @@ func label(p: Vector2,s: String,pt: int,ink: Color,w := -1.0,a := HORIZONTAL_ALI
 func section(at: Vector2,s: String,end: float,tone: Color) -> void:
 	UI.flare(self,at-Vector2(0,9),10,tone)
 	label(at+Vector2(26,0),s,25,tone)
-	var start := at+Vector2(UI.FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+48,-9)
+	var start := at+Vector2(Port.Type.body().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+48,-9)
 	draw_line(start,Vector2(end,start.y),Color(tone,0.28),1.5,true)
 	for j in 3:
 		var p := Vector2(end-j*8,start.y)
@@ -350,16 +350,14 @@ func _draw() -> void:
 			label(p+Vector2(522,mid_y+8),Lex.line("settings_off",edit.english) if muted else "%d%%"%amount,22,ink,84,HORIZONTAL_ALIGNMENT_RIGHT)
 		else:
 			var cap := Rect2(p+Vector2(374,8),Vector2(222,43))
-			UI.control(self,cap,tone,active,lit)
+			shell.key(cap,tone,active,lit)
 			var caption := Lex.line("settings_press_a_key",edit.english) if active else Prefs.caption(edit.keys[i-BIND],edit.english)
-			label(cap.position+Vector2(0,29),caption,22,tone if lit else WHITE,222,HORIZONTAL_ALIGNMENT_CENTER)
+			label(cap.position+Vector2(33,28),caption,22,tone if lit else WHITE,cap.size.x-53,HORIZONTAL_ALIGNMENT_CENTER)
 	draw_line(Vector2(282,852),Vector2(1636,852),UI.LINE,1.5)
 	for i in range(RESET,APPLY+1):
 		var b := rect(i)
-		var accent := MINT if i==APPLY or focus==i else DIM
-		shell.key(b,Port.ACTIVE,focus==i,false)
 		var name: String = [Lex.line("settings_defaults",edit.english),Lex.line("relay_console_cancel",edit.english),Lex.line("settings_apply",edit.english)][i-RESET]
-		label(b.position+Vector2(0,42),name,26,Port.FROST if focus==i else accent,b.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+		shell.command(b,name,i==APPLY,focus==i,DIM)
 	var hint := error
 	if hint=="" and capture.action>=0:
 		hint = Lex.line("settings_listening",edit.english)

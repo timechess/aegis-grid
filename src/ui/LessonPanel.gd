@@ -8,6 +8,7 @@ const L := preload("res://src/ui/FlightText.gd")
 # Read only the demonstration's requested input. Held controls and the short
 # impulse markers are separate so a tap never masquerades as sustained thrust.
 const Chart := preload("res://src/ui/StarChart.gd")
+const Type := preload("bridge/Type.gd")
 const Model := preload("res://src/flight/FlightModel.gd")
 const AIR := Color("88e9ed")
 const GOLD := Color("f6c780")
@@ -251,18 +252,13 @@ static func result(lab: Variant) -> String:
 func finish(c: Control,stage: int,title: String,record: String,age: float,shortcuts: String) -> void:
 	var p := c.size*0.5
 	var bounds := Rect2(p-Vector2(412,217),Vector2(824,476))
-	Chart.plate(c,bounds,Color("08192a"),LINE,22)
-	Chart.frame(c,bounds.grow(-7),Color(LINE,0.55),18)
+	Chart.console(c,bounds,0,GOLD)
 	var center := p-D*217
 	var progress := smoothstep(0.0,0.44,age)
 	Chart.glow(c,center,Vector2(372,155),Color("6bcde128"))
 	for side: int in [-1,1]:
 		var axis := R*side
-		c.draw_line(center+axis*58,center+axis*304,Color("bb9858"),1.7,true)
-		c.draw_line(center+axis*58,center+axis*lerpf(58,304,progress),GOLD,2,true)
-		for i in 3:
-			var a := center+axis*(314+10*i)
-			c.draw_line(a-axis*4-D*6,a+axis*4+D*6,Color(GOLD,0.76-i*0.19),2,true)
+		c.draw_line(center+axis*58,center+axis*lerpf(58,213,progress),GOLD,2,true)
 	# Seven stations on the rim, with a single pearl for this course.
 	c.draw_circle(center,67,Chart.INK,true,-1,true)
 	c.draw_arc(center,65,0,TAU,96,LINE,2,true)
@@ -287,7 +283,7 @@ func finish(c: Control,stage: int,title: String,record: String,age: float,shortc
 	Chart.glow(c,center,Vector2.ONE*45,Color(AIR,0.18+0.35*sin(PI*progress)))
 	Chart.flare(c,center,11,AIR)
 	var left := p-R*360
-	Chart.label(c,left-D*91,Msg.lesson_panel_lesson_complete,48,Chart.WHITE,720,HORIZONTAL_ALIGNMENT_CENTER)
-	Chart.label(c,left-D*21,L.fmt("%02d / 07    ·    %s",[stage,title]),30,GOLD,720,HORIZONTAL_ALIGNMENT_CENTER)
-	Chart.label(c,left+D*47,record,27,Chart.WHITE,720,HORIZONTAL_ALIGNMENT_CENTER)
-	Chart.label(c,left+D*224,shortcuts,22,DIM,720,HORIZONTAL_ALIGNMENT_CENTER)
+	L.draw(c,Type.display(),left-D*91,Msg.lesson_panel_lesson_complete,HORIZONTAL_ALIGNMENT_CENTER,720,48,Chart.WHITE)
+	L.draw(c,Type.body(),left-D*21,L.fmt("%02d / 07    ·    %s",[stage,title]),HORIZONTAL_ALIGNMENT_CENTER,720,30,GOLD)
+	L.draw(c,Type.body(),left+D*47,record,HORIZONTAL_ALIGNMENT_CENTER,720,27,Chart.WHITE)
+	L.draw(c,Type.body(),left+D*224,shortcuts,HORIZONTAL_ALIGNMENT_CENTER,720,22,DIM)

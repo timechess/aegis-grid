@@ -413,24 +413,25 @@ func _footer() -> void:
 			var field: Variant = flow.lab.sector
 			tip = field.boss.regalia.tip if field.boss and field.boss.regalia.left>0 else Hints.describe(field)
 		if run and flow.session.warning()!="": tip = flow.session.warning()
-		if tip: _label(453,943,tip,L.fitted(Chart.FONT,L.t(tip),596,21),GOLD,597)
+		if tip: _label(453,943,tip,L.fitted(Port.Type.body(),L.t(tip),596,21),GOLD,597)
 	if flow.lab.training:
-		controls.key(CHANGE,Port.ACTIVE,false,CHANGE.has_point(pointer))
-		_label(CHANGE.position.x,944,Msg.build_panel_end_drill_and_change_loadout,24,WHITE,CHANGE.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+		controls.command(CHANGE,L.msg("build_panel_end_drill_and_change_loadout"),false,CHANGE.has_point(pointer),WHITE,24)
 	var saved := Msg.pilot_flow_save_exit_to_title if run else Msg.pilot_flow_return
 	if flow.coop.visible: saved = Msg.relay_console_leave_room
 	elif flow.dock.visible: saved = Msg.build_panel_exit_run
 	var back := Msg.pilot_flow_resume if flow.lab.halted else Msg.relay_console_back
 	if flow.modes.visible: back = Msg.build_panel_back_to_supplies
-	var labels := [back,saved,Msg.menu_settings]
+	var labels := [back,saved]
 	for i in _buttons():
 		var box: Rect2 = BUTTONS[i]
-		var ink := MINT if i!=1 else GOLD
 		var lit := i==choice
-		controls.key(box,ink,lit,box.has_point(pointer))
-		var tint := ink if lit else (WHITE if i!=2 else DIM)
-		if i==2: Chart.sliders(self,box.position+Vector2(43,35),tint)
-		_label(box.position.x,944,labels[i],26,tint,box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+		if i==2:
+			var tint := Port.FROST if lit else DIM
+			controls.key(box,Port.ACTIVE,lit,box.has_point(pointer))
+			Chart.sliders(self,box.position+Vector2(59,35),tint)
+			_label(box.position.x+88,944,Msg.menu_settings,26,tint,box.size.x-112,HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			controls.command(box,L.t(labels[i]),i==0,lit,DIM)
 
 func _draw() -> void:
 	if not visible: return

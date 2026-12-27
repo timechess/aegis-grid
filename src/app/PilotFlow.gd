@@ -364,7 +364,10 @@ func halt_changed() -> void:
 func _button_rect(i: int) -> Rect2:
 	if builds.visible: return builds.button(i)
 	if _wave_report(): return Report.button(size,i==_right_action())
-	return Rect2(size*0.5+Vector2(-330+342*i,109),Vector2(318,68))
+	if complete:
+		# The primary label includes the next course's full name.
+		return Rect2(size*0.5+Vector2(-380 if i==0 else 120,105),Vector2(476 if i==0 else 260,76))
+	return Rect2(size*0.5+Vector2(-380+392*i,105),Vector2(368,76))
 
 func _wave_report() -> bool:
 	return lab.duel.finished and Report.shown(lab.campaign,lab.duel.armor>0)
@@ -374,16 +377,16 @@ func _right_action() -> int:
 	return 1 if exhausted() else 0
 
 func _option_rect() -> Rect2:
-	return Rect2(size/2+Vector2(-330,1),Vector2(660,60))
+	return Rect2(size/2+Vector2(-380,1),Vector2(760,60))
 
 func _draw_options() -> void:
 	var b := _option_rect()
 	var lit := option_focus==0 or b.has_point(get_local_mouse_position())
-	var ink := GREEN if lit else MUTED
-	Chart.plate(self,b,Color("143549") if lit else Color("0c1b2c"),ink if lit else Chart.LINE,11)
+	var ink := Port.FROST if lit else MUTED
+	button_face.key(b,Port.ACTIVE,false,lit)
 	var p := b.position+Vector2(0,b.size.y*0.5)
-	Chart.sliders(self,p+R*34,ink)
-	_label(p+Vector2(74,9),Msg.menu_settings,26,ink)
+	Chart.sliders(self,p+R*61,ink)
+	_label(p+Vector2(105,9),Msg.menu_settings,26,ink)
 	_label(p+Vector2(0,7),Lex.line("pilot_flow_language_english",L.english),20,ink,b.size.x-59,HORIZONTAL_ALIGNMENT_RIGHT)
 	Chart.chevron(self,b.end-Vector2(28,b.size.y/2),8,ink,2.5)
 
@@ -661,28 +664,8 @@ func _next_lesson() -> String:
 	return L.msg("pilot_flow_next")+L.t(TITLES[lab.lesson+1]) if lab.lesson<TITLES.size()-1 else Msg.pilot_flow_dock_tutorial
 
 func _button(i: int, text: String) -> void:
-	var box := _button_rect(i)
-	var lit := i==selected and option_focus<0
-	if _wave_report() and not exhausted():
-		var primary := i==_right_action()
-		if primary: button_face.release_key(box,lit)
-		else:
-			button_face.key(box,Port.ACTIVE,lit,false)
-			Chart.chevron(self,box.position+Vector2(32,36),-8,Port.ACTIVE if lit else Port.SCALE,2)
-		var available := box.size.x-(174 if primary else 88)
-		var face := Port.Type.display() if primary else font
-		var point := L.fitted(face,L.t(text),available,28 if primary else 25)
-		var pos := box.position+Vector2(87 if primary else 52,36+point*0.31)
-		L.draw(self,face,pos,text,HORIZONTAL_ALIGNMENT_CENTER,available,point,Port.FROST if lit else Port.SCALE)
-		return
-	button_face.key(box,Port.ACTIVE,lit,false)
-	var ink := Port.FROST if lit else Port.SCALE
-	var width := box.size.x-104
-	var pt := L.fitted(font,L.t(text),width,26 if complete and i==0 else 30)
-	_label(box.position+Vector2(24,box.size.y/2+pt/3.0),text,pt,ink,width)
-	var end := box.end-Vector2(36,box.size.y*0.5)
-	draw_line(end-R*28,end,ink,2,true)
-	draw_polyline(PackedVector2Array([end-Vector2(11,10),end,end-Vector2(11,-10)]),ink,2,true)
+	var focused := i==selected and option_focus<0
+	button_face.command(_button_rect(i),L.t(text),i==0,focused,Port.SCALE,28 if i==0 else 26)
 
 func _caption() -> String:
 	match lab.lesson:

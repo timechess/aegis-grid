@@ -110,10 +110,7 @@ func label(x: float,y: float,s: String,sz := 24,c := TEXT,w := -1.0,align := HOR
 func button(rect: Rect2,title: String,key: String) -> void:
 	zones.append([rect,key])
 	var hot := rect.has_point(pointer)
-	var pad := 94.0 if key=="next" else 16.0
-	if key=="next": frame.release_key(rect,hot)
-	else: frame.key(rect,MINT,false,hot)
-	label(rect.position.x+pad,rect.get_center().y+8,title,25 if key=="next" else 22,MINT if hot else TEXT,rect.size.x-2*pad,HORIZONTAL_ALIGNMENT_CENTER)
+	frame.command(rect,L.t(title),key=="next",hot,TEXT,25 if key=="next" else 22)
 
 func number(at: Vector2,n: int,c: Color) -> void:
 	draw_circle(at,23,Frame.BLACK,true,-1,true)

@@ -16,8 +16,17 @@ func check_result(stage: int) -> void:
 	if stage==7: check(report.ends_with("最长连撞 2 段"),"count the initial impact in the chain")
 	var next := flow._next_lesson()
 	check(next.ends_with(flow.TITLES[stage+1] if stage<7 else "休整期教学"),"correct destination")
-	check(flow.font.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x<=flow._button_rect(0).size.x-105,"keep arrow clear")
-	check(flow.font.get_string_size(report,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x<=720,"result inside bevel")
+	var bounds := flow._button_rect(0)
+	check(bounds.end.x<flow._button_rect(1).position.x,"the next lesson and return have separate hit areas")
+	var width := flow.Port.caption_width(bounds.size.x,true)
+	var original := flow.L.english
+	for english: bool in [false,true]:
+		flow.L.english = english
+		var caption := flow.L.t(flow._next_lesson())
+		var size_ := flow.L.fitted(flow.Port.Type.display(),caption,width,28)
+		check(size_>=20,"lesson %d remains legible between the release jaws: %s"%[stage,caption])
+		check(flow.L.fitted(flow.font,flow.LessonPanel.result(lab),720,27)>=20,"result inside bevel")
+	flow.L.english = original
 	await snap("result"+str(stage))
 
 func switch_example() -> void:

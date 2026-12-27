@@ -1,6 +1,7 @@
 extends "DeckArt.gd"
 
 const Lex := preload("res://src/ui/locale/Catalog.gd")
+const Text := preload("FlightText.gd")
 
 # The same metal lip, indexed optic and spring-loaded key appear on the
 # manifest, at the strategy station, and on the ship's departure control.
@@ -52,6 +53,9 @@ func bed(view: Rect2) -> void:
 	film(view,Color("0b1726"),Color("030912"))
 	halo(Vector2(668,235),612,Color("19457271"),2.2)
 	halo(Vector2(1360,1084),637,Color("17355465"),1.6)
+	side_rails(view)
+
+func side_rails(view: Rect2) -> void:
 	for side: int in [-1,1]:
 		var at := Vector2(960+side*922,118)
 		var end := at+Vector2(0,914)
@@ -126,6 +130,24 @@ func key(b: Rect2,ink: Color,lit: bool,over: bool) -> void:
 		edge(Vector2(x,h),Vector2(w-cut,h),ink,2.6)
 	flush()
 
+# Short controls use narrower jaws. Hit bounds stay fixed when the jaws
+# move and the label always clears the innermost stripe.
+static func jaw_scale(width: float) -> float:
+	return clampf(width/455.0,0.68,1.0)
+
+static func caption_width(width: float,primary: bool) -> float:
+	var margin := 6+89*jaw_scale(width) if primary else 19+key_offset(width)
+	return width-2*margin
+
+func command(b: Rect2,caption: String,primary: bool,focused: bool,tone := SCALE,pt := 26) -> void:
+	if primary: release_key(b,focused)
+	else: key(b,ACTIVE,false,focused)
+	var width := caption_width(b.size.x,primary)
+	var face := Type.display() if primary else Type.body()
+	var size_ := Text.fitted(face,caption,width,pt)
+	var pos := b.get_center()+Vector2(-width*0.5,roundf(size_*0.31))
+	c.draw_string(face,pos,caption,HORIZONTAL_ALIGNMENT_CENTER,width,size_,FROST if primary or focused else tone)
+
 # Twin release jaws share their stroke and light-pipe geometry with the
 # cockpit's ignition switch. The key face moves down within its fixed well.
 func release_key(b: Rect2,hot: bool,down := false,enabled := true) -> void:
@@ -142,10 +164,10 @@ func release_key(b: Rect2,hot: bool,down := false,enabled := true) -> void:
 	edge(Vector2(face.position.x,face.end.y),face.end,Color(ink,0.58),1.4)
 	halo(p+drop,h*1.8,Color(ink,0.22 if hot else 0.12),a/h)
 	for s: int in [-1,1]:
-		var u := Vector2(s,0)
+		var u := Vector2(s*jaw_scale(b.size.x),0)
 		var v := Vector2(0,h)
-		var start := p+u*(a-(42 if down else (54 if hot else 69)))
-		var end := p+u*a
+		var end := p+Vector2(s*a,0)
+		var start := end-u*(42 if down else (54 if hot else 69))
 		var lo := start-v
 		var hi := start+v+u*26
 		sheet(lo,end-v-u*12,hi,end+v-u*12,Color("365269"),BLACK)
@@ -159,6 +181,6 @@ func release_key(b: Rect2,hot: bool,down := false,enabled := true) -> void:
 			edge(at+u*2-v*0.24,at+u*2+v*0.24,EDGE,1.2)
 		if enabled:
 			for j in 3:
-				var at := p+u*(a-84+8*j)+drop
+				var at := end-u*(84-8*j)+drop
 				edge(at+u*4-v*0.25,at-u*4+v*0.25,Color(ink,1.0 if hot else 0.88-0.23*j),2.3)
 	flush()
