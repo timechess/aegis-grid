@@ -21,6 +21,40 @@ else:
 
 
 class SuiteChecks(unittest.TestCase):
+    def test_deep_shader_cache_cleanup_spares_the_callers_other_files(self):
+        with TemporaryDirectory() as caller, patch.object(runner.tempfile, "tempdir", caller):
+            keep = Path(caller) / "Aegis-Check-existing"
+            keep.mkdir()
+            marker = keep / "save"
+            marker.write_bytes(b"untouched")
+            with runner.suite_workspace() as work:
+                self.assertTrue(work.parent.samefile(caller))
+                self.assertFalse(str(work).startswith("\\\\?\\"))
+                cache = work / "profile-Dock" / "Godot" / "app_userdata" / "Aegis Grid" / "shader_cache"
+                cache /= "CanvasOcclusionShaderGLES3"
+                if sys.platform == "win32":
+                    # Simulate Godot's long-path writes even with MAX_PATH enforced.
+                    path = str(cache)
+                    cache = Path("\\\\?\\UNC\\" + path[2:] if path.startswith("\\\\") else "\\\\?\\" + path)
+                for _ in range(3):
+                    cache /= "f" * 64
+                cache.mkdir(parents=True)
+                (cache / "shader.cache").write_bytes(b"shader")
+            self.assertEqual(list(Path(caller).iterdir()), [keep])
+            self.assertEqual(marker.read_bytes(), b"untouched")
+
+    def test_windows_temp_prefix_stays_out_of_engine_paths(self):
+        for plain, extended in ((r"C:\Test Run", r"\\?\C:\Test Run"),
+                                (r"\\server\share\run", r"\\?\UNC\server\share\run")):
+            for parent in (plain, extended):
+                with self.subTest(parent=parent), patch.object(sys, "platform", "win32"), \
+                        patch.object(runner.tempfile, "gettempdir", return_value=parent), \
+                        patch.object(runner.tempfile, "TemporaryDirectory") as create:
+                    create.return_value.__enter__.return_value = extended + r"\Aegis-Check-xyz"
+                    with runner.suite_workspace() as work:
+                        self.assertEqual(str(work), plain + r"\Aegis-Check-xyz")
+                    self.assertEqual(create.call_args.kwargs["dir"], extended)
+
     def test_entry_points_support_scripts_and_modules(self):
         for tool in ("test", "test_coop", "test_desktop", "compare_pilots", "export", "export_signal"):
             option = "--list" if tool == "test" else "--help"

@@ -257,10 +257,25 @@ def run_suite(args, work: Path, name: str, path) -> dict:
     return {"checks": int(summary[1]), "message": "\n".join([*metrics, summary[0]])}
 
 
+@contextmanager
+def suite_workspace():
+    # Godot creates shader-cache entries beyond MAX_PATH. Let TemporaryDirectory
+    # own their extended Windows path, keeping ordinary paths for the engine.
+    parent = tempfile.gettempdir()
+    prefix = "\\\\?\\"
+    if sys.platform == "win32" and not parent.startswith(prefix):
+        parent = prefix + ("UNC\\" + parent[2:] if parent.startswith("\\\\") else parent)
+    with tempfile.TemporaryDirectory(prefix="Aegis-Check-", dir=parent) as folder:
+        if sys.platform == "win32":
+            folder = folder.removeprefix(prefix)
+            if folder[:4].upper() == "UNC\\":
+                folder = "\\\\" + folder[4:]
+        yield Path(folder)
+
+
 def run_selected(args, suites, report, started):
     selected = report["selected"]
-    with tempfile.TemporaryDirectory(prefix="Aegis-Check-") as temp:
-        work = Path(temp)
+    with suite_workspace() as work:
         if not args.skip_import:
             prepare_extension_list()
             try:
