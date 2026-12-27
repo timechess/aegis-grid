@@ -153,6 +153,7 @@ func _ready() -> void:
 	check_etch_preview(ui)
 	check_card_copy(ui)
 	await check_hangar(ui,r)
+	await check_strategy_keys(ui,r)
 	check_dispatch(ui,r)
 	await check_choices(ui,r)
 	await check_purchase(ui,r)
@@ -249,6 +250,75 @@ func check_hangar(ui: Dock,r: Run) -> void:
 				check(not socket.intersects(ui.offer_rect(col,count_)),"working across the supply rail must not trigger refits")
 	ui.arrival.finish()
 	await paint()
+
+func check_strategy_keys(ui: Dock,r: Run) -> void:
+	if DisplayServer.get_name()=="headless": return
+	var english := Lab.L.english
+	for id: int in [Run.Strategy.TRAIN,Run.Strategy.VETERANS]:
+		var sample := Run.new()
+		sample.set_bans([0,1,4,6,10,12,13])
+		sample.choose_strategy(id)
+		sample.fleet_rng.seed = 35
+		sample.stock_rng.seed = 580+id
+		sample.enter()
+		sample.slots[0] = sample.card(24)
+		sample.slots[8] = sample.card(18)
+		sample.rebuild()
+		ui.r = sample
+		var balance := sample.p.funds
+		var paid := id==Run.Strategy.VETERANS
+		var slot := "slot 0" if paid else "slot 8"
+		for lang: bool in [false,true]:
+			Lab.L.english = lang
+			var name_ := "Dock-%s-%s"%["paid" if paid else "free","en" if lang else "zh"]
+			ui.execute(slot)
+			await paint()
+			check(ui.key_at(ui.orders.BAR.get_center())=="strategy","strategy badge opens the order sheet")
+			save_frame(name_+"-port")
+			ui.execute("exit" if paid else "dispatch")
+			await paint()
+			if paid:
+				check(ui.key_at(Vector2(790,657))=="title" and ui.key_at(Vector2(1113,657))=="close","leave and stay are distinct exit choices")
+				save_frame(name_+"-exit")
+			else:
+				check(ui.key_at(Vector2(400,300))=="config 18" and ui.key_at(Vector2(1490,300))=="config 18","dispatch row and inset key share a target")
+				check(ui.key_at(Vector2(1490,490)).is_empty(),"a missing order has no active key")
+				save_frame(name_+"-dispatch")
+			ui.execute("close")
+			ui.execute("strategy")
+			ui.execute("order_pick 0")
+			await paint()
+			var center := ui.orders.APPLY.get_center()
+			check(ui.key_at(center)=="order_apply","the order key is available after selecting a target")
+			save_frame(name_+"-apply")
+			mouse(ui,center,true)
+			await paint()
+			check(ui.pressed=="order_apply" and ui.modal_open(),"the order remains pending while held")
+			save_frame(name_+"-held")
+			mouse(ui,center,false,true)
+			check(ui.modal_open() and ui.pressed=="" and sample.p.funds==balance and sample.actions.eligible().is_empty(),"canceling a press neither assigns nor pays for an order")
+			ui.execute("close")
+			ui.execute(slot)
+	var trade := Run.new()
+	trade.choose_strategy(Run.Strategy.TRADE)
+	trade.enter()
+	for i in 12: trade.slots[i] = trade.card(18)
+	trade.offers[0] = 24
+	trade.rebuild()
+	ui.r = trade
+	ui.execute("strategy")
+	await paint()
+	var prev := Vector2(830,885)
+	var next := Vector2(1040,885)
+	check(ui.key_at(prev).is_empty() and ui.key_at(next)=="order_page 1","the first page has no previous action")
+	mouse(ui,next,true)
+	mouse(ui,next,false)
+	await paint()
+	check(ui.key_at(next).is_empty() and ui.key_at(prev)=="order_page -1","the final page has no next action")
+	ui.execute("close")
+	ui.r = r
+	Lab.L.english = english
+	ui.queue_redraw()
 
 func check_dispatch(ui: Dock,r: Run) -> void:
 	var statement := Run.new()

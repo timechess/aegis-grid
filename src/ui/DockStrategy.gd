@@ -8,6 +8,7 @@ const L := preload("FlightText.gd")
 const Dialog := preload("DockDialog.gd")
 const Kind := Dialog.Kind
 const Chart := preload("StarChart.gd")
+const Type := preload("bridge/Type.gd")
 const Crest := preload("StrategyMarks.gd")
 const Forecast := preload("DockForecast.gd")
 const Sheet := preload("StrategyPanel.gd")
@@ -19,6 +20,7 @@ const MINT := Chart.MINT
 const DIM := Chart.DIM
 const GOLD := Chart.GOLD
 const BAR := Rect2(783,10,212,69)
+const BADGE := BAR.position+Vector2(54,33)
 const APPLY := Rect2(1226,854,361,72)
 const PAGE := 10
 const DOUBLE := Run.Orders.DOUBLE
@@ -41,13 +43,18 @@ static func header(c: Variant) -> void:
 	var options := r.actions.options() if not c.read_only else []
 	var chosen := r.actions.assignment() in options
 	var live := options.size()>0 and not chosen
-	Chart.control(c,BAR,hue,live or chosen,hot)
+	c.hangar.key(BAR,hue,live or chosen,hot)
 	var pos := BAR.position
-	Crest.paint(c,id,pos+Vector2(37,33),58,Color.WHITE,r.tactics.get("frame",0))
-	c.label(pos.x+76,pos.y+29,r.actions.preview().name,21,WHITE,127)
+	Crest.paint(c,id,BADGE,46,Color.WHITE,r.tactics.get("frame",0))
 	var line := Msg.dock_strategy if c.read_only else r.actions.status(options)
-	c.label(pos.x+76,pos.y+55,line,17,hue if live or chosen else DIM,125)
-	if live: Chart.flare(c,pos+Vector2(199,12),6,hue)
+	var status := Sheet.E.effect_lines(line,113,16)
+	var tall := status.size()==2
+	c.label(pos.x+81,pos.y+(22 if tall else 28),r.actions.preview().name,18 if tall else 21,WHITE,113)
+	var tone := hue if live or chosen else DIM
+	if tall:
+		for i in 2: c.label(pos.x+81,pos.y+39+i*17,status[i],16,tone,113)
+	else: c.label(pos.x+81,pos.y+52,line,17,tone,113)
+	if live: Chart.flare(c,pos+Vector2(201,12),5,hue)
 
 func open(r: Run) -> void:
 	first = -1
@@ -111,7 +118,6 @@ func _fire(c: Variant) -> bool:
 	var empty := r.space()
 	if not r.use_strategy(pick): return false
 	var hue := Crest.color(r.strategy)
-	var origin := BAR.position+Vector2(36,36)
 	var notes := PackedStringArray([L.t(r.actions.preview().name)])
 	var layer_gains := PackedStringArray()
 	for t in P.NAMES.size():
@@ -121,12 +127,12 @@ func _fire(c: Variant) -> bool:
 		var j: int = pick[1]
 		c.offer = j
 		c.selected = -1
-		c.lights.send(origin,c.offer_center(j,r.offers.size()),hue)
+		c.lights.send(BADGE,c.offer_center(j,r.offers.size()),hue)
 		c.lights.stock(c.offer_rect(j,r.offers.size()))
 		notes.append(L.fmt(Msg.dock_strategy_stocked,[D[r.offers[j]].name]))
 	else:
 		for slot: int in pick:
-			c.lights.send(origin,c.slot_rect(slot).get_center(),hue)
+			c.lights.send(BADGE,c.slot_rect(slot).get_center(),hue)
 		if r.actions.preview().hook==&"copy" and empty>=8 and r.at(empty)==original:
 			c.lights.deliver(c.slot_rect(empty))
 		if r.actions.preview().targets==&"shield":
@@ -323,6 +329,25 @@ func _row(c: Variant,r: Run,j: int) -> void:
 	c.label(center.x+47,center.y+26,desc,18,hue if selected else DIM,w)
 	if selected: Chart.chevron(c,box.end-Vector2(22,42),8,hue)
 
+func _apply_key(c: Variant,r: Run) -> void:
+	var over: bool = c.zone(APPLY,"order_apply")
+	var held: bool = over and c.pressed=="order_apply"
+	c.hangar.release_key(APPLY,over,held)
+	var center := APPLY.get_center()+Vector2(0,4 if held else 0)
+	var width := APPLY.size.x-178
+	var cost: int = r.actions.preview().cost
+	if not cost:
+		c.mid(center.x-width/2,center.y+8,width,r.actions.verb(),24,WHITE)
+		return
+	# Center the caption and price as one unit between the release jaws.
+	var title := L.msg("dock_strategy_activate")
+	var price := 44+Type.body().get_string_size(str(cost),HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+	var span := minf(width-price,Type.body().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x)
+	var x := center.x-(span+price)/2
+	c.label(x,center.y+8,title,24,WHITE,span)
+	Chart.coin(c,Vector2(x+span+25,center.y),GOLD)
+	c.label(x+span+44,center.y+8,str(cost),24,GOLD)
+
 func draw(c: Variant) -> void:
 	var r: Run = c.r
 	_summary(c,r)
@@ -341,19 +366,11 @@ func draw(c: Variant) -> void:
 		for j in range(page*PAGE,mini(rows.size(),(page+1)*PAGE)): _row(c,r,j)
 		if preview: c.label(778,832,preview,21,MINT,807)
 		if rows.size()>PAGE:
-			c.btn(772,860,113,54,Msg.dock_strategy_previous,"order_page -1",MINT if page>0 else DIM)
+			c.btn(772,860,113,54,Msg.dock_strategy_previous,"order_page -1",MINT,false,page>0)
 			c.mid(887,896,103,"%d / %d"%[page+1,ceili(float(rows.size())/PAGE)],20,DIM)
-			c.btn(992,860,113,54,Msg.dock_strategy_next,"order_page 1",MINT if (page+1)*PAGE<rows.size() else DIM)
+			c.btn(992,860,113,54,Msg.dock_strategy_next,"order_page 1",MINT,false,(page+1)*PAGE<rows.size())
 		if not pick.is_empty() and pick!=r.actions.eligible():
-			var over: bool = c.zone(APPLY,"order_apply")
-			Chart.launch(c,APPLY,0.0,false,over)
-			var cost: int = r.actions.preview().cost
-			if cost:
-				c.mid(APPLY.position.x+17,APPLY.get_center().y+9,153,Msg.dock_strategy_activate,23,Chart.INK)
-				Chart.coin(c,APPLY.get_center()+Vector2(9,0),Chart.INK)
-				c.label(APPLY.get_center().x+31,APPLY.get_center().y+9,str(cost),24,Chart.INK)
-			else:
-				c.mid(APPLY.position.x+9,APPLY.get_center().y+9,APPLY.size.x-93,r.actions.verb(),23,Chart.INK)
+			_apply_key(c,r)
 		elif not pick.is_empty(): c.mid(1226,903,361,Msg.strategy_orders_selected,24,GOLD)
 	if r.actions.can_clear():
 		c.btn(1055,130,218,54,Msg.dock_clear,"order_clear",DIM)

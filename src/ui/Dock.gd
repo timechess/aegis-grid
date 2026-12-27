@@ -134,13 +134,29 @@ func zone(rect: Rect2,key: String) -> bool:
 	zones.append([rect,key])
 	return rect.has_point(pointer)
 
-func btn(x: float,y: float,w: float,h: float,s: String,key: String,ink := TEXT,on := false) -> void:
+func btn(x: float,y: float,w: float,h: float,s: String,key: String,ink := TEXT,on := false,enabled := true) -> void:
 	var rect := Rect2(x,y,w,h)
-	var lit := zone(rect,key)
-	if key in ["dispatch","bans","exit","ledger","receipt","all","up","lock"]:
-		hangar.key(rect,ink,on,lit)
-	else: Chart.control(self,rect,ink,on,lit)
-	mid(x,y+h/2+8,w,s,22,TEXT if on else ink)
+	var over := zone(rect,key if enabled else "")
+	_key_face(rect,s,ink if enabled else DIM.darkened(0.25),on,over and enabled)
+
+func _key_face(rect: Rect2,caption: String,ink: Color,on: bool,over: bool,pt := 22) -> void:
+	hangar.key(rect,ink,on,over)
+	if caption.is_empty(): return
+	# The inset light sits farther in on wide keys. Keep the caption between
+	# that contact and the sloped right rim, including on the small header.
+	var left := 19.0+hangar.key_offset(rect.size.x)
+	var width := rect.size.x-left-16
+	var x := rect.position.x+left
+	var y := rect.get_center().y
+	var text := L.t(caption)
+	var tone := TEXT if on or over else ink
+	var font := Type.body()
+	var size_ := L.fitted(font,text,width,pt)
+	if size_<18 and rect.size.y>=52 and text.contains(" "):
+		var lines := text.split(" ",false,1)
+		for i in lines.size(): mid(x,y-4+20*i,width,lines[i],18,tone)
+	else:
+		draw_string(font,Vector2(x,y+roundf(size_*0.32)),text,HORIZONTAL_ALIGNMENT_CENTER,width,size_,tone)
 
 func icon(t: int,x: float,y: float,size_px: float,c := TEXT) -> void:
 	draw_texture_rect(ICON[t],Rect2(x,y,size_px,size_px),false,c)
@@ -868,8 +884,8 @@ func protocols() -> void:
 			label(650,c.y+7+(j-(lines.size()-1)*0.5)*(22 if lines.size()>2 else 27),lines[j],20,TEXT if ready else DIM)
 		if ready:
 			var button := Rect2(1390,c.y-28,198,56)
-			Chart.control(self,button,ink,not assigned.is_empty(),hot)
-			mid(1395,c.y+8,188,assigned if assigned else (Msg.dock_pick_source if n==59 else Msg.dock_target_4),19,ink)
+			var caption := assigned if assigned else (Msg.dock_pick_source if n==59 else Msg.dock_target_4)
+			_key_face(button,caption,ink,not assigned.is_empty(),hot,19)
 		else:
 			var status := EffectText.effect_lines(reason,206,18)
 			for k in status.size(): mid(1386,c.y+6+(k-(status.size()-1)*0.5)*25,206,status[k],18,ink)
@@ -1229,7 +1245,8 @@ func _draw() -> void:
 		if dialog.kind==Kind.EXIT: exit_popup()
 		elif modal_open(): popup()
 		return
-	label(83,61,Msg.dock_final_refit if r.fitting else Msg.port_view_port,29 if r.fitting else 33)
+	if r.fitting: label(83,58,Msg.dock_final_refit,29,TEXT,120)
+	else: label(83,61,Msg.port_view_port,33)
 	if r.bans.size(): btn(211,19,120,54,Msg.factions_this_run,"bans",DIM)
 	orders.header(self)
 	if r.fitting:
