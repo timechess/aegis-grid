@@ -3,7 +3,11 @@ extends RefCounted
 # Small screen-only instruments that cannot be reconstructed from ship
 # motion (e.g. a partial magazine on a spectator joining halfway through).
 # Slots use bytes so the whole bank takes less space than a single ray.
-const P := preload("res://src/build/Pacts.gd")
+const Run := preload("res://src/campaign/DockRun.gd")
+const P := Run.P
+const Guns := preload("res://src/build/FireControl.gd")
+const Flight := preload("res://src/build/FlightTriggers.gd")
+const Terminal := preload("res://src/build/TerminalControl.gd")
 enum {
 	ECHO, COMET, MOON, WELL, SPARKS, SPARK_AGE, WING, STAR, WING_LEFT, WING_AGE,
 	WING_SHOT, LOCK_GRADE, LOCK_LEFT, OPENING, WINDOW, SAND, SAND_LEFT, CROWN,
@@ -28,11 +32,11 @@ static func valid(data: PackedByteArray) -> bool:
 static func sample(fx: Variant) -> PackedByteArray:
 	var data := blank()
 	var now: int = fx.now
-	var r: Variant = fx.r
+	var r: Run = fx.r
 	var p: P = fx.p
-	var g: Variant = fx.guns
-	var f: Variant = fx.flight
-	var t: Variant = fx.terminal
+	var g: Guns = fx.guns
+	var f: Flight = fx.flight
+	var t: Terminal = fx.terminal
 	if g.echo_end>now and r.effect_enabled(41):
 		data[ECHO] = g.echo_power
 		data[ECHO_LEFT] = clampi(g.echo_end-now,0,180)
@@ -69,7 +73,7 @@ static func sample(fx: Variant) -> PackedByteArray:
 	if fx.ship.bridge_active:
 		data[BRIDGE] = mini(240,p.bridge_stacks())
 		data[BRIDGE_GRADE] = p.bridge_rank
-		data[BRIDGE_AGE] = clampi(fx.now-fx.bridge_at,0,18)
+		data[BRIDGE_AGE] = clampi(now-fx.bridge_at,0,18)
 	if f.deferred>0:
 		data[STRING] = clampi(ceili(f.deferred),1,100)
 		data[OWED] = clampi(roundi(100*f.balance_due()/f.deferred),0,100)

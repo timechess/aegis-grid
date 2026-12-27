@@ -28,6 +28,7 @@ const SECTOR_SHOT_TICKS := 130
 const ClockShow := preload("res://src/render/ClockVolley.gd")
 var clock_show: ClockShow
 var fx: ModuleFX
+var _panel_dirty := true
 var fixed: bool:
 	get: return menu or lesson>0 or (duel_mode and fixed_view)
 var sector: Sector
@@ -243,6 +244,7 @@ func restart() -> void:
 	slow_frames = 0
 	hit_confirm = 0
 	fx = null
+	_panel_dirty = true
 	flight_log = FlightLog.new() if current_plan and current_plan.cooperative else null
 	clear_rounds()
 	var enabled := duel.enabled
@@ -736,6 +738,7 @@ func _physics_process(_dt: float) -> void:
 	if flow.coop.visible and (not flow.coop.party or flow.coop.local_done or flow.coop.party.paused): return
 	if clock_show and clock_show.hold_world():
 		fx.advance_frozen_lances()
+		_panel_dirty = true
 		return
 	# Timed combat and phase pickups keep running through local hitstop.
 	if pilot or (current_plan and current_plan.cooperative) or (sector and sector.boss and sector.boss.field_live()):
@@ -1188,6 +1191,7 @@ func _update_gate(pre: Vector2, drive: Vector2) -> void:
 		audio.cue("dock" if gate==4 else "gate")
 
 func _sync(reset: bool) -> void:
+	_panel_dirty = true
 	if reset:
 		previous_pos = ship.pos
 		previous_heading = ship.heading
@@ -1225,7 +1229,11 @@ func _display(weight: float) -> void:
 	wake.display(hull.position,Vector2.from_angle(hull.rotation-PI/2),hull.scale,hull.bank)
 	discharge.visible = not menu and (fx!=null or ship.pacts.active(Model.Pacts.RAM) or factions.fold>0 or factions.chrono>0)
 	if discharge.visible:
-		if fx: fx.panel = fx.DisplayState.sample(fx)
+		# One panel per displayed simulation state. Intermediate poses
+		# change geometry, but never magazine counts or cooldowns.
+		if fx and _panel_dirty:
+			fx.panel = fx.DisplayState.sample(fx)
+			_panel_dirty = false
 		discharge.queue_redraw()
 	ordnance.queue_redraw()
 	if duel_mode:

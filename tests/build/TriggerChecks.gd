@@ -1361,10 +1361,13 @@ func visible_receipts() -> void:
 	check(not M.sample(fx)[M.SAND] and not fx.sound_ticks.has("glass_flip"),"half a shield does not flip the glass")
 	d.shield -= 1
 	flight.flip()
-	var m := M.sample(fx)
+	lab._sync(true)
+	var m: PackedByteArray = fx.panel
 	check(m[M.SAND]==9 and m[M.SAND_LEFT]==140 and m[M.SAND_GRADE]==2,"the whole seven-second window is visible")
 	jump(420)
-	check(not M.sample(fx)[M.SAND],"unused grains expire")
+	lab._sync(false)
+	lab._display(0.5)
+	check(not fx.panel[M.SAND],"expired grains stay off between physics steps")
 	equip([119])
 	d.pulse = 80
 	d.shield = 0
