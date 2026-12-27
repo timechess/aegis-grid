@@ -6,6 +6,7 @@ extends RefCounted
 # Older captains can reject valid kills or lose flights during migration.
 const PROTOCOL := "ag10-3"
 const AUTO_PROTOCOL := PROTOCOL+"-auto"
+const RESUME_PATH := "/resume"
 const CAPACITY := 4
 const MAX_CONNECTIONS := 128
 const MAX_SIGNAL := 16384
@@ -62,8 +63,8 @@ func _names(room: Dictionary) -> Dictionary:
 	return names
 
 func _register(c: Dictionary, message: Array, at: int) -> void:
-	# [hello/resume, rules, room key, create, display name, reconnect nonce]
-	if message.size()!=6 or message[0] not in ["hello","resume"] or message[1]!=version:
+	# [hello, rules, room key, create, display name, reconnect nonce]
+	if message.size()!=6 or message[0]!="hello" or message[1]!=version:
 		_deny(c,"version")
 		return
 	if not message[2] is String or not message[3] is bool or not message[4] is String or not message[5] is String:
@@ -71,7 +72,8 @@ func _register(c: Dictionary, message: Array, at: int) -> void:
 		return
 	var code: String = message[2]
 	var create: bool = message[3]
-	var resume_only: bool = message[0]=="resume"
+	# LAN guests know an address, but that port might now serve a different room.
+	var resume_only: bool = not private_code.is_empty() and c.socket.get_requested_url().ends_with(RESUME_PATH)
 	if create and resume_only:
 		_deny(c,"invalid")
 		return

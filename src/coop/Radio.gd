@@ -36,6 +36,7 @@ var announced := false
 var retry_at := 0
 var retry_listen_at := 0
 var retired := {}
+var released := {}
 var locked := false
 var events: Array[Array] = []
 var frames := {}
@@ -133,6 +134,8 @@ func relocate(order: Array, now: int) -> void:
 	if lan_url(invite).is_empty(): return # Independent short-code service.
 	# The mesh survives a LAN handoff. Retire just the old signal socket
 	# and wait for the new captain to send a separate ticket to each seat.
+	for k: int in order:
+		if links.has(k): links[k].offline = false
 	if socket:
 		socket.close()
 		socket = null
@@ -205,7 +208,10 @@ func _connect(now: int) -> void:
 	socket.heartbeat_interval = 5.0
 	announced = false
 	if not locked and not until: until = now+SIGNAL_MS
-	if socket.connect_to_url(address)!=OK:
+	# Keep the ag10-3 greeting for older captains. A LAN-only route makes
+	# a missing reservation fail closed on a listener that reuses a port.
+	var path := Beacon.RESUME_PATH if id and token.is_empty() else ""
+	if socket.connect_to_url(address+path)!=OK:
 		_disconnected(now,"network")
 
 func _disconnected(now: int,reason: String) -> void:
@@ -280,6 +286,14 @@ func _receive_ice(k: int, msg: Array, now: int) -> void:
 		for a: Array in l.pending: pc.add_ice_candidate(a[1],int(a[2]),a[3])
 		l.pending.clear()
 
+func _peer_joined(k: int, callsign: String, now: int) -> void:
+	# A pilot can join before or after our own welcome. Reuse the mesh
+	# only for a surviving seat, never for a new occupant of the same id.
+	if locked and (links.has(k) or retired.has(k)): return
+	if promoted and links.has(k) and not retired.has(k) and not links[k].offline: return
+	retired.erase(k)
+	_new_peer(k,callsign,now)
+
 func _read(msg: Array, now: int) -> void:
 	if msg.is_empty(): return
 	match msg[0]:
@@ -289,17 +303,10 @@ func _read(msg: Array, now: int) -> void:
 			until = 0
 			id = int(msg[1])
 			if not locked: captain = int(msg[2])
-			for key: String in msg[3]:
-				if not links.has(int(key)) and not retired.has(int(key)): _new_peer(int(key),str(msg[3][key]),now)
+			for key: String in msg[3]: _peer_joined(int(key),str(msg[3][key]),now)
 		"peer":
 			if msg.size()!=3 or not msg[1] is float or not msg[2] is String: return
-			var k := int(msg[1])
-			if locked and (links.has(k) or retired.has(k)): return
-			if promoted and links.has(k) and not retired.has(k):
-				links[k].offline = false
-				return
-			retired.erase(k)
-			_new_peer(k,msg[2],now)
+			_peer_joined(int(msg[1]),msg[2],now)
 		"signal":
 			if msg.size()==3 and msg[1] is float and msg[2] is Array: _receive_ice(int(msg[1]),msg[2],now)
 		"error":
@@ -307,6 +314,12 @@ func _read(msg: Array, now: int) -> void:
 		"offline":
 			if msg.size()!=2 or not msg[1] is float: return
 			var k := int(msg[1])
+			if not locked and id==captain:
+				# A lobby listener frees the number immediately. A new peer
+				# can take it in this very poll, before Party sees the change.
+				released[k] = true
+				_drop(k)
+				return
 			# A lobby move closes the old WebSockets before all peers have
 			# processed their handoff. Never tear down a live data path here.
 			if links.has(k): links[k].offline = true
@@ -388,9 +401,7 @@ func poll(now: int) -> void:
 		if socket.get_ready_state()==WebSocketPeer.STATE_OPEN:
 			if not announced:
 				announced = true
-				# A LAN endpoint may already serve a different voyage.
-				var intent := "resume" if id and token.is_empty() else "hello"
-				_signal([intent,protocol,token,creating and id==0,label,nonce])
+				_signal(["hello",protocol,token,creating and id==0,label,nonce])
 			for i in mini(64,socket.get_available_packet_count()):
 				var msg: Variant = JSON.parse_string(socket.get_packet().get_string_from_utf8())
 				if msg is Array: _read(msg,now)

@@ -1408,6 +1408,20 @@ func lobby_votes() -> void:
 	check(not room.apply(2,previous,next_vote,"ready",[true]),"in-flight vote cannot approve a larger roster")
 	check(not room.s.pilots[2].ready,"new roster needs a fresh vote")
 	send(2,"ready",[true])
+	# Both notifications can be queued by the time the captain next pumps.
+	# Even an identical callsign must not inherit votes or reactions.
+	var host := replica(1)
+	var radio := host.radio
+	radio.id = 1
+	radio.captain = 1
+	host._emote(2,0)
+	radio._read(["offline",2.0],host.now)
+	radio.names[2] = "South"
+	radio.links = {2:{"open":true},3:{"open":true}}
+	host._lobby()
+	var seat: Dictionary = host.room.s.pilots[2]
+	check(seat.name=="South" and seat.ack==0 and not seat.ready and not host.emotes.has(2),"same-poll replacement clears the prior occupant")
+	check(not host.room.apply(2,room.s.seq,seat.ack+1,"ready",[true]),"a stale vote cannot ready the new occupant")
 
 func difficulty_checks() -> void:
 	for automatic: bool in [false,true]:

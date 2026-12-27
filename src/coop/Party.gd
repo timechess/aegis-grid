@@ -240,8 +240,8 @@ func _state(k: int, msg: Array) -> void:
 	if not room.s.is_empty():
 		for member: int in room.s.order:
 			if member not in next.order:
-				radio.retired[member] = true
-				_forget_viewer(member)
+				if next.stage!="lobby" or member==k: radio.retired[member] = true
+				_forget_seat(member)
 	var left := clampi(msg[2],0,Room.LONGEST_MS)
 	# A delayed heartbeat cannot reopen a closed shop. Pausing the room
 	# moves the deadline, but does not roll the last second back.
@@ -325,7 +325,7 @@ func _message(k: int, msg: Array) -> void:
 		"leave":
 			if captain() and room.s.pilots.has(k):
 				radio.retired[k] = true
-				_forget_viewer(k)
+				_forget_seat(k)
 				_leave_seat(k)
 				_send(k,["bye"])
 		"bye":
@@ -348,11 +348,21 @@ func _transfer_invites() -> void:
 				_send(k,["relocate",room.s.term,radio.invite,radio.moving[k]])
 
 func _lobby() -> void:
+	if not captain():
+		if not radio.links.has(room.s.host): problem = "closed"
+		# Roster and signaling can arrive in either order. Keep a channel
+		# across handoff until both agree that its owner has left.
+		for k: int in radio.links.keys():
+			if radio.links[k].offline and not room.s.pilots.has(k): radio._drop(k)
+		return
+	for k: int in room.s.order.duplicate():
+		if k==self_id or (radio.links.has(k) and not radio.released.has(k)): continue
+		room.leave(k)
+		_forget_seat(k)
+	radio.released.clear()
 	for k: int in radio.links:
 		if room.s.pilots.has(k) or radio.retired.has(k) or not radio.connected(k): continue
 		room.add(k,radio.names[k])
-	for k: int in room.s.order.duplicate():
-		if k!=self_id and not radio.links.has(k): room.leave(k)
 
 func _silent(k: int) -> bool:
 	return k!=self_id and (not radio.connected(k) or now-radio.links[k].heard>LOST)
@@ -386,13 +396,14 @@ func _connection() -> void:
 		var was_captain: bool = lost==s.host
 		radio.retired[lost] = true
 		radio._drop(lost)
-		_forget_viewer(lost)
+		_forget_seat(lost)
 		_leave_seat(lost)
 		_clear_pause()
 		if was_captain: _change_captain()
 		_resend()
 
-func _forget_viewer(id: int) -> void:
+func _forget_seat(id: int) -> void:
+	emotes.erase(id)
 	viewers.erase(id)
 	dock_viewers.erase(id)
 	dock_sent.erase(id)
@@ -448,8 +459,7 @@ func pump(at: int) -> void:
 		if now>=handshake: problem = "timeout"
 		return
 	if room.s.stage=="lobby":
-		if captain(): _lobby()
-		elif not radio.links.has(room.s.host): problem = "closed"
+		_lobby()
 	elif room.s.stage!="end":
 		_connection()
 		if not frozen and paused and room.due: room.due += elapsed

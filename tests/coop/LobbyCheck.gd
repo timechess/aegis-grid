@@ -6,6 +6,7 @@ const Party := preload("res://src/coop/Party.gd")
 var a := Party.new()
 var b := Party.new()
 var c := Party.new()
+var voter := Party.new()
 var replacement := Party.new()
 var late := Party.new()
 var stale := Party.Radio.new()
@@ -18,7 +19,7 @@ var term := 0
 var left := 0
 
 func _initialize() -> void:
-	for member: Party in [a,b,c,replacement]: local_peer(member.radio)
+	for member: Party in [a,b,c,voter,replacement]: local_peer(member.radio)
 	start = Time.get_ticks_msec()
 	a.open("A")
 	a.radio.invite = "127.0.0.1:%d"%a.radio.port
@@ -26,12 +27,12 @@ func _initialize() -> void:
 	b.open("B",code)
 
 func finish(ok: bool) -> void:
-	if ok: print("PASS LAN lobby and mid-voyage migration, sealed rejoin, repaired WebRTC, launch and departure")
+	if ok: print("PASS LAN lobby migration, new occupant vote, sealed rejoin, repaired WebRTC, launch and departure")
 	else:
 		printerr("Lobby failure at ",stage)
 		for p: Party in [a,b,c,replacement]:
 			print(p.radio.label," ",p.self_id," ",p.problem," ",p.room.s.get("order",[])," links ",p.radio.links.keys()," ready ",p.ready_links())
-	for p: Party in [a,b,c,replacement]: p.close()
+	for p: Party in [a,b,c,voter,replacement]: p.close()
 	late.close()
 	stale.close()
 	quit(0 if ok else 1)
@@ -70,20 +71,33 @@ func _process(_dt: float) -> bool:
 					return false
 				c.radio.retry_at = now
 			if a.closed and b.captain() and b.ready_links() and c.ready_links() and b.radio.invite!=code and b.radio.invite==c.radio.invite:
-				# A previous voyage at the same endpoint must never reserve D's seat.
-				stale.open("Former",b.radio.invite,false,now)
+				# A previous voyage at the same endpoint must never take a new seat.
 				stale.id = 1
+				stale.open("Former",b.radio.invite,false,now)
 				stage += 1
 		3:
-			if replacement.radio.label.is_empty():
+			if voter.radio.label.is_empty():
 				stale.poll(now)
 				if not stale.error: return false
 				if stale.error!="missing" or not interrupted:
 					finish(false)
 					return false
 				stale.close()
-				replacement.open("D",b.radio.invite)
+				voter.open("Voter",b.radio.invite)
+			if replacement.radio.label.is_empty():
+				voter.pump(now)
+				if not voter.problem:
+					if voter.ready_links() and not voter.serial: voter.action("ready",[true])
+					if b.room.s.pilots.has(1) and b.room.s.pilots[1].ready: voter.radio.socket.close()
+				# Stay on the error screen with the old WebRTC channels open.
+				elif not b.radio.service.rooms[b.radio.token].peers.has(1):
+					replacement.open("D",b.radio.invite)
+				return false
 			if replacement.ready_links() and b.ready_links() and c.ready_links() and b.room.s.order==[2,3,1]:
+				var seat: Dictionary = b.room.s.pilots[1]
+				if voter.self_id!=1 or seat.name!="D" or seat.ready or seat.ack!=0:
+					finish(false)
+					return false
 				for p: Party in [b,c,replacement]: p.action("ready",[true])
 				stage += 1
 		4:
