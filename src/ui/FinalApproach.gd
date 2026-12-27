@@ -68,8 +68,8 @@ func _begin(head: String, team: bool) -> void:
 	linked = team
 	elapsed = 0.0
 	steady = flow.lab.steady
-	opponent.preview = head
 	opponent.rotation = Archive.ROTATE[head]
+	opponent.set_preview(head)
 	flow.lab.audio.notify("ui_chart")
 	show()
 	_pose()
@@ -104,8 +104,7 @@ func _pose() -> void:
 	opponent.scale = Vector2.ONE*ratio*lerpf(0.88,1.0,reveal)
 	opponent.position = size*0.5-Vector2(960,540)+SUN-rect.get_center()*opponent.scale+Vector2(0,7*sin(t*1.5))
 	opponent.modulate = Color("191122").lerp(WHITE,reveal)
-	opponent.preview_clock = 0.65+0.49*t
-	opponent.queue_redraw()
+	opponent.set_preview(opponent.preview,0.65+0.49*t)
 	modulate.a = 1.0-smoothstep(DURATION-0.25,DURATION,elapsed)
 	self_modulate.a = 1.0-smoothstep(DURATION-0.54,DURATION-0.22,elapsed)
 	opponent.modulate.a = self_modulate.a

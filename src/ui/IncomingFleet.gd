@@ -35,11 +35,8 @@ func show_ship(key: String,at: Vector2,bounds: Vector2,known: bool) -> void:
 	item.position = at-shape.get_center()*scale_factor
 	item.scale = Vector2.ONE*scale_factor
 	item.material = null if known else shadow
-	if item.preview!=key:
-		item.preview = key
-		item.preview_clock = 0.65
-		item.rotation = Archive.ROTATE.get(key,-0.36)
-		item.queue_redraw()
+	item.rotation = Archive.ROTATE.get(key,-0.36)
+	item.set_preview(key)
 	item.show()
 	used += 1
 

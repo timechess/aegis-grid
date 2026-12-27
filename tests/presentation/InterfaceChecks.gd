@@ -307,6 +307,7 @@ func play_through() -> void:
 	for portrait in records.route:
 		if portrait.visible: shown_bosses.append(portrait.preview)
 	check(shown_bosses==r.schedule,"visible boss portraits match the saved schedule in order")
+	await record_portraits()
 	check(not records.hits.has("select 0") and not records.hits.has("page 1"),"single clear has no false navigation")
 	for j in range(1,4):
 		click(records.offset+records.hits["panel %d"%j].get_center())
@@ -392,6 +393,25 @@ func new_shapes() -> void:
 			lab.advance(Z,Vector2.RIGHT,false,Z)
 			if i==43 or i==80: await paint("elite"+group+str(i))
 		check(d.units.size()>=3,"elite formation "+group)
+
+func record_portraits() -> void:
+	var records := lab.flow.records
+	var portrait := records.route[0]
+	var redraws := [0]
+	var count := func() -> void: redraws[0] += 1
+	portrait.draw.connect(count)
+	records.queue_redraw()
+	await RenderingServer.frame_post_draw
+	check(redraws[0]==0,"unchanged record portraits survive a page repaint")
+	var scale_before := records.scale
+	records.scale *= 0.8
+	records.queue_redraw()
+	await RenderingServer.frame_post_draw
+	check(redraws[0]==1,"a changed screen scale refreshes portrait line widths")
+	portrait.draw.disconnect(count)
+	records.scale = scale_before
+	records.queue_redraw()
+	await RenderingServer.frame_post_draw
 
 func range_display() -> void:
 	lab.flow.title()

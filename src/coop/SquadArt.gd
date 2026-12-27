@@ -37,7 +37,6 @@ var s := {}
 var me := 0
 var t := 0.0
 var sticker_seats: Array[int] = []
-var preview_scale := 0.0
 
 func _text(x: float, y: float, message: String, pt := 24, color := WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Lettering.display() if pt>=30 else Lettering.body()
@@ -172,21 +171,16 @@ func prepare_bounty(cards: Array) -> void:
 			icon.position = at-outline.get_center()*factor
 			icon.scale = Vector2.ONE*factor
 			icon.rotation = Archive.ROTATE.get(key,-0.36)
-			icon.preview = key
+			icon.set_preview(key,t)
 			icon.show()
-			icon.queue_redraw()
 	for j in range(used,layer.get_child_count()): layer.get_child(j).hide()
 
 func _animate_previews() -> void:
 	var layer: Node2D = c.previews
 	layer.position = c.offset
-	var scale := layer.get_screen_transform().x.length_squared()
 	for i in layer.get_child_count():
 		var icon: Fleet = layer.get_child(i)
-		if icon.visible and (icon.preview_clock!=t or preview_scale!=scale):
-			icon.preview_clock = t
-			icon.queue_redraw()
-	preview_scale = scale
+		if icon.visible: icon.set_preview(icon.preview,t)
 
 func _draft() -> void:
 	var is_module: bool = s.stage=="module"

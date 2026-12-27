@@ -38,6 +38,7 @@ func present(which: int,opponent: String,t: float) -> void:
 	mode = which
 	clock = t
 	var sway := sin(clock*0.94)
+	var pose := 0.65+t*0.41
 	for i in fleet.size():
 		fleet[i].visible = mode==Mode.SURVIVAL or (mode==Mode.RUSH and i==0)
 	match which:
@@ -46,24 +47,20 @@ func present(which: int,opponent: String,t: float) -> void:
 			for i in WING.size():
 				var e := fleet[i]
 				var a: Array = WING[i]
-				e.preview = a[0]
 				e.position = a[1]+Vector2(cos(clock+i),sin(clock*0.67+i))*9
 				e.scale = Vector2.ONE*a[2]
 				e.rotation = a[3]
 				e.modulate = Color(a[4],a[4],a[4])
+				e.set_preview(a[0],pose)
 		Mode.RUSH:
 			var boss := fleet[0]
 			var frame: Rect2 = Catalogue.FOOTPRINT[opponent]
-			boss.preview = opponent
 			boss.rotation = Catalogue.ROTATE[opponent]
 			boss.scale = Vector2.ONE*minf(864/frame.size.x,603/frame.size.y)
 			boss.position = SUN-frame.get_center()*boss.scale+Vector2(0,sway*7)
 			boss.modulate = Color.WHITE
+			boss.set_preview(opponent,pose)
 			_pose(Vector2(1289+sway*12,870+cos(t)*7),0.33,2.07)
-	for e in fleet:
-		if e.visible:
-			e.preview_clock = 0.65+t*0.41
-			e.queue_redraw()
 	queue_redraw()
 
 func _pose(at: Vector2,angle: float,ratio: float) -> void:

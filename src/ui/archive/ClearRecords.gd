@@ -52,6 +52,7 @@ var section := 0
 var extra := false
 var mode: int = Run.Mode.STANDARD
 var route: Array[Art] = []
+var _portraits := 0
 
 func _ready() -> void:
 	super()
@@ -147,11 +148,15 @@ func key_pressed(key: Key) -> void:
 
 func _draw() -> void:
 	if not visible: return
+	_portraits = 0
+	_draw_page()
+	for i in range(_portraits,route.size()): route[i].hide()
+
+func _draw_page() -> void:
 	var history := list()
 	var attempt := mode in [Run.Mode.RUSH,Run.Mode.SURVIVAL]
 	var summary := "" if history.is_empty() or attempt else L.msg("clear_records_total_clears")%history.size()
 	background(Msg.clear_records_records if mode==Run.Mode.STANDARD else Run.Voyage.ROUTES[mode],summary)
-	for ship in route: ship.hide()
 	if history.is_empty():
 		var p := Vector2(960,455)
 		for i in 3:
@@ -237,24 +242,23 @@ func draw_history(history: Array,saved: Dictionary) -> void:
 		var hue := GOLD if i==3 else MINT
 		if not compact and i<3:
 			draw_line(p+Vector2.DOWN*radius,p+Vector2.DOWN*(step-radius),Color(MINT,0.38),1.8,true)
-		_portrait(i,key,p,radius,hue)
+		_portrait(key,p,radius,hue)
 		var x := cell.x+(98 if compact else 195)
 		text(x,p.y-8,L.msg("build_panel_wave")%Run.Voyage.BOSS[i],19,DIM)
 		text(x,p.y+23,Stats.ROWS[key][0],22 if compact else 28,GOLD if i==3 else WHITE)
 
-func _portrait(i: int,key: String,p: Vector2,radius: float,hue: Color) -> void:
-	var ship := route[i]
+func _portrait(key: String,p: Vector2,radius: float,hue: Color) -> void:
+	var ship := route[_portraits]
+	_portraits += 1
 	var box: Rect2 = Portrait.FOOTPRINT[key]
 	Chart.glow(self,p,Vector2.ONE*radius*1.6,Color(hue,0.17))
 	draw_arc(p,radius,0,TAU,64,Color(hue,0.40),1.5,true)
 	for side in 2: draw_arc(p,radius+4,side*PI-0.3,side*PI+0.3,11,hue,2,true)
-	ship.visible = true
-	ship.preview = key
-	ship.preview_clock = 0.65
 	ship.rotation = Portrait.ROTATE[key]
 	ship.scale = Vector2.ONE*radius*1.68/maxf(box.size.x,box.size.y)
 	ship.position = offset+p-box.get_center()*ship.scale
-	ship.queue_redraw()
+	ship.set_preview(key)
+	ship.show()
 
 func _attempt_row(item: Dictionary,b: Rect2) -> void:
 	var trial := mode==Run.Mode.RUSH
@@ -306,7 +310,7 @@ func _trial(item: Dictionary) -> void:
 		var tone := Color("ff987e") if failed else GOLD
 		registers.etching(Rect2(566,y-40,1283,80),tone,false)
 		text(602,y+9,"%02d"%(start+i+1),25,DIM,104)
-		_portrait(i,fights.order[i],Vector2(768,y),36,tone)
+		_portrait(fights.order[i],Vector2(768,y),36,tone)
 		text(857,y+10,Stats.caption(fights.order[i]),29,WHITE,356)
 		text(1250,y+9,L.msg("clear_records_armor_lost")%fights.losses[i],24,DIM,275)
 		text(1540,y+9,Msg.clear_records_lost if failed else Msg.practice_readout_defeated,25,tone,266,HORIZONTAL_ALIGNMENT_RIGHT)

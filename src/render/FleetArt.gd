@@ -26,6 +26,7 @@ var lab: Node2D
 var top := false
 var preview := ""
 var preview_clock := 0.0
+var _preview_scale := 0.0
 var pen := preload("LineShips.gd").new()
 const Sight := preload("AttackSight.gd")
 const DrillField := preload("res://src/training/DrillField.gd")
@@ -190,6 +191,15 @@ func approach(entering: Array[Sector.Unit], axis: Vector2, marker: Vector2, elap
 			pen.flush()
 			draw_set_transform(Z)
 
+# Set the pose after placing the canvas. Translations and tint changes
+# reuse its lines, but the feather width depends on the screen scale.
+func set_preview(key: String,clock := 0.65) -> void:
+	if preview==key and preview_clock==clock and is_equal_approx(_preview_scale,get_screen_transform().x.length()):
+		return
+	preview = key
+	preview_clock = clock
+	queue_redraw()
+
 func _draw() -> void:
 	pen.c = self
 	sights.c = self
@@ -202,7 +212,8 @@ func paint() -> void:
 	if preview!="":
 		# Keep the feather width in screen pixels in both the contact strip and
 		# the enlarged dossier. Boss portraits use quarter-scale design units.
-		var scale_px := maxf(0.01,get_screen_transform().x.length())
+		_preview_scale = get_screen_transform().x.length()
+		var scale_px := maxf(0.01,_preview_scale)
 		pen.pixel = minf(2.4,1.0/scale_px)
 		wing.pixel = pen.pixel
 		if preview in Sector.BOSSES:
