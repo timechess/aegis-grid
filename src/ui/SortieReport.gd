@@ -60,14 +60,9 @@ func paint(c: Control, run: Run, lost: bool) -> void:
 	var lines := ceili(float(rows.size())/columns)
 	var height := minf(47.0,156.0/maxi(1,lines))
 	var bottom := 87
-	Chart.plate(c,Rect2(left+Vector2(0,-119),Vector2(258,119+bottom)),Color("0c2334"),RULE,12)
-	Chart.glow(c,left+Vector2(129,(bottom-119)*0.5),Vector2(159,108),Color(tint,0.10))
-	var origin := left+Vector2(10,(bottom-119)*0.5)
-	_caption(c,origin+Vector2(0,-48),Msg.sortie_report_combat_stacks,23,WHITE,238,CENTER)
-	_caption(c,origin+Vector2(0,27),"+%d"%data.combat,66,tint,238,CENTER)
-	var footer := L.msg("sortie_report_on_launch")%data.launch
-	if data.discarded or (lost and not run.uses_defense()): footer = L.msg("sortie_report_not_carried_over")
-	_caption(c,origin+Vector2(0,72),footer,19,DIM,238,CENTER)
+	var total := Rect2(left+Vector2(0,-119),Vector2(258,119+bottom))
+	Chart.glass(c,total,12)
+	Table.total_dial(c,total,data,tint,lost and not run.uses_defense())
 	if data.combat==0:
 		_caption(c,mid+Vector2(-180,-34),Msg.dock_no_new_stacks,28,WHITE,650)
 		var hint := data.empty_hint()

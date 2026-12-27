@@ -1082,8 +1082,7 @@ func _discovery_panel() -> void:
 
 func _report_panel(title: String) -> void:
 	var data: StackTable.Stacks = flow.last_report
-	var lines := maxi(data.modules.size(),data.factions.size())
-	var height := clampf(138.0+lines*60,325,667)
+	var height := StackTable.height_for(data,667)
 	var y := 540-(height+179)*0.5
 	Chart.console(self,Rect2(238,y,1444,height+179),103)
 	label(295,y+73,title,34,AQUA,310)

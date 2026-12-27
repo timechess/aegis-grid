@@ -58,15 +58,11 @@ static func report(c: Control,hue: Color,top: float,broken := false,bottom := 25
 	var box := Rect2(mid+Vector2(-558,top),Vector2(1116,bottom-top))
 	var crest := mid+D*top
 	Chart.glow(c,box.get_center(),box.size*Vector2(0.83,0.9),Color(hue,0.09))
-	Chart.plate(c,box,Color("09192b"),Color("46647a"),27,2.1)
-	Chart.frame(c,box.grow(-8),Color("435d735c"),22,1.4)
+	Chart.console(c,box,0,hue)
 	Chart.glow(c,crest+D*99,Vector2(387,136),Color(hue,0.071))
 	for signum: int in [-1,1]:
 		var side := R*signum
-		c.draw_line(crest+side*58,crest+side*520,Color(hue,0.68),2.1,true)
-		for j in 5:
-			var pt := crest+side*(461+j*12)
-			c.draw_line(pt+D*10,pt+D*(18 if j%2==0 else 14),Color(hue,0.57),1.6,true)
+		c.draw_line(crest+side*58,crest+side*358,Color(hue,0.68),2.1,true)
 		var leg := mid+side*507+D*(bottom-42)
 		c.draw_line(leg,mid+side*397+D*(bottom-42),Color(hue,0.4),1.6,true)
 		Chart.flare(c,leg,6,hue)
