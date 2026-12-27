@@ -292,6 +292,7 @@ func roll(step:int) -> void:
 		var count:=Settings.FIELDS.size() if rail_tab==0 else Settings.ACTIONS.size()
 		var current:=count+actions.find(pad_focus) if pad_focus!="" else digit%Settings.BIND
 		var next:=posmod(current+step,count+actions.size())
+		if rail_tab==0 and next==2 and draft.native_resolution(): next+=signi(step)
 		pad_focus=actions[next-count] if next>=count else ""
 		if next<count:digit=next+rail_tab*Settings.BIND
 		sfx.play("step")
@@ -489,6 +490,9 @@ func handle(event:InputEvent) -> void:
 		elif event is InputEventMouseButton:_pointer_button(event)
 	elif event is InputEventKey and event.pressed:
 		_menu_key(event.keycode)
+	elif event is InputEventJoypadButton:
+		var key:=Pref.menu_button(event)
+		if key!=KEY_NONE:_menu_key(key)
 
 func _move_pointer(event:InputEventMouseMotion) -> void:
 	if page=="log" and armed.begins_with("note") and drag_start.distance_to(hub)<radius*.83:
@@ -603,6 +607,7 @@ func key_down(id:String) -> void:
 	elif not id.begins_with("opt"):sfx.play("down",-1.7)
 func act(id:String,from_press:=false) -> void:
 	if id=="":return
+	if id=="opt2" and draft.native_resolution():return
 	if not from_press:key_down(id)
 	press_time=tick
 	if page in DB and archive_act(id):return
@@ -668,9 +673,8 @@ func act(id:String,from_press:=false) -> void:
 			0:draft.english=not draft.english
 			1:draft.fullscreen=not draft.fullscreen
 			2:
-				if not OS.has_feature("web") and not draft.fullscreen:
-					var step:=-1 if from_press and hovered.x<1580 else 1
-					draft.resolution=posmod(draft.resolution+step,Pref.max_index(Pref.usable(get_window()).size)+1)
+				var step:=-1 if from_press and hovered.x<1580 else 1
+				draft.resolution=posmod(draft.resolution+step,Pref.max_index(Pref.usable(get_window()).size)+1)
 			3:draft.steady=not draft.steady
 			4:draft.economy=not draft.economy
 			5,6,7,Settings.VOICE:

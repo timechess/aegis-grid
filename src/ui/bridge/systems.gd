@@ -5,7 +5,7 @@ var pad_focus:=""
 func display_values() -> Array[String]:
 	var d:=draft
 	var size:=Pref.SIZES[d.resolution] as Vector2i
-	var native:=d.fullscreen or OS.has_feature("web")
+	var native:=d.native_resolution()
 	return [
 		Lex.line("settings_english",d.english),
 		Lex.line("settings_fullscreen" if d.fullscreen else ("settings_in_page" if OS.has_feature("web") else "settings_windowed"),d.english),
@@ -96,15 +96,17 @@ func equipment() -> void:
 		label(c.x-178,c.y+187,title,24,Lit,356,1)
 	for j in labels.size():
 		var id:="opt"+str(j+Settings.BIND*rail_tab)
-		var adv:=j==active_row and pad_focus==""
+		var disabled:=prefs_tab and j==2 and d.native_resolution()
+		var adv:=not disabled and j==active_row and pad_focus==""
 		var theta:=option_angle(j,not prefs_tab)
 		var n:=Vector2.from_angle(theta)
 		var p:=c+n*466.
 		var x:=p.x+33.
 		var y:=p.y+6.
 		var half:=26. if prefs_tab else 32.
-		var hit:=area(Rect2(p.x-12.,p.y-half,1745.-p.x+12.,half*2.),id)
+		var hit:=not disabled and area(Rect2(p.x-12.,p.y-half,1745.-p.x+12.,half*2.),id)
 		var col:=Pale if adv or hit else Color("9cb8cc")
+		if disabled: col=Dim
 		diamond(p,6.,Ice if adv else Dim,adv)
 		line(p.x+10,p.y,x-7,p.y,Ice if adv else Line)
 		label(x,y,Lex.line(labels[j],d.english),24,col,1429.-x)
@@ -115,7 +117,8 @@ func equipment() -> void:
 			label(1436,y,Msg.systems_bind_a_new_key if capture.action==j else Pref.caption(d.keys[j],d.english),24,Ice if adv else Dim,298,2)
 		elif j<5 or j==Settings.CAPTIONS:
 			var value:String=Settings.caption_state(d) if j==Settings.CAPTIONS else opts[j]
-			label(1440,y,"‹    "+value+"    ›",23,Ice if adv else Lit,295,2)
+			if disabled:label(1440,y,value,23,Dim,295,2)
+			else:label(1440,y,"‹    "+value+"    ›",23,Ice if adv else Lit,295,2)
 		else:
 			var off:=d.muted or (j==6 and d.music_off)
 			for z in 24:

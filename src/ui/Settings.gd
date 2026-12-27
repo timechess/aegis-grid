@@ -150,7 +150,7 @@ func rect(i: int) -> Rect2:
 
 func hit(p: Vector2) -> int:
 	for i in APPLY+1:
-		if rect(i).has_point(p) and not (i==2 and (web or edit.fullscreen)): return i
+		if rect(i).has_point(p) and not (i==2 and edit.native_resolution(web)): return i
 	return -1
 
 func knob(i: int) -> Rect2:
@@ -168,12 +168,12 @@ func drag(p: Vector2) -> void:
 	volume(dragging,roundi(100*(p.x-track.position.x)/track.size.x))
 
 func adjust(i: int,direction: int) -> void:
+	if i==2 and edit.native_resolution(web): return
 	error = ""
 	match i:
 		0: edit.english = not edit.english
 		1: edit.fullscreen = not edit.fullscreen
-		2:
-			if not edit.fullscreen: edit.resolution = posmod(edit.resolution+direction,limit+1)
+		2: edit.resolution = posmod(edit.resolution+direction,limit+1)
 		3: edit.steady = not edit.steady
 		GRAPHICS: edit.economy = not edit.economy
 		CAPTIONS: edit.captions_off = not edit.captions_off
@@ -245,13 +245,13 @@ func handle(event: InputEvent) -> void:
 				dragging = -1
 				var step := -1 if key==KEY_UP or (key==KEY_TAB and event.shift_pressed) else 1
 				focus = posmod(focus+step,APPLY+1)
-				if focus==2 and (web or edit.fullscreen): focus += step
+				if focus==2 and edit.native_resolution(web): focus += step
 			KEY_LEFT,KEY_RIGHT:
 				var step := -1 if key==KEY_LEFT else 1
 				if focus<BIND: adjust(focus,step)
 				elif focus<RESET: focus = focus-BIND
 				else: focus = RESET+posmod(focus-RESET+step,3)
-				if focus==2 and (web or edit.fullscreen): focus = 1
+				if focus==2 and edit.native_resolution(web): focus = 1
 			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: choose(focus)
 		queue_redraw()
 		return

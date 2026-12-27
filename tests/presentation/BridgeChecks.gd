@@ -175,6 +175,19 @@ func boot() -> void:
 	lab._input(pad)
 	check(bridge.prompt.answer==1,"a fresh gamepad press confirms the highlighted option")
 	Driver.wake(lab)
+	pad.pressed = false
+	lab._input(pad)
+	panel.choose(0)
+	for button: JoyButton in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_A,JOY_BUTTON_B]:
+		pad.button_index = button
+		for down: bool in [true,false]:
+			pad.pressed = down
+			lab._input(pad)
+		Driver.settle(lab)
+		match button:
+			JOY_BUTTON_DPAD_DOWN: check(panel.chosen==1,"one gamepad detent per press after startup")
+			JOY_BUTTON_A: check(panel.page=="db","gamepad opens the highlighted database")
+			JOY_BUTTON_B: check(panel.page=="home" and panel.chosen==1,"gamepad returns to the previous row")
 	flow.title()
 
 func modified_key(code: Key,modifier: String) -> void:
@@ -327,6 +340,18 @@ func in_flight_bindings() -> void:
 func settings() -> void:
 	var p := flow.bridge.panel
 	check(Driver.choose(lab,"settings"),"open console settings")
+	var fullscreen := p.draft.fullscreen
+	p.draft.fullscreen = true
+	p.digit = 1
+	var resolution := p.draft.resolution
+	p.act("opt2",true)
+	check(p.digit==1 and p.draft.resolution==resolution,"a native resolution is read-only")
+	p.digit = 1
+	key(KEY_DOWN)
+	check(p.digit==3,"fullscreen navigation skips the resolution display")
+	key(KEY_UP)
+	check(p.digit==1,"reverse navigation also skips native resolution")
+	p.draft.fullscreen = fullscreen
 	if not OS.has_feature("web") and p.Pref.max_index(p.Pref.usable(p.get_window()).size)>=2:
 		p.draft.fullscreen = false
 		p.digit = 2
@@ -360,6 +385,12 @@ func settings() -> void:
 	check(p.draft.levels[0]==levels[0]-5 and lab.preferences.levels==levels,"isolated volume draft")
 	key(KEY_TAB)
 	key(KEY_ENTER)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	lab._input(pad)
+	check(p.capture.action==0 and p.warning.is_empty() and p.draft.keys==lab.preferences.keys,
+			"gamepad navigation does not create keyboard bindings")
 	key(KEY_M)
 	check(p.capture.action==0 and not p.warning.is_empty() and not lab.audio.muted,"duplicate binding cannot leak to global input")
 	key(KEY_ESCAPE)

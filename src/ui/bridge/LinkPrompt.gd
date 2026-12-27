@@ -3,6 +3,7 @@ extends Control
 # The diagnostic clock is stopped while this terminal owns input. Its own
 # animation clock is real time, including after fast forwarding through POST.
 const Art := preload("art.gd")
+const Pref := preload("res://src/app/Preferences.gd")
 const L := Art.Language
 const PAUSE := 6.63
 const SETTLE := .24
@@ -117,11 +118,7 @@ func handle(e: InputEvent) -> void:
 	pressed = -1
 	var key := KEY_NONE
 	if e is InputEventKey: key = e.keycode if e.keycode!=KEY_NONE else e.physical_keycode
-	if e is InputEventJoypadButton:
-		match e.button_index:
-			JOY_BUTTON_DPAD_UP: key = KEY_UP
-			JOY_BUTTON_DPAD_DOWN: key = KEY_DOWN
-			JOY_BUTTON_A: key = KEY_ENTER
+	if e is InputEventJoypadButton: key = Pref.menu_button(e)
 	match key:
 		KEY_1,KEY_KP_1: choose(0)
 		KEY_2,KEY_KP_2: choose(1)

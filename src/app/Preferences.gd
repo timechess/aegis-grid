@@ -92,6 +92,17 @@ static func allowed(i: int,code: int) -> bool:
 	if code>=KEY_0 and code<=KEY_9: return i<FLIGHT_ACTIONS
 	return code>=KEY_A and code<=KEY_Z
 
+static func menu_button(event: InputEventJoypadButton) -> Key:
+	if not event.is_pressed() or event.is_canceled(): return KEY_NONE
+	match event.button_index:
+		JOY_BUTTON_A: return KEY_ENTER
+		JOY_BUTTON_B: return KEY_ESCAPE
+		JOY_BUTTON_DPAD_UP: return KEY_UP
+		JOY_BUTTON_DPAD_DOWN: return KEY_DOWN
+		JOY_BUTTON_DPAD_LEFT: return KEY_LEFT
+		JOY_BUTTON_DPAD_RIGHT: return KEY_RIGHT
+	return KEY_NONE
+
 static func event_code(event: InputEvent) -> int:
 	if event is InputEventMouseButton: return -event.button_index
 	if event is InputEventKey:
@@ -138,6 +149,9 @@ func apply_controls() -> void:
 			key.physical_keycode = code as Key
 			InputMap.action_add_event(action,key)
 	L.bindings = labels
+
+func native_resolution(web := OS.has_feature("web")) -> bool:
+	return fullscreen or web
 
 static func usable(window: Window) -> Rect2i:
 	if DisplayServer.get_name()=="headless": return Rect2i(0,0,1920,1080)

@@ -243,6 +243,7 @@ func handle(event:InputEvent) -> void:
 			panel.enter_console(elapsed)
 		return
 	if reverse:return
+	if event is InputEventJoypadButton: key=Terminal.Pref.menu_button(event)
 	if key==KEY_ESCAPE:
 		if not panel.previous():look_up()
 		return
