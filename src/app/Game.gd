@@ -1226,7 +1226,6 @@ func _sync(reset: bool) -> void:
 # collisions or the wake's fixed-step history.
 func _display(weight: float) -> void:
 	fraction = weight
-	feedback.suppress_ram_flash = steady or duel.hit_fx>0
 	camera.display(weight)
 	hull.position = previous_pos.lerp(ship.pos,weight)
 	hull.rotation = lerp_angle(previous_heading.angle(),ship.heading.angle(),weight)+PI/2

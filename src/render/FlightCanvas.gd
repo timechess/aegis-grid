@@ -57,6 +57,7 @@ func _refresh_motion() -> void:
 	_impact_uniforms()
 
 func _hull_status(damage: Duel,layers: int) -> void:
+	feedback.suppress_ram_flash = damage.hit_fx>0
 	hull.integrity(damage.shield,rings.heat_ratio,rings.locked,tick,steady,rings.overload_at,layers,damage.hit_fx>0)
 
 func _ensure_clock(spectator: bool) -> void:

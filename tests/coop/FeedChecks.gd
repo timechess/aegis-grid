@@ -655,11 +655,15 @@ func stream_restart() -> void:
 	lab.sector.armor = 20
 	lab.sector.hit_fx = 17
 	lab.sector.armor_struck = true
-	lab.rings.alert = 0.75
-	lab.rings.armor_drain = 0.6
+	lab.rings.fuel_pulse = 0.75
+	lab.rings.armor_pulse = 0.6
+	lab.rings.reduced = true
 	var counts := PackedByteArray([1,0,0,0])
 	check(view.accept(Live.capture(lab,711,1000,counts),711,3000,viewport),"first anchor before the pause")
 	view.set_process(false)
+	check(lab.rings.alert==0 and view.rings.alert==0.75 and is_equal_approx(view.rings.armor_drain,0.6),
+			"the sender's reduced motion preference does not overwrite the spectator's warnings")
+	lab.rings.reduced = false
 	check(probe.played==[["dial_brake",1],"nova"],"one module and one impact sound")
 	view.steady = true
 	check(view.feedback.events[0].reduced and view.sky.get_shader_parameter("wave_a")==Vector4.ZERO,
@@ -698,7 +702,9 @@ func stream_restart() -> void:
 func wake_sampling() -> void:
 	launch_lane()
 	var viewport := Vector2(1280,720)
+	lab.hull.flash_muzzles()
 	var first := Live.capture(lab,712,1000)
+	lab.hull._process(0.06)
 	lab.tick += 4
 	lab.hull.bank = 1.0
 	lab.hull.scale = Vector2(0.95,1.05)
@@ -708,8 +714,12 @@ func wake_sampling() -> void:
 	# Both displays receive the same two poses. One skips ticks 1 and 3.
 	for dense: bool in [true,false]:
 		view.reset(1)
-		check(view.accept(first,712,3000,viewport) and view.accept(next,712,3080,viewport),"banked flight samples")
+		check(view.accept(first,712,3000,viewport) and view.hull._flash>0,"first anchor includes a live muzzle flash")
 		view.set_process(false)
+		view.hull._process(0.06)
+		check(view.accept(next,712,3080,viewport),"banked flight samples")
+		view.present(3080)
+		check(view.hull._flash==0 and view.play_tick==view.span.a.tick,"buffering the next pose cannot replay an expired muzzle flash")
 		var start := 3000+roundi(view.delay)
 		if dense: view.present(start+20)
 		view.present(start+40)

@@ -19,10 +19,12 @@ var fuel_low := false
 var warning_tick := -100
 # Store the sampled pulses so a paused pilot or spectator can switch
 # effects in either direction without advancing the warning timers.
-var alert := 0.0:
-	get: return 0.0 if reduced else alert
-var armor_drain := 0.0:
-	get: return 1.0 if reduced and armor_drain>0 else armor_drain
+var fuel_pulse := 0.0
+var armor_pulse := 0.0
+var alert: float:
+	get: return 0.0 if reduced else fuel_pulse
+var armor_drain: float:
+	get: return 1.0 if reduced and armor_pulse>0 else armor_pulse
 var heat_window := -1.0
 var wing := Vector2.ZERO
 var sweep := 0.0
@@ -44,11 +46,11 @@ func read_ship(ship: Model,shield: float,tick: int,steady: bool,rapid := false) 
 	reduced = steady
 	sweep = ship.drift_left/float(Model.DRIFT_STEPS) if ship.perfect_turn else 0.0
 	if sweep>0: wing = ship.vel.normalized()
-	armor_drain = 0.0
+	armor_pulse = 0.0
 	heat_window = -1.0
 	if ship.full_heat():
 		heat_window = 1.0
-		if shield<=0: armor_drain = 0.78+0.22*cos(tick*0.19)
+		if shield<=0: armor_pulse = 0.78+0.22*cos(tick*0.19)
 	elif locked and (overload_at>0 or ship.lock_steps!=Model.LOCK_STEPS):
 		heat_window = 1.0-clampf(ship.quiet/float(ship.lock_steps),0,1)
 	can_dash = ship.sustaining or ship.can_ignite(rapid)
@@ -57,9 +59,9 @@ func read_ship(ship: Model,shield: float,tick: int,steady: bool,rapid := false) 
 	if low and (not fuel_low or tick==0): warning_tick = tick
 	fuel_low = low
 	var elapsed := tick-warning_tick
-	alert = 0.0
+	fuel_pulse = 0.0
 	if low and elapsed>=0 and elapsed<21:
-		alert = (1.0-elapsed/21.0)*(0.6+0.4*cos(elapsed*0.48))
+		fuel_pulse = (1.0-elapsed/21.0)*(0.6+0.4*cos(elapsed*0.48))
 	queue_redraw()
 
 func _rail(start: float,span: float,ratio: float,tint: Color) -> void:

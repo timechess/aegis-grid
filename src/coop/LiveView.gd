@@ -191,22 +191,11 @@ func present(now: int) -> void:
 		frames.pop_front()
 	var first := frames[0]
 	var next := frames[1] if frames.size()>1 else first
-	if not span or span.a!=first or span.b!=next:
+	var new_anchor := not span or span.a!=first
+	if new_anchor or span.b!=next:
 		span = Span.new(first,next)
 		replayed += span.controls_used
-		sector = first.sector
-		factions.unpack(first.faction_data,first.tick)
-		sector.craft = ship
-		ship.tune = first.craft.tune
-		first.show_trail(trail)
-		trail.set_heat_level((first.options>>Frame.FLAME_SHIFT)&255,bool(factions.advanced&(1<<FX.P.FLAME)))
-		incoming.duel = sector
-		first.show_instruments(rings,hull)
-		fx.heat.beam_live = bool(first.options&256)
-		fx.heat.beam_at = first.tick+((first.options>>9)&15)
-		fx.panel = first.panel
-		fx.dials = first.dials
-		_attachments(first)
+		if new_anchor: _restore_anchor(first)
 		_layout()
 	elif previous==play_ms:
 		# A receipt ends the stream. Let the final impact and volley finish
@@ -223,7 +212,6 @@ func present(now: int) -> void:
 	span.sample(t)
 	fx.now = tick
 	sector.style.now = tick
-	feedback.suppress_ram_flash = steady or sector.hit_fx>0
 	_flight(t)
 	feedback.advance_fx((play_ms-previous)/1000.0,ship.pos)
 	var fresh := _events(first,anchor)
@@ -236,6 +224,22 @@ func present(now: int) -> void:
 	incoming.sync(Vector2.ZERO,background.size)
 	incoming.display(1.0)
 	for layer: Node2D in [fleet_art,danger_art,hull,rings,effects,ordnance,discharge]: layer.queue_redraw()
+
+# Extending (A,A) to (A,B) must not restart A's decaying muzzle flash.
+func _restore_anchor(first: Frame) -> void:
+	sector = first.sector
+	factions.unpack(first.faction_data,first.tick)
+	sector.craft = ship
+	ship.tune = first.craft.tune
+	first.show_trail(trail)
+	trail.set_heat_level((first.options>>Frame.FLAME_SHIFT)&255,bool(factions.advanced&(1<<FX.P.FLAME)))
+	incoming.duel = sector
+	first.show_instruments(rings,hull)
+	fx.heat.beam_live = bool(first.options&256)
+	fx.heat.beam_at = first.tick+((first.options>>9)&15)
+	fx.panel = first.panel
+	fx.dials = first.dials
+	_attachments(first)
 
 func _layout() -> void:
 	position = viewport_size/2

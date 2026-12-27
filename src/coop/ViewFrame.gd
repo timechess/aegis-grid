@@ -56,7 +56,7 @@ const UNIT_FIELDS := ["p","face","hp","cap","flash","guard","ray","lock","cd","a
 	"exposed","alarm","disruption","spin","jump","exit_point","joint","weak","load","offset","recoil","heading","v","entry_delay",
 	"fleet_id","prize","radius","flank","vulnerable","prev","hit_tint"]
 const RING_FIELDS := ["shield_ratio","heat_ratio","fuel_ratio","can_dash","locked","wing","sweep",
-	"fuel_low","alert","armor_drain","heat_window"]
+	"fuel_low","fuel_pulse","armor_pulse","heat_window"]
 const HULL_FIELDS := ["bank","sweep","glow","scale","servo","_flash"]
 const BOSS_FIELDS := ["phase","orientation","open","action","skill_tick","transition","stun","windup",
 	"deflect","deflect_at","turn","length","sequence","radius"]
