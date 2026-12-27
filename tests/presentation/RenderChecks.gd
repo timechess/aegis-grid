@@ -121,7 +121,7 @@ func handbook() -> void:
 		if not frame: continue
 		var state: int = book.LESSONS[index][1]
 		var full := state==book.FULL
-		if state==book.FIT: check(book.sample.r.partner(5)==3 and book.sample.selected==2,"tutorial slots")
+		if state==book.FIT: check(book.sample.r.partners(5)==[3] and book.sample.selected==2,"tutorial slots")
 		if full: check(book.sample.r.p.active(0) and book.sample.r.p.layers[0]==68,"tutorial stacks")
 		if state==book.BUY: check(book.sample.armed_id==5 and book.sample.offer==0,"tutorial buy")
 		if state==book.FROZEN: check(book.sample.r.frozen,"tutorial frozen shelf")

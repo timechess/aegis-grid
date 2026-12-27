@@ -204,7 +204,7 @@ static func limits(d: Dictionary, actual := -1,elite := false) -> String:
 	if d.get("consume",false): return L.t(Msg.dock_single_use if d.get("instant",false) or d.get("stored",false) else Msg.effect_text_copy_per_dock)
 	if d.get("when","")=="obtain": return L.msg("effect_text_once_per_pickup")
 	if d.get("hybrid",false): return L.msg("effect_text_shared_uses")%cap
-	if d.has("relay"): return L.msg("effect_text_affects_the_paired_slot_only")
+	if d.has("relay"): return L.msg("effect_text_active_partners")
 	var timer := ""
 	if d.cd:
 		var label := L.msg("effect_text_cooldown_per_target") if d.get("per_target_cd",false) else L.msg("effect_text_cooldown")

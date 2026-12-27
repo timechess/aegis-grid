@@ -294,9 +294,6 @@ func partner_tags(n: int) -> Array:
 func partner_has(n: int,t: int) -> bool:
 	return t in partner_tags(n)
 
-func partner(n: int) -> int:
-	return actions.remote(n,local_partner(n))
-
 func local_partner(n: int) -> int:
 	if not has(n) or owners[n]>=8: return -1
 	var other: int = owners[n]^1
@@ -409,9 +406,6 @@ func tick(n: int, interval: float, amount := 1.0, key := "") -> bool:
 
 static func launch_growth(n: int) -> bool:
 	return n in Port.Departure.ORDER
-
-static func repeatable_launch(n: int) -> bool:
-	return launch_growth(n) and DATA[n].get("repeatable",true)
 
 func settle() -> void:
 	port.settle()

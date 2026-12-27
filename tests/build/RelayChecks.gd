@@ -81,10 +81,10 @@ func port_events(elite: bool) -> void:
 	r = port_with({0:1,1:125,2:1,3:125},4,false)
 	r.slots[2].elite = true
 	r.rebuild()
-	check(r.owners[1]==2 and r.partner(1)==-1 and r.trigger_limit(1)==3,"inactive duplicate cannot act as partner")
+	check(r.owners[1]==2 and r.partners(1).is_empty() and r.trigger_limit(1)==3,"inactive duplicate cannot act as partner")
 	r.exchange(1,3)
 	r.exchange(1,8)
-	check(r.partner(1)==3 and r.trigger_limit(1)==4,"only a live adjacent partner raises the cap")
+	check(r.partners(1)==[3] and r.trigger_limit(1)==4,"only a live adjacent partner raises the cap")
 
 func combat_events(elite: bool) -> void:
 	var q := 2 if elite else 1

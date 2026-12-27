@@ -3,6 +3,7 @@ const Run := preload("res://src/campaign/DockRun.gd")
 const Save := preload("res://src/persistence/Checkpoint.gd")
 const S := Run.Strategy
 const P := Run.P
+const Forecast := preload("res://src/ui/DockForecast.gd")
 
 func sample(ids: Array,strategy := 0,wave := 3) -> Run:
 	var r := Run.new()
@@ -109,6 +110,21 @@ func layout() -> void:
 	r.slots[1].elite = true
 	r.rebuild()
 	check(not r.use_strategy([0]),"no wasted drill on an already capped fifth trick")
+
+func relay_descriptions() -> void:
+	var english := Forecast.L.english
+	for ids: Array in [[123,10,16],[124,3,6],[125,1,2],[125,1,3]]:
+		var r := sample(ids,S.REMOTE)
+		check(r.use_strategy([0,2]),"link a second partner for %d"%ids[0])
+		for lang: bool in [false,true]:
+			Forecast.L.english = lang
+			var text := Forecast.mode(r,ids[0])
+			check(Forecast.L.t(Run.DATA[ids[1]].name) in text,"the paired berth still contributes to "+text)
+			var linked := Forecast.L.t(Run.DATA[ids[2]].name)
+			if ids==[125,1,3]:
+				check(linked not in text and r.trigger_limit(1)==4,"a launch effect cannot hide a working combat partner")
+			else: check(linked in text,"show the second eligible module in "+text)
+	Forecast.L.english = english
 
 func carry_rolls() -> void:
 	for spend in 3:
@@ -289,6 +305,7 @@ func _ready() -> void:
 	layers_and_costs()
 	obtain()
 	layout()
+	relay_descriptions()
 	shops()
 	saved_orders()
 	finish_suite()

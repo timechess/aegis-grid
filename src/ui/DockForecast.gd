@@ -171,22 +171,34 @@ static func spark_preview(r: Run,elite: bool) -> String:
 	if gap: return L.msg("dock_forecast_need_redline_sparks_on_activation")%[gap,lanes]
 	return (L.msg("dock_forecast_per_overload_shot") if r.has(72) else L.msg("dock_forecast_if_fitted_per_shot"))+L.msg("dock_forecast_sparks")%lanes
 
+static func _relay_status(r: Run,n: int) -> String:
+	var slots := r.partners(n)
+	if slots.is_empty(): return L.msg("dock_forecast_partner_needed")
+	var effect: String = D[n].relay
+	var matches := PackedStringArray()
+	for i: int in slots:
+		var id := r.at(i)
+		match effect:
+			"obtain":
+				if D[id].get("when","")=="obtain": matches.append(L.t(D[id].name))
+			"launch":
+				if Run.launch_growth(id): matches.append(L.t(D[id].name))
+			"limit":
+				if r.bonus_triggers(id):
+					matches.append(L.fmt(Msg.dock_forecast_trigger_limit,[D[id].name,D[id].cap,r.trigger_limit(id)]))
+	if effect=="obtain":
+		if matches.is_empty(): return L.msg("dock_forecast_partner_has_no_pickup_effect")
+		return L.fmt(Msg.dock_forecast_dock_to_trigger,[L.list(matches),r.quality(n)])
+	if effect=="launch":
+		if matches.is_empty(): return L.msg("dock_forecast_partner_has_no_launch_effect")
+		return L.fmt(Msg.dock_forecast_repeat_at_launch,[L.list(matches)])
+	if matches.is_empty(): return L.msg("dock_forecast_partner_earns_no_stacks_in_combat")
+	return "    ·    ".join(matches)
+
 static func mode(r: Run,n: int) -> String:
 	if not r.has(n): return ""
+	if D[n].has("relay"): return _relay_status(r,n)
 	var elite := r.quality(n)==2
-	if D[n].has("relay"):
-		var id := r.at(r.partner(n))
-		if not id: return L.msg("dock_forecast_fit_a_working_partner_in_the")
-		if n==123:
-			if D[id].get("when","")!="obtain": return L.msg("dock_forecast_partner_has_no_pickup_effect")
-			return L.fmt(Msg.dock_forecast_dock_to_trigger,[D[id].name,r.quality(n)])
-		if n==124:
-			if not r.launch_growth(id): return L.msg("dock_forecast_partner_has_no_launch_effect")
-			if not r.repeatable_launch(id): return L.msg("dock_forecast_partner_cannot_repeat_on_launch")
-			return L.fmt(Msg.dock_forecast_repeat_at_launch,[D[id].name])
-		if not r.bonus_triggers(id):
-			return L.msg("dock_forecast_partner_earns_no_stacks_in_combat")
-		return L.fmt(Msg.dock_forecast_trigger_limit,[D[id].name,D[id].cap,r.trigger_limit(id)])
 	match n:
 		31,101,164:
 			if n==164 and not r.p.active(P.VOLLEY): return L.msg("forecast_volley")

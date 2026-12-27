@@ -145,7 +145,6 @@ func launch(n: int) -> void:
 	if not r.has(n) or r.p.lock_layers or r.locked_port(): return
 	var given := apply_quote(n)
 	if given.is_empty(): return
-	if not r.repeatable_launch(n): return
 	for slot: int in r.partners(n):
 		if r.at(slot)==124:
 			for k: int in r.quality(124): apply_quote(n,true)

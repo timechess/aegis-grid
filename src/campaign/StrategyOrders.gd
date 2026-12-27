@@ -194,7 +194,7 @@ func options() -> Array:
 				if n==117 and r.at(r.local_partner(n))==125 and r.quality(125)==2: continue
 				if d.has("target") and not d.has("when") and not d.get("hybrid",false) and r.effect_enabled(n): out.append([i])
 			S.RELAUNCH:
-				if r.repeatable_launch(n): out.append([i])
+				if r.launch_growth(n): out.append([i])
 			S.RETEST:
 				if d.get("when","")=="obtain": out.append([i])
 			S.VETERANS,S.GRADUATE:
