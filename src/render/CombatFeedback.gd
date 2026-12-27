@@ -10,6 +10,11 @@ const ROSE := Color("ff607a")
 const BRIGHT := Color("f5ffff")
 const MAX_EVENTS := 24
 const COLLAPSE_TIME := 1.18
+# Integrate both decays together. At 60 Hz this is the original single
+# lerp toward the pre-decay crest, even when a frame is split or skipped.
+const ZOOM_FOLLOW := 42.0
+const ZOOM_FADE := 13.0
+const ZOOM_GAIN := (1.0-exp(-ZOOM_FOLLOW/60.0))/(exp(-ZOOM_FADE/60.0)-exp(-ZOOM_FOLLOW/60.0))
 
 # A fragment's geometry and trajectory are fixed at impact. Only its outline
 # repeats the first vertex. Drawing it must never change the face or pivot.
@@ -33,6 +38,9 @@ class Piece:
 
 class Flash:
 	var kind: String
+	var attached: bool
+	var wave: bool
+	var large: bool
 	var origin: Vector2
 	var axis: Vector2
 	var tint: Color
@@ -47,6 +55,15 @@ class Flash:
 	var anchors := PackedVector2Array()
 	var bell_link := Vector2.ZERO
 	var reduced := false
+
+	func _init(event: String) -> void:
+		const ATTACHED := ["pulse","shield","armor","drift"]
+		const WAVE := ["boost","pulse","break","win","loss","nova","slam"]
+		const LARGE := ["collapse","phase","stagger"]
+		kind = event
+		attached = event in ATTACHED
+		large = event in LARGE
+		wave = large or event in WAVE
 
 	func add_piece(points: Array[Vector2]) -> void:
 		pieces.append(Piece.new(points,angle,axis,pieces.size()))
@@ -230,8 +247,7 @@ func receive(kind: String, origin: Vector2, axis: Vector2, tick: int, tuning: Di
 		pulse_kick = -axis*force
 		pulse_age = 0.0
 	if events.size()>=MAX_EVENTS: events.pop_front()
-	var fx := Flash.new()
-	fx.kind = kind
+	var fx := Flash.new(kind)
 	fx.facets = facets
 	fx.origin = origin
 	fx.axis = axis
@@ -277,19 +293,30 @@ func advance_fx(dt: float, player: Vector2) -> Vector2:
 		jitter = Vector2(noise.get_noise_1d(phase),noise.get_noise_1d(phase+91.0))*weight*4.6
 	roll = noise.get_noise_1d(phase+133.0)*weight*0.006 if weight>0 else 0.0
 	trauma = maxf(0,trauma-dt*2.8)
-	bump = lerpf(bump,crest,1-exp(-dt*42.0))
-	crest *= exp(-dt*13.0)
-	if absf(bump)<0.00005 and absf(crest)<0.00005: bump = 0
-	var offset := jitter+kick+pulse_kick*cos(pulse_age*53.0)*exp(-pulse_age*19.0)
+	if bump!=0 or crest!=0:
+		var follow := exp(-dt*ZOOM_FOLLOW)
+		var fade := exp(-dt*ZOOM_FADE)
+		bump = follow*bump + ZOOM_GAIN*(fade-follow)*crest
+		crest *= fade
+		if absf(bump)<0.00005 and absf(crest)<0.00005:
+			bump = 0
+			crest = 0
+	var offset := jitter+kick
+	if pulse_kick!=Vector2.ZERO:
+		offset += pulse_kick*cos(pulse_age*53.0)*exp(-pulse_age*19.0)
+		pulse_age += dt
+		if pulse_age>0.20: pulse_kick = Vector2.ZERO
 	if hurt_kick!=Vector2.ZERO:
 		offset += hurt_kick*cos(hurt_age*63.0)*exp(-hurt_age*15.0)
 		hurt_age += dt
 		if hurt_age>=0.22: hurt_kick = Vector2.ZERO
-	kick *= exp(-dt*43.0)
-	if kick.length_squared()<0.0001: kick = Vector2.ZERO
-	pulse_age += dt
-	if pulse_age>0.20: pulse_kick = Vector2.ZERO
-	var moving := not events.is_empty()
+	if kick!=Vector2.ZERO:
+		kick *= exp(-dt*43.0)
+		if kick.length_squared()<0.0001: kick = Vector2.ZERO
+	if not events.is_empty(): _advance_events(dt,player)
+	return offset.limit_length(6.0)
+
+func _advance_events(dt: float, player: Vector2) -> void:
 	waves.fill(Vector4.ZERO)
 	contrast = 0
 	var slot := 0
@@ -299,13 +326,13 @@ func advance_fx(dt: float, player: Vector2) -> Vector2:
 		if fx.age>=fx.life:
 			events.remove_at(i)
 			continue
-		if fx.kind in ["pulse","shield","armor","drift"]:
+		if fx.attached:
 			fx.origin = player
-		if slot<2 and fx.kind in ["boost","pulse","break","win","loss","nova","slam","collapse","phase","stagger"]:
+		if slot<2 and fx.wave:
 			var t := fx.age/fx.life
 			var amp := 34.0 if fx.kind=="boost" else 64.0
 			var r := lerpf(34,amp*5,sqrt(t))
-			if fx.kind in ["collapse","phase","stagger"]:
+			if fx.large:
 				amp = 93 if fx.kind=="collapse" else 54
 				r = lerpf(85,740,sqrt(t))
 			if fx.kind=="pulse":
@@ -314,8 +341,7 @@ func advance_fx(dt: float, player: Vector2) -> Vector2:
 			waves[slot] = Vector4(fx.origin.x,fx.origin.y,r,amp*(1-t)*(1-t))
 			slot += 1
 			if fx.kind!="boost": contrast = maxf(contrast,1.0-smoothstep(0.02,0.072,fx.age))
-	if moving: queue_redraw()
-	return offset.limit_length(6.0)
+	queue_redraw()
 
 func shatter(d: Duel, heading: float) -> void:
 	var fx: Flash = events.back()
@@ -496,7 +522,7 @@ func _draw() -> void:
 					continue
 				if fx.kind=="collapse" and fx.encounter!="":
 					finale.render(self,fx.encounter,p,fx.angle,t,fx.anchors,fx.reduced)
-				var large := fx.kind in ["collapse","phase","stagger"]
+				var large := fx.large
 				var scale := (1.55 if fx.kind=="collapse" else 1.40) if large else 0.64
 				if fx.reduced: scale *= 0.54
 				var radius := (16+137*spread)*scale

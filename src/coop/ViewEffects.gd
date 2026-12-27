@@ -40,13 +40,12 @@ static func restore(packet: Array, events: Dictionary) -> bool:
 	for i in range(0,data.size(),STRIDE):
 		var id := data.decode_s64(i)
 		if events.has(id) or data[i+24]>=KINDS.size(): return false
-		var fx := Feedback.Flash.new()
+		var fx := Feedback.Flash.new(KINDS[data[i+24]])
 		fx.origin = Ordnance.vec(data,i+8,4.0)
 		fx.axis = Vector2(data.decode_half(i+12),data.decode_half(i+14))
 		fx.tint = Color.hex(data.decode_u32(i+16))
 		fx.age = data.decode_u16(i+20)*0.001
 		fx.life = data.decode_u16(i+22)*0.001
-		fx.kind = KINDS[data[i+24]]
 		fx.seed_angle = (data[i+25]&31)*0.13
 		fx.facets = data[i+25]>>5
 		if not fx.axis.is_finite() or fx.axis.length()>20000 or fx.life<=0 or fx.life>3: return false

@@ -220,11 +220,12 @@ func present(now: int) -> void:
 	feedback.suppress_ram_flash = steady or sector.hit_fx>0
 	_flight(t)
 	feedback.advance_fx((play_ms-previous)/1000.0,ship.pos)
-	_events(first,anchor)
-	if next!=first: _events(next)
+	var fresh := _events(first,anchor)
+	if next!=first and _events(next): fresh = true
 	if spectacle: spectacle.present((play_ms-previous)/1000.0)
 	if audio: _strikes(first)
-	feedback.advance_fx(0,ship.pos)
+	# Newly restored flashes already carry their age at play_ms.
+	if fresh: feedback.advance_fx(0,ship.pos)
 	update_sky(sector,sector,play_tick)
 	incoming.sync(Vector2.ZERO,background.size)
 	incoming.display(1.0)
@@ -370,7 +371,7 @@ func _present_special(ray: Dictionary) -> void:
 	_ensure_clock()
 	spectacle.launch(ray,maxi(1,ray.slots),ray.threads)
 
-func _events(frame: Frame, anchor := false) -> void:
+func _events(frame: Frame, anchor := false) -> bool:
 	if audio:
 		for cue: String in frame.accents:
 			var start: int = frame.accents[cue]
@@ -400,6 +401,7 @@ func _events(frame: Frame, anchor := false) -> void:
 			if start>play_tick or play_tick-start>=6 or seen.has(key): continue
 			_remember(key)
 			audio.trick(cue,1)
+	var added := false
 	for id: int in frame.flashes:
 		# A fresh anchor restores surviving geometry but not its old sound.
 		var repeated := seen.has(id)
@@ -413,6 +415,7 @@ func _events(frame: Frame, anchor := false) -> void:
 		flash.reduced = steady
 		if feedback.events.size()>=Feedback.MAX_EVENTS: feedback.events.pop_front()
 		feedback.events.append(flash)
+		added = true
 		if audio and not repeated and age<0.1:
 			audio.source_pos = flash.origin
 			# Spectator frames carry the impact, not the pilot's ram chain.
@@ -421,6 +424,7 @@ func _events(frame: Frame, anchor := false) -> void:
 				audio.trick(flash.kind,1)
 			elif flash.kind in ["hit","weak","shield","armor","break","boost","pulse","nova","blocked"]:
 				audio.cue(flash.kind)
+	return added
 
 
 func _draw_discharge() -> void:

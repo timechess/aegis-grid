@@ -30,13 +30,12 @@ func impact_sounds() -> void:
 	view.reset(2)
 	var frame := Live.Frame.new()
 	for kind: String in ["hit","slam","slam"]:
-		var flash := Live.Feedback.Flash.new()
-		flash.kind = kind
+		var flash := Live.Feedback.Flash.new(kind)
 		flash.life = 0.33
 		flash.age = 0.1 if frame.flashes.size()==2 else 0.09
 		frame.flashes[flash.get_instance_id()] = flash
-	view._events(frame)
-	view._events(frame)
+	check(view._events(frame),"a new flash requests a wave refresh")
+	check(not view._events(frame),"no second refresh for an already displayed flash")
 	check(probe.played==["hit",["slam",1]],"one fresh ram uses the trick bank, no late or repeated audio")
 	frame.beams = [{"kind":93,"first":false,"life":13,"end":13},
 		{"kind":93,"first":true,"life":13,"end":13},
@@ -984,8 +983,7 @@ func anchors() -> void:
 	# controls, the last leak counter and the detached boss part pose.
 	lab.ship.tune.turn = 720.0
 	lab.ship.tune.gimbal = not Game.Sector.Model.Tuning.BASE.gimbal
-	var effect := Live.Feedback.Flash.new()
-	effect.kind = "collapse"
+	var effect := Live.Feedback.Flash.new("collapse")
 	effect.encounter = "D"
 	effect.anchors.append(Vector2(140,210))
 	effect.radius = 86

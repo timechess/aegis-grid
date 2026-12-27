@@ -136,6 +136,24 @@ func part_feedback() -> void:
 	check(fx.advance_fx(1.0/60,Vector2.ZERO).is_zero_approx(),"reduced motion never displaces the view")
 	fx.free()
 
+func zoom_response() -> void:
+	var fx := preload("res://src/render/CombatFeedback.gd").new()
+	for kind: String in ["pulse","boost"]:
+		# Keep the original 60 Hz response for a 100 ms interval.
+		var reference := 0.0
+		var crest := 0.022 if kind=="pulse" else -0.026
+		for i in 6:
+			reference = lerpf(reference,crest,1-exp(-42.0/60))
+			crest *= exp(-13.0/60)
+		for steps: int in [6,1,3,12,24]:
+			fx.clear()
+			fx.receive(kind,Vector2.ZERO,Vector2.RIGHT,10,{"kick":true,"hitstop":false},false)
+			for i in steps: fx.advance_fx(0.1/steps,Vector2.ZERO)
+			check(is_equal_approx(fx.bump,reference),"%s zoom after %d frames"%[kind,steps])
+		fx.advance_fx(1,Vector2.ZERO)
+		check(fx.bump==0 and fx.waves[0]==Vector4.ZERO and fx.contrast==0,kind+" settles completely")
+	fx.free()
+
 func hud_clearance() -> void:
 	var view := preload("res://src/ui/Instruments.gd")
 	var band := Rect2(804,926,312,64)
@@ -470,6 +488,7 @@ func _ready() -> void:
 	gauges()
 	hud_clearance()
 	part_feedback()
+	zoom_response()
 	end_trail()
 	ribbon(PackedVector2Array([Vector2.ZERO]))
 	ribbon(PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]))
