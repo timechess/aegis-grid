@@ -46,9 +46,10 @@ func rotation() -> void:
 			expected[id] = true
 	check(expected.size()==117,"all 108 stories and nine earlier warm observations")
 	ann.select_voice(true)
-	ann.idle_played = expected.duplicate()
-	ann.idle_played.erase("catalog_warm_1")
-	check(ann._idle_line("catalog")!="catalog_warm_1","a first connection cannot recall a previous voyage")
+	for key: String in ["catalog_warm_1","catalog_warm_2","catalog_warm_32"]:
+		ann.idle_played = expected.duplicate()
+		ann.idle_played.erase(key)
+		check(ann._idle_line("catalog")!=key,"no shared combat memories before a first flight "+key)
 	ann.voyage_seen = true
 	ann.idle_played = expected.duplicate()
 	ann.idle_played.erase("catalog_warm_1")
@@ -190,7 +191,11 @@ func port_and_flight() -> void:
 	flow.rest()
 	flow.dock.arrival.finish()
 	check(ann.active=="" and ann.next=="" and not ann.visible and ann.caption=="","port entry immediately clears voice and text")
-	check(ann.available() and ann._where()=="port","a canceled story leaves port reports available")
+	check(not ann.available() and ann._where()=="port","a cut story keeps its gap in port")
+	advance(Ann.HARD_GAP-.01)
+	check(not ann.available(),"last moment of post-story silence in port")
+	advance(.02)
+	check(ann.available(),"port reports become available after the gap")
 	for warm: bool in [true,false]:
 		ann.select_voice(warm)
 		check(remains_quiet(250),"no port chatter even at extended dwell")
@@ -205,7 +210,8 @@ func port_and_flight() -> void:
 	ann.advance(Ann.Bank["window_warm_30"].length)
 	check(ann.active=="" and not ann.available(),"natural end keeps silence on the bridge")
 	flow.begin_survival(Run.Voyage.NORMAL,false)
-	check(ann.available() and ann.next=="","a story gap cannot block the first alarm")
+	check(not ann.available() and ann.next=="","a completed story keeps its gap during launch")
+	advance(Ann.HARD_GAP+.01)
 	lab.duel.armor = 1
 	ann.in_flight(["armor"])
 	ann.advance(.15)
@@ -242,6 +248,16 @@ func check_stopped(label: String) -> void:
 
 func playback_exit() -> void:
 	await play_stream()
+	var story := ann.active
+	var pos := ann.played
+	root.focus_exited.emit()
+	advance(18.)
+	await create_timer(.15).timeout
+	check(ann.output.stream_paused and ann.active==story and ann.played==pos,"losing focus holds the actual cockpit stream")
+	root.focus_entered.emit()
+	await create_timer(.18).timeout
+	ann.advance(.18)
+	check(ann.output.playing and ann.active==story and ann.played>pos,"restoring focus resumes the same story")
 	lab.campaign = Run.new()
 	flow.rest()
 	await check_stopped("entering the port stops real speech before arrival")
@@ -254,21 +270,25 @@ func playback_exit() -> void:
 	flow.open_radio(false)
 	await check_stopped("crew handoff stops the story immediately")
 	ann.simulate = false
-	ann._focus(false)
+	check(not ann.available(),"crew handoff respects the interrupted story gap")
+	advance(Ann.HARD_GAP-.01)
+	check(ann.active=="","no premature lobby playback")
+	advance(.06)
+	root.focus_exited.emit()
 	advance(15.)
 	check(ann.next.begins_with("coop_warm_") and ann.active=="","permission prompt preserves pending handoff")
-	ann._focus(true)
+	root.focus_entered.emit()
 	ann.advance(.3)
-	check(ann.active.begins_with("coop_warm_"),"immediate handoff after idle")
+	check(ann.active.begins_with("coop_warm_"),"handoff after the full gap and focus return")
 	await create_timer(.16).timeout
 	ann.advance(.16)
 	var greeting := ann.active
 	var position := ann.played
-	ann._focus(false)
+	root.focus_exited.emit()
 	advance(15.)
 	await create_timer(.2).timeout
 	check(ann.output.stream_paused and ann.active==greeting and ann.played==position and ann.visible,"permission prompt pauses audio and captions")
-	ann._focus(true)
+	root.focus_entered.emit()
 	await create_timer(.2).timeout
 	ann.advance(.2)
 	check(ann.output.playing and ann.active==greeting and ann.played>position,"same handoff resumes with the mixer")
@@ -279,8 +299,21 @@ func playback_exit() -> void:
 	lab.preferences.levels[3] = 0
 	start_story()
 	check(not ann.audible_start,"caption-only story")
+	ann.simulate = false
+	ann.advance(8.)
+	lab.preferences.levels[3] = 90
+	ann.advance(.05)
+	await create_timer(.2).timeout
+	ann.advance(.2)
+	check(ann.output.playing and ann.output.get_playback_position()>7.9 and ann.played>8.,"raising voice volume joins the caption at its current position")
+	ann.reset_channel()
+	await check_stopped("stop the resumed stream")
+	lab.preferences.levels[3] = 0
+	start_story()
 	flow.begin_rush("K",0,true)
 	check(not ann.visible and ann.active=="" and ann.caption=="","no story text on launch")
 	flow.bridge.finish_departure(true)
 	ann.advance(.3)
-	check(ann.active.begins_with("manual_hard_warm_"),"the departure call is unaffected")
+	check(ann.active=="" and not ann.available(),"a launch cannot bypass the caption-only story gap")
+	advance(Ann.HARD_GAP)
+	check(ann.available() and ann.next=="","skipped departures are not replayed")

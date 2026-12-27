@@ -11,6 +11,7 @@ const IDLE_REST_MAX := 30.
 var flow: Control
 var lab: Node
 var heard_intro := false
+var crew_handoff := false
 var focused := true
 var idle := 0.
 var idle_rest := -1.
@@ -57,16 +58,14 @@ func _scene_audio_stopped() -> void:
 
 func _focus(value: bool) -> void:
 	focused = value
-	# The OS can request network access before or during the lobby greeting.
+	# A permission dialog or window switch can interrupt a long line.
 	if value:
 		output.stream_paused = false
-	elif _in_lobby():
-		if active!="" and audible_start and not simulate: output.stream_paused = true
-		return
+	elif _in_lobby() or _in_cockpit():
+		if output.playing: output.stream_paused = true
 	else:
 		departure_line = ""
 		reset_channel()
-	idle = 0.
 
 func _in_lobby() -> bool:
 	return flow.coop.visible and not flow.coop.party and not lab.exiting
@@ -100,7 +99,21 @@ func greet() -> void:
 	else:
 		reserve("first_link",1,INTRO,"link",.34,1.8)
 
+# Keep the underlying alert if only the suggested action became inaccurate.
+func _current_line() -> String:
+	if next==line_id("ann2_auto_armor",1) and not _evading():
+		return line_id("ann2_auto_armor",2)
+	if next==line_id("ann2_auto_break",1) and not _retreating():
+		return line_id("ann2_auto_break",2)
+	if next_scope=="stock" and next.begins_with("ann2_last_piece_"):
+		var run: Run = lab.campaign
+		if run.p.funds<run.price(offer_slot): return line_id("ann2_last_piece",1)
+	if next==line_id("ann2_triple_done",3) and not _bonus_pending(lab.campaign):
+		return line_id("ann2_triple_done",variant("ann2_triple_done",2))
+	return next
+
 func _start() -> void:
+	next = _current_line()
 	super._start()
 	if next_scope=="stock": stock_at = timer
 	elif active.begins_with("ann2_") and next_scope!="port":
@@ -108,6 +121,8 @@ func _start() -> void:
 		if next_scope=="edge": recent["edge"] = timer
 	if last_was_idle:
 		# Only consume a line once it actually starts, never on a canceled request.
+		idle = 0.
+		idle_rest = -1.
 		last_idle = active
 		idle_played[active] = true
 	if active.begins_with("first_link_") and not lab.preferences.met_ann:
@@ -118,7 +133,8 @@ func join_crew() -> void:
 	if not enabled: return
 	dismiss_idle()
 	next = ""
-	reserve("coop",variant("coop",3),CAUTION,"crew",.2,1.,45.)
+	# A handoff is relevant only while still browsing the lobby.
+	crew_handoff = active==""
 
 func _mode() -> String:
 	return "a_" if lab.campaign and lab.campaign.mode==Voyage.Mode.AUTO else "m_"
@@ -173,9 +189,15 @@ func _report(event: String, count: int, scope: String, rank: int, delay: float, 
 	if calls.has(scope) and scope not in ["critical","shield","heat_cost","time_cost"]: return
 	if scope=="shield" and int(calls.get(scope,0))>=2: return
 	if scope=="shield" and calls.has(scope) and count==1 and int(last.get("ann2_"+event,0))==first: return
+	# Several physics ticks can precede the next audio frame. An obsolete
+	# higher-priority cue must not block a valid replacement in that window.
+	if next!="" and not _valid(next_scope,"flight"): next = ""
 	var cooldown := 24. if scope=="shield" else 20.
 	var group := "ann2_"+event
 	reserve(group,variant(group,count,first),rank,scope,delay,.55,cooldown)
+
+func _retreating() -> bool:
+	return lab.pilot!=null and lab.pilot.brain.choice=="escape"
 
 func _evading() -> bool:
 	return lab.pilot!=null and lab.pilot.brain.choice in ["escape","dodge"]
@@ -193,6 +215,7 @@ func _advantage(auto: bool) -> void:
 	var pair := total-kills>=2 or timer-last_kill<=10.
 	kills = total
 	last_kill = timer
+	# Always consume the kill count, even when critical armor rules out praise.
 	if not pair or not _safe_lead() or timer-last_at<14.: return
 	var rally := timer-last_danger<25.
 	if auto: _report("auto_edge",1,"edge",INTRO,.85,2 if rally else 1)
@@ -227,15 +250,13 @@ func in_flight(cues: Array) -> void:
 			critical = true
 			if auto: _report("auto_armor",1,"critical",DANGER,.07,1 if _evading() else 2)
 			else: _report("armor",2,"critical",DANGER,.07)
-		return
-	if start_heat:
-		_report("heat_armor",1 if auto else 2,"heat_cost",DANGER,.1,3 if auto else 1)
+	elif start_heat:
+		_report("heat_armor",1 if auto else 2,"heat_cost",DRAIN,.1,3 if auto else 1)
 	elif start_time:
-		_report("borrow_hull",2,"time_cost",DANGER,.1)
+		_report("borrow_hull",2,"time_cost",DRAIN,.1)
 	elif "break" in cues:
 		if auto:
-			var retreat: bool = lab.pilot!=null and lab.pilot.brain.choice=="escape"
-			_report("auto_break",1,"shield",CAUTION,.09,1 if retreat else 2)
+			_report("auto_break",1,"shield",CAUTION,.09,1 if _retreating() else 2)
 		else: _report("break",2,"shield",CAUTION,.09)
 	elif "armor" in cues and fraction>.5 and timer-last_danger>2.:
 		_report("auto_hull" if auto else "hull",1 if auto else 2,"hit",NOTICE,.15)
@@ -268,7 +289,9 @@ func outcome() -> void:
 			var lost := run.defense<=0
 			var name_ := _mode()+("loss" if lost else "breach")
 			var number := variant(name_,2)
-			if not lost and not auto and warm and (run.wave==15 or run.endless): number = 1
+			if not lost:
+				if not warm and run.last_loss==0: number = 1
+				if warm and not auto and (run.wave==15 or run.endless): number = 1
 			reserve(name_,number,OUTCOME,"result",.52,2.)
 		elif warm and flow.exhausted() and not (run.rush and run.rush.practice):
 			# Only this recording does not refer to a depleted defense line.
@@ -295,17 +318,23 @@ func _matching(run: Run, j: int, n: int) -> int:
 	if j<0 or j>=run.offers.size() or run.offers[j]!=n or run.offer_elite(j) or n in run.blocked: return 0
 	return run.triple_parts(n).size()
 
+func _bonus_pending(run: Run) -> bool:
+	return not run.pending.is_empty() and run.pending.front().type==0
+
+func _shelf_open(run: Run) -> bool:
+	return not flow.dock.arrival.visible and flow.dock.dialog.kind==flow.dock.Kind.NONE and run.pending.is_empty()
+
 func _shop() -> void:
 	if stock.is_empty(): return
 	var run: Run = lab.campaign
 	if timer>stock_until or run.locked_port():
 		stock.clear()
 		return
-	if flow.dock.arrival.visible or not run.pending.is_empty() or not available(): return
+	if next!="" or not available() or not _shelf_open(run): return
 	var best := 0
 	for j: int in stock:
 		var count := _matching(run,j,stock[j])
-		if count>best:
+		if count>best or (count==2 and best==2 and run.price(j)<run.price(offer_slot)):
 			best = count
 			offer_slot = j
 			offer_id = stock[j]
@@ -316,36 +345,41 @@ func _shop() -> void:
 	reserve(event,variant(event,choices),INTRO,"stock",.75,.6)
 
 func port_change(run: Run, before: Array) -> void:
-	if before.is_empty() or not flow.dock.visible or not _alone(): return
+	if before.is_empty() or run!=lab.campaign or not flow.dock.visible or not _alone(): return
 	if run.triples>before[0]:
 		stock.clear()
 		if next_scope=="stock": next = ""
-		var choice: bool = not run.pending.is_empty() and run.pending.front().type==0
-		reserve("ann2_triple_done",variant("ann2_triple_done",3 if choice else 2),NOTICE,"port",.24,1.1,12.)
+		reserve("ann2_triple_done",variant("ann2_triple_done",3 if _bonus_pending(run) else 2),NOTICE,"port",.24,1.1,12.)
 	elif run.rolls!=before[2]:
 		stock_arrived(run,[])
 	elif run.offers!=before[1]:
-		stock_arrived(run,before[1])
+		# Buying from another slot leaves an announced match on the shelf.
+		for j in run.offers.size():
+			if run.offers[j]==before[1][j]: continue
+			if run.offers[j]:
+				stock[j] = run.offers[j]
+				stock_until = timer+10.
+			else: stock.erase(j)
+			if j==offer_slot and next_scope=="stock": next = ""
 
 func _valid_report(context: String) -> bool:
 	var d: RefCounted = lab.duel
 	var remaining: float = Bank[next].length+.15
 	if d.finished or d.armor<=0: return false
 	if context=="critical":
-		if next.begins_with("ann2_auto_armor") and next.ends_with("_1") and not _evading(): return false
 		return d.armor<=d.pacts.armor*LOW_ARMOR
 	if d.armor<=d.pacts.armor*LOW_ARMOR: return false
 	match context:
-		"shield":
-			if next.begins_with("ann2_auto_break") and next.ends_with("_1") and (not lab.pilot or lab.pilot.brain.choice!="escape"): return false
-			return d.shield<=0
+		"shield": return d.shield<=0
 		"hit": return d.shield<=0 and d.armor>d.pacts.armor*.5
 		"heat_cost": return paying_heat and not lab.ship.locked
 		"time_cost": return paying_time and d.sustaining_time
 		"lock": return lab.ship.locked and (lab.ship.lock_steps-lab.ship.quiet)/60.>=remaining
 	if timer<warn_until or paying_heat or paying_time: return false
 	match context:
-		"edge": return _safe_lead()
+		"edge":
+			var run: Run = lab.campaign
+			return _safe_lead() and (not run.uses_defense() or run.clock_left(lab.tick)>=remaining*1000.)
 		"heavy": return d.shield>0
 		"power":
 			if lab.ship.locked or d.pulse/60.<remaining+.15: return false
@@ -384,14 +418,9 @@ func _valid(context: String, place: String) -> bool:
 		"stock":
 			if place!="port": return false
 			var run: Run = lab.campaign
-			if run.locked_port() or not run.pending.is_empty(): return false
-			var third := next.begins_with("ann2_last_piece")
-			if _matching(run,offer_slot,offer_id)!=(2 if third else 1): return false
-			return not third or next.ends_with("_1") or run.p.funds>=run.price(offer_slot)
-		"port":
-			if place!="port": return false
-			if next.ends_with("_3"): return not lab.campaign.pending.is_empty() and lab.campaign.pending.front().type==0
-			return true
+			if run.locked_port() or not _shelf_open(run): return false
+			var third := next.begins_with("ann2_last_piece_")
+			return _matching(run,offer_slot,offer_id)==(2 if third else 1)
 		"shield","critical","hit","heavy","power","edge","lock","time_cost","heat_cost":
 			return place=="flight" and _valid_report(context)
 		_: return place==context
@@ -409,7 +438,7 @@ func _idle_line(place: String) -> String:
 			# Status reports must still describe the hardware in use.
 			if group=="dock" or (group=="catalog" and place!="catalog"): continue
 			if id=="window_sys_3" and place!="window": continue
-		if id=="catalog_warm_1" and not voyage_seen: continue
+		if not voyage_seen and id in ["catalog_warm_1","catalog_warm_2","catalog_warm_32"]: continue
 		candidates.append(id)
 		if not idle_played.has(id): fresh.append(id)
 	if fresh.is_empty():
@@ -418,7 +447,7 @@ func _idle_line(place: String) -> String:
 	return fresh[rng.randi_range(0,fresh.size()-1)] if not fresh.is_empty() else ""
 
 func _idle_call(place: String, delta: float) -> void:
-	if place=="" or next!="" or (last_was_idle and active!=""): return
+	if place=="" or (last_was_idle and active!=""): return
 	# One clock from cockpit entry, independent of navigation and input.
 	if idle_rest>=0.:
 		idle_rest = maxf(0.,idle_rest-delta)
@@ -426,11 +455,9 @@ func _idle_call(place: String, delta: float) -> void:
 	else:
 		idle = minf(IDLE_DELAY,idle+delta)
 		if idle<IDLE_DELAY: return
-	if not available(): return
+	if next!="" or not available(): return
 	var key := _idle_line(place)
-	if key!="" and reserve_line(key,IDLE,place,0.,1.1):
-		idle = 0.
-		idle_rest = -1.
+	if key!="": reserve_line(key,IDLE,place,0.,1.1)
 
 func _in_cockpit() -> bool:
 	if not lab.menu or lab.campaign!=null or lab.training or lab.demo or flow.coop.visible: return false
@@ -446,12 +473,17 @@ func advance(delta: float) -> void:
 	audible = not lab.audio.muted and lab.preferences.levels[0]>0 and lab.preferences.levels[3]>0
 	captions = not lab.preferences.captions_off
 	# Freeze both the reservation expiry and the audio/caption timeline.
-	if not focused and _in_lobby() and (audible or captions): return
+	if not focused and (in_menu or _in_lobby()) and not lab.exiting and (audible or captions): return
 	# Silent screens forbid new lines, but keep the audio and captions running.
 	if not focused or lab.exiting or not (audible or captions):
 		if active!="" or next!="": reset_channel()
 		place = ""
 	if next!="" and (place=="" or not _valid(next_scope,place)): next = ""
+	if crew_handoff:
+		if place!="crew": crew_handoff = false
+		elif available():
+			crew_handoff = false
+			reserve("coop",variant("coop",3),CAUTION,"crew",.2,1.,45.)
 	if place=="flight" and _alone():
 		if departure_line!="": _departure()
 	else: departure_line = ""

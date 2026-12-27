@@ -8,13 +8,14 @@ const Chinese: Dictionary = preload("res://assets/i18n/ann_zh_CN.json").data
 const Text := preload("res://src/ui/FlightText.gd")
 const Faces := preload("res://src/ui/bridge/Type.gd")
 const DIR := "res://assets/audio/ann/"
-# Ordinary calls keep their gap across scenes. Menu chatter yields on departure.
+# All lines share one silence window, including cut-off cockpit stories.
 const HARD_GAP := 8.
 const INTRO := 3
 const NOTICE := 4
 const CAUTION := 5
-const DANGER := 6
-const OUTCOME := 7
+const DRAIN := 6
+const DANGER := 7
+const OUTCOME := 8
 const IDLE := 1
 
 var output := AudioStreamPlayer.new()
@@ -58,17 +59,17 @@ func reset_channel() -> void:
 	_end()
 
 func dismiss_idle() -> void:
-	# Do not cut a report or waive its cooldown when closing the bridge.
+	# Closing a menu can cut a story. Only _end decides when Ann may speak again.
 	if next_priority==IDLE: next = ""
 	if not last_was_idle: return
 	if active!="": _end()
-	quiet_until = timer
 	last_was_idle = false
 
 func _end() -> void:
 	if active!="": quiet_until = timer+HARD_GAP
 	output.stop()
 	output.stream = null
+	audible_start = false
 	active = ""
 	line_index = -1
 	caption = ""
@@ -83,9 +84,11 @@ func variant(event: String, count: int, first := 1) -> int:
 func available() -> bool:
 	return enabled and (audible or captions) and active=="" and timer>=quiet_until
 
+func line_id(event: String, number: int) -> String:
+	return event+("_warm_" if warm else "_sys_")+str(number)
+
 func reserve(event: String, number: int, rank: int, context: String, delay: float, ttl: float, cooldown := 0.) -> bool:
-	var key := event+("_warm_" if warm else "_sys_")+str(number)
-	return reserve_line(key,rank,context,delay,ttl,cooldown)
+	return reserve_line(line_id(event,number),rank,context,delay,ttl,cooldown)
 
 func reserve_line(key: String, rank: int, context: String, delay: float, ttl: float, cooldown := 0.) -> bool:
 	if not available() or not Bank.has(key): return false
@@ -110,11 +113,14 @@ func _start() -> void:
 	last_at = timer
 	played = 0.
 	line_index = -1
-	audible_start = audible
-	if audible and not simulate:
-		output.stream = load(file(active)) as AudioStream
-		output.volume_db = Bank[active].gain_db
-		output.play()
+	if audible: _play_audio()
+
+func _play_audio() -> void:
+	audible_start = true
+	if simulate: return
+	output.stream = load(file(active)) as AudioStream
+	output.volume_db = Bank[active].gain_db
+	output.play(played)
 
 func mix(delta: float) -> void:
 	timer += delta
@@ -125,14 +131,17 @@ func mix(delta: float) -> void:
 	if active=="": return
 	var data: Dictionary = Bank[active]
 	var length: float = data.length
-	played += delta
+	# If a caption-only line is unmuted, join its timeline without replaying it.
+	if audible and not audible_start and played<length: _play_audio()
 	# The audio device is authoritative when available. A muted line still
 	# has a timeline so captions remain usable with the voice bus at zero.
 	if not simulate and audible_start:
 		if output.playing:
-			played = maxf(0.,output.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency())
+			played = maxf(played,output.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency())
 		else:
-			played = maxf(played,length)
+			played = maxf(played+delta,length)
+	else:
+		played += delta
 	if played>=maxf(1.48,length) or (not audible and not captions):
 		_end()
 		return
@@ -142,9 +151,8 @@ func mix(delta: float) -> void:
 	var part := 0
 	for t: float in data.get("cuts",[]):
 		if played>=t: part += 1
-	if part!=line_index:
-		line_index = part
-		caption = (English if Text.english else Chinese)[active][part]
+	line_index = part
+	caption = (English if Text.english else Chinese)[active][part]
 	visible = true
 	alpha = minf(1.,played/.06)*clampf((maxf(1.48,length)-played)/.12,0.,1.)
 	queue_redraw()

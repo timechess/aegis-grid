@@ -85,9 +85,13 @@ func admission() -> void:
 	check(ann.reserve("window",1,Ann.IDLE,"window",0.,1.),"fresh request after full gap")
 	advance(.2)
 	check(ann.active=="window_warm_1","window observation")
+	var cursor := ann.played
 	ann._focus(false)
-	check(not ann.available() and ann.active=="","lost focus clears voice")
+	advance(30.)
+	check(ann.active=="window_warm_1" and ann.played==cursor,"loss of cockpit focus holds the story")
 	ann._focus(true)
+	advance(.1)
+	check(ann.active=="window_warm_1" and ann.played>cursor,"cockpit focus resumes the sentence")
 	ann.select_voice(false)
 	check(not ann.available(),"switching context does not reset the cooldown")
 	ann.idle = Ann.IDLE_DELAY-.02
@@ -97,7 +101,8 @@ func admission() -> void:
 	check(ann.active=="" and ann.next=="","the entire hard gap still applies")
 	advance(.1)
 	check(ann.last_was_idle and ann.active!="" and "_sys_" in ann.active,"a fresh dwell starts another system observation")
-	ann.dismiss_idle() # A fresh launch has no previous cockpit story.
+	ann.dismiss_idle()
+	ann.mix(Ann.HARD_GAP+.1) # A fresh launch has no previous cockpit story.
 	flow.bridge.cover()
 	Game.L.english = true
 	flow.bridge.present(true,true)
@@ -140,6 +145,13 @@ func admission() -> void:
 	flow.bridge.panel.page = "settings"
 	advance(.25)
 	check(ann.visible and ann.active=="console_sys_2","settings preserves a captions-only line")
+	Game.L.english = false
+	advance(.05)
+	check(ann.line_index==0 and ann.caption==Ann.Chinese["console_sys_2"][0],"language updates within a playing sentence")
+	lab.preferences.captions_off = true
+	advance(.05)
+	check(ann.active=="" and not ann.visible,"no ghost line when both channels are off")
+	lab.preferences.captions_off = false
 	flow.bridge.panel.page = "home"
 	lab.preferences.levels[3]=90
 	lab.preview_mix(lab.preferences)
@@ -209,6 +221,40 @@ func dock_and_sortie() -> void:
 	if flow.bridge.departing: flow.bridge.finish_departure(true)
 	check(lab.sector!=null,"voyage reaches live combat")
 
+func late_changes() -> void:
+	silence()
+	var run := Run.new()
+	lab.campaign = run
+	flow.rest()
+	flow.dock.arrival.finish()
+	run.offers.fill(0)
+	run.offers[0] = 1
+	run.offers[1] = 52
+	for slot: int in [8,9]: run.slots[slot] = run.card(1)
+	run.rebuild()
+	run.p.funds = 50
+	ann.last["ann2_last_piece"] = 1
+	ann.stock_arrived(run,[])
+	flow.dock.execute("exit")
+	advance(.9)
+	check(ann.active=="" and ann.next=="","no shopping advice behind the exit confirmation")
+	flow.dock.execute("close")
+	advance(.1)
+	check(ann.next.begins_with("ann2_last_piece_") and not ann.next.ends_with("_1"),"third copy is affordable before a purchase")
+	var before := ann.port_state(run)
+	check(run.buy(1),"buy another item before the cue plays")
+	ann.port_change(run,before)
+	run.p.funds = 0
+	advance(.85)
+	check(ann.active=="ann2_last_piece_sys_1","the match remains, but the captain can no longer afford it")
+	silence()
+	check(ann.reserve("ann2_triple_done",3,Ann.NOTICE,"port",.24,1.),"merge with a bonus choice")
+	run.pending.clear()
+	advance(.32)
+	check(ann.active.begins_with("ann2_triple_done_sys_") and not ann.active.ends_with("_3"),"a claimed bonus leaves a plain merge confirmation")
+	flow.title()
+	silence()
+
 func payments() -> void:
 	silence()
 	var duel := lab.duel
@@ -251,6 +297,39 @@ func payments() -> void:
 	duel.equip(lab.campaign.p)
 	ship.energy=ship.pacts.heat
 
+func priority_changes() -> void:
+	silence()
+	var d := lab.duel
+	ann.launch(lab.campaign.voyage,false)
+	d.shield = 0.
+	d.armor = d.pacts.armor*.26
+	d.heat_armor_cost = true
+	ann.in_flight([])
+	check(ann.next_scope=="heat_cost" and ann.next!="","pending drain warning")
+	advance(.04)
+	d.armor = d.pacts.armor*.24
+	ann.in_flight([])
+	advance(.15)
+	check(ann.active.begins_with("ann2_armor_"),"critical armor supersedes the pending cost warning")
+	d.heat_armor_cost = false
+	d.armor = d.pacts.armor
+	ann.in_flight([])
+	silence()
+	advance(13.)
+	d.heat_armor_cost = true
+	ann.in_flight([])
+	check(ann.next_scope=="heat_cost" and ann.next!="","a new drain can still be interrupted by a lock")
+	advance(.04)
+	d.heat_armor_cost = false
+	lab.ship.locked = true
+	lab.ship.quiet = 0
+	ann.in_flight([])
+	advance(.12)
+	check(ann.active=="ann2_hot_lock_sys_1","stopping forced fire immediately replaces the stale drain with a lock")
+	lab.ship.locked = false
+	ann.in_flight([])
+	silence()
+
 func lead() -> void:
 	silence()
 	advance(10.)
@@ -277,6 +356,25 @@ func lead() -> void:
 	sector.kill(second)
 	ann.in_flight([])
 	check(ann.next.begins_with("ann2_edge_sys_"),"two main kills with a safe lead")
+	var run := lab.campaign
+	var origin := run.clock_origin
+	run.clock_origin = lab.tick - (Run.Rules.BATTLE_MS-900)*60/1000
+	advance(.1)
+	check(ann.next=="","hold praise if the mission clock is about to expire")
+	run.clock_origin = origin
+	ann.next = ""
+	# Both kills may instead have happened while the pilot was in danger.
+	ann.kills = 0
+	ann.critical = true
+	duel.armor = duel.pacts.armor*.2
+	ann.in_flight([])
+	duel.armor = duel.pacts.armor
+	ann.in_flight([])
+	check(ann.next=="","recovery cannot reuse kills from a critical interval")
+	ann.next = ""
+	ann.kills = 0
+	ann.last_danger = -100.
+	ann.in_flight([])
 	advance(.9)
 	check(ann.active.begins_with("ann2_edge_sys_"),"manual advantage acknowledged")
 	silence()
@@ -362,6 +460,12 @@ func incidents() -> void:
 	advance(.8)
 	check(ann.active.begins_with("m_breach_sys_"),"breach with defense remaining")
 	silence()
+	lab.campaign.last_loss = 0
+	ann.last["m_breach"] = 1
+	ann.outcome()
+	advance(.8)
+	check(ann.active=="m_breach_sys_1","no defense damage claim after a zero-cost loss")
+	silence()
 	lab.campaign.defense=0
 	ann.outcome()
 	advance(.8)
@@ -414,8 +518,8 @@ func autopilot() -> void:
 	check(ann.active=="" and ann.next=="","low armor cannot bypass the last millisecond of the hard gap")
 	lab.duel.armor=lab.duel.pacts.armor
 	ann.in_flight([])
-	ann._report("heat_armor",1,"heat_cost",Ann.DANGER,.1,3)
-	ann._report("borrow_hull",2,"time_cost",Ann.DANGER,.1)
+	ann._report("heat_armor",1,"heat_cost",Ann.DRAIN,.1,3)
+	ann._report("borrow_hull",2,"time_cost",Ann.DRAIN,.1)
 	check(ann.next=="","neither armor payment can bypass the hard gap")
 	advance(.25)
 	check(ann.active=="" and ann.next=="" and ann.available(),"expired alerts do not wait in a queue")
@@ -424,6 +528,16 @@ func autopilot() -> void:
 	ann.in_flight(["armor"])
 	advance(.18)
 	check(ann.active=="ann2_auto_armor_warm_2","neutral alert if no evasion is confirmed")
+	silence()
+	advance(14.)
+	lab.duel.armor=lab.duel.pacts.armor
+	ann.in_flight([])
+	lab.pilot.brain.choice="dodge"
+	lab.duel.armor=lab.duel.pacts.armor*.18
+	ann.in_flight(["armor"])
+	lab.pilot.brain.choice=""
+	advance(.15)
+	check(ann.active=="ann2_auto_armor_warm_2","a change of maneuver keeps the warning without claiming evasion")
 	silence()
 	lab.duel.armor=lab.duel.pacts.armor
 	ann.in_flight([])
@@ -533,7 +647,9 @@ func play() -> void:
 	dock_and_sortie()
 	payments()
 	lead()
+	priority_changes()
 	incidents()
+	late_changes()
 	autopilot()
 	challenge_transitions()
 	await lab.audio.shutdown()
