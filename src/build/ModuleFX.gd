@@ -730,16 +730,26 @@ func step() -> void:
 	if now>=until: outer = 0
 	heat.step()
 	exhaust.step()
-	for f: Dictionary in rays.duplicate():
-		var t: float = 1.0-(f.end-now)/float(f.life)
-		if f.kind==127 and f.has("target"):
-			var unit: DuelUnit = f.target
-			if unit.hp<=0 or unit.stunned_until<now:
-				rays.erase(f)
-				continue
-			f.a = unit.p
-		if f.kind==96 and t<1: heat.rail(f)
-		if f.kind==91: hull.front(f)
-		if t>=1:
-			if f.kind==100 and f.damage>0: hull.release_arrow(f)
-			rays.erase(f)
+	if not rays.is_empty(): _advance_rays()
+
+func _advance_rays() -> void:
+	# Sample the count once. Return shots append new beams that must wait
+	# until the next tick. Removing at the cursor preserves launch order.
+	var cursor := 0
+	for i in rays.size():
+		var ray := rays[cursor]
+		var active: bool = now<ray.end
+		match int(ray.kind):
+			127:
+				if ray.has("target"):
+					var unit: DuelUnit = ray.target
+					active = active and unit.hp>0 and unit.stunned_until>=now
+					if active: ray.a = unit.p
+			96:
+				if active: heat.rail(ray)
+			91:
+				hull.front(ray)
+			100:
+				if not active and ray.damage>0: hull.release_arrow(ray)
+		if active: cursor += 1
+		else: rays.remove_at(cursor)

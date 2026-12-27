@@ -1416,6 +1416,23 @@ func visible_receipts() -> void:
 		check(ray.contacts.size()==2 and is_equal_approx(ray.contacts[0].x,400-a.radius-radius),
 				"lethal entry point and second hull are both retained")
 
+func simultaneous_returns() -> void:
+	equip([100])
+	# Expiry interleaves two return shots with one short and two long trails.
+	for i in 5:
+		var returning := i==0 or i==3
+		fx.glow(R*500,Vector2(0,i),"ffffff",2,6 if i==1 or i==4 else 1,
+				100 if returning else 85,15+i if returning else 0)
+	jump(1)
+	fx.step()
+	var order := []
+	for ray: Dictionary in fx.rays: order.append(ray.b.y)
+	check(order==[1.0,4.0,0.0,3.0],"surviving trails precede the two returns in launch order")
+	check(a.hp==2967 and b.hp==3000,"each returning arrow crosses the first hull once")
+	jump(Lab.ModuleFX.Hull.RETURN_AFTERGLOW)
+	fx.step()
+	check(fx.rays.is_empty() and a.hp==2967,"the afterglow expires without triggering another return")
+
 func _ready() -> void:
 	start_lab()
 	event_rewards()
@@ -1440,4 +1457,5 @@ func _ready() -> void:
 	low_shield()
 	port()
 	visible_receipts()
+	simultaneous_returns()
 	await finish_checks()
