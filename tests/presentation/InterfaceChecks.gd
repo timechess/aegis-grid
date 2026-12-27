@@ -430,7 +430,28 @@ func range_display() -> void:
 	await paint("range_bonus")
 	check(not round_info.has("guide") and lab.fx.guns.distance_bonus(u.p)==1.5,"long range bonus without steering")
 	lab.manual = false
+	await fixed_dust()
 	lab.flow.title()
+
+func fixed_dust() -> void:
+	lab.set_process(false)
+	var draws := [0,0]
+	var stars := func() -> void: draws[0] += 1
+	var shots := func() -> void: draws[1] += 1
+	lab.draw.connect(stars)
+	lab.ordnance.draw.connect(shots)
+	for i in 3:
+		lab._sync(false)
+		await RenderingServer.frame_post_draw
+	check(draws==[0,3],"a fixed view retains its star field while projectiles keep updating")
+	lab.camera.motion(Z,0,0.08)
+	lab._sky()
+	await RenderingServer.frame_post_draw
+	check(draws[0]==1,"zoom refreshes visible stars even between physics ticks")
+	lab.draw.disconnect(stars)
+	lab.ordnance.draw.disconnect(shots)
+	lab.camera.motion(Z,0,0)
+	lab.set_process(true)
 
 func strategy_key(key: Key) -> void:
 	var e := InputEventKey.new()

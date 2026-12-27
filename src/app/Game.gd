@@ -85,6 +85,8 @@ var seam_aim := Vector2.RIGHT
 var approach_side := Vector2.ZERO
 var pip := false
 var stars: Array[Vector2] = []
+var _dust_view := Rect2()
+var _dust_origin := Vector2.ZERO
 var manual := true
 var previous_pos := Vector2.ZERO
 var previous_heading := Vector2.RIGHT
@@ -727,7 +729,9 @@ func _sky() -> void:
 	sky.set_shader_parameter("sector_id",float(stage_id))
 	sky.set_shader_parameter("shift",camera.position+camera.offset)
 	sky.set_shader_parameter("origin",origin)
-	sky.set_shader_parameter("extent",get_viewport_rect().size/camera.zoom)
+	var extent := get_viewport_rect().size/camera.zoom
+	sky.set_shader_parameter("extent",extent)
+	if fixed: _refresh_dust(extent)
 	sky.set_shader_parameter("roll",camera.rotation)
 	update_sky(sector,duel if duel_mode and not duel.finished else null,tick)
 
@@ -1213,7 +1217,8 @@ func _sync(reset: bool) -> void:
 	var layer := 3 if sector and sector.boss and sector.boss.transition else 1
 	if hud.layer!=layer: hud.layer = layer
 	instruments.queue_redraw()
-	queue_redraw()
+	if reset or not fixed: queue_redraw()
+	else: _refresh_dust(viewport_size/camera.zoom)
 
 # The simulation owns positions. Render interpolation never writes back to aim,
 # collisions or the wake's fixed-step history.
@@ -1243,21 +1248,33 @@ func _display(weight: float) -> void:
 	elif course or lesson==2:
 		queue_redraw()
 
+# Camera shake transforms the existing lines. Zoom changes the set of
+# visible stars and can change between simulation steps.
+func _refresh_dust(extent: Vector2) -> void:
+	if _dust_view!=Rect2(camera.position,extent) or _dust_origin!=origin:
+		queue_redraw()
+
 func _draw() -> void:
 	var extent := get_viewport_rect().size/camera.zoom
 	var visible_rect := Rect2(camera.position-extent/2,extent).grow(60)
+	var stationary := fixed
+	# Gates and practice targets share this canvas and still animate.
+	_dust_view = Rect2(camera.position,extent) if stationary and not course and lesson!=2 else Rect2()
+	_dust_origin = origin
 	# Foreground dust stretches only in the velocity direction at the periphery.
-	var fast := 0.0 if fixed else smoothstep(500.0,1480.0,ship.vel.length())
+	var fast := 0.0 if stationary else smoothstep(500.0,1480.0,ship.vel.length())
 	var dust := PackedVector2Array()
 	var half := Vector2(2600,2100)
 	var anchor := camera.position+origin
 	for dot_pos in stars:
 		var star := camera.position+(dot_pos-anchor+half).posmodv(half*2.0)-half
 		if not visible_rect.has_point(star): continue
-		var r := (star-camera.position)/extent
-		var trail := 0.004+fast*smoothstep(0.045,0.29,r.length_squared())*0.055
 		dust.append(star)
-		dust.append(star+Vector2(1,0.45) if fixed else star-ship.vel*trail+Vector2(1,0.45))
+		if not stationary:
+			var r := (star-camera.position)/extent
+			var trail := 0.004+fast*smoothstep(0.045,0.29,r.length_squared())*0.055
+			star -= ship.vel*trail
+		dust.append(star+Vector2(1,0.45))
 	if not dust.is_empty(): draw_multiline(dust,Color(0.45,0.74,1,0.21+0.11*fast),1.7,true)
 	if course: _course()
 	if lesson==2 or (course and lesson==0): _target()
