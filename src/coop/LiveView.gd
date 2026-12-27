@@ -165,7 +165,7 @@ func collapse() -> void:
 func _process(delta: float) -> void:
 	if collapsing:
 		feedback.advance_fx(delta,ship.pos)
-		update_sky(sector,null,play_tick)
+		sync_flight_materials(sector,null,play_tick)
 	else:
 		present(Time.get_ticks_msec())
 
@@ -204,7 +204,7 @@ func present(now: int) -> void:
 			var delta := elapsed/1000.0
 			feedback.advance_fx(delta,ship.pos)
 			if clock_show and clock_show.active: clock_show.present(delta)
-			update_sky(sector,sector,play_tick)
+			sync_flight_materials(sector,sector,play_tick)
 		return
 	var t := (play_ms-first.stamp)/maxf(1,next.stamp-first.stamp)
 	play_tick = lerpf(first.tick,next.tick,t)
@@ -220,7 +220,7 @@ func present(now: int) -> void:
 	if audio: _strikes(first)
 	# Newly restored flashes already carry their age at play_ms.
 	if fresh: feedback.advance_fx(0,ship.pos)
-	update_sky(sector,sector,play_tick)
+	sync_flight_materials(sector,sector,play_tick)
 	incoming.sync(Vector2.ZERO,background.size)
 	incoming.display(1.0)
 	for layer: Node2D in [fleet_art,danger_art,effects,ordnance,discharge]: layer.queue_redraw()
@@ -272,7 +272,7 @@ func _refresh_motion() -> void:
 		super()
 		return
 	_hull_status(sector,(span.a.options>>Frame.HEAT_SHIFT)&255)
-	update_sky(sector,sector,play_tick)
+	sync_flight_materials(sector,sector,play_tick)
 
 func _flight(t: float) -> void:
 	var a := span.a

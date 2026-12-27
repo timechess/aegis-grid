@@ -108,7 +108,9 @@ func restore_fire() -> void:
 
 # View-specific camera transforms stay in the caller. A spectator has the
 # current phase and clock, but no AI thresholds or combat simulation.
-func update_sky(zone: Sector, damage: Duel, frame_tick: float) -> void:
+func sync_flight_materials(zone: Sector, damage: Duel, frame_tick: float) -> void:
+	# Project only after camera motion, including recoil on the launch frame.
+	if clock_show: clock_show.project_stop()
 	var time := 0.0 if steady else frame_tick/60.0
 	var scene := Vector4.ZERO
 	if zone and zone.boss:

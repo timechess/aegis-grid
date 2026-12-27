@@ -735,7 +735,7 @@ func _sky() -> void:
 	sky.set_shader_parameter("extent",extent)
 	if fixed: _refresh_dust(extent)
 	sky.set_shader_parameter("roll",camera.rotation)
-	update_sky(sector,duel if duel_mode and not duel.finished else null,tick)
+	sync_flight_materials(sector,duel if duel_mode and not duel.finished else null,tick)
 
 func _physics_process(_dt: float) -> void:
 	if halted or not manual or menu or waiting or duel.finished or flow.complete or flow.bridge.departing: return

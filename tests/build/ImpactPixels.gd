@@ -35,6 +35,7 @@ func sample() -> void:
 	await shatter()
 	await hull_lights()
 	await gauges()
+	await clock_stop()
 	finish_suite()
 
 func exhaust() -> void:
@@ -145,3 +146,41 @@ func gauges() -> void:
 	var exact := await frame(hud)
 	check(zoomed.get_data()==exact.get_data(),"gauge seams follow the display scale")
 	hud.queue_free()
+
+func clock_stop() -> void:
+	# The cockpit uses a 1920-wide canvas even on a half-size display.
+	view.size = Vector2i(960,540)
+	view.size_2d_override = view.size*2
+	view.size_2d_override_stretch = true
+	var lab := preload("res://src/app/Game.gd").new()
+	view.add_child(lab)
+	lab.process_mode = Node.PROCESS_MODE_DISABLED
+	lab.audio.muted = true
+	preload("res://tests/fixtures/BuildFixture.gd").launch(lab,3,2)
+	lab.ship.pos = Vector2(-180,95)
+	lab._sync(true)
+	var show_fx := lab.clock_show
+	show_fx.launch({"a":lab.ship.pos,"b":Vector2.RIGHT*350,"radius":12,"contacts":[]},1,10)
+	lab._present("nova",lab.ship.pos+Vector2.RIGHT*30,Vector2.RIGHT)
+	lab._process(1.0/60)
+	await frame()
+	var origin: Vector2 = show_fx.post.get_shader_parameter("origin")
+	var pilot := lab.hull.get_global_transform_with_canvas().origin*0.5
+	check(origin.is_equal_approx(pilot),"the clock wave follows the current camera in framebuffer pixels")
+	lab._process(show_fx.stage.release-show_fx.stage.clock+0.015)
+	lab.set_halt(true)
+	var kick: Vector2 = show_fx.post.get_shader_parameter("kick")
+	check(kick.length()>1.0,"release shock is active while checking instrument alignment")
+	for steady: bool in [false,true]:
+		lab.set_steady(steady)
+		origin = show_fx.post.get_shader_parameter("origin")
+		var zoom: float = show_fx.post.get_shader_parameter("zoom")
+		var weak: float = show_fx.post.get_shader_parameter("weak")
+		var readout := Vector2(50,36)
+		var pixel := (lab.hud.transform*readout)*0.5
+		var projected := origin+(pixel-origin+kick*weak)*(1.0+zoom*weak)
+		check(projected.distance_to(readout*0.5)<0.01,"clock zoom and recoil keep the armor counter in place")
+	show_fx.reset()
+	check(lab.hud.transform==Transform2D.IDENTITY,"an interrupted volley restores the cockpit")
+	await lab.audio.shutdown()
+	lab.queue_free()

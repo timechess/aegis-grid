@@ -101,12 +101,12 @@ func sky_warning() -> void:
 	flight.hit_fx = 17
 	flight.armor_struck = true
 	view.steady = true
-	view.update_sky(flight,flight,125)
+	view.sync_flight_materials(flight,flight,125)
 	var status: Vector3 = view.sky.get_shader_parameter("status")
 	check(is_equal_approx(status.x,-0.44) and is_equal_approx(status.z,0.32),"steady armor warning")
 	check(is_equal_approx(view.hull.skin.get_shader_parameter("alarm"),status.z),"hull and background agree")
 	view.steady = false
-	view.update_sky(flight,null,126)
+	view.sync_flight_materials(flight,null,126)
 	status = view.sky.get_shader_parameter("status")
 	check(status.x==0.0 and status.z==0.0 and view.hull.skin.get_shader_parameter("alarm")==0.0,"no warning during collapse")
 
@@ -874,6 +874,9 @@ func relay_show() -> void:
 			if show_fx:
 				check(show_fx.stage.rays.size()==1,"single replay of pilot event")
 				check(show_fx.veil.get_canvas_layer_node()==view.get_canvas_layer_node() and show_fx.veil.size==view.sector.arena_size,"time stop covers the viewed arena")
+				var center: Vector2 = show_fx.post.get_shader_parameter("origin")
+				var ship := view.hull.get_global_transform_with_canvas().origin
+				check(center.is_equal_approx(get_viewport().get_final_transform()*ship),"relay time stop follows the observed ship")
 				check_relay_tail(show_fx)
 				check_interrupted_volley(show_fx,packet)
 		else:

@@ -255,6 +255,8 @@ var active := false
 var freeze := false
 var spectator := false
 var charging_remote := false
+var motion: float:
+	get: return .16 if stage.reduce else 1.
 
 
 func _ready() -> void:
@@ -274,6 +276,7 @@ func _ready() -> void:
 		veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post.shader = preload("res://assets/shaders/ClockStop.gdshader")
+	get_viewport().size_changed.connect(project_stop)
 	set_reduced(lab.steady)
 	veil.material = post
 	veil.hide()
@@ -296,6 +299,8 @@ func play(stream: AudioStream, db: float, pitch := 1.0) -> void:
 
 
 func reset() -> void:
+	if stage.full and not spectator:
+		lab.hud.transform = Transform2D.IDENTITY
 	if not released:
 		lab.audio.music.hold_clock(false)
 	for r in stage.rays:
@@ -370,7 +375,8 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 
 func set_reduced(value: bool) -> void:
 	stage.reduce = value
-	post.set_shader_parameter("weak", .16 if value else 1.)
+	post.set_shader_parameter("weak", motion)
+	project_stop()
 	if value:
 		post.set_shader_parameter("cut", 0.)
 	stage.queue_redraw()
@@ -378,6 +384,27 @@ func set_reduced(value: bool) -> void:
 
 func hold_world() -> bool:
 	return freeze and not released
+
+
+# ClockStop samples framebuffer pixels. The ship and HUD use canvas units,
+# even when a small window or an embedded viewport stretches that canvas.
+func project_stop() -> void:
+	if not stage.full: return
+	var screen := get_viewport().get_final_transform()
+	var center := get_global_transform_with_canvas() * stage.center
+	var dt := maxf(0, stage.clock - stage.release)
+	var kick := Vector2(-13, 5) * sin(dt * 102.) * exp(-dt * 14.)
+	var zoom := smoothstep(0, .16, stage.clock) * .036 * (1. - smoothstep(0, .28, dt))
+	zoom += .049 * sin(dt * 39.) * exp(-dt * 10.)
+	post.set_shader_parameter("origin", screen * center)
+	post.set_shader_parameter("zoom", zoom)
+	post.set_shader_parameter("kick", kick)
+	if spectator: return
+	# Only the local cockpit sits under the veil. Keep the monochrome wave
+	# but cancel its camera movement at the fixed instrument positions.
+	var fit := 1. / (1. + zoom * motion)
+	var shift := center * (1. - fit) - screen.affine_inverse().basis_xform(kick) * motion
+	lab.hud.transform = Transform2D(0., Vector2.ONE * fit, 0., shift)
 
 
 func present(delta: float) -> void:
@@ -429,12 +456,6 @@ func present(delta: float) -> void:
 			released = true
 			lab.audio.music.hold_clock(false)
 			play(RELEASE, -6)
-		var shock := sin(dt * 102.) * exp(-dt * 14.)
-		var punch := sin(dt * 39.) * exp(-dt * 10.)
-		var zoom := smoothstep(0, .16, t) * .036 * (1. - smoothstep(0, .28, dt))
-		post.set_shader_parameter("origin", get_global_transform_with_canvas() * stage.center)
-		post.set_shader_parameter("zoom", zoom + .049 * punch)
-		post.set_shader_parameter("kick", Vector2(-13, 5) * shock)
 		post.set_shader_parameter("wave", smoothstep(0, .142, t))
 		post.set_shader_parameter("mono", 1. - smoothstep(.034, .079, dt))
 		post.set_shader_parameter("recoil", clampf(dt * 3.85, 0, 1))
