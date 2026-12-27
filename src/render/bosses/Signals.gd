@@ -37,7 +37,6 @@ func draw(canvas: Node2D, d: Variant, top: bool, blend := 1.0) -> void:
 			Zone.Shape.RAIL: rail(z,top,color,progress)
 			Zone.Shape.PRESS: die(z,top,color,progress)
 			Zone.Shape.DISK: disk(z,top,color,progress)
-			Zone.Shape.RIPPLE: pulse(z,top,color,progress)
 			Zone.Shape.SHUTTER: shutter(z,top,color,progress)
 			Zone.Shape.LANE, Zone.Shape.BAND, Zone.Shape.SHELTERS:
 				phase_wash(z,d.half_size,top,color,progress)
@@ -182,35 +181,6 @@ func disk(z: Zone, hot: bool, color: Color, r: float) -> void:
 		arc(z.a,15+83*(1-r),Color(color,color.a*0.79),2.0)
 		edge(z.a-X*12,z.a+X*12,color,2.6)
 		edge(z.a-Y*12,z.a+Y*12,color,2.6)
-
-func pulse(z: Zone, hot: bool, color: Color, r: float) -> void:
-	var radius := z.radius()
-	var a := z.b.angle()
-	var b := z.breach
-	var opacity := color.a
-	if not hot: radius = (z.reach if z.inward else 140.0)
-	for side: int in [-1,1]:
-		var v := dir(a+b*side)
-		var from := maxf(140,radius-250) if hot else 140.0
-		var to := minf(radius+330,z.reach) if hot else z.reach
-		dash(z.a+v*from,z.a+v*to,Color(SEA,0.51*opacity),2.1,19)
-		lamp(z.a+v*radius,5.0,SEA)
-	for i in 3:
-		var gap := z.a+z.b*(radius+(-1 if z.inward else 1)*(i*51+26))
-		var u := z.b*(-1 if z.inward else 1)
-		stroke(PackedVector2Array([gap+u.orthogonal()*19,gap+u*17,gap-u.orthogonal()*19]),Color(SEA,(0.82-i*0.17)*opacity),3)
-	if hot:
-		arc(z.a,radius,Color(color,0.19),z.width*3.8,a+b,a+TAU-b)
-		arc(z.a,radius,color,z.width*2,a+b,a+TAU-b)
-		arc(z.a,radius,IVORY,4.2,a+b,a+TAU-b)
-		arc(z.a,radius+(22.0 if z.inward else -22.0),Color(color,0.51),2,a+b,a+TAU-b)
-	else:
-		for i in 28:
-			var angle := a+b+i*(TAU-2*b)/28
-			var span := (TAU-2*b)/28*0.72
-			arc(z.a,radius,Color(color,0.62*opacity),3,angle,angle+span)
-			var front := lerpf(144,z.reach,1-r if z.inward else r)
-			arc(z.a,front,Color(color,0.27*opacity),2,angle,angle+span)
 
 func corridor(a: Vector2, b: Vector2, width: float, progress: float, tint: Color) -> void:
 	var axis := a.direction_to(b)

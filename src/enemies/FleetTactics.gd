@@ -45,12 +45,3 @@ static func seam(d: Variant, caster: Unit, start: Vector2) -> void:
 	var z: Zone = d.zone("seam",caster,Zone.Shape.RAIL,start,caster.p,22,58,28)
 	z.hurt_scale = 1.2
 	d.cue_at("laser",caster.p)
-
-# Ranged pressure on the guard's face triggers an incoming counter-ring.
-# The rear gap points in the same direction as its unarmoured side.
-static func counter(d: Variant, guard: Unit) -> void:
-	var z: Zone = d.zone("recoil",guard,Zone.Shape.RIPPLE,guard.p,-guard.face,14,64,78)
-	z.breach = 1.12
-	z.reach = 1120
-	z.hurt_scale = 1.18
-	d.cue_at("warn",guard.p)

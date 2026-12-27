@@ -25,7 +25,7 @@ func warn(d: Sector,u: Sector.Unit,here: Vector2,fraction: float) -> void:
 		"c","r","v": _spread(d,u,here)
 
 # Keep the extra volley local. A long ray here would mask the mirrors'
-# crossing or the opening in the ripple. The fan stops before its turn.
+# crossing. The fan stops before its turn.
 static func departures(u: Sector.Unit,wings: bool) -> PackedVector2Array:
 	var axes := PackedVector2Array()
 	if u.k=="v":

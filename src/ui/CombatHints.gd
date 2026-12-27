@@ -31,12 +31,9 @@ static func describe(field: Field) -> String:
 		match z.tag:
 			"wire": return Msg.combat_hints_break_either_end_of_the_mine
 			"seam": return Msg.combat_hints_leave_the_rift_or_kill_the
-			"recoil": return Msg.combat_hints_pass_through_the_cyan_gap_behind
 			"pincer": return Msg.combat_hints_turn_away_from_the_closing_pincers
 			"glass": return Msg.combat_hints_shatter_the_lens_to_stop_the
-			"tide": return Msg.combat_hints_cut_back_through_the_cyan_gap
 			"needle": return Msg.combat_hints_cross_the_beam_after_it_locks
-			"choir": return Msg.combat_hints_destroy_the_buoy_to_stop_the
 	for b in field.active:
 		if b.seeking: return Msg.combat_hints_block_the_seekers_with_your_trail
 	var alive := {}
@@ -45,12 +42,14 @@ static func describe(field: Field) -> String:
 		if u.k=="V" and u.alarm>0: return Msg.combat_hints_race_through_the_gold_ring_to
 		if u.k=="knot": return Msg.combat_hints_break_two_nodes_to_cut_the
 		if u.k=="mote": return Msg.combat_hints_destroy_the_magazines_around_the_shell
+		if u.k=="buoy" and u.hp>0: return Msg.combat_hints_destroy_the_buoy
 		if u.hp>0: alive[u.k] = int(alive.get(u.k,0))+1
 	if alive.get("C",0)>1: return Msg.combat_hints_cluster_the_chargers_and_kill_one
 	if alive.has("H"): return Msg.combat_hints_hit_the_tender_three_times_or
 	if alive.has("M") and alive.has("pod"): return Msg.combat_hints_break_the_mine_pod_then_destroy
 	if alive.has("B"): return Msg.combat_hints_flank_the_shield_or_bait_a
 	if alive.has("L"): return Msg.combat_hints_destroy_the_plasma_orb_to_stop
-	if alive.has("g"): return Msg.combat_hints_pass_through_the_cyan_gap_in
+	if alive.has("well"): return Msg.combat_hints_avoid_gravity_wells
+	if alive.has("v"): return Msg.enemy_files_dodge_curved_salvos
 	if alive.has("T"): return Msg.combat_hints_heat_rings_raise_your_gun_heat
 	return Msg.combat_hints_clear_the_group

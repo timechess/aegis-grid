@@ -123,7 +123,7 @@ func wing() -> void:
 		u.cd = 75
 		s.vel = Vector2(550,77)
 		fly(1)
-		check(d.zones.size()==int({"p":2,"c":2,"s":3,"v":1,"r":1}[key]),"zones "+key)
+		check(d.zones.size()==int({"p":2,"c":2,"s":3,"v":0,"r":0}[key]),"zones "+key)
 		for z: S.Zone in d.zones:
 			check(not z.active() and z.windup>=60 and z.a.is_finite(),"lead time "+key)
 		if key=="r":
@@ -140,9 +140,15 @@ func wing() -> void:
 			fly(74)
 			if key=="p": check(u.ray>0,"charge")
 			if key=="s": check(u.exposed>0,"sniper vulnerable")
-			if key=="v": check(d.zones[0].inward,"rising tide")
+			if key=="v": check(d.zones.is_empty() and d.active.size()==9,"sail retains its nine curved shots")
 		fly(425)
 		check(u.hp>0 and u.seq>0,"second action "+key)
+		if key in ["v","r"]:
+			u.seq = 1
+			u.cd = 75
+			var prior := d.zones.size()
+			S.Wing.steer(d,u,s)
+			check(d.zones.size()==prior,"no wave on the opposite flank "+key)
 
 func crossfire() -> void:
 	boot("A")

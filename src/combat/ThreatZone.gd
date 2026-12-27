@@ -2,7 +2,8 @@ extends RefCounted
 
 # A locked world-space warning doubles as its eventual collision shape.
 # Contact consumes only this cast. A beam does not hit again during the fade.
-enum Shape { RAIL, DISK, RIPPLE, SHUTTER, LANE, BAND, SHELTERS, PRESS }
+# Value 2 is retired. Keep the other IDs stable in spectator packets.
+enum Shape { RAIL, DISK, SHUTTER = 3, LANE, BAND, SHELTERS, PRESS }
 var shape: int
 var tag: String
 var rail_cue := ""
@@ -21,7 +22,6 @@ var plate: RefCounted
 var hurt_scale := 1.0
 var breach := 0.0
 var reach := 0.0
-var inward := false
 var owner: RefCounted
 var anchor: RefCounted
 # A flight traverses its marked course instead of lighting it all at once.
@@ -73,10 +73,6 @@ func expired() -> bool:
 func ramp() -> float:
 	return clampf((age-visible_from)/float(windup-visible_from),0,1)
 
-func radius() -> float:
-	var q := clampf((age-windup)/float(duration),0,1)
-	return lerpf(140,reach,1.0-q if inward else q)
-
 func closest(p: Vector2) -> Vector2:
 	if shape==Shape.DISK: return a
 	if shape==Shape.RAIL:
@@ -104,18 +100,15 @@ func closest(p: Vector2) -> Vector2:
 		if p.distance_to(anchor_point)>=reach: return p
 		var v := anchor_point.direction_to(p)
 		return anchor_point+(Vector2.RIGHT if v.is_zero_approx() else v)*reach
-	var dir := a.direction_to(p)
-	if dir.is_zero_approx(): dir = b
-	var theta := b.angle_to(dir)
 	if shape==Shape.SHUTTER:
+		var theta := b.angle_to(p-a) if p!=a else 0.
 		# Filled sector, with a fully open wedge. Use the closest point on
 		# the finite side, including the hub and the tip of the outer rim.
 		if absf(theta)<breach:
 			var side := b.rotated(breach if theta>=0 else -breach)
 			return a+side*clampf((p-a).dot(side),0,reach)
 		return a+(p-a).limit_length(reach)
-	if absf(theta)<breach: dir = b.rotated(breach if theta>=0 else -breach)
-	return a+dir*radius()
+	return Vector2.INF
 
 func overlaps(p: Vector2, hit_radius: float) -> bool:
 	return active() and not spent and not (plate and plate.spent) and not expired() and not sheltered(p,hit_radius)

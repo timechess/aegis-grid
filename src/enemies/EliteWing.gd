@@ -89,13 +89,6 @@ static func steer(d: Variant, u: Unit, ship: Ship) -> void:
 					var z: Zone = d.zone("glass",glass,Zone.Shape.RAIL,pivot,point,17,74+side*10,20)
 					z.anchor = u
 					z.hurt_scale = 1.12
-			"v":
-				if d.wing_salvos(): return
-				var inward := u.seq%2==0
-				var ring: Zone = d.zone("tide",u,Zone.Shape.RIPPLE,u.p,u.lock.rotated(u.flank*0.52),17,74,96)
-				ring.reach = 1270
-				ring.breach = 0.82
-				ring.inward = inward
 			"s":
 				# The only line that follows the pilot is the faint range finder
 				# before this lock. Splitting to either side commits all three.
@@ -116,11 +109,7 @@ static func steer(d: Variant, u: Unit, ship: Ship) -> void:
 						score = worth
 				u.link = ally
 				var point := u.p.lerp(ally.p,0.78) if ally else (u.p+u.wind*180).clamp(-edge,edge)
-				var beacon := pod(d,"buoy",u,point,173)
-				if d.wing_salvos(): return
-				var wave: Zone = d.zone("choir",beacon,Zone.Shape.RIPPLE,point,dir,12,74,77)
-				wave.breach = 1.09
-				wave.reach = 850
+				pod(d,"buoy",u,point,173)
 	if u.cd==22: d.cue_at("pin",u.p)
 	if u.cd==0:
 		u.recoil = 1.0

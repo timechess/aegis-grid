@@ -230,11 +230,6 @@ static func clearance(z: Sight.Warning,p: Vector2,time := 0.0) -> float:
 			var radius := q.length()
 			var opening := z.gap-absf(z.b.angle_to(q))
 			return maxf(radius-z.reach,radius*sin(clampf(opening,-1.57,1.57)))
-		Shape.RIPPLE:
-			var ring := z.radius+z.radial*maxf(0.0,time-maxf(0.0,z.onset))
-			var angle := z.b.angle_to(q)
-			if absf(angle)>=z.gap: return absf(q.length()-ring)-z.width
-			return q.distance_to(z.b.rotated(z.gap if angle>=0 else -z.gap)*ring)-z.width
 	return INF
 
 # Score several reachable alternatives instead of averaging opposing exits.

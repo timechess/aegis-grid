@@ -137,7 +137,7 @@ func elite() -> void:
 	u = setup("g",1)
 	var pod := d.make("pod",u.p+UP*75,140,u,UP*75)
 	run(1)
-	check(d.live("well").size()==1 and d.zones.size()==1 and d.zones[0].inward,"g mine and gravity ring")
+	check(d.live("well").size()==1 and d.zones.is_empty(),"gravity well deploys without an inward ring")
 	d.kill(pod)
 	run(1)
 	check(u.exposed>0 and u.cd==222,"g exposed after pod loss")
@@ -279,11 +279,8 @@ func ambushes() -> void:
 	d.voyage = Sector.Voyage.new(7,RandomNumberGenerator.new())
 	guard.load = 5
 	run(1)
-	check(d.zones.size()==1 and "缺口" in Hints.describe(d) and guard.exposed>0,"punish wall spam with a readable gap")
-	var ring := d.zones[0]
-	ring.age = ring.windup+21
-	var edge := guard.face*ring.radius()
-	check(ring.overlaps(ring.a+edge,20) and not ring.overlaps(ring.a-edge,20),"rear gap matches the guard")
+	check(d.zones.is_empty() and d.active.size()==11,"shield counter only fires the charged fan")
+	check(guard.exposed>0 and guard.load==0 and "缺口" not in Hints.describe(d),"shield exposes its hull without a gap prompt")
 
 func check_salvo(k: String,load_ := 0,wings := false) -> void:
 	var u := setup(k,1)
@@ -420,7 +417,7 @@ func elite_sights() -> void:
 			var probe := TideProbe.new()
 			var plane := Node2D.new()
 			probe.draw(plane,d,false)
-			check(not d.zones.is_empty() and probe.sweeps==0,"sail ripple cannot draw a jellyfish tentacle to map origin")
+			check(d.zones.is_empty() and probe.sweeps==0,"sail has no wave zone or sweeping tentacle")
 			d.zones.clear()
 			d.zone("tide",u,Sector.Zone.Shape.RAIL,Z,R*400,31,95,20)
 			probe.draw(plane,d,false)
@@ -569,6 +566,15 @@ func hint_priority() -> void:
 	check(Hints.describe(field)==Hints.Msg.combat_hints_break_the_mine_pod_then_destroy,"mine counterplay needs a live pod")
 	pod.hp = 0
 	check(Hints.describe(field)==Hints.Msg.combat_hints_flank_the_shield_or_bait_a,"the shield hint returns after the pod is lost")
+	var waves := Sector.new()
+	waves.make("v",Z,80)
+	var buoy := waves.make("buoy",R*200,50)
+	check(Hints.describe(waves)==Hints.Msg.combat_hints_destroy_the_buoy,"buoy hint targets the source of protection")
+	buoy.hp = 0
+	var well := waves.make("well",R*300,50)
+	check(Hints.describe(waves)==Hints.Msg.combat_hints_avoid_gravity_wells,"warn about the surviving well")
+	well.hp = 0
+	check(Hints.describe(waves)==Hints.Msg.enemy_files_dodge_curved_salvos,"only the curved shots remain")
 
 func _ready() -> void:
 	hint_priority()

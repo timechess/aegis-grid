@@ -261,10 +261,6 @@ func evade(d: Sector) -> Vector2:
 		if z.age>z.windup+z.duration or z.windup-z.age>24: continue
 		var p := s.pos+s.vel*clampf((z.windup-z.age)/60.0,0.14,0.35)
 		var foot := z.closest(p)
-		if z.shape==d.Zone.Shape.RIPPLE:
-			var diff := p.distance_to(z.a)-z.radius()
-			if absf(diff)>260 or absf(z.b.angle_to(p-z.a))<z.breach-0.16: continue
-			return (z.a.direction_to(p)*(1.0 if z.inward else -1.0))
 		if p.distance_to(foot)>d.HIT_RADIUS+z.width+70: continue
 		if p.distance_to(foot)>2: return foot.direction_to(p)
 		return (z.b-z.a).orthogonal().normalized()*flank

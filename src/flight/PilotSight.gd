@@ -115,12 +115,10 @@ class Warning:
 	var reach: float
 	var gap: float
 	var urgency: float
-	var radius: float
 	var safe := Vector2.INF
 	var active := false
 	var onset := INF
 	var end := INF
-	var radial := 0.0
 	var pivot := Vector2.ZERO
 	var spin := 0.0
 	var slide := Vector2.ZERO
@@ -377,9 +375,6 @@ func _signal(z: Zone,boss: RefCounted) -> void:
 			elif z.tag=="second": mark.spin = boss.hand_sign*ClockBoss.CATCH_ARC*60.0/(z.duration-1)
 		elif z.tag=="fire_gate" and boss is Serpent:
 			mark.slide = boss.sweep_axis*(120.0*boss.gate_edge/(z.duration-1))
-	if z.shape==Shape.RIPPLE:
-		mark.radius = z.radius()
-		if precise: mark.radial = (z.reach-140)*60.0/maxi(z.duration,1)*(-1 if z.inward else 1)
 	if z.shape in [Shape.LANE,Shape.SHELTERS,Shape.BAND,Shape.SHUTTER]:
 		# This is the same destination as the on-screen shelter arrow.
 		mark.safe = z.refuge(pos,span*0.5,Sector.HIT_RADIUS)

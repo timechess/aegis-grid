@@ -143,7 +143,7 @@ Pixel distances in this guide refer to the game world. Zooming out leaves them u
 - Press **Shift** to dash or hold it to boost. The five bars on the right show fuel. A red warning means you need more. At 300 speed or more, dash into a turn. Rotate your aim by at least 30° and change course by at least 24° within 0.2 seconds. A normal drift starts immediately with a blue arc.
 - For a **Perfect Drift**, enter at 400 speed or more, turn your aim by at least 70° within 0.2 seconds and change course by at least 24°. Gold wings open, 8 fuel is restored and your next shot or ram within 1.5 seconds deals 25% more damage.
 - Each drift counts once and lasts 0.6 seconds. The wing trails can intercept shots from the first frame.
-- Graze bullets above 260 speed for fuel and energy. A trail spends durability to intercept ordinary bullets. Beams, blast zones and wave rings pass through.
+- Graze bullets above 260 speed for fuel and energy. A trail spends durability to intercept ordinary bullets. Beams and blast zones pass through.
 - You can fire as enemies arrive. Rounds still in flight can hit once entry protection ends. In regular solo campaign waves, destroying the last ship in a group while alive clears enemy fire.
 - **Space** triggers overdrive. Hits, drifts and grazes refill energy. Overheating prevents activation, even if you can still fire.
 - **Rangefinder** grants Focus stacks every 3 consecutive gun hits on the same ship. A miss or a hit on another ship resets the count. **Far Lens** lets each shot curve toward one ship ahead. Neither requires a minimum range.
@@ -243,7 +243,7 @@ Waves start at 1. A random boss arrives every fourth wave and can call reinforce
 
 - **Pincer** charges after its two tracks cross. Leave the lane before it closes.
 - **Mirror Warden** sets up two mirrors. Smash one to cancel its ray. Destroy both to stagger the ship.
-- **Tide Sail** alternates expanding and contracting rings with curved volleys. Follow the gaps.
+- **Tide Sail** fires nine shots that bend together. Each volley turns the opposite way from the last.
 - **Star Sniper** predicts your path and fires three rays. It is briefly exposed after the first.
 - **Echo Keeper** protects allies with buoys. Break the buoy to expose the protected hull.
 

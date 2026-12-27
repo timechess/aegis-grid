@@ -227,6 +227,15 @@ func phase_samples(key: String, epoch: int) -> void:
 				check(Live.Frame.new().decode(packet,epoch),"accept a quiet answering note")
 				zone.resize(14)
 				check(Live.Frame.new().decode(packet,epoch),"accept an old stationary area")
+				var legacy := packet.duplicate(true)
+				var retired := zone.duplicate()
+				retired[0] = "choir"
+				retired[1] = 2
+				retired[10] = true
+				retired[13] = -1
+				legacy[Live.Frame.Field.ZONES].push_front(retired)
+				var mixed := Live.Frame.new()
+				check(mixed.decode(legacy,epoch) and not mixed.zones.has(-1) and mixed.zones.has(zone[13]),"ignore retired wave while preserving valid zones")
 				var invalid := packet.duplicate(true)
 				invalid[Live.Frame.Field.ZONES].append(zone)
 				check(not Live.Frame.new().decode(invalid,epoch),"zone ids must identify one area")

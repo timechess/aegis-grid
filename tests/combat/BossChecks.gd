@@ -48,16 +48,7 @@ func zones() -> void:
 	d.protected_ticks = 0
 	d.resolve_zones(s)
 	check(before>0 and z.spent and d.taken==before,"single payment per cast")
-	z = d.zone("ring",b.core,Zone.Shape.RIPPLE,Z,R,13,20,50)
-	z.reach = 960
-	z.breach = 0.7
-	z.age = 45
-	var r := z.radius()
-	check(is_equal_approx(r,550) and not z.overlaps(R*r,33) and z.overlaps(-R*r,33),"ripple gap")
-	check(z.overlaps(R.rotated(0.68)*r,33),"hit radius clips breach edge")
-	z.inward = true
-	z.age = 21
-	check(z.radius()>900 and not z.overlaps(-R*550,33),"inward geometry")
+	check(Zone.Shape.SHUTTER==3 and Zone.Shape.PRESS==7 and 2 not in Zone.Shape.values(),"retired zone leaves spectator IDs intact")
 	z = d.zone("disk",b.core,Zone.Shape.DISK,R*100,Z,100,20,20)
 	z.age = 20
 	z.anchor = d.make("pearl",Z,30)

@@ -771,7 +771,6 @@ func fire(u: Unit, ship: Model) -> void:
 					if n==5: round_at(pos,u.face.rotated(i*0.18),205,Path.IGNITE)
 					else: bullet(pos,u.face.rotated(i*0.145),770)
 			if n==5:
-				if not u.exposed and not wing_salvos(): Tactics.counter(self,u)
 				u.exposed = 124
 				style.effect.emit("sever",u.p,u.face)
 			u.load = 0
@@ -800,12 +799,6 @@ func fire(u: Unit, ship: Model) -> void:
 			for part in pods:
 				var m := attachment("well" if u.k=="g" else "mine",part.p,u,false)
 				m.v = (ship.pos+ship.vel.limit_length(900)*0.42-part.p).limit_length(720)+part.offset*2
-			if u.k=="g" and not wing_salvos():
-				var ring := zone("gravity",u,Zone.Shape.RIPPLE,u.p,u.face.rotated(0.63*u.flank),10,68,105)
-				ring.reach = 1270
-				ring.breach = 1.07
-				ring.inward = true
-				u.flank *= -1
 		"T": spawn(Kind.DIRECT,pos,u.face*415,35,shot*0.22,450,true)
 		"L":
 			var b := spawn(Kind.FIELD,u.p,Vector2.ZERO,BEAM_RADIUS,shot,75,true)

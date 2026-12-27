@@ -334,7 +334,8 @@ static func _write_units(lab: Variant, d: Sector, visual: PackedByteArray) -> Ar
 static func _write_zones(d: Sector) -> Array:
 	var hazards := []
 	for z: Sector.Zone in d.zones.slice(0,MAX_ZONES):
-		var zone := [z.tag,z.shape,z.a,z.b,z.width,z.windup,z.duration,z.age,z.breach,z.reach,z.inward,z.spent,z.visible_from,z.get_instance_id()]
+		# Slot 10 was the wave direction. Retain its position for older clients.
+		var zone := [z.tag,z.shape,z.a,z.b,z.width,z.windup,z.duration,z.age,z.breach,z.reach,false,z.spent,z.visible_from,z.get_instance_id()]
 		if z.flight or z.passage or z.slide!=Vector2.ZERO or z.spin or not z.rail_cue.is_empty():
 			zone.append([z.flight,z.passage,z.carried,z.slide,z.spin,z.pivot,z.rail_cue,z.voice_position()])
 		hazards.append(zone)
@@ -550,13 +551,13 @@ func _read_zones(rows: Array) -> bool:
 	var d := sector
 	for z: Variant in rows:
 		if not _matches(z,ZONE_ROW) and not _matches(z,MOVING_ZONE_ROW): return false
+		if z[1]==2: continue # Retired wave from a previous build.
 		if zones.has(z[13]): return false
 		var area := d.zone(z[0],null,z[1],z[2],z[3],z[4],maxi(1,z[5]),maxi(1,z[6]))
 		zones[z[13]] = area
 		area.age = z[7]
 		area.breach = z[8]
 		area.reach = z[9]
-		area.inward = z[10]
 		area.spent = z[11]
 		area.visible_from = clampi(z[12],0,area.windup-1)
 		if z.size()==MOVING_ZONE_ROW.size():
