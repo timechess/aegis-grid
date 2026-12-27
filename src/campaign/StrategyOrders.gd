@@ -31,7 +31,7 @@ func blocked(id: int) -> bool:
 	return S.faction(id) in r.bans
 
 func can_clear() -> bool:
-	return r.strategy!=S.GRADUATE and not assignment().is_empty()
+	return not r.locked_port() and r.strategy!=S.GRADUATE and not assignment().is_empty()
 
 func verb() -> String:
 	var cost: int = preview().cost

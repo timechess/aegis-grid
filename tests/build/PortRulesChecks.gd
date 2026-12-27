@@ -69,6 +69,8 @@ func layout() -> void:
 	r.exchange(3,4)
 	r.leave()
 	check(r.p.layers[P.TIME]==saved[P.TIME]-6,"same cards, different pair")
+	r.begin_fitting()
+	check(not r.actions.assignment().is_empty() and not r.actions.can_clear(),"final fitting preserves the launch assignment without offering to clear it")
 	r = sample([37,124,90,149,76,150,154,126],S.REMOTE)
 	check(r.use_strategy([0,2]),"remote order")
 	r.leave()

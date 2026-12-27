@@ -333,6 +333,14 @@ func check_strategy_keys(ui: Dock,r: Run) -> void:
 	mouse(ui,next,false)
 	await paint()
 	check(ui.key_at(next).is_empty() and ui.key_at(prev)=="order_page -1","the final page has no next action")
+	var arrow := InputEventKey.new()
+	arrow.pressed = true
+	arrow.keycode = KEY_RIGHT
+	ui.handle(arrow)
+	check(ui.orders.page==1 and ui.orders.cursor==ui.orders.PAGE,"keyboard focus starts on the page opened by mouse")
+	arrow.keycode = KEY_ENTER
+	ui.handle(arrow)
+	check(ui.orders.first==10,"confirm the first visible trade target on the second page")
 	ui.execute("close")
 	ui.r = r
 	Lab.L.english = english

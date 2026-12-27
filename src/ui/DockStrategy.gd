@@ -99,7 +99,7 @@ func key(c: Variant,code: Key) -> bool:
 	elif code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN] and rows.size():
 		var stride := 1 if code in [KEY_LEFT,KEY_RIGHT] else 2
 		var index := cursor+(-stride if code in [KEY_LEFT,KEY_UP] else stride)
-		cursor = posmod(index,rows.size()) if cursor>=0 else 0
+		cursor = posmod(index,rows.size()) if cursor>=0 else page*PAGE
 		page = cursor/PAGE
 		if first>=0 or c.r.strategy not in DOUBLE: pick = rows[cursor].duplicate()
 		preview = _forecast(c.r)

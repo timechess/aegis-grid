@@ -770,7 +770,7 @@ func inspector(preview := -1) -> void:
 		for i in notes.size(): label(x,note_y+i*22,notes[i],17,DIM)
 	if read_only or (preview>=0 and preview!=offer): return
 	if slot>=0:
-		if n in [28,Run.TRANSFER]:
+		if not r.fitting and n in [28,Run.TRANSFER]:
 			label(x,717,Msg.dock_select_use_then_choose_a_target,18,AQUA,352)
 		elif not r.fitting and drag_from<0 and Rect2(x,789,168,50).has_point(pointer):
 			var lines := EffectText.effect_lines("\n".join(Forecast.sale(r,slot)),352,17)
