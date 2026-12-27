@@ -703,6 +703,9 @@ func _sync_prompt() -> void:
 	elif state.stage=="end" and not defeating: next = "exit"
 	elif awaiting_watch(): next = "watch"
 	if prompt==next: return
+	# The reconnect panel owns the mouse release even when the same
+	# market reopens. Do not leave a drag or an armed purchase behind it.
+	if next=="reconnect" and flow.dock.visible: flow.dock.cancel_pointer()
 	prompt = next
 	zones.clear()
 	focus = "" if next=="reconnect" else next

@@ -758,6 +758,22 @@ func crew_controls() -> void:
 	drag.position = dock.offset+dock.slot_rect(8).get_center()
 	f.handle(drag)
 	check(dock.drag_from==0,"begin fitting before seal")
+	ui.party.paused = 1
+	ui.party.rejoin_left = 15000
+	ui._port_clock()
+	ui.queue_redraw()
+	await paint("dock-reconnect")
+	mouse_button(drag.position,false)
+	check(dock.pressed.is_empty() and dock.drag_from==-1,"a reconnect consumes the interrupted port gesture")
+	ui.party._clear_pause()
+	ui._port_clock()
+	ui.queue_redraw()
+	await paint("")
+	click(drag.position)
+	check(r.at(0)==1 and not r.at(8),"a click after rejoining cannot drop an old drag")
+	f.handle(press)
+	f.handle(drag)
+	check(dock.drag_from==0,"the pilot can start a new drag after rejoining")
 	room.now = room.due-1000
 	press.pressed = false
 	press.position = drag.position
