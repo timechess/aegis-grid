@@ -10,7 +10,7 @@ Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
 Hold **Space**, the left mouse button or **A** on a controller to speed through startup. Release to resume normal speed. Each time you start the game, the link pauses for you to choose Ann’s personality. Release the control, then click an answer, press **1** or **2**, or use the arrow keys and **Enter**. Returning to the console during a session keeps your choice.
 
-Each launch picks one of 40 animated skies. The same planet turns in the window, revealing different coastlines in daylight or shadow. Set Motion to Reduced to pause the sky where it is. On desktop, choose Fullscreen to render the view at your desktop resolution.
+Each launch picks one of 40 animated skies. Stars twinkle independently in fixed positions. The same planet turns in the window, revealing different coastlines in daylight or shadow. Set Motion to Reduced to pause the sky where it is. On desktop, choose Fullscreen to render the view at your desktop resolution.
 
 When the link prompt appears, press any key or click to lower your view to the console. The prompt fades after about 10 seconds. Move the mouse to bring it back or press a key to connect at any time. Turn the dial or use the up and down arrows. Press **Enter** to confirm and **Esc** to go back. The insignia at the top left returns to the console. Select **Log** for patch notes.
 

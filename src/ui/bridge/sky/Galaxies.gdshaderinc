@@ -26,7 +26,9 @@ vec3 b_members(vec2 p, float pitch, float width, float heat, float t, float pixe
 	float psf = (min(2.1,pow(radius/size,1.43))*exp(-f) + .086*exp(-.132*z/sq(radius))) * (1.-smoothstep(.005, .036, z/sq(pitch)));
 	vec3 hue = mix(vec3(.45,.64,1.), vec3(1.,.95,.92), smoothstep(heat-.38,heat+.26,h.w));
 	hue = mix(hue, vec3(1.,.57,.28), smoothstep(.69+.22*heat,1.,h.w));
-	float flicker = 1. + .021*sin(t*(.092 + h.y*.121) + 200.*h.x);
+	// Resolve a sprinkling of separate lights even inside a globular cluster.
+	float variable = (1.-smoothstep(.11,.21,h.y))*smoothstep(.23,.63,h.z);
+	float flicker = mix(1.,.55+1.46*glint(t*.93,h.xw),variable);
 	return hue * (psf * bright * (.19 + 1.62 * bright) * flicker);
 }
 

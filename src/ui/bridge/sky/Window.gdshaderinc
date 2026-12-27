@@ -46,7 +46,11 @@ vec3 space(vec2 p, float blur, float pixel) {
 	vec2 local=(fract(cell)-.21-.58*vec2(hash(id+2.2),hash(id-19.2)))*248.;
 	float scale=.28+1.35*pow(hash(id-8.36),4.);
 	vec3 hue=mix(vec3(.30,.62,1.),vec3(1.,.65,.35),smoothstep(.54,.87,hash(id+2.24)));
-	cores+=spark(local,hue,scale*(.92+.024*sin(t*.21+6.28*hash(id+9.))),blur)*(1.-smoothstep(28.,52.,length(local)));
+	// Bright cores are already nearly white. Let their wings catch the
+	// light independently, without shifting the star or pulsing the sky.
+	float crest=glint(t*.52,vec2(hash(id+9.),hash(id-6.31)));
+	float flux=mix(.79,1.52,crest);
+	cores+=spark(local,hue,scale*(.89+.12*crest),blur)*flux*(1.-smoothstep(28.,52.,length(local)));
 	vec3 rgb=dim+light*(1.-.13*blur)+cores;
 	rgb=max(vec3(0.),rgb);
 	vec3 plate=1.-exp(-rgb*1.03);

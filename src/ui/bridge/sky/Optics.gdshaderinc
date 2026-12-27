@@ -68,6 +68,14 @@ float core_scale(float pixel) {
 	return clamp(.83*pow(pixel,.72),.34,1.);
 }
 
+// Use the star's cell, never the screen pixel, for the whole light curve.
+// The slower oscillator bends the timing and varies each crest a little.
+float glint(float t, vec2 seed) {
+	float drift=sin(t*(.41+.32*seed.y)+seed.x*31.);
+	float wave=.5+.5*sin(t*(1.25+1.10*seed.x)+seed.y*37.+.75*drift);
+	return wave*wave*(.81+.19*drift);
+}
+
 // A jittered star in a cell with a continuous point-spread function.
 // Dim suns vastly outnumber bright ones. Dust attenuates the far layers.
 vec3 grains(vec2 p, float spacing, float blur, float phase, float pixel) {
@@ -89,8 +97,21 @@ vec3 grains(vec2 p, float spacing, float blur, float phase, float pixel) {
 	float k=r.x+.4*r.y;
 	vec3 temp=mix(vec3(.46,.69,1.),vec3(.97,.96,1.),smoothstep(.17,.91,k));
 	temp=mix(temp,vec3(1.,.60,.33),smoothstep(.88,1.36,k));
-	float shimmer=1.+.024*sin(phase*(.13+.24*r.y)+r.x*102.);
-	return temp*(lens*luminosity*luminosity*shimmer);
+	// The unresolved background is quiet. Resolved, medium stars carry the
+	// variation, with fewer, smaller glints in the dense bands of dust.
+	float energy=luminosity*luminosity;
+	if(spacing>6.) {
+		float rank=fract(r.x+2.37*r.z);
+		float share=spacing>20. ? .81 : (spacing>12. ? .36 : (spacing>8. ? .18 : .10));
+		float chosen=(1.-smoothstep(.7*share,share,rank))*smoothstep(.31,.53,r.z);
+		float crest=glint(phase*(spacing>20. ? 1. : 1.63),r.xy);
+		float flux=.28+2.42*crest;
+		float radius=min(3.7,.18*spacing);
+		float wings=exp(-rr/sq(radius))*(1.-smoothstep(.15,.28,length(v)/spacing));
+		float halo=chosen*crest*luminosity*wings*.092;
+		return temp*(lens*energy*mix(1.,flux,chosen)+halo);
+	}
+	return temp*lens*energy;
 }
 
 float halo2(vec2 at, vec2 extent) {

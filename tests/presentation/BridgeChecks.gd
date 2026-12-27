@@ -75,6 +75,36 @@ func star_fields() -> void:
 		check(fresh>=0 and fresh<count,"missing or stale last field")
 	check(Skies.sunlight(1,Vector2.ZERO,1.)<0,"no reflected sunrise on night side")
 
+func starlight() -> void:
+	# Keep the moving planet, aurora and the brightest stars out of this check.
+	# A working clock alone says nothing about twinkling in a quiet field.
+	var bridge := flow.bridge
+	var original := bridge.stage.material
+	var field := ShaderMaterial.new()
+	Skies.apply(field,11)
+	bridge.stage.material = field
+	bridge.paint()
+	await frame()
+	var before := root.get_texture().get_image()
+	Driver.settle(lab,13)
+	await frame()
+	var after := root.get_texture().get_image()
+	bridge.stage.material = original
+	bridge.paint()
+	var rising := 0
+	var falling := 0
+	var count := 0
+	for y in range(0,floori(before.get_height()/3.),2):
+		for x in range(0,before.get_width(),2):
+			var a := before.get_pixel(x,y).get_luminance()
+			var b := after.get_pixel(x,y).get_luminance()
+			count += 1
+			if maxf(a,b)>.62: continue
+			if b-a>.08: rising += 1
+			if a-b>.08: falling += 1
+	check(mini(rising,falling)>.00032*count,"fainter stars brighten and fade independently")
+	check(rising+falling<.035*count,"quiet space between glints")
+
 func boot() -> void:
 	var bridge := flow.bridge
 	var first := bridge.sky_index
@@ -112,6 +142,7 @@ func boot() -> void:
 	check(lab.preferences.last_sky==first,"remember the field once optics come online")
 	Driver.settle(lab,120)
 	check(bridge.cold and bridge.ui.hint_alpha()==0.,"unobstructed window after the prompt fades")
+	if gpu: await starlight()
 	var anchored := bridge.ui.origin
 	var start_sky := bridge.sky_time
 	Driver.settle(lab,180)
