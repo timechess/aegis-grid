@@ -58,8 +58,12 @@ static func transfer(r: Run,t: int,i: int) -> Array:
 static func exchange(r: Run,i: int) -> Array:
 	var n := r.at(i)
 	var rank := mini(6,D[n].tier+1)
-	var count := mini(r.trade_candidates(i).size(),r.quality(59))
-	return [L.t(D[n].name),L.msg("dock_forecast_tier_options")%[L.ROMAN[D[n].tier],L.ROMAN[rank],count],lost_badges(r,i)]
+	var tiers := [L.ROMAN[D[n].tier],L.ROMAN[rank]]
+	var hint := Msg.dock_forecast_tier_trade
+	if r.trade_has_preview():
+		hint = Msg.dock_forecast_tier_options
+		tiers.append(mini(r.trade_candidates(i).size(),r.quality(59)))
+	return [L.t(D[n].name),L.t(hint)%tiers,lost_badges(r,i)]
 
 static func recast(r: Run,j: int) -> Array:
 	var id := r.at(j)

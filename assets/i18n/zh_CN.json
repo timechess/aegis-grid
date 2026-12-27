@@ -337,6 +337,7 @@
 		"dock_forecast_standard": "普通插件 %d / 3",
 		"dock_forecast_tier_discovery": "三连发现 %s 阶",
 		"dock_forecast_tier_options": "%s 阶 → %s 阶    ·    可选 %d 件",
+		"dock_forecast_tier_trade": "%s 阶 → %s 阶    ·    立即置换",
 		"dock_forecast_trigger_limit": "%s    次数上限 %d → %d",
 		"dock_forecast_use": "划入 %d   ·   %s +%d 层",
 		"dock_former_partner": "原搭档",

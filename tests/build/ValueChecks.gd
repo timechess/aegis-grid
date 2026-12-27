@@ -127,6 +127,8 @@ func market_items(elite: bool) -> void:
 		r.slots[9] = r.card(1)
 		r.rebuild()
 	var prior_rng := r.stock_rng.state
+	var trade_hint: String = desk.Forecast.exchange(r,9)[1]
+	check(("可选 2 件" if elite else "立即置换") in trade_hint,"59 distinguishes a preview from an immediate exchange")
 	desk.execute("trade 9")
 	if elite:
 		var ids: Array = r.pending[0].choices.duplicate()
@@ -154,6 +156,8 @@ func market_items(elite: bool) -> void:
 	desk.execute("trade 9")
 	check(desk.dialog.options.is_empty() and r.pending.is_empty() and r.has(59) and r.stock_rng.state==before_trade,"59 omits out-of-stock targets without consuming or rolling")
 	r.pool[80] = copies
+	trade_hint = desk.Forecast.exchange(r,9)[1]
+	check(("可选 1 件" if elite else "立即置换") in trade_hint,"one remaining option does not skip elite confirmation")
 	desk.execute("trade 9")
 	if elite: r.choose(0)
 	check(r.at(9)==80,"59 sixth tier has only the other major model")

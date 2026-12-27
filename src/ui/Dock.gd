@@ -1143,6 +1143,8 @@ func _target_panel() -> void:
 		var id := entry.module_id
 		var part := entry.target
 		var assigned := j==chosen
+		var trade := ""
+		if entry.action=="trade": trade = Msg.dock_view_options if r.trade_has_preview() else Msg.dock_trade
 		if options.size()<=3 or (options.size()==4 and entry.action=="set"):
 			var width := minf(598,1315.0/options.size())
 			var tile := Rect2(960+(j-0.5*options.size())*width+12,249,width-24,389)
@@ -1157,7 +1159,7 @@ func _target_panel() -> void:
 			mid(tile.position.x+9,562,tile.size.x-18,entry.label,22 if options.size()==4 else 24,TEXT)
 			var action := (Msg.dock_clear if over else Msg.strategy_orders_selected) if assigned else Msg.dock_pick_target
 			if assigned and ((current==137 and part==-1) or (current==18 and part==0)): action = Msg.dock_default
-			if entry.action=="trade": action = Msg.dock_view_options
+			if trade: action = trade
 			if entry.action=="direct": action = Msg.dock_reroll_now
 			if over or assigned: mid(tile.position.x,606,tile.size.x,action,20,YELLOW if assigned else hue)
 			continue
@@ -1178,11 +1180,13 @@ func _target_panel() -> void:
 		else: icon(part,center.x-side*0.39,cy-side*0.39,side*0.78,hue)
 		var x := center.x+side*0.94+14
 		var end := tile.end.x
-		var tag := L.msg("dock_clear") if assigned and over else ""
-		label(x,cy+8,entry.label,24 if side>72 else 21,TEXT,end-x-(116 if tag else 50))
-		if assigned:
-			if tag: label(end-130,cy+7,tag,17,YELLOW,111,HORIZONTAL_ALIGNMENT_RIGHT)
-			else: Plate.seal(self,Vector2(end-36,cy),Msg.modules_utility,YELLOW)
+		var tag := Msg.dock_clear if assigned else trade
+		var show_tag := over and not tag.is_empty()
+		label(x,cy+8,entry.label,24 if side>72 else 21,TEXT,end-x-(151 if show_tag else 50))
+		if show_tag:
+			label(end-148,cy+7,tag,17,YELLOW if assigned else AQUA,129,HORIZONTAL_ALIGNMENT_RIGHT)
+		elif assigned:
+			Plate.seal(self,Vector2(end-36,cy),Msg.modules_utility,YELLOW)
 		elif over:
 			stroke_at(Vector2(end-37,cy),[-4,-8,4,0,-4,8],AQUA)
 

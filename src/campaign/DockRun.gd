@@ -977,6 +977,10 @@ func trade_candidates(i: int) -> Array:
 	var n := at(i)
 	return eligible_cards(mini(6,DATA[n].tier+1),tags_needed,[n])
 
+# An elite cradle still offers a way back with just one candidate.
+func trade_has_preview() -> bool:
+	return quality(59)==2
+
 func trade(i: int) -> bool:
 	if locked_port() or not pending.is_empty() or not eligible_economy(59): return false
 	var candidates := trade_candidates(i)
@@ -987,7 +991,7 @@ func trade(i: int) -> bool:
 	sample.state = stock_rng.state
 	var choices := Stock.draw(candidates,pool,sample,quality(59))
 	pending.append({"type":59,"slot":i,"choices":choices,"left":1,"after_trade":sample.state})
-	if quality(59)==1: choose(0)
+	if not trade_has_preview(): choose(0)
 	return true
 
 func back_from_trade() -> bool:
