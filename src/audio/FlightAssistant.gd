@@ -9,13 +9,15 @@ const Stats := preload("res://src/enemies/EnemyStats.gd")
 const LOW_ARMOR := .25
 const STACK_GAIN := 12
 const IDLE_DELAY := {"window":20.,"home":32.,"mode":32.,"catalog":35.}
+const IDLE_REST_MIN := 20.
+const IDLE_REST_MAX := 30.
 var flow: Control
 var lab: Node
 var heard_intro := false
 var focused := true
 var idle := 0.
 var idle_place := ""
-var idle_sent := false
+var idle_rest := -1.
 var idle_played := {}
 var last_idle := ""
 var departure_line := ""
@@ -49,6 +51,12 @@ func _focus(value: bool) -> void:
 		reset_channel()
 	idle = 0.
 
+func dismiss_idle() -> void:
+	super.dismiss_idle()
+	idle = 0.
+	idle_place = ""
+	idle_rest = -1.
+
 func select_voice(kind: bool) -> void:
 	reset_channel()
 	enabled = true
@@ -57,7 +65,7 @@ func select_voice(kind: bool) -> void:
 	last.clear()
 	idle_played.clear()
 	last_idle = ""
-	idle_sent = false
+	idle_rest = -1.
 	heard_intro = false
 	idle = 0.
 
@@ -75,8 +83,6 @@ func _start() -> void:
 		# Only consume a line once it actually starts, never on a canceled request.
 		last_idle = active
 		idle_played[active] = true
-		recent["idle"] = timer
-		recent["idle/"+idle_place] = timer
 	if active.begins_with("first_link_") and not lab.preferences.met_ann:
 		lab.preferences.met_ann = true
 		lab.preferences.save()
@@ -260,21 +266,23 @@ func _idle_call(place: String, delta: float) -> void:
 	if idle_place!=place:
 		idle_place = place
 		idle = 0.
-		# A continuing story also counts for the page the pilot just opened.
-		idle_sent = last_was_idle and active!=""
-	if idle_sent or not IDLE_DELAY.has(place): return
-	idle += delta
-	if idle<IDLE_DELAY[place]: return
-	# Reaching the idle threshold during a line or its gap consumes the event.
-	# Do not speak later just because the channel reopened.
+	if not IDLE_DELAY.has(place) or next!="" or (last_was_idle and active!=""): return
+	# Page dwell starts the first story. Later pauses belong to the shared pool.
+	var continuing := idle_rest>=0.
+	if continuing:
+		idle_rest = maxf(0.,idle_rest-delta)
+		if idle_rest>0.: return
+	else:
+		idle += delta
+		if idle<IDLE_DELAY[place]: return
 	if not available():
-		idle_sent = true
+		idle = 0.
 		return
-	if timer-last_at<18. or timer-float(recent.get("idle",-120.))<65.: return
-	if timer-float(recent.get("idle/"+place,-120.))<90.: return
+	if timer-last_at<18.: return
 	var key := _idle_line(place)
-	if key!="" and reserve_line(key,IDLE,place,.18,1.1):
-		idle_sent = true
+	if key!="" and reserve_line(key,IDLE,place,0. if continuing else .18,1.1):
+		idle = 0.
+		idle_rest = -1.
 
 func advance(delta: float) -> void:
 	if not enabled: return
@@ -297,4 +305,8 @@ func advance(delta: float) -> void:
 	if place=="window": caption_y = 810.
 	elif place=="flight": caption_y = 130.
 	else: caption_y = 1014.
+	# Only playback completion starts the next rest. Scene cuts run before mix.
+	var speaking_idle := last_was_idle and active!=""
 	mix(delta)
+	if speaking_idle and active=="":
+		idle_rest = rng.randf_range(IDLE_REST_MIN,IDLE_REST_MAX)

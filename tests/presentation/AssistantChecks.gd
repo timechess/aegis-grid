@@ -91,13 +91,14 @@ func admission() -> void:
 	ann.select_voice(false)
 	check(not ann.available(),"switching context does not reset the cooldown")
 	ann.idle_place = "window"
-	ann.idle_sent = false
 	ann.idle = Ann.IDLE_DELAY.window-.02
 	advance(.05)
-	check(ann.idle_sent and ann.next=="","idle threshold during silence is discarded")
+	check(ann.idle<.05 and ann.next=="","a blocked first attempt restarts the dwell clock")
 	advance(19.)
 	check(ann.active=="" and ann.next=="","idle call cannot be postponed until cooldown ends")
-	advance(Ann.HARD_GAP+.1)
+	advance(1.4)
+	check(ann.last_was_idle and ann.active!="" and "_sys_" in ann.active,"a fresh dwell starts another system observation")
+	flow.bridge.cover()
 	Game.L.english = true
 	flow.bridge.present(true,true)
 	Driver.settle(lab,5)

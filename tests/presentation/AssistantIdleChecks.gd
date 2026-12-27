@@ -29,6 +29,7 @@ func play() -> void:
 	check(lab.preferences.file.is_empty(),"use an isolated cockpit")
 	rotation()
 	menu_changes()
+	repeated_stays()
 	port_and_flight()
 	await playback_exit()
 	await lab.audio.shutdown()
@@ -99,16 +100,62 @@ func menu_changes() -> void:
 	flow.bridge.panel.page = "home"
 	ann.advance(.1)
 	check(ann.active==story and ann.visible,"let the same story continue within the bridge")
-	advance(250.)
-	check(ann.active=="" and ann.next=="" and ann.idle_played.size()==1,"one continuing story per stay")
-	ann.advance(.25)
-	check(ann.active=="","no delayed second story")
+	if story=="": return
+	advance(Ann.Bank[story].length-ann.played+.01)
+	var rest := ann.idle_rest
+	advance(10.)
+	flow.bridge.panel.page = "enemies"
+	advance(rest-10.1)
+	check(ann.active=="" and ann.next=="" and absf(ann.idle_rest-.1)<.001,"a page change preserves the sampled rest")
+	advance(.2)
+	check(ann.active!="" and ann.active!=story and ann.idle_played.size()==2,"the next page continues the shared rotation")
+	flow.title()
+	ann.mix(100.)
 	flow.bridge.panel.page = "enemies"
 	advance(35.05)
 	check(ann.next!="","pending before committing the voyage")
 	flow.begin_voyage()
 	check(ann.next=="" and ann.active=="" and not ann.visible,"a pending story cannot enter the voyage")
 	flow.title()
+
+func repeated_stays() -> void:
+	for warm: bool in [true,false]:
+		for page: String in ["window","home","solo","plugins"]:
+			flow.title()
+			ann.select_voice(warm)
+			ann.mix(100.)
+			if page=="window":
+				flow.bridge.look_up()
+				for i in 25: flow.bridge.advance(.1)
+			else:
+				flow.bridge.panel.page = page
+			var place := ann._where()
+			var expected: String = {"window":"window","home":"home","solo":"mode","plugins":"catalog"}[page]
+			check(place==expected,"reach "+page)
+			if place!=expected: return
+			advance(Ann.IDLE_DELAY[place]+.5)
+			var heard := {}
+			var pauses := {}
+			for i in 4:
+				var id := ann.active
+				check(id!="" and not heard.has(id),"fresh line without leaving "+page)
+				if id=="": return
+				heard[id] = true
+				advance(Ann.Bank[id].length-ann.played+.01)
+				var ended := ann.timer
+				advance(19.9)
+				check(ann.active=="" and ann.next=="","the full pause follows the end of "+id)
+				while ann.active=="" and ann.timer-ended<30.1: ann.advance(.05)
+				var gap := ann.timer-ended
+				pauses[snappedf(gap,.05)] = true
+				check(gap>=19.99 and gap<=30.05 and ann.active!="" and ann.active!=id,"20-30 s between calls on "+page)
+				if ann.active=="": return
+			check(pauses.size()>1,"vary pauses while staying on "+page)
+			advance(Ann.Bank[ann.active].length+1.)
+			flow.begin_voyage()
+			check(ann.idle_rest<0. and ann.next=="","leaving during a rest cancels the next story")
+	flow.title()
+	ann.select_voice(true)
 
 func start_story() -> void:
 	if ann.active!="": ann.mix(Ann.Bank[ann.active].length+1.5)
