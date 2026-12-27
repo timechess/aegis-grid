@@ -750,9 +750,19 @@ func faction_anchor() -> void:
 	check(frame.decode(data,705),"six-faction capture")
 	check(frame.sector.explosions[0].etched==Vector2.UP,"etched debris follows the original seam")
 	view.reset(2)
-	check(view.accept(packet,705,29400,Vector2(1920,1080)),"late join into mixed effects")
+	check(view.accept(packet,705,29400,Vector2(1280,720)),"late join into mixed effects")
 	view.set_process(false)
-	if graphical: await RenderingServer.frame_post_draw
+	if graphical:
+		await RenderingServer.frame_post_draw
+		var fleet := view.fleet_art
+		var light := fleet.lights[0]
+		var center := fleet.to_global(view.feedback.events[0].origin)
+		check(Vector2(light.x,light.y).is_equal_approx(center),"reflected light follows the spectator's translated arena")
+		check(is_equal_approx(light.z*pow(83*view.scale.x,2),1.0),"reflection radius scales with the arena")
+		view.finishing = true
+		view.present(29480)
+		await RenderingServer.frame_post_draw
+		check(fleet.reflections.get_shader_parameter("count")==0,"a reflection expires on a frozen hull")
 	var paint := view.factions
 	check(paint.advanced==63 and paint.mixed and paint.sustaining and paint.free and paint.payment==lab.tick-5,"coincident overdrive, Fold and debt")
 	var copy := frame.sector.units[0]

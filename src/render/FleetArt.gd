@@ -68,17 +68,24 @@ func _ready() -> void:
 	reflections.shader = preload("res://assets/shaders/ContactLight.gdshader")
 	lights.resize(4)
 	material = reflections
+	# Impact ages keep advancing during hitstop, even when the fleet's
+	# geometry is held. Update the material on the feedback clock.
+	lab.feedback.draw.connect(_contacts)
 
 func _contacts() -> void:
 	var n := 0
 	var events: Array = lab.feedback.events
+	# ContactLight compares against MODEL_MATRIX, before camera projection.
+	# The spectator fits the entire arena under a uniform parent transform.
+	var pose := global_transform
+	var scale_sq := maxf(pose.x.length_squared(),0.000001)
 	for i in range(events.size()-1,-1,-1):
 		var event: RefCounted = events[i]
 		if event.age>=0.068 or event.kind not in ["hit","weak","slam","dash_hit"]: continue
 		var radius := 112.0 if event.kind=="slam" else 83.0
 		var peak := 1.0-smoothstep(0.024,0.068,event.age)
-		var p: Vector2 = event.origin
-		lights[n] = Vector4(p.x,p.y,1.0/(radius*radius),peak*(0.29 if lab.steady else 0.88))
+		var p: Vector2 = pose*event.origin
+		lights[n] = Vector4(p.x,p.y,1.0/(radius*radius*scale_sq),peak*(0.29 if lab.steady else 0.88))
 		n += 1
 		if n==lights.size(): break
 	if n: reflections.set_shader_parameter("lights",lights)
@@ -184,7 +191,6 @@ func approach(entering: Array[Sector.Unit], axis: Vector2, marker: Vector2, elap
 			draw_set_transform(Z)
 
 func _draw() -> void:
-	if reflections: _contacts()
 	pen.c = self
 	sights.c = self
 	tells.c = self
