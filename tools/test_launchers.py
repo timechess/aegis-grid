@@ -98,7 +98,7 @@ class SuiteChecks(unittest.TestCase):
             for engine in (None, sys.executable):
                 dest.write_text('{"failed":0}', "utf-8")
                 with self.subTest(engine=engine), patch.object(sys, "argv", command), \
-                        patch.object(runner.shutil, "which", return_value=engine), \
+                        patch.object(godot_env.shutil, "which", return_value=engine), \
                         patch.object(runner, "run_suite", side_effect=PermissionError("access denied")), \
                         patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
                     self.assertEqual(runner.main(), 1)
@@ -201,6 +201,50 @@ class SuiteChecks(unittest.TestCase):
 
 
 class LauncherChecks(unittest.TestCase):
+    def test_missing_editor_does_not_claim_an_output_directory(self):
+        with TemporaryDirectory() as folder:
+            absent = str(Path(folder) / "missing-editor")
+            for tool, options in (("test_coop", ["--godot", absent, "--out"]),
+                                  ("compare_pilots", ["--collect", ".", "--engine", absent])):
+                target = Path(folder) / tool
+                with self.subTest(tool=tool):
+                    result = subprocess.run([sys.executable, "-m", f"tools.{tool}", *options, str(target)],
+                                            cwd=runner.ROOT, capture_output=True, encoding="utf-8",
+                                            errors="replace", timeout=20)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn("Godot executable not found", result.stderr)
+                    self.assertFalse(target.exists())
+
+    def test_pilot_collection_only_keeps_measurements_and_logs(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("assets", "addons", "tests", "src"):
+                (root / name).mkdir()
+            for name in ("project.godot", "default_bus_layout.tres", "ship_icon.png", "ship_icon.png.import"):
+                (root / name).touch()
+
+            def stage(command, env, log, timeout):
+                profile = Path(env["APPDATA"])
+                self.assertTrue(profile.is_dir())
+                project = Path(command[command.index("--path") + 1])
+                self.assertFalse(profile.is_relative_to(project))
+                (profile / "preferences.cfg").touch()
+                log.write_text("started", "utf-8")
+                if fail:
+                    raise ValueError("failed stage")
+
+            for fail in (False, True):
+                target = root / ("failed" if fail else "success")
+                with self.subTest(fail=fail), patch.object(compare_pilots, "REFEREE", root), \
+                        patch.object(compare_pilots, "run_stage", side_effect=stage) as run:
+                    if fail:
+                        with self.assertRaisesRegex(ValueError, "failed stage"):
+                            compare_pilots.collect(root, target, sys.executable)
+                    else:
+                        compare_pilots.collect(root, target, sys.executable)
+                    self.assertTrue((target / "import.log").is_file())
+                    self.assertFalse(Path(run.call_args.args[1]["APPDATA"]).exists())
+
     def test_missing_beacon_stops_before_creating_seats_or_building_the_game(self):
         with TemporaryDirectory() as folder:
             absent = str(Path(folder) / "missing-service")

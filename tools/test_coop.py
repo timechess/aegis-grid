@@ -8,9 +8,9 @@ import tempfile
 import time
 
 if __package__:
-    from .godot_env import DEFAULT_ENGINE, profile_env
+    from .godot_env import DEFAULT_ENGINE, profile_env, resolve_godot
 else:
-    from godot_env import DEFAULT_ENGINE, profile_env
+    from godot_env import DEFAULT_ENGINE, profile_env, resolve_godot
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -187,6 +187,10 @@ def main():
     parser.add_argument("--visual", action="store_true")
     parser.add_argument("--verbose", action="store_true")
     args = parse_voyage_options(parser)
+    try:
+        args.godot = resolve_godot(args.godot)
+    except OSError as error:
+        parser.error(str(error))
     if args.out:
         args.out.mkdir(parents=True, exist_ok=False)
         run(args, args.out.resolve())

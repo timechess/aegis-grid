@@ -18,9 +18,9 @@ import tempfile
 import time
 
 if __package__:
-    from .godot_env import DEFAULT_ENGINE, profile_env
+    from .godot_env import DEFAULT_ENGINE, profile_env, resolve_godot
 else:
-    from godot_env import DEFAULT_ENGINE, profile_env
+    from godot_env import DEFAULT_ENGINE, profile_env, resolve_godot
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
@@ -130,14 +130,6 @@ def staged_output(target: Path):
         yield incoming
         check_output_type(target)
         incoming.replace(target)
-
-
-def resolve_godot(value: str) -> str:
-    candidate = value or DEFAULT_ENGINE
-    found = shutil.which(candidate)
-    if not found:
-        raise FileNotFoundError(f"Godot executable not found: '{candidate}'. Pass --godot or set GODOT.")
-    return str(Path(found).resolve())
 
 
 def prepare_extension_list() -> None:

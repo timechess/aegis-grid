@@ -11,9 +11,9 @@ import sys
 import tempfile
 
 if __package__:
-    from .godot_env import DEFAULT_ENGINE, profile_env
+    from .godot_env import DEFAULT_ENGINE, profile_env, resolve_godot
 else:
-    from godot_env import DEFAULT_ENGINE, profile_env
+    from godot_env import DEFAULT_ENGINE, profile_env, resolve_godot
 
 REFEREE = Path(__file__).resolve().parents[1]
 GRADES = ("ROOKIE", "REGULAR", "ACE", "MIXED")
@@ -49,11 +49,9 @@ def collect(project, folder, engine, timeout=1200):
     project = project.resolve()
     if not (project / "project.godot").is_file():
         raise ValueError(f"Expected a Godot project at {project}")
+    engine = resolve_godot(engine, "--engine")
     folder = folder.resolve()
     folder.mkdir(parents=True, exist_ok=False)
-    profile = folder / "profile"
-    profile.mkdir()
-    env = profile_env(profile)
     bench = "res://tests/flight/AutopilotChecks.tscn"
     trials = "res://tests/flight/PilotTrials.gd"
     commands = {
@@ -74,7 +72,10 @@ def collect(project, folder, engine, timeout=1200):
                     "voyages", "seed=51000", "runs=6"],
     }
     with tempfile.TemporaryDirectory(prefix="pilot-") as tmp:
-        root = Path(tmp)
+        root = Path(tmp) / "project"
+        profile = Path(tmp) / "profile"
+        profile.mkdir()
+        env = profile_env(profile)
         for name in ("assets", "addons", "tests"):
             shutil.copytree(REFEREE / name, root / name)
         for name in ("project.godot", "default_bus_layout.tres", "ship_icon.png", "ship_icon.png.import"):
