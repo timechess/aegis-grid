@@ -57,6 +57,7 @@ func _ready() -> void:
 
 func _layout() -> void:
 	model.position = offset+(Vector2(1410,334) if flow and flow.lab.training else SHIP)
+	model.set_preview(0.0,0.0)
 
 func open() -> void:
 	run = flow.lab.campaign

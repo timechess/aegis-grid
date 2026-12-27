@@ -285,7 +285,7 @@ func advance(dt:float) -> void:
 	paint()
 
 func paint() -> void:
-	boot.elapsed=elapsed
+	boot.present(elapsed)
 	var t := elapsed-7.23
 	var drift := exp(-maxf(0.,t-2.)*.88)
 	var k := smoothstep(0.,.16 if panel.prefs.steady else LOOK_TIME,elapsed-go) if go>=0. else 0.
@@ -343,8 +343,9 @@ func paint() -> void:
 	glass.material.set_shader_parameter("radius",panel.radius)
 	glass.material.set_shader_parameter("rotor",panel.spin)
 	glass.material.set_shader_parameter("heading",panel.bearing)
-	glass.material.set_shader_parameter("keys",panel.menu().size())
-	glass.material.set_shader_parameter("spread",panel.to_polar(1,panel.menu().size())-panel.to_polar(0,panel.menu().size()) if panel.menu().size()>=2 else .32)
+	var count:=panel.menu().size()
+	glass.material.set_shader_parameter("keys",count)
+	glass.material.set_shader_parameter("spread",panel.to_polar(1,count)-panel.to_polar(0,count) if count>=2 else .32)
 	glass.material.set_shader_parameter("keypush",panel.latch)
 	glass.material.set_shader_parameter("induction",0. if panel.prefs.steady else clampf((elapsed-panel.key_travel)/.18,0.,1.))
 	glass.material.set_shader_parameter("reveal",panel.phase)
@@ -353,4 +354,3 @@ func paint() -> void:
 	glass.material.set_shader_parameter("rimlight",smoothstep(.03,.31,age)*(1.-smoothstep(.45,1.,age)))
 	glass.material.set_shader_parameter("sight",panel.view)
 	ui.queue_redraw()
-	boot.queue_redraw()

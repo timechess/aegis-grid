@@ -537,11 +537,9 @@ func _berths() -> void:
 			if ship.visible:
 				ship.position = pos+Vector2(0,4+2.6*sin(anim*1.8+j))
 				ship.scale = Vector2.ONE*1.45
-				ship.sweep = 0.25-0.22*sync
-				ship._time = anim
+				ship.set_preview(anim,0.25-0.22*sync)
 				ship.material.set_shader_parameter("opacity",0.38+0.62*age)
 				ship.material.set_shader_parameter("line_phase",anim)
-				ship.queue_redraw()
 			status = Lex.legend("host") if id==state.host else (Lex.legend("ready") if ready else Lex.legend("pilot"))
 			if self_ship:
 				diamond(pos+Vector2(-70,0),6.0,Frost)

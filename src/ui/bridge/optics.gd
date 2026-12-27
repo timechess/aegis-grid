@@ -46,18 +46,16 @@ func specimen(group:String,key:Variant,p:Vector2,k:float,rotation_:float) -> voi
 	k*=.9+.1*appear
 	if group=="enemies":
 		var rect:Rect2=Best.FOOTPRINT[key]
-		fleet.visible=true
-		fleet.preview=key
+		displayed.append(fleet)
 		var hidden := page in ["db","enemies"] and not identified(key)
 		fleet.material = contact_mask if hidden else contact_light
-		fleet.preview_clock = .65 if hidden or prefs.steady else tick
 		fleet.rotation = float(Best.ROTATE.get(key,-.36))+rotation_+(.0 if hidden or prefs.steady else .036*sin(tick))
 		fleet.scale=Vector2.ONE*Best.view_scale(key)*.69*k
 		fleet.position=p-rect.get_center().rotated(fleet.rotation)*fleet.scale
 		contact_light.set_shader_parameter("opacity",.23+.77*appear)
-		fleet.queue_redraw()
+		fleet.set_preview(key,.65 if hidden or prefs.steady else tick)
 	else:
-		projection.show()
+		displayed.append(projection)
 		projection.position=p-Vector2.ONE*160.
 		projection.scale=Vector2.ONE*k
 		projection.rotation=rotation_
@@ -84,7 +82,7 @@ func reticle(p:Vector2,r:float) -> void:
 func project_globe(c:Vector2,r:float,course:int,sweep:=0.,search:=false) -> void:
 	map_light.position=c-Vector2.ONE*r*1.29
 	map_light.size=Vector2.ONE*r*2.58
-	map_light.show()
+	displayed.append(map_light)
 	map_light.material.set_shader_parameter("phase",1.)
 	map_light.material.set_shader_parameter("t",.0 if prefs.steady else tick)
 	map_light.material.set_shader_parameter("mission",float(course))

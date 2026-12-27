@@ -26,9 +26,19 @@ var overdrive := false:
 
 func _process(delta: float) -> void:
 	if showroom and is_visible_in_tree():
-		_time += delta
-		sweep = 0.12+0.12*sin(_time*1.7)
-		queue_redraw()
+		var t := _time+delta
+		set_preview(t,0.12+0.12*sin(t*1.7))
+
+# Place the preview before posing it. A different screen scale also
+# changes the width of the seams, even on a stationary model.
+func set_preview(t: float,fold: float) -> void:
+	if _time==t and sweep==fold and is_equal_approx(ink.pixel,_pixel_width()): return
+	_time = t
+	sweep = fold
+	queue_redraw()
+
+func _pixel_width() -> float:
+	return 1.0/maxf(1.0,get_screen_transform().x.length()) if showroom else 1.0
 
 func _make_hex(center: Vector2, radius: float, angle: float) -> PackedVector2Array:
 	var vertices := PackedVector2Array()
@@ -42,7 +52,7 @@ func _draw_closed_poly(points: PackedVector2Array, color: Color, width: float) -
 
 func _draw() -> void:
 	ink.c = self
-	ink.pixel = 1.0/maxf(1.0,get_screen_transform().x.length()) if showroom else 1.0
+	ink.pixel = _pixel_width()
 	ink.panel_seam = 1.10 if showroom else 2.5
 	var lit := Color("d9aaff") if overdrive else CYAN
 	var wake := lit.lerp(MINT,sweep)

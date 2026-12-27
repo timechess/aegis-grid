@@ -215,7 +215,6 @@ func change(dest:String,prev:=false) -> void:
 	trace=tick
 	picked_at=tick
 	buttons.clear()
-	fleet.hide()
 	if page=="settings":
 		draft=Settings.snapshot(flow.lab,get_window())
 		pad_focus=""
@@ -435,11 +434,7 @@ func symbol(p:Vector2,k:int,c:Color) -> void:
 
 func _draw() -> void:
 	buttons.clear()
-	fleet.hide()
-	if projection==null:return
-	projection.hide()
-	map_light.hide()
-	for ship in ships:ship.hide()
+	displayed.clear()
 	chassis()
 	if page in NAV:window_label()
 	print_scale()
@@ -456,6 +451,11 @@ func _draw() -> void:
 		"log":notes()
 		"profile","confirm":manifest()
 		_:destination()
+	# Only toggle changed instruments. Hiding a canvas discards its drawing.
+	fleet.visible = fleet in displayed
+	projection.visible = projection in displayed
+	map_light.visible = map_light in displayed
+	for ship in ships: ship.visible = ship in displayed
 
 func _focus_lost() -> void:
 	release()

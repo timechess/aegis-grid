@@ -109,7 +109,7 @@ func release(lab: Variant=null, berth: Node2D=null) -> void:
 	vessel.position = start
 	vessel.scale = berth.scale
 	vessel.rotation = 0
-	vessel.sweep = berth.sweep
+	vessel.set_preview(0.0,berth.sweep)
 	vessel.modulate.a = 0
 	vessel.show()
 	fading.assign([hull,lab.rings,lab.wake])
@@ -140,6 +140,7 @@ func _process(delta: float) -> void:
 		vessel.position = start.bezier_interpolate(start+Vector2(-27,-98),dest.origin+Vector2(-100,-152),dest.origin,u)
 		vessel.rotation = lerp_angle(0.0,dest.get_rotation(),smoothstep(0.09,0.54,time))
 		vessel.scale = Vector2.ONE*lerpf(origin_size,dest.x.length(),smoothstep(0.155,0.54,time))
+		vessel.set_preview(0.0,vessel.sweep)
 		vessel.modulate.a = smoothstep(0,0.061,time)*(1.0-handover)
 		for node in fading: node.modulate.a = handover
 	queue_redraw()

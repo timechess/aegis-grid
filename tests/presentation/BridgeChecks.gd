@@ -52,6 +52,7 @@ func boot() -> void:
 	check(bridge.visible and bridge.cold and bridge.silent,"cold start is quiet")
 	Driver.settle(lab,8)
 	check(not bridge.panel.visible and not bridge.stage.visible,"terminal remains below the window")
+	check(bridge.boot.visible,"cold startup shows the self-test")
 	await frame()
 	if gpu:
 		var image := root.get_texture().get_image()
@@ -77,6 +78,7 @@ func boot() -> void:
 	Driver.settle(lab,20)
 	var panel := bridge.panel
 	check(panel.page=="home" and panel.phase>0.98 and panel.visible,"instrument settles at the five route keys")
+	check(not bridge.boot.visible,"release the self-test after the optical handoff")
 	check(panel.menu().size()==5 and panel.chosen==0,"home selection")
 	if gpu:
 		check(not panel.sfx.pool.is_empty() and panel.sfx.pool[0].bus==&"Effects","console buttons share one effects bus with gameplay")

@@ -307,7 +307,14 @@ func check_encounters() -> void:
 	check(not panel.identified(selected()) and panel.entry_name(selected())==L.t("未遭遇"),"unseen")
 	Console.key(lab,KEY_SPACE)
 	check(panel.file_view==View.DATA and lab.flow.bridge.visible,"unseen cannot inspect")
-	if rendered: check(panel.fleet.material==panel.contact_mask and not zone("tactics").has_area(),"unseen silhouette")
+	if rendered:
+		check(panel.fleet.visible and not panel.projection.visible and not panel.map_light.visible,
+			"only the enemy projection remains after leaving the catalog")
+		check(panel.fleet.material==panel.contact_mask and not zone("tactics").has_area(),"unseen silhouette")
+		var changes := [0]
+		panel.fleet.visibility_changed.connect(func() -> void: changes[0]+=1,CONNECT_ONE_SHOT)
+		await frame()
+		check(changes[0]==0,"reading a dossier keeps its model on screen")
 	lab.flow.session.profile(Run.Mode.AUTO).seen["V"] = true
 	lab.flow.session.archive.seen["C"] = true
 	lab.flow.session.archive.seen["K"] = true

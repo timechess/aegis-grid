@@ -1,5 +1,4 @@
 extends "res://src/ui/bridge/dossier.gd"
-var anim:=0.
 
 # Chart and route inputs are read from the same session as the combat simulation.
 func window_label() -> void:

@@ -132,9 +132,14 @@ class Boot extends Control:
 	const STEPS := [.45,1.62,2.09,2.45,2.93,3.62,3.96,4.16,4.30,4.41,4.51,4.60,4.71,4.84,5.05,5.50]
 	var view: Bridge
 	var elapsed := 0.
+
+	func present(t: float) -> void:
+		elapsed = t
+		visible = t>=.18 and t<=11.35
+		if visible: queue_redraw()
+
 	func _draw() -> void:
 		var t := elapsed
-		if t<.18 or t>11.35:return
 		var paper := Bridge.PAPER
 		var ice := Bridge.ICE
 		if t<6.6:

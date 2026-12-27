@@ -63,6 +63,7 @@ var sector := 0
 var item := 0
 var detail := 0
 var tick := 0.
+var anim := 0.
 var enter_time := 0.
 var dir := 1.
 var hot := ""
@@ -81,6 +82,7 @@ const Fighter:=preload("res://src/render/Starfighter.gd")
 const NAV:=["home","launch","solo","multi","db","profile","confirm"]
 const DB:=["plugins","factions","enemies"]
 var ships:Array[Node2D]=[]
+var displayed: Array[CanvasItem] = []
 var view:=Vector2.ZERO
 var hub:=Vector2(730.,589.)
 var radius:=393.
@@ -139,16 +141,14 @@ func _ready() -> void:
 	fleet.material=shader("hull")
 func hull(slot:int,p:Vector2,magnification:float,opacity:=1.,turn:=0.,fold:=0.) -> void:
 	var s:Fighter=ships[slot]
-	s.show()
+	displayed.append(s)
 	s.position=p
 	s.scale=Vector2.ONE*magnification
 	s.rotation=turn
-	s._time=tick
-	s.sweep=fold
+	s.set_preview(anim,fold)
 	s.material.set_shader_parameter("opacity",opacity)
 	s.material.set_shader_parameter("focus",lens_read if page=="home" else 1.)
-	s.material.set_shader_parameter("line_phase",tick)
-	s.queue_redraw()
+	s.material.set_shader_parameter("line_phase",anim)
 func area(b:Rect2,id:String) -> bool:
 	buttons.append([b,id])
 	return hot==id

@@ -65,9 +65,7 @@ func present(which: int,opponent: String,t: float) -> void:
 
 func _pose(at: Vector2,angle: float,ratio: float) -> void:
 	hero.transform = Transform2D(angle,Vector2.ONE*ratio,0,at)
-	hero.sweep = 0.12+0.11*sin(clock*1.61)
-	hero._time = clock
-	hero.queue_redraw()
+	hero.set_preview(clock,0.12+0.11*sin(clock*1.61))
 
 func _draw() -> void:
 	match mode:

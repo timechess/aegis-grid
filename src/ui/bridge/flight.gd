@@ -90,19 +90,16 @@ func advance(t:float) -> void:
 	fighter.rotation=rotation_flight
 	fighter.scale=Vector2.ONE*size_factor
 	fighter.showroom=false
-	fighter._time=age
-	fighter.sweep=smoothstep(.14,.65,u)*(1.-smoothstep(1.16,2.36,u))*.86
-	fighter.queue_redraw()
+	var fold:=smoothstep(.14,.65,u)*(1.-smoothstep(1.16,2.36,u))*.86
+	fighter.set_preview(age,fold)
 	var shade:=1.-smoothstep(.22,.498,u)
 	close_up.visible=u>-.16 and u<1.
 	close_up.position=location
 	close_up.rotation=rotation_flight
 	close_up.scale=Vector2.ONE*size_factor
-	close_up._time=age
-	close_up.sweep=fighter.sweep
+	close_up.set_preview(age,fold)
 	close_up.modulate=Color.WHITE.lerp(Color(.18,.34,.51),shade)
 	close_up.modulate.a=1.-smoothstep(.86,.99,u)
-	close_up.queue_redraw()
 	fighter.modulate.a=smoothstep(.74,.86,u)
 	flame.visible=u>.04 and u<2.61
 	var life:=smoothstep(.04,.27,u)*(1.-smoothstep(1.46,2.56,u))

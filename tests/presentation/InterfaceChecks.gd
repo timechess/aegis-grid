@@ -652,9 +652,12 @@ func passage() -> void:
 	gate.set_process(false)
 	cue.set_process(false)
 	check(not bridge.departing and gate.mode==gate.LAUNCH and gate.previous and gate.hull==lab.hull,"later launches follow the live hull without another flyby")
+	await RenderingServer.frame_post_draw
 	gate._process(0.38)
 	await paint("mid-flight")
 	check(not gate.previous and gate.vessel.visible,"short departure drops the captured berth once")
+	var screen_size := gate.vessel.get_screen_transform().x.length()
+	check(is_equal_approx(gate.vessel.ink.pixel,1.0/maxf(1.0,screen_size)),"launch seams follow the shrinking model")
 	gate._process(0.45)
 	check(not gate.visible and lab.hull.modulate.a==1,"short departure returns control")
 	f.title()
