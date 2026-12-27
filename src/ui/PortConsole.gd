@@ -97,6 +97,9 @@ func header(view: Rect2,step: int,phase: float) -> void:
 		flush()
 		stamp_id(p+Vector2(19,6),codes[j],18,ink)
 
+static func key_offset(width: float) -> float:
+	return 0.0 if width<=164 else 15.0
+
 # A low-profile key for secondary actions. The light pipe is on the fixed
 # left rim, not behind the label; it remains visible in both languages.
 func key(b: Rect2,ink: Color,lit: bool,over: bool) -> void:
@@ -115,10 +118,12 @@ func key(b: Rect2,ink: Color,lit: bool,over: bool) -> void:
 	var glow := ink if lit or over else EDGE
 	edge(Vector2(x+cut,y),Vector2(w,y),glow,1.4)
 	edge(Vector2(w,y),Vector2(w-cut,h),glow,1.4)
-	var off := 0.0 if b.size.x<=164 else 15.0
+	var off := key_offset(b.size.x)
 	var base := Vector2(x+cut+off,y+6)
 	lamp(base,Vector2(x+off+2,h-6),glow,2.2)
-	if over: halo(base,31,Color(ink,0.33),2.4)
+	if over:
+		halo(base,31,Color(ink,0.33),2.4)
+		edge(Vector2(x,h),Vector2(w-cut,h),ink,2.6)
 	flush()
 
 # Twin release jaws share their stroke and light-pipe geometry with the
