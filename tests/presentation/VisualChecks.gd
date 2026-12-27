@@ -441,7 +441,7 @@ func language() -> void:
 	check(L.CARDS.size()==L.DATA.size(),"one English entry per design")
 	for i: int in L.DATA:
 		var d: Dictionary = L.DATA[i]
-		var clean := Text.text_width(Text.limits(d),21)<=352 and "→" not in L.effect(i,true)
+		var clean := "→" not in L.effect(i,true)
 		for phrase: String in [L.t(d.name),L.t(d.kind),L.effect(i),L.effect(i,true),L.module_text(i,"story"),L.module_text(i,"note"),Text.limits(d)]:
 			if cjk.search(phrase): clean = false
 		if Text.text_width(L.t(d.kind),18)>155 or Text.effect_lines(L.module_text(i,"note"),352,17).size()>4: clean = false

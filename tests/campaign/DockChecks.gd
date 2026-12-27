@@ -205,7 +205,6 @@ func check_card_copy(ui: Dock) -> void:
 		chs += d.name+d.story+d.normal+d.elite+EffectText.rule_text(id)+EffectText.limits(d)
 		var glossary := EffectText.terms(d)
 		check(glossary.size()<=4,"module glossary rows %d"%id)
-		check(EffectText.text_width(EffectText.limits(d),21)<=352,"dock limit fits %d"%id)
 		if id==28:
 			check(d.tier==4 and d.stored and "普通插件" in d.normal and "持有" in d.normal,"Recast is a stored token for ordinary models")
 		elif id==42:
@@ -219,22 +218,32 @@ func check_card_copy(ui: Dock) -> void:
 		check(not d.normal.is_empty() and not d.elite.is_empty(),"effect and upgrade %d"%id)
 		check(EffectText.effect_lines(d.note,352,17).size()<=4,"shop note %d"%id)
 		check(EffectText.text_width(ui.shelf_label(id,d.tags),18)<=156,"shelf label %d"%id)
-		check(EffectText.text_width(EffectText.limits(d),16)<=166,"limit number %d"%id)
 		for elite: bool in [false,true]:
 			check(ui.effect_text(0,383,354,id,elite,19,true)-36+ui.FONT.get_descent(19)<493-ui.FONT.get_ascent(18),"inspector %d"%id)
 			check(ui.effect_text(0,579,354,id,elite,19,true)-36+ui.FONT.get_descent(19)<682-ui.FONT.get_ascent(17),"compare %d"%id)
 			var body: String = d.elite if elite else d.normal
 			check(EffectText.effect_lines(body,815,22).size()<=3,"inventory %d"%id)
 			check(ui.effect_text(0,0,970,id,elite,23,true)<=200,"archive %d"%id)
-		for cols in range(2,6):
-			var span_x := ui.choice_hit(0,cols).size.x-2*ui.choice_inset(cols)
-			for english: bool in [false,true]:
-				Lab.L.english = english
+		for english: bool in [false,true]:
+			Lab.L.english = english
+			var limits := EffectText.limits(d)
+			var usage := EffectText.usage(d)
+			check(EffectText.text_width(limits,21)<=289,"relay reward limit %d EN %s"%[id,english])
+			for elite: bool in [false,true]:
+				check(EffectText.text_width(EffectText.limits(d,-1,elite),18)<=277,"compare limit %d elite %s EN %s"%[id,elite,english])
+			for cols in range(2,6):
+				var span_x := ui.choice_hit(0,cols).size.x-2*ui.choice_inset(cols)
 				var sz := ui.choice_size(cols,id)
 				var baseline := ui.choice_baseline(sz)
 				var end := ui.effect_text(0,baseline,span_x,id,false,sz,true)
 				check(end-sz-17+ui.FONT.get_descent(sz)<=684,"choice %d columns %d EN %s"%[id,cols,english])
-			Lab.L.english = false
+				# Wide choices share one footer line. Narrow choices stack the two labels.
+				var footer := EffectText.text_width(limits,20)
+				if usage:
+					var used := EffectText.text_width(usage,20)
+					footer = used+16+footer if cols<=3 else maxf(used,EffectText.text_width(limits,18))
+				check(footer<=span_x,"choice footer %d columns %d EN %s"%[id,cols,english])
+		Lab.L.english = false
 	for term: String in EffectText.TERMS:
 		chs += term+EffectText.TERMS[term]
 		check(EffectText.text_width(term,21)<=129 and EffectText.text_width(EffectText.TERMS[term],21)<=830,"dock glossary fits "+term)

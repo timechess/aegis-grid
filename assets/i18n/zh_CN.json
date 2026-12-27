@@ -582,7 +582,7 @@
 		"effect_text_add": "追加",
 		"effect_text_add_a_badge_all_original_factions": "为插件增加一个协议徽章，原有协议和效果保留。",
 		"effect_text_adds_faction_stacks_stored_stacks_survive": "增加协议层数。换下插件后保留，激活协议后生效。",
-		"effect_text_active_partners": "同部位和接线搭档均可生效",
+		"effect_text_active_partners": "作用于所有有效搭档",
 		"effect_text_after_use": "消耗后",
 		"effect_text_all_six_core_factions_plus_focus": "六个核心协议，以及精准、连珠、活甲、余烬、冷凝、长燃、回澜。",
 		"effect_text_an_enemy_projectile_your_trail_can": "尾迹可以拦截的敌弹。",
