@@ -833,6 +833,10 @@ class Congested extends "res://src/coop/Radio.gd":
 
 class TestLink extends Congested:
 	var delivered: Array[Array] = []
+	var relocated: Array = []
+
+	func relocate(order: Array, _at: int) -> void:
+		relocated = order.duplicate()
 
 	func send(k: int, packet: PackedByteArray, picture := false) -> bool:
 		if not super.send(k,packet,picture): return false
@@ -854,6 +858,23 @@ func replica(seat: int) -> Party:
 	peer.serial = room.s.pilots[seat].ack
 	peer.room.restore(room.s.duplicate(true),room.remaining(),peer.now)
 	return peer
+
+func captain_timeout() -> void:
+	start(3)
+	for seat: int in [1,2]:
+		var peer := replica(seat)
+		var link := peer.radio as TestLink
+		link.id = seat
+		link.captain = room.s.host
+		link.locked = true
+		peer._connection()
+		check(peer.missing==3-seat,"the host monitors its first absent peer and guests monitor the host")
+		peer.now += Party.GRACE
+		peer._connection()
+		if seat==1:
+			check(not link.promoted and link.relocated.is_empty() and link.captain==1,"a guest timeout keeps the original listener")
+		else:
+			check(link.promoted and link.captain==2 and link.relocated==[2,3],"host timeout transfers signaling only to the remaining seats")
 
 func frozen_handoff() -> void:
 	start(3)
@@ -1407,6 +1428,7 @@ func _initialize() -> void:
 	frozen_exit_order()
 	frozen_relay_exit()
 	bounded_pause()
+	captain_timeout()
 	frozen_handoff()
 	simultaneous_departures()
 	slow_peer()

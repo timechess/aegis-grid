@@ -34,6 +34,7 @@ var error := ""
 var until := 0
 var announced := false
 var retry_at := 0
+var retry_listen_at := 0
 var retired := {}
 var locked := false
 var events: Array[Array] = []
@@ -119,7 +120,8 @@ func _listen(requested: int,migrating := false) -> bool:
 	if service.listen(requested,protocol,Routes.CAPACITY,token,"0.0.0.0")!=OK:
 		# The outgoing captain may still hold this port on a shared PC.
 		if not migrating or service.listen(AUTO_PORT,protocol,Routes.CAPACITY,token,"0.0.0.0")!=OK:
-			error = "listen"
+			service = null
+			if not locked: error = "listen"
 			return false
 	port = service.server.get_local_port()
 	candidates = addresses()
@@ -128,25 +130,35 @@ func _listen(requested: int,migrating := false) -> bool:
 	return true
 
 func relocate(order: Array, now: int) -> void:
-	if locked or id!=captain or lan_url(invite).is_empty(): return
+	if lan_url(invite).is_empty(): return # Independent short-code service.
+	# The mesh survives a LAN handoff. Retire just the old signal socket
+	# and wait for the new captain to send a separate ticket to each seat.
+	if socket:
+		socket.close()
+		socket = null
+	address = ""
+	retry_at = 0
+	retry_listen_at = 0
+	if id!=captain or (locked and order.size()<2): return
 	var former := invite.get_slice(":",0)
 	var old_port := parse_port(invite.get_slice(":",1))
-	if socket: socket.close()
 	token = Crypto.new().generate_random_bytes(6).hex_encode().to_upper()
-	if not _listen(old_port,true): return
+	if not _listen(old_port,true):
+		# A busy listener must not terminate an otherwise live flight.
+		if locked: retry_listen_at = now+RETRY_MS
+		return
 	var subnet := former.get_slice(".",0)+"."+former.get_slice(".",1)+"."
 	for i in candidates.size():
 		if candidates[i].begins_with(subnet):
 			invite = "%s:%d"%[candidates[i],port]
 			break
-	moving = service.adopt(id,order,now)
+	moving = service.adopt(id,order,now,locked)
 	nonce = moving[id]
 	_connect(now)
 
 func follow(endpoint: String, key: String, now: int) -> void:
-	if locked or not promoted or captain==id or nonce==key or lan_url(endpoint).is_empty(): return
+	if not promoted or captain==id or not address.is_empty() or nonce==key or lan_url(endpoint).is_empty(): return
 	if key.length()!=32 or not key.is_valid_hex_number(false): return
-	if socket: socket.close()
 	invite = endpoint
 	token = ""
 	nonce = key
@@ -375,7 +387,7 @@ func poll(now: int) -> void:
 				var reason := socket.get_close_reason()
 				error = reason if socket.get_close_code()==1008 and reason in ["closed","invalid","in_use","version","missing"] else "network"
 			socket = null
-			if locked and (not promoted or invite.count("-")==1): retry_at = now+RETRY_MS
+			if locked: retry_at = now+RETRY_MS
 		if id==0 and now>=until and error=="": error = "timeout"
 	for k: int in links.keys(): _poll_peer(k,now)
 

@@ -7,9 +7,13 @@ var a := Party.new()
 var b := Party.new()
 var c := Party.new()
 var replacement := Party.new()
+var late := Party.new()
 var stage := 0
 var start := 0
 var code := ""
+var wave_seq := 0
+var term := 0
+var left := 0
 
 func _initialize() -> void:
 	for member: Party in [a,b,c,replacement]: local_peer(member.radio)
@@ -20,13 +24,19 @@ func _initialize() -> void:
 	b.open("B",code)
 
 func finish(ok: bool) -> void:
-	if ok: print("PASS LAN lobby migration, new invitation, seat reuse and launch")
+	if ok: print("PASS LAN lobby and mid-voyage migration, sealed rejoin, repaired WebRTC and launch")
 	else:
 		printerr("Lobby failure at ",stage)
 		for p: Party in [a,b,c,replacement]:
 			print(p.radio.label," ",p.self_id," ",p.problem," ",p.room.s.get("order",[])," links ",p.radio.links.keys()," ready ",p.ready_links())
 	for p: Party in [a,b,c,replacement]: p.close()
+	late.close()
 	quit(0 if ok else 1)
+
+func survivors(at: String) -> bool:
+	for p: Party in [c,replacement]:
+		if not p.joined() or p.room.s.stage!=at or p.room.s.order!=[3,1] or p.room.s.host!=3 or p.room.s.term!=term: return false
+	return true
 
 func _process(_dt: float) -> bool:
 	var now := Time.get_ticks_msec()
@@ -57,5 +67,49 @@ func _process(_dt: float) -> bool:
 			if b.room.ready() and b.action("start"): stage += 1
 		5:
 			if c.room.s.stage=="dock" and replacement.room.s.stage=="dock":
-				finish(c.room.s.host==2 and replacement.self_id==1 and b.room.s.pilots[1].name=="D")
+				if c.room.s.host!=2 or replacement.self_id!=1 or b.room.s.pilots[1].name!="D":
+					finish(false)
+					return false
+				term = b.room.s.term+1
+				wave_seq = b.room.s.seq
+				b.leave()
+				start = now
+				stage += 1
+		6:
+			if b.closed and survivors("dock") and c.radio.service and c.radio.moving.is_empty():
+				var room: Dictionary = c.radio.service.rooms.get(c.radio.token,{})
+				if not room.get("locked",false) or room.peers.size()!=2 or replacement.radio.invite!=c.radio.invite:
+					finish(false)
+					return false
+				late.open("Late",c.radio.invite)
+				stage += 1
+		7:
+			late.pump(now)
+			if late.problem!="":
+				if late.problem!="closed":
+					finish(false)
+					return false
+				late.close()
+				replacement.radio.socket.close()
+				start = now
+				stage += 1
+		8:
+			var socket := replacement.radio.socket
+			if socket and socket.get_ready_state()==WebSocketPeer.STATE_OPEN and c.radio.service.rooms[c.radio.token].peers.has(1):
+				left = c.room.remaining()
+				replacement.radio.links[3].pc.close()
+				start = now
+				stage += 1
+		9:
+			if c.paused and replacement.paused: stage += 1
+		10:
+			if not c.paused and not replacement.paused and c.radio.connected(1) and replacement.radio.connected(3):
+				if not survivors("dock") or c.room.s.seq!=wave_seq or absi(c.room.remaining()-left)>500:
+					finish(false)
+					return false
+				c.action("ready",[true])
+				replacement.action("ready",[true])
+				stage += 1
+		11:
+			if survivors("battle"): finish(c.room.s.seq==wave_seq+1 and replacement.pending.is_empty())
 	return false

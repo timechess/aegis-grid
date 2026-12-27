@@ -217,6 +217,11 @@ func _resend(first := 0) -> void:
 			_retry_from(n)
 			break
 
+func _change_captain() -> void:
+	radio.captain = room.s.host
+	radio.promoted = true
+	if not closing and room.s.stage!="end": radio.relocate(room.s.order,now)
+
 func _state(k: int, msg: Array) -> void:
 	if msg.size()!=5 or not msg[1] is Dictionary or not msg[2] is int or not msg[3] is int or not msg[4] is int: return
 	var next: Dictionary = msg[1]
@@ -246,15 +251,13 @@ func _state(k: int, msg: Array) -> void:
 		paused = now
 	else: _clear_pause()
 	if handoff:
-		radio.promoted = true
-		radio.captain = next.host
 		_send(k,["handoff",next.term])
+		_change_captain()
 		if closing:
 			_redirected_exit = true
 			if captain() and not pending.is_empty(): _resend()
 			_depart()
 			return
-		if next.stage=="lobby" and captain(): radio.relocate(next.order,now)
 	if pending.is_empty(): return
 	for n: int in pending.keys():
 		if n<=next.pilots[self_id].ack or pending[n][3]!=next.seq: pending.erase(n)
@@ -307,7 +310,7 @@ func _message(k: int, msg: Array) -> void:
 				dock_inbox.append([k,msg[2]])
 		"state": _state(k,msg)
 		"relocate":
-			if joined() and k==room.s.host and room.s.stage=="lobby" and msg.size()==4 and msg[1]==room.s.term and msg[2] is String and msg[3] is String:
+			if joined() and k==room.s.host and room.s.stage!="end" and msg.size()==4 and msg[1]==room.s.term and msg[2] is String and msg[3] is String:
 				radio.follow(msg[2],msg[3],now)
 		"input":
 			if not captain() or msg.size()!=7: return
@@ -328,7 +331,8 @@ func _message(k: int, msg: Array) -> void:
 			if _redirected_exit: unsent.erase(k)
 			if unsent.is_empty() and (_redirected_exit or k==room.s.host): closing = mini(closing,now+120)
 
-func _lobby() -> void:
+func _transfer_invites() -> void:
+	if radio.retry_listen_at and now>=radio.retry_listen_at: radio.relocate(room.s.order,now)
 	if not radio.moving.is_empty() and radio.service.rooms.has(radio.token):
 		var lobby: Dictionary = radio.service.rooms[radio.token]
 		for k: int in radio.moving.keys():
@@ -338,6 +342,8 @@ func _lobby() -> void:
 			elif lobby.peers.has(k): radio.moving.erase(k)
 			elif k!=self_id and now-last_beat>=HEARTBEAT:
 				_send(k,["relocate",room.s.term,radio.invite,radio.moving[k]])
+
+func _lobby() -> void:
 	for k: int in radio.links:
 		if room.s.pilots.has(k) or radio.retired.has(k) or not radio.connected(k): continue
 		room.add(k,radio.names[k])
@@ -373,13 +379,13 @@ func _connection() -> void:
 	rejoin_left = maxi(0,paused+GRACE-now)
 	if rejoin_left==0:
 		# Full mesh is already live between survivors. Seat order breaks ties.
+		var was_captain: bool = lost==s.host
 		radio.retired[lost] = true
 		radio._drop(lost)
 		_forget_viewer(lost)
 		_leave_seat(lost)
 		_clear_pause()
-		radio.promoted = true
-		radio.captain = room.s.host
+		if was_captain: _change_captain()
 		_resend()
 
 func _forget_viewer(id: int) -> void:
@@ -449,6 +455,7 @@ func pump(at: int) -> void:
 		for id: int in emotes.keys():
 			if not room.s.pilots.has(id) or now-emotes[id].at>=EMOTE_MS: emotes.erase(id)
 	if captain():
+		if room.s.stage!="end": _transfer_invites()
 		# Guests replay unacknowledged input when a freeze ends. Publish
 		# its start even if the link recovers before the next heartbeat.
 		_broadcast(not frozen and paused!=0)
