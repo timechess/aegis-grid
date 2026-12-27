@@ -11,12 +11,26 @@ const Fleet := preload("FleetArt.gd")
 const FlightHull := preload("FlightHull.gd")
 const Effects := preload("DuelEffects.gd")
 const Feedback := preload("CombatFeedback.gd")
+const ClockShow := preload("ClockVolley.gd")
 const Sonic := preload("SonicWake.gd")
 const Weapon := preload("WeaponArt.gd")
 var sonic := Sonic.new()
 var factions := preload("FactionArt.gd").new()
 var ship := Model.new()
-var steady := false
+var steady := false:
+	set(value):
+		if steady==value: return
+		steady = value
+		# Paused and buffered views may not receive another pose for a while.
+		# Refresh the current artwork without replaying cues or sampling time.
+		for flash in feedback.events: flash.reduced = value
+		if clock_show: clock_show.set_reduced(value)
+		trail.reduced = value
+		rings.reduced = value
+		(incoming.material as ShaderMaterial).set_shader_parameter("steady",value)
+		if sky.shader: _impact_uniforms()
+		for layer: Node2D in [feedback,trail,rings,fleet_art,danger_art,ordnance,discharge]:
+			layer.queue_redraw()
 var tick := 0
 var fraction := 1.0
 var sky := ShaderMaterial.new()
@@ -29,6 +43,7 @@ var wake := preload("Wake.gd").new()
 var effects := Effects.new()
 var incoming := Effects.Incoming.new()
 var feedback := Feedback.new()
+var clock_show: ClockShow
 var discharge := Node2D.new()
 var ordnance := Node2D.new()
 var weapons := Weapon.new()
@@ -37,6 +52,12 @@ var fire_fade: Tween
 
 @abstract func _draw_discharge() -> void
 @abstract func _draw_ordnance() -> void
+
+func _ensure_clock(spectator: bool) -> void:
+	if clock_show: return
+	clock_show = ClockShow.new()
+	clock_show.spectator = spectator
+	add_child(clock_show)
 
 func mount_flight(world: Node, threats: Node) -> void:
 	sky.shader = preload("res://assets/shaders/Space.gdshader")
@@ -81,7 +102,6 @@ func restore_fire() -> void:
 # View-specific camera transforms stay in the caller. A spectator has the
 # current phase and clock, but no AI thresholds or combat simulation.
 func update_sky(zone: Sector, damage: Duel, frame_tick: float) -> void:
-	trail.reduced = steady
 	var time := 0.0 if steady else frame_tick/60.0
 	var scene := Vector4.ZERO
 	if zone and zone.boss:
@@ -94,9 +114,7 @@ func update_sky(zone: Sector, damage: Duel, frame_tick: float) -> void:
 	sky.set_shader_parameter("encounter",scene)
 	sky.set_shader_parameter("pilot",hull.position)
 	sky.set_shader_parameter("drift",ship.vel)
-	sky.set_shader_parameter("wave_a",Vector4.ZERO if steady else feedback.waves[0])
-	sky.set_shader_parameter("wave_b",Vector4.ZERO if steady else feedback.waves[1])
-	sky.set_shader_parameter("impact",feedback.contrast*(0.25 if steady else 1.0))
+	_impact_uniforms()
 	var alarm := 0.0
 	var hurt := 0.0
 	if damage:
@@ -107,6 +125,11 @@ func update_sky(zone: Sector, damage: Duel, frame_tick: float) -> void:
 	sky.set_shader_parameter("status",Vector3(hurt,feedback.surge,alarm))
 	sky.set_shader_parameter("reactor",rings.reactor(tick) if damage else 0.0)
 	hull.skin.set_shader_parameter("alarm",alarm)
+
+func _impact_uniforms() -> void:
+	sky.set_shader_parameter("wave_a",Vector4.ZERO if steady else feedback.waves[0])
+	sky.set_shader_parameter("wave_b",Vector4.ZERO if steady else feedback.waves[1])
+	sky.set_shader_parameter("impact",feedback.contrast*(0.25 if steady else 1.0))
 
 func set_economy(value: bool) -> void:
 	economy = value

@@ -289,9 +289,18 @@ func modified_controls() -> void:
 func lesson_motion() -> void:
 	lab.flow._start(6,false)
 	check(lab.duel.dummy and lab.ship.tune.hitstop,"a scripted lesson retains its normal timing")
+	lab._present("nova",lab.ship.pos,Vector2.RIGHT)
+	lab.feedback.advance_fx(0.01,lab.ship.pos)
+	lab.set_halt(true)
+	var flash := lab.feedback.events.back() as Lab.Feedback.Flash
+	check(not flash.reduced and lab.sky.get_shader_parameter("wave_a")!=Vector4.ZERO,"paused impact retains the current wave")
 	lab.set_steady(true)
 	check(not lab.ship.tune.hitstop,"steady mode disables lesson hitstop")
+	check(flash.reduced and flash.age==0.01 and lab.sky.get_shader_parameter("wave_a")==Vector4.ZERO,
+			"steady mode softens the paused impact without advancing it")
+	check(lab.flow.coop.live.steady,"the spectator inherits the motion preference before subscribing")
 	lab.set_steady(false)
+	lab.set_halt(false)
 	check(lab.ship.tune.hitstop,"leaving steady mode restores the lesson timing")
 	key(KEY_R)
 	check(lab.ship.tune.hitstop,"restart uses the same timing as the active lesson")

@@ -32,8 +32,6 @@ var passage_id := 0
 var heard_until := 0
 var viewport_size := Vector2.ZERO
 var audio: Node
-var spectacle: ClockShow
-const ClockShow := preload("res://src/render/ClockVolley.gd")
 
 var border := ColorRect.new()
 var background := ColorRect.new()
@@ -70,7 +68,7 @@ func reset(id: int) -> void:
 # A gap discards interpolation state. Only a new pilot or battle starts
 # a new cue history. A late packet may still belong to the report tail.
 func _reset_stream(id: int) -> void:
-	if spectacle: spectacle.reset()
+	if clock_show: clock_show.reset()
 	if audio is Frame.Audio and (subject!=id or latest!=null): audio.clear_combat()
 	fx.dials.clear()
 	fx.panel = Frame.DisplayState.blank()
@@ -138,7 +136,7 @@ func accept(packet: PackedByteArray, seq: int, now: int, viewport: Vector2) -> b
 # End the observed fight on the last visible pose. Never run kill(), the
 # pilot's reward hooks or the next incoming sample on a spectator.
 func collapse() -> void:
-	if spectacle: spectacle.reset()
+	if clock_show: clock_show.reset()
 	collapsing = true
 	var boss := sector.boss
 	feedback.accent = boss.color
@@ -194,7 +192,6 @@ func present(now: int) -> void:
 		first.show_trail(trail)
 		trail.set_heat_level((first.options>>Frame.FLAME_SHIFT)&255,bool(factions.advanced&(1<<FX.P.FLAME)))
 		incoming.duel = sector
-		(incoming.material as ShaderMaterial).set_shader_parameter("steady",steady)
 		first.show_instruments(rings,hull)
 		fx.heat.beam_live = bool(first.options&256)
 		fx.heat.beam_at = first.tick+((first.options>>9)&15)
@@ -208,7 +205,7 @@ func present(now: int) -> void:
 		if finishing and elapsed>0:
 			var delta := elapsed/1000.0
 			feedback.advance_fx(delta,ship.pos)
-			if spectacle and spectacle.active: spectacle.present(delta)
+			if clock_show and clock_show.active: clock_show.present(delta)
 			update_sky(sector,sector,play_tick)
 		return
 	var t := (play_ms-first.stamp)/maxf(1,next.stamp-first.stamp)
@@ -222,7 +219,7 @@ func present(now: int) -> void:
 	feedback.advance_fx((play_ms-previous)/1000.0,ship.pos)
 	var fresh := _events(first,anchor)
 	if next!=first and _events(next): fresh = true
-	if spectacle: spectacle.present((play_ms-previous)/1000.0)
+	if clock_show: clock_show.present((play_ms-previous)/1000.0)
 	if audio: _strikes(first)
 	# Newly restored flashes already carry their age at play_ms.
 	if fresh: feedback.advance_fx(0,ship.pos)
@@ -276,7 +273,6 @@ func _flight(t: float) -> void:
 	hull.visible = sector.armor>0
 	rings.visible = hull.visible
 	rings.position = ship.pos
-	rings.reduced = steady
 	rings.shield_ratio = lerpf(a.gauges[0],b.gauges[0],t)
 	rings.fuel_ratio = lerpf(a.gauges[2],b.gauges[2],t)
 	rings.sweep = lerp_angle(a.gauges[6],b.gauges[6],t)
@@ -314,12 +310,6 @@ func _strikes(frame: Frame) -> void:
 		_accent(z.rail_cue,z.voice_position())
 	if audio is Frame.Audio and audio.crossing: audio.pan_pass(sector.zones,sector.half_size,1.0)
 
-func _ensure_clock() -> void:
-	if spectacle: return
-	spectacle = ClockShow.new()
-	spectacle.spectator = true
-	add_child(spectacle)
-
 func _attachments(frame: Frame) -> void:
 	fx.heat.arc = -1
 	fx.heat.thunder_end = -1
@@ -331,7 +321,7 @@ func _attachments(frame: Frame) -> void:
 	fx.flight.owed = 0
 	fx.hull.wedge_end = -1
 	fx.flight.bubbles.clear()
-	if spectacle: spectacle.charging_remote = false
+	if clock_show: clock_show.charging_remote = false
 	for ray: Dictionary in frame.beams:
 		if not ray.get("linked",false): continue
 		match int(ray.kind):
@@ -341,11 +331,11 @@ func _attachments(frame: Frame) -> void:
 			23: fx.wheel_at = ray.end-28
 			52:
 				if audio is Frame.Audio and is_inside_tree():
-					_ensure_clock()
-					spectacle.charging_remote = true
-					if not spectacle.active:
-						spectacle.stage.stored = mini(10,ray.slots)
-						spectacle.stage.power = minf(1,ray.layers/120.0)
+					_ensure_clock(true)
+					clock_show.charging_remote = true
+					if not clock_show.active:
+						clock_show.stage.stored = mini(10,ray.slots)
+						clock_show.stage.power = minf(1,ray.layers/120.0)
 			86: fx.heat.arc = ray.end
 			98:
 				fx.heat.thunder_end = ray.end
@@ -368,8 +358,8 @@ func _present_special(ray: Dictionary) -> void:
 	var key := Vector2i(ray.kind,start)
 	if start>play_tick or play_tick-start>=8 or seen.has(key): return
 	_remember(key)
-	_ensure_clock()
-	spectacle.launch(ray,maxi(1,ray.slots),ray.threads)
+	_ensure_clock(true)
+	clock_show.launch(ray,maxi(1,ray.slots),ray.threads)
 
 func _events(frame: Frame, anchor := false) -> bool:
 	if audio:
@@ -443,7 +433,7 @@ func _draw_discharge() -> void:
 	EffectArt.PulseArt.draw(discharge,fx)
 	EffectArt.HullArt.draw(discharge,fx.hull)
 	EffectArt.debt(discharge,fx)
-	EffectArt.draw_rays(discharge,span.a.beams,play_tick,fx.heat,fx.hull,steady,spectacle!=null and spectacle.active)
+	EffectArt.draw_rays(discharge,span.a.beams,play_tick,fx.heat,fx.hull,steady,clock_show!=null and clock_show.active)
 
 func _draw_ordnance() -> void:
 	if not span: return

@@ -25,8 +25,6 @@ const ModuleFX := preload("res://src/build/ModuleFX.gd")
 const FlightLog := preload("res://src/coop/FlightLog.gd")
 var flight_log: FlightLog
 const SECTOR_SHOT_TICKS := 130
-const ClockShow := preload("res://src/render/ClockVolley.gd")
-var clock_show: ClockShow
 var fx: ModuleFX
 var _panel_dirty := true
 var fixed: bool:
@@ -287,9 +285,7 @@ func restart() -> void:
 			fx = ModuleFX.new(self, sortie)
 			duel.mods = fx
 			if manual and sortie.has(52) and DisplayServer.get_name()!="headless":
-				if not clock_show:
-					clock_show = ClockShow.new()
-					add_child(clock_show)
+				_ensure_clock(false)
 				fx.lance_launched.connect(clock_show.launch)
 		if duel.dummy:
 			ship.tune.recoil = false
@@ -563,13 +559,15 @@ func _tune_motion() -> void:
 
 func set_steady(value: bool) -> void:
 	steady = value
-	if steady: flow.gate.finish()
-	(incoming.material as ShaderMaterial).set_shader_parameter("steady",steady)
 	_tune_motion()
 	slow_frames = 0
 	feedback.reset_motion()
 	camera.motion(Vector2.ZERO,0,0)
-	flow.dock.ship.set_process(flow.dock.visible and not steady)
+	if halted: _sky()
+	if flow:
+		if steady: flow.gate.finish()
+		flow.coop.live.steady = steady
+		flow.dock.ship.set_process(flow.dock.visible and not steady)
 	instruments.queue_redraw()
 
 func preview_mix(prefs: Preferences) -> void:

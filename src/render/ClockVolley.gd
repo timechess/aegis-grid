@@ -274,6 +274,7 @@ func _ready() -> void:
 		veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post.shader = preload("res://assets/shaders/ClockStop.gdshader")
+	set_reduced(lab.steady)
 	veil.material = post
 	veil.hide()
 	for i in 6:
@@ -367,6 +368,14 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 			stage.scars.append(scar)
 
 
+func set_reduced(value: bool) -> void:
+	stage.reduce = value
+	post.set_shader_parameter("weak", .16 if value else 1.)
+	if value:
+		post.set_shader_parameter("cut", 0.)
+	stage.queue_redraw()
+
+
 func hold_world() -> bool:
 	return freeze and not released
 
@@ -388,7 +397,6 @@ func present(delta: float) -> void:
 		return
 	stage.center = lab.ship.pos
 	stage.gun = lab.ship.gun
-	stage.reduce = lab.steady
 	if not spectator:
 		stage.power = fx.lance_power()
 		stage.stored = fx.discharge_count(fx.r, fx.pulse_age) if charging else fx.lances
@@ -426,7 +434,6 @@ func present(delta: float) -> void:
 		var zoom := smoothstep(0, .16, t) * .036 * (1. - smoothstep(0, .28, dt))
 		post.set_shader_parameter("origin", get_global_transform_with_canvas() * stage.center)
 		post.set_shader_parameter("zoom", zoom + .049 * punch)
-		post.set_shader_parameter("weak", .16 if stage.reduce else 1.)
 		post.set_shader_parameter("kick", Vector2(-13, 5) * shock)
 		post.set_shader_parameter("wave", smoothstep(0, .142, t))
 		post.set_shader_parameter("mono", 1. - smoothstep(.034, .079, dt))

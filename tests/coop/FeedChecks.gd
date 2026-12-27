@@ -644,6 +644,10 @@ func stream_restart() -> void:
 	check(view.accept(Live.capture(lab,711,1000,counts),711,3000,viewport),"first anchor before the pause")
 	view.set_process(false)
 	check(probe.played==[["dial_brake",1],"nova"],"one module and one impact sound")
+	view.steady = true
+	check(view.feedback.events[0].reduced and view.sky.get_shader_parameter("wave_a")==Vector4.ZERO,
+			"an observed impact softens while the sender clock is held")
+	view.steady = false
 	view.finishing = true
 	lab.tick += 4
 	lab.feedback.advance_fx(4.0/60,Z)
@@ -829,7 +833,7 @@ func relay_show() -> void:
 		view.set_process(false)
 		view.present(29501)
 		if graphical: await RenderingServer.frame_post_draw
-		var show_fx := view.spectacle
+		var show_fx := view.clock_show
 		if kind==52:
 			check(view.seen.size()==Live.EVENT_HISTORY and not view.seen.has(0),"special events share the playback history limit")
 			check(show_fx!=null and show_fx.active and show_fx.stage.full and not show_fx.hold_world(),"relay visual only")
@@ -866,11 +870,11 @@ func relay_show() -> void:
 	check(view.accept(Live.capture(lab,710,22600),710,29600,Vector2(1920,1080)),"relay equipment anchor")
 	view.set_process(false)
 	if graphical: await RenderingServer.frame_post_draw
-	check(view.spectacle.charging_remote and view.spectacle.stage.stored==7 and not view.spectacle.active,"seven stored beams do not fire during relay")
+	check(view.clock_show.charging_remote and view.clock_show.stage.stored==7 and not view.clock_show.active,"seven stored beams do not fire during relay")
 	check(view.fx.hull.blocks==2 and view.fx.flight.bubbles.size()==1 and view.fx.heat.thunder_at==lab.tick+5,"relay shield attachments")
 	check(view.fx.flight.due==lab.tick+100 and view.fx.wheel_at==lab.tick-2,"relay ship timers")
 	view.reset(5)
-	check(not view.spectacle.charging_remote,"charge cleared on handoff")
+	check(not view.clock_show.charging_remote,"charge cleared on handoff")
 	lab.fx = null
 	view.audio = null
 
@@ -878,6 +882,12 @@ func check_relay_tail(show_fx: Live.ClockShow) -> void:
 	var last := view.play_tick
 	view.present(29700)
 	check(show_fx.stage.clock==0 and view.feedback.contrast>0,"a network stall holds the observed impact")
+	view.steady = true
+	check(show_fx.stage.reduce and is_equal_approx(show_fx.post.get_shader_parameter("weak"),0.16),
+			"a held volley responds to reduced flashes without a packet")
+	view.steady = false
+	check(not show_fx.stage.reduce and not show_fx.stage.rays[0].played and show_fx.stage.clock==0,
+			"changing motion preferences cannot fire a held volley")
 	if graphical:
 		check(view.sky.get_shader_parameter("impact")>0,"last impact reached the spectator sky")
 	view.finishing = true
