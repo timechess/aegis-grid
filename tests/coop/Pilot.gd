@@ -35,6 +35,8 @@ var last_action := 0
 var initial := {}
 var local_ships := 0
 var shot_names := {}
+var pending_shots := PackedStringArray()
+var pending_success := ""
 var visual := false
 var online := false
 var handed_over := false
@@ -113,6 +115,11 @@ func save(key: String, value: String) -> void:
 
 func end(ok: bool, info: String) -> void:
 	if done: return
+	# Restoring solo replaces the ending screen. Keep that screen alive
+	# until the requested frame has been drawn and every PNG has landed.
+	if ok and not pending_shots.is_empty():
+		pending_success = info
+		return
 	done = true
 	if ok and not resume_solo():
 		info = "solo checkpoint changed"
@@ -126,12 +133,20 @@ func end(ok: bool, info: String) -> void:
 	get_tree().quit(0 if ok else 1)
 
 func snap(key: String) -> void:
-	if not visual or shot_names.has(key): return
+	if not visual or done or shot_names.has(key): return
 	shot_names[key] = true
+	pending_shots.append(key)
+	if pending_shots.size()>1: return
 	await RenderingServer.frame_post_draw
-	var path := dir.path_join("%d-%s.png"%[index,key])
-	if get_tree().root.get_texture().get_image().save_png(path)!=OK:
-		end(false,"could not write "+path)
+	if done: return
+	var image := get_tree().root.get_texture().get_image()
+	for label in pending_shots:
+		var path := dir.path_join("%d-%s.png"%[index,label])
+		if not image or image.save_png(path)!=OK:
+			end(false,"could not write "+path)
+			return
+	pending_shots.clear()
+	if not pending_success.is_empty(): end(true,pending_success)
 
 func click_at(point: Vector2) -> void:
 	for pressed: bool in [true,false]:
@@ -703,4 +718,4 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if done: return
 	if now-started>290000: end(false,"timeout "+stage)
-	else: enter(now)
+	elif pending_success.is_empty(): enter(now)
