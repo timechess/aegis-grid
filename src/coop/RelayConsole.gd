@@ -122,8 +122,8 @@ func drag(event: InputEvent) -> bool:
 		dragging = false
 	if not event.pressed: return false
 	if TX.has_point(pt) or RX.has_point(pt):
-		var field := get_viewport().gui_get_focus_owner()
-		if field is LineEdit and field.get_parent()==c: field.release_focus()
+		var field: LineEdit = c.focused_field()
+		if field: field.release_focus()
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			dragging = true
 			channel(RX.has_point(pt))

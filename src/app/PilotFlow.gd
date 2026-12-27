@@ -439,7 +439,8 @@ func handle(event: InputEvent) -> bool:
 	# share one set of navigation keys without changing the flight bindings.
 	if event is InputEventJoypadButton and not (bridge.visible and bridge.cold):
 		var code := Pref.menu_button(event)
-		if code==KEY_NONE: return true
+		# X passes a team draft turn. Outside that turn P may toggle music.
+		if code==KEY_NONE or (code==KEY_P and not _local_shortcut(code)): return true
 		if code!=KEY_ESCAPE:
 			if settings.visible and settings.capture.action>=0: return true
 			if bridge.visible and bridge.panel.capture.action>=0: return true

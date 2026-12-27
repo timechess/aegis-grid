@@ -533,7 +533,8 @@ func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:
 				return
 			var target: Vector2 = dock.PortFX.ACTION.get_center()
 			if dock.key_at(target)!="launch": return
-			click_at(dock.offset+target)
+			if (index+s.wave)%2: press(KEY_ENTER)
+			else: click_at(dock.offset+target)
 		else: lab.flow.dock.execute("launch")
 		last_action = now
 

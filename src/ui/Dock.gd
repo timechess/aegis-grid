@@ -1475,7 +1475,8 @@ func _key_pressed(event: InputEventKey) -> void:
 		if r.pending.is_empty(): execute("close")
 		elif r.pending.front().type==59: execute("reselect")
 	elif not modal_open() and flow:
-		if flow.lab.preferences.matches("roll",event): execute("roll")
+		if r.cooperative and key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: execute("launch")
+		elif flow.lab.preferences.matches("roll",event): execute("roll")
 		elif flow.lab.preferences.matches("freeze",event): execute("lock")
 
 func _choice_key(key: Key) -> bool:

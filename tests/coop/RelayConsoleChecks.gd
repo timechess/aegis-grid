@@ -58,6 +58,11 @@ func search() -> void:
 	ui.join_port.text = "999"
 	click(Radio.JOIN.get_center())
 	check(not ui.party and ui.join_port.has_focus(),"Invalid port keeps editor open")
+	Driver.key(lab,KEY_ESCAPE)
+	check(ui.visible and not ui.join_port.has_focus() and ui.focus=="join","Escape returns from the editor to join")
+	if not ui.visible: return
+	Driver.key(lab,KEY_UP)
+	check(ui.focus!="join","a pilot can navigate again without clicking a channel")
 	for i in 5:
 		var data := ui.directory.prefix+"%016x|1|16001|%d|2|星轨"%[i,4 if i==0 else 2]
 		ui.directory.receive(data.to_utf8_buffer(),"127.0.0.1",Time.get_ticks_msec())

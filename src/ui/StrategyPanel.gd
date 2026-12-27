@@ -287,7 +287,8 @@ func draw(c: Variant) -> void:
 			c.label(p.x+39,989,Msg.strategy_panel_active if j==0 else Msg.strategy_panel_passive,21,ink,120)
 		c.label(475,991,Msg.strategy_panel_pick_one_for_the_run_use,21,DIM,766)
 	if room and room.can_pass(me):
-		c.marks.command(PASS,L.t(Msg.strategy_panel_pass),false,PASS.has_point(c.pointer),MINT,22)
+		var shortcut := "P" if Input.get_connected_joypads().is_empty() else "X"
+		c.marks.command(PASS,L.t(Msg.strategy_panel_pass)+"   [ "+shortcut+" ]",false,PASS.has_point(c.pointer),MINT,22)
 	var available := my_turn and not taken and shown==focus
 	c.marks.release_key(OK,OK.has_point(c.pointer),false,available)
 	if available:

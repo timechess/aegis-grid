@@ -861,7 +861,7 @@ func crew_controls() -> void:
 	for id: int in room.s.order: room.apply(id,room.s.seq,1,"ready",[true])
 	room.apply(1,room.s.seq,2,"start",[])
 	ui.party.self_id = 1
-	ui.party.serial = 20
+	ui.party.serial = room.s.pilots[ui.me].ack
 	ui.show()
 	ui.set_process(false)
 	ui._transition()
@@ -879,9 +879,23 @@ func crew_controls() -> void:
 		click(b.offset+b.BACK.get_center())
 		check(b.selecting and not ui.confirm_leave,"back returns to strategies in both languages")
 	Lab.L.english = english
+	if room.strategy_turn()!=ui.me:
+		var other := room.strategy_turn()
+		room.apply(other,room.s.seq,room.s.pilots[other].ack+1,"pass",[])
+		ui._transition()
+	var music := lab.audio.music_enabled
+	crew_pad(JOY_BUTTON_X)
+	check(ui.me in room.s.draft.passed,"the controller can pass the current strategy turn")
+	ui._transition()
+	crew_pad(JOY_BUTTON_X)
+	check(lab.audio.music_enabled==music,"the strategy button cannot toggle music after a pass")
 	while room.strategy_turn():
 		var id := room.strategy_turn()
-		room.apply(id,room.s.seq,room.s.pilots[id].ack+1,"strategy",[id])
+		if id==ui.me:
+			if not ui.party.action("strategy",[id]):
+				check(false,"the local captain can submit after passing")
+				return
+		else: room.apply(id,room.s.seq,room.s.pilots[id].ack+1,"strategy",[id])
 	ui._transition()
 	dock.arrival.finish()
 	var r := lab.campaign
@@ -905,6 +919,8 @@ func crew_controls() -> void:
 	drag.position = dock.offset+dock.slot_rect(8).get_center()
 	f.handle(drag)
 	check(dock.drag_from==0,"begin fitting before seal")
+	crew_pad(JOY_BUTTON_A)
+	check(not room.s.pilots[1].ready and dock.drag_from==0,"accept cannot confirm during a drag")
 	ui.party.paused = 1
 	ui.party.rejoin_left = 15000
 	ui._port_clock()
@@ -930,6 +946,7 @@ func crew_controls() -> void:
 	var funds := r.p.funds
 	var frozen := r.frozen
 	strategy_key(KEY_ESCAPE)
+	crew_pad(JOY_BUTTON_A)
 	strategy_key(KEY_R)
 	dock.execute("lock")
 	dock.execute("strategy")
@@ -955,7 +972,8 @@ func crew_controls() -> void:
 	dock.arrival.finish()
 	ui.queue_redraw()
 	await paint("crew-dock")
-	room.s.pilots[1].ready = true
+	crew_pad(JOY_BUTTON_A)
+	check(room.s.pilots[1].ready,"a controller can ready up in the open market")
 	ui.queue_redraw()
 	await paint("crew-ready")
 	check(ui.art.sticker_seats==[1,2],"ready portraits embed each pilot's sticker once")
@@ -974,6 +992,8 @@ func crew_controls() -> void:
 	await paint("")
 	tap("receipt")
 	check(dock.dialog.kind==dock.Kind.REPORT,"time-limited team result can be reopened at port")
+	crew_pad(JOY_BUTTON_A)
+	check(not room.s.pilots[1].ready and dock.modal_open(),"a receipt cannot ready the pilot behind it")
 	strategy_key(KEY_ESCAPE)
 	dock.hide()
 	await crew_prompts()

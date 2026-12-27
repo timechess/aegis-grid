@@ -794,8 +794,16 @@ func cover_flight(covered: bool) -> void:
 	lab.threat_layer.layer = 0 if covered else 2
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW if automatic or covered else Input.CURSOR_CROSS)
 
+func focused_field() -> LineEdit:
+	var editor := get_viewport().gui_get_focus_owner() as LineEdit
+	return editor if editor and editor.get_parent()==self else null
+
 func _escape() -> void:
-	if not party or party.problem!="" or not party.joined():
+	var field := focused_field()
+	if field:
+		field.release_focus()
+		console.channel(console.receiving)
+	elif not party or party.problem!="" or not party.joined():
 		execute("back")
 	elif party.paused: return
 	elif state.stage=="end" and defeating:
@@ -852,7 +860,7 @@ func handle(event: InputEvent) -> bool:
 		cursor = event.position
 		focus = _key_at(cursor)
 		execute(focus)
-	elif input_ip.has_focus() or input_name.has_focus() or host_port.has_focus() or join_port.has_focus(): return true
+	elif not party and focused_field(): return true
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and zones.has(focus):
 		execute(focus)
 	elif key in [KEY_LEFT,KEY_RIGHT,KEY_DOWN,KEY_UP,KEY_TAB] and not zones.is_empty():
