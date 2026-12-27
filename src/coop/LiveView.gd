@@ -263,6 +263,13 @@ func _record_wake(path: Span, through: int, live: bool) -> void:
 			if audio and not (path.a.optics&511): audio.cue("gun",100.0*(1.0-rings.heat_ratio),hull.overdrive,rings.overload_at)
 	last_step = through
 
+func _refresh_motion() -> void:
+	if not span:
+		super()
+		return
+	_hull_status(sector,(span.a.options>>Frame.HEAT_SHIFT)&255)
+	update_sky(sector,sector,play_tick)
+
 func _flight(t: float) -> void:
 	var a := span.a
 	var b := span.b
@@ -287,7 +294,7 @@ func _flight(t: float) -> void:
 	rings.sweep = lerp_angle(a.gauges[6],b.gauges[6],t)
 	armor = roundi(sector.armor)
 	shield = roundi(sector.shield)
-	hull.integrity(sector.shield,rings.heat_ratio,rings.locked,tick,steady,rings.overload_at,(a.options>>Frame.HEAT_SHIFT)&255,sector.hit_fx>0)
+	_hull_status(sector,(a.options>>Frame.HEAT_SHIFT)&255)
 	wake.display(ship.pos,ship.heading,hull.scale,hull.bank)
 
 func _accent(key: String, at: Vector2) -> void:

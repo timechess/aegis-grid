@@ -17,8 +17,12 @@ var locked := false
 var can_dash := true
 var fuel_low := false
 var warning_tick := -100
-var alert := 0.0
-var armor_drain := 0.0
+# Store the sampled pulses so a paused pilot or spectator can switch
+# effects in either direction without advancing the warning timers.
+var alert := 0.0:
+	get: return 0.0 if reduced else alert
+var armor_drain := 0.0:
+	get: return 1.0 if reduced and armor_drain>0 else armor_drain
 var heat_window := -1.0
 var wing := Vector2.ZERO
 var sweep := 0.0
@@ -44,7 +48,7 @@ func read_ship(ship: Model,shield: float,tick: int,steady: bool,rapid := false) 
 	heat_window = -1.0
 	if ship.full_heat():
 		heat_window = 1.0
-		if shield<=0: armor_drain = 1.0 if steady else 0.78+0.22*cos(tick*0.19)
+		if shield<=0: armor_drain = 0.78+0.22*cos(tick*0.19)
 	elif locked and (overload_at>0 or ship.lock_steps!=Model.LOCK_STEPS):
 		heat_window = 1.0-clampf(ship.quiet/float(ship.lock_steps),0,1)
 	can_dash = ship.sustaining or ship.can_ignite(rapid)
@@ -54,7 +58,7 @@ func read_ship(ship: Model,shield: float,tick: int,steady: bool,rapid := false) 
 	fuel_low = low
 	var elapsed := tick-warning_tick
 	alert = 0.0
-	if low and not steady and elapsed>=0 and elapsed<21:
+	if low and elapsed>=0 and elapsed<21:
 		alert = (1.0-elapsed/21.0)*(0.6+0.4*cos(elapsed*0.48))
 	queue_redraw()
 

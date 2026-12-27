@@ -300,6 +300,10 @@ func modified_controls() -> void:
 func lesson_motion() -> void:
 	lab.flow._start(6,false)
 	check(lab.duel.dummy and lab.ship.tune.hitstop,"a scripted lesson retains its normal timing")
+	lab.ship.fuel = 0
+	lab.ship.heat = lab.ship.pacts.heat
+	lab._sync(true)
+	check(lab.rings.alert>0 and not lab.hull.muted_vents,"the live pose has active warning pulses")
 	lab._present("nova",lab.ship.pos,Vector2.RIGHT)
 	lab.feedback.advance_fx(0.01,lab.ship.pos)
 	lab.set_halt(true)
@@ -307,10 +311,12 @@ func lesson_motion() -> void:
 	check(not flash.reduced and lab.sky.get_shader_parameter("wave_a")!=Vector4.ZERO,"paused impact retains the current wave")
 	lab.set_steady(true)
 	check(not lab.ship.tune.hitstop,"steady mode disables lesson hitstop")
+	check(lab.rings.alert==0 and lab.hull.muted_vents,"paused vents and fuel warnings respond immediately")
 	check(flash.reduced and flash.age==0.01 and lab.sky.get_shader_parameter("wave_a")==Vector4.ZERO,
 			"steady mode softens the paused impact without advancing it")
 	check(lab.flow.coop.live.steady,"the spectator inherits the motion preference before subscribing")
 	lab.set_steady(false)
+	check(lab.rings.alert>0 and not lab.hull.muted_vents,"the paused pose can resume its original warnings")
 	lab.set_halt(false)
 	check(lab.ship.tune.hitstop,"leaving steady mode restores the lesson timing")
 	key(KEY_R)

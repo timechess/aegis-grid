@@ -28,7 +28,7 @@ var steady := false:
 		trail.reduced = value
 		rings.reduced = value
 		(incoming.material as ShaderMaterial).set_shader_parameter("steady",value)
-		if sky.shader: _impact_uniforms()
+		if sky.shader: _refresh_motion()
 		for layer: Node2D in [feedback,trail,rings,fleet_art,danger_art,ordnance,discharge]:
 			layer.queue_redraw()
 var tick := 0
@@ -52,6 +52,12 @@ var fire_fade: Tween
 
 @abstract func _draw_discharge() -> void
 @abstract func _draw_ordnance() -> void
+
+func _refresh_motion() -> void:
+	_impact_uniforms()
+
+func _hull_status(damage: Duel,layers: int) -> void:
+	hull.integrity(damage.shield,rings.heat_ratio,rings.locked,tick,steady,rings.overload_at,layers,damage.hit_fx>0)
 
 func _ensure_clock(spectator: bool) -> void:
 	if clock_show: return

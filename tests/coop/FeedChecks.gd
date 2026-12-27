@@ -640,6 +640,11 @@ func stream_restart() -> void:
 	lab.fx.now = lab.tick
 	lab.fx.sound_ticks.dial_brake = lab.tick
 	lab.feedback.receive("nova",Z,Vector2.LEFT,lab.tick,lab.ship.tune,false)
+	lab.sector.armor = 20
+	lab.sector.hit_fx = 17
+	lab.sector.armor_struck = true
+	lab.rings.alert = 0.75
+	lab.rings.armor_drain = 0.6
 	var counts := PackedByteArray([1,0,0,0])
 	check(view.accept(Live.capture(lab,711,1000,counts),711,3000,viewport),"first anchor before the pause")
 	view.set_process(false)
@@ -647,7 +652,14 @@ func stream_restart() -> void:
 	view.steady = true
 	check(view.feedback.events[0].reduced and view.sky.get_shader_parameter("wave_a")==Vector4.ZERO,
 			"an observed impact softens while the sender clock is held")
+	var status: Vector3 = view.sky.get_shader_parameter("status")
+	check(is_equal_approx(status.x,-0.44) and is_equal_approx(status.z,0.32) and is_equal_approx(view.hull.skin.get_shader_parameter("alarm"),0.32),
+			"steady mode softens a held armor hit and fixes both low-hull alarms")
+	check(view.rings.alert==0 and view.rings.armor_drain==1,"a steady viewer suppresses the pilot's warning pulses")
 	view.steady = false
+	status = view.sky.get_shader_parameter("status")
+	check(is_equal_approx(status.x,-1) and view.rings.alert==0.75 and is_equal_approx(view.rings.armor_drain,0.6),
+			"leaving steady mode restores the same pose without another packet")
 	view.finishing = true
 	lab.tick += 4
 	lab.feedback.advance_fx(4.0/60,Z)

@@ -565,7 +565,9 @@ func set_steady(value: bool) -> void:
 	slow_frames = 0
 	feedback.reset_motion()
 	camera.motion(Vector2.ZERO,0,0)
-	if halted: _sky()
+	if halted:
+		_hull_status(duel,ship.pacts.active_layers(Pacts.HEAT))
+		_sky()
 	if flow:
 		if steady: flow.gate.finish()
 		flow.coop.live.steady = steady
@@ -1200,7 +1202,7 @@ func _sync(reset: bool) -> void:
 		previous_target = target
 	factions.read(ship.pacts,duel.pulse,duel.sustaining_time,duel.shield,tick)
 	rings.read_ship(ship,duel.shield,tick,steady,duel.pulse>0)
-	hull.integrity(duel.shield,rings.heat_ratio,ship.locked,tick,steady,rings.overload_at,ship.pacts.active_layers(Pacts.HEAT),duel.hit_fx>0)
+	_hull_status(duel,ship.pacts.active_layers(Pacts.HEAT))
 	var viewport_size := get_viewport_rect().size
 	var pointer := _pilot_cursor() if manual else viewport_size*0.5
 	if flow: flow.queue_redraw()
