@@ -34,6 +34,7 @@ func sample() -> void:
 	view.size = Vector2i(384,384)
 	await shatter()
 	await hull_lights()
+	await gauges()
 	finish_suite()
 
 func exhaust() -> void:
@@ -104,4 +105,43 @@ func hull_lights() -> void:
 	for step in 8: hull.pose(ship)
 	var swept := await frame()
 	check(swept.get_data()!=straight.get_data(),"gradual sweep changes accumulate from the painted pose")
+	hull.sweep += 0.003
+	hull.refresh_interpolated()
+	var parked := await frame()
+	var exact := await frame(hull)
+	check(parked.get_data()==exact.get_data(),"a spectator can stop between local sweep thresholds")
 	hull.queue_free()
+
+func gauges() -> void:
+	var hud := preload("res://src/render/DiegeticHUD.gd").new()
+	view.add_child(hud)
+	hud.position = Vector2(view.size)/2
+	var idle := await frame()
+	var paints := [0]
+	hud.draw.connect(func() -> void: paints[0] += 1)
+	hud.refresh()
+	await frame()
+	check(paints[0]==0,"unchanged readings reuse the painted gauges")
+	hud.fuel_low = true
+	hud.fuel_pulse = 1.0
+	hud.refresh()
+	var warning := await frame()
+	check(warning.get_data()!=idle.get_data(),"low fuel lights the warning")
+	hud.reduced = true
+	hud.refresh()
+	var steady := await frame()
+	check(steady.get_data()!=warning.get_data(),"steady mode mutes an existing pulse")
+	hud.sweep = 0.6
+	hud.wing = Vector2.UP
+	hud.refresh()
+	var up := await frame()
+	hud.wing = Vector2.RIGHT
+	hud.refresh()
+	var right := await frame()
+	check(up.get_data()!=right.get_data(),"laurels follow the turn even at constant sweep")
+	hud.scale = Vector2.ONE*0.65
+	hud.refresh()
+	var zoomed := await frame()
+	var exact := await frame(hud)
+	check(zoomed.get_data()==exact.get_data(),"gauge seams follow the display scale")
+	hud.queue_free()

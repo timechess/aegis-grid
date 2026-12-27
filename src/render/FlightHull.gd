@@ -44,6 +44,11 @@ func _process(delta: float) -> void:
 	if _flash<=0.0: return
 	_flash = maxf(0.0,_flash-delta)
 
+# A spectator can stop at any fraction of a turn or a cooling step.
+# Draw the exact endpoint even below the local pilot's movement threshold.
+func refresh_interpolated() -> void:
+	if sweep!=_drawn_sweep or glow!=_drawn_glow or vents!=_drawn_vents: queue_redraw()
+
 func pose(ship: Model) -> void:
 	sweep = lerpf(sweep,1.0 if ship.burst>0 else smoothstep(480,1110,ship.vel.length()),0.29)
 	drift_lights(ship.drift_phase(),ship.perfect_turn)

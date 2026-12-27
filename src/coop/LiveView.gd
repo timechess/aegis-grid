@@ -223,7 +223,7 @@ func present(now: int) -> void:
 	update_sky(sector,sector,play_tick)
 	incoming.sync(Vector2.ZERO,background.size)
 	incoming.display(1.0)
-	for layer: Node2D in [fleet_art,danger_art,hull,rings,effects,ordnance,discharge]: layer.queue_redraw()
+	for layer: Node2D in [fleet_art,danger_art,effects,ordnance,discharge]: layer.queue_redraw()
 
 # Extending (A,A) to (A,B) must not restart A's decaying muzzle flash.
 func _restore_anchor(first: Frame) -> void:
@@ -296,9 +296,11 @@ func _flight(t: float) -> void:
 	rings.shield_ratio = lerpf(a.gauges[0],b.gauges[0],t)
 	rings.fuel_ratio = lerpf(a.gauges[2],b.gauges[2],t)
 	rings.sweep = lerp_angle(a.gauges[6],b.gauges[6],t)
+	rings.refresh()
 	armor = roundi(sector.armor)
 	shield = roundi(sector.shield)
 	_hull_status(sector,(a.options>>Frame.HEAT_SHIFT)&255)
+	hull.refresh_interpolated()
 	wake.display(ship.pos,ship.heading,hull.scale,hull.bank)
 
 func _accent(key: String, at: Vector2) -> void:

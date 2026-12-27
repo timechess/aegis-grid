@@ -29,6 +29,10 @@ var heat_window := -1.0
 var wing := Vector2.ZERO
 var sweep := 0.0
 var reduced := false
+var _drawn_levels := Vector4.ZERO
+var _drawn_limits := Vector4.ZERO
+var _drawn_flags := Vector4i.ZERO
+var _drawn_wing := Vector2.ZERO
 
 func reactor(tick: int) -> float:
 	if overload_at<=0.0: return 0.0
@@ -62,7 +66,27 @@ func read_ship(ship: Model,shield: float,tick: int,steady: bool,rapid := false) 
 	fuel_pulse = 0.0
 	if low and elapsed>=0 and elapsed<21:
 		fuel_pulse = (1.0-elapsed/21.0)*(0.6+0.4*cos(elapsed*0.48))
-	queue_redraw()
+	refresh()
+
+# A translation carries the existing gauges with the ship. The screen
+# scale, turn direction or any reading can still change their geometry.
+func _levels() -> Vector4:
+	return Vector4(shield_ratio,heat_ratio,fuel_ratio,sweep)
+
+func _limits() -> Vector4:
+	return Vector4(overload_at,heat_window,alert,armor_drain)
+
+func _flags() -> Vector4i:
+	return Vector4i(int(locked),int(can_dash),int(fuel_low),int(reduced))
+
+func _pixel_width() -> float:
+	return clampf(1.0/maxf(0.01,get_screen_transform().x.length()),0.8,2.4)
+
+func refresh() -> void:
+	if not is_visible_in_tree(): return
+	if _drawn_levels!=_levels() or _drawn_limits!=_limits() or _drawn_flags!=_flags() \
+			or (sweep>0 and wing!=_drawn_wing) or not is_equal_approx(pen.pixel,_pixel_width()):
+		queue_redraw()
 
 func _rail(start: float,span: float,ratio: float,tint: Color) -> void:
 	pen.arc(Vector2.ZERO,R_OUTER,BASE,8.1,start,start+span)
@@ -131,8 +155,12 @@ func _laurels() -> void:
 			pen.edge(spark-spoke*20,spark+spoke*20,white,2.5)
 
 func _draw() -> void:
+	_drawn_levels = _levels()
+	_drawn_limits = _limits()
+	_drawn_flags = _flags()
+	_drawn_wing = wing
 	pen.c = self
-	pen.pixel = clampf(1.0/maxf(0.01,get_screen_transform().x.length()),0.8,2.4)
+	pen.pixel = _pixel_width()
 	if sweep>0 and not wing.is_zero_approx(): _laurels()
 	# The shield and the unshielded hull boundary use exactly the hit radius.
 	pen.arc(Vector2.ZERO,R_SHIELD,BASE,6.1,0,TAU)
