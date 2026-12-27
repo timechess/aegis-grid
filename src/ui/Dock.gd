@@ -1775,15 +1775,13 @@ func _roll() -> bool:
 	return true
 
 func _sell() -> bool:
-	if not r.at(selected) or r.locked_port(): return false
+	var sale := r.sell(selected)
+	if not sale: return false
 	flow.lab.audio.notify("ui_refund")
 	var from := slot_rect(selected).get_center()
 	lights.send(from,MONEY)
-	var extras := r.sale_sources(selected)
-	for n: int in extras: lights.send(slot_rect(r.owners[n]).get_center(),MONEY,AQUA,0.1)
-	if r.at(selected)!=70 and D[r.at(selected)].tier>=3 and r.stack_target(70)>=0 and r.eligible_economy(70):
-		lights.send(from,slot_rect(r.partner(70)).get_center(),AQUA)
-	if not r.sell(selected): return false
+	for i: int in sale.bonus_slots: lights.send(slot_rect(i).get_center(),MONEY,AQUA,0.1)
+	for i: int in sale.clearance_slots: lights.send(from,slot_rect(i).get_center(),AQUA)
 	selected = -1
 	return true
 

@@ -21,19 +21,23 @@ static func _single_target(r: Run,n: int) -> int:
 			return pick
 	return -1
 
+# Clearance grants each distinct major once, even when both partners
+# carry it. Keep the owning slot so the shop can trace the actual grant.
+static func clearance_slots(r: Run) -> Dictionary:
+	var slots := {}
+	for slot: int in r.partners(70):
+		for tag: int in r.tags(slot):
+			if tag<6 and not r.excluded_major(tag):
+				if not slots.has(tag): slots[tag] = slot
+				break
+	return slots
+
 static func stack_targets(r: Run,n: int) -> Array:
 	if not r.has(n) or not DATA[n].has("target"): return []
 	if DATA[n].get("custom_recipients",false): return Run.Port.Departure.recipients(r,n)
 	var rule: int = DATA[n].target
 	if rule==-10: return []
-	if n==70:
-		var majors := []
-		for slot: int in r.partners(n):
-			for tag: int in r.tags(slot):
-				if tag<6 and not r.excluded_major(tag):
-					if tag not in majors: majors.append(tag)
-					break
-		return majors
+	if n==70: return clearance_slots(r).keys()
 	if rule>Run.OWN_ACTIVE:
 		var single := _single_target(r,n)
 		if single<0 or r.excluded_major(single): return []

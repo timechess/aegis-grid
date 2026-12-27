@@ -64,9 +64,7 @@ func opportunities() -> Dictionary:
 
 func earn(n: int,pos := Vector2.INF,axis := Vector2.ZERO,extra := 0) -> bool:
 	if not enabled(n): return false
-	var prior := int(r.gains.get(n,0))
-	r.award(n,1,extra)
-	if r.gains.get(n,0)<=prior: return false
+	if r.award(n,1,extra).is_empty(): return false
 	if Run.DATA[n].get("hybrid",false): r.events.get_or_add("flight",{})[n] = true
 	if seals.size()>=10: seals.pop_front()
 	seals.append({"id":n,"tick":now,"pos":pos,"axis":axis})

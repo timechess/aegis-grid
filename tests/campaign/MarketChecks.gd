@@ -2,6 +2,8 @@ extends "res://tests/fixtures/TestSuite.gd"
 
 const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
+const Forecast := preload("res://src/ui/DockForecast.gd")
+const L := Forecast.L
 
 func build(parts: Dictionary, elite := false) -> Run:
 	var r := Run.new()
@@ -371,12 +373,44 @@ func bridges() -> void:
 	r = build({0:106,1:106,8:108})
 	check(r.p.pieces[P.WAVE]==1,"duplicate and stored combat cards never grant extra bridges")
 
+func clearance() -> void:
+	var r := build({0:70,1:1,2:3,8:55})
+	r.strategy = Run.Strategy.REMOTE
+	check(r.use_strategy([0,2]),"link a second clearance recipient")
+	var english := L.english
+	for lang: bool in [false,true]:
+		L.english = lang
+		r.p.layers[P.HEAT] = 0
+		var line: String = Forecast.sale(r,8)[1]
+		var heat := L.t(P.NAMES[P.HEAT])
+		var time := L.t(P.NAMES[P.TIME])
+		check(heat+" +7" in line and time+" +7" in line,"clearance lists the actual amount per pact")
+		r.p.layers[P.HEAT] = P.LAYER_CAP
+		line = Forecast.sale(r,8)[1]
+		check(heat not in line and time+" +7" in line,"a full first badge cannot claim the second badge's gain")
+	L.english = english
+	check(r.at(8)==55 and not r.gains.has(70),"hovering never spends the sale")
+	r.p.layers[P.HEAT] = P.LAYER_CAP-2
+	var sale := r.sell(8)
+	check(r.p.layers[P.HEAT]==P.LAYER_CAP and r.p.layers[P.TIME]==7 and r.gains[70]==9,"actual sale respects each cap")
+	check(sale.clearance=={P.HEAT:2,P.TIME:7} and sale.clearance_slots==[1,2],"each grant points back to the correct berth")
+	r = build({0:70,1:1,2:85,8:55})
+	r.strategy = Run.Strategy.REMOTE
+	check(r.use_strategy([0,2]),"link two partners of the same pact")
+	sale = r.sell(8)
+	check(sale.clearance=={P.HEAT:7} and sale.clearance_slots==[1],"a shared major pays once at the local partner")
+	r = build({0:70,1:55,2:77,8:131})
+	r.slots[8].born = r.wave
+	sale = r.sell(8)
+	check(sale.clearance=={P.ETCH:7} and r.p.layers[P.ETCH]==11,"a second sale trigger cannot inflate the clearance line")
+
 func _ready() -> void:
 	bridges()
 	star_chart()
 	distribution()
 	pools()
 	no_passive_growth()
+	clearance()
 	for elite: bool in [false,true]: economy(elite)
 	docking()
 	finish_suite()

@@ -383,14 +383,14 @@ func distribute(n: int,grants: Dictionary,count := 1,again := false) -> Dictiona
 		events.get_or_add("repeats",{})[n] = int(events.get("repeats",{}).get(n,0))+1
 	return given
 
-func award(n: int,times := 1,extra := 0) -> void:
-	if p.lock_layers or endless or fitting or not has(n) or times<=0 or not DATA[n].has("target"): return
+func award(n: int,times := 1,extra := 0) -> Dictionary:
+	if p.lock_layers or endless or fitting or not has(n) or times<=0 or not DATA[n].has("target"): return {}
 	var count := times if unlimited(n) else mini(times,triggers_left(n))
-	if count<=0: return
+	if count<=0: return {}
 	var grants := {}
 	for t: int in stack_targets(n): grants[t] = (stack_value(n,t)+extra)*count
 	if n==11 and p.active(P.FUEL): grants[P.FUEL] = 2*quality(n)*count
-	distribute(n,grants,count)
+	return distribute(n,grants,count)
 
 func _obtain(n: int,elite: bool,times := 1,replay := false,prior := -1) -> void:
 	port.obtain(n,elite,times,replay,prior)
@@ -1098,22 +1098,38 @@ func resale(i: int) -> int:
 func sell_value(i: int) -> int:
 	return resale(i)+sale_bonus(i)
 
-func sell(i: int) -> bool:
-	if locked_port(): return false
-	if not at(i): return false
+class Sale:
+	var price: int
+	var bonuses: Dictionary
+	var clearance := {}
+	var bonus_slots: Array[int] = []
+	var clearance_slots: Array[int] = []
+
+func sell(i: int) -> Sale:
+	if locked_port() or not at(i): return null
 	var n := at(i)
-	var sources := sale_sources(i)
-	for item: int in sources: cash(item,sources[item])
-	if n!=70 and DATA[n].tier>=3: award(70)
+	var sale := Sale.new()
+	sale.price = resale(i)
+	sale.bonuses = sale_sources(i)
+	for item: int in sale.bonuses:
+		sale.bonus_slots.append(owners[item])
+		cash(item,sale.bonuses[item])
+	# Record these gains before other sale triggers and before unbinding
+	# the sold slot, which may itself be one of the partners.
+	if n!=70 and DATA[n].tier>=3:
+		sale.clearance = award(70)
+		if not sale.clearance.is_empty():
+			var recipients := Query.clearance_slots(self)
+			for t: int in sale.clearance: sale.clearance_slots.append(recipients[t])
 	port.sell(i)
-	credit(Msg.dock_run_sale,resale(i))
+	credit(Msg.dock_run_sale,sale.price)
 	pool[n] += stock_count(i)
 	unbind(i)
 	slots[i] = {}
 	rebuild()
 	unpack()
 	note = ""
-	return true
+	return sale
 
 func leave() -> void:
 	if locked_port(): return

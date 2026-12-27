@@ -94,15 +94,16 @@ static func option(r: Run,n: int,key: String,j: int,offer: int) -> Array:
 	return []
 
 static func sale(r: Run,i: int) -> Array:
-	var sources := r.sale_sources(i)
-	var items := [L.msg("dock_forecast_price_2")%r.resale(i)]
-	for n: int in sources: items.append(L.fmt("%s +%d",[L.t(D[n].name),sources[n]]))
-	var t := r.stack_target(70)
 	var q := preview(r)
-	q.sell(i)
-	var award := int(q.gains.get(70,0))-int(r.gains.get(70,0))
-	var result := L.fmt(Msg.dock_forecast_clearance,[L.t(P.NAMES[t]),award]) if award>0 else L.msg("dock_forecast_after_sale")%q.p.funds
-	return ["    ".join(items),result,pact_changes(r,q)]
+	var receipt := q.sell(i)
+	if not receipt: return []
+	var items := [L.msg("dock_forecast_price_2")%receipt.price]
+	for n: int in receipt.bonuses: items.append(L.fmt("%s +%d",[L.t(D[n].name),receipt.bonuses[n]]))
+	var lines := PackedStringArray()
+	for t: int in receipt.clearance:
+		lines.append(L.fmt(Msg.dock_forecast_clearance,[P.NAMES[t],receipt.clearance[t]]))
+	if lines.is_empty(): lines.append(L.msg("dock_forecast_after_sale")%q.p.funds)
+	return ["    ".join(items),"\n".join(lines),pact_changes(r,q)]
 
 static func economy(r: Run,n: int) -> String:
 	if n==7:
