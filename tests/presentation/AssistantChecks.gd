@@ -18,7 +18,7 @@ func catalog() -> void:
 	var missing := ""
 	var shared := 0
 	var stories := 0
-	check(Ann.Bank.size()==256 and Ann.Chinese.size()==256 and Ann.English.size()==256,"complete voice and caption catalogs")
+	check(Ann.Bank.size()==338 and Ann.Chinese.size()==338 and Ann.English.size()==338,"complete voice and caption catalogs")
 	for id: String in Ann.Bank:
 		if not Ann.English.has(id) or not Ann.Chinese.has(id):
 			check(false,"missing caption key "+id)
@@ -48,7 +48,7 @@ func catalog() -> void:
 			stories += 1
 			check(id.get_slice("_warm_",0) in ["window","console","catalog","dock"],"warm-only line is a story "+id)
 	check(missing=="","missing subtitle characters "+missing)
-	check(shared==74 and stories==108,"74 paired calls and 108 new warm stories")
+	check(shared==115 and stories==108,"115 paired calls and 108 new warm stories")
 	check(ann.output.bus==&"Voice" and AudioServer.get_bus_send(AudioServer.get_bus_index("Voice"))==&"Master","separate voice route")
 
 func advance(duration: float) -> void:
@@ -156,12 +156,27 @@ func dock_and_sortie() -> void:
 	run.rebuild()
 	run.p.funds = 20
 	run.offers[0] = 1
+	ann.stock_arrived(run,run.offers.duplicate())
+	advance(.9)
+	check(ann.next=="" and ann.active=="","retained stock is silent")
+	run.p.funds = 0
+	ann.stock_arrived(run,[])
+	advance(.1)
+	check(ann.next=="ann2_last_piece_sys_1","unaffordable third copy only reports arrival")
+	run.offers[0]=0
+	advance(.9)
+	check(ann.active=="" and ann.next=="","sold item cancels announcement")
+	run.p.funds = 20
+	run.offers[0]=1
 	flow.dock.execute("offer 0")
 	check(ann.next=="","viewing a card does not count as a merge")
+	ann.stock_arrived(run,[])
+	advance(.1)
+	check(ann.next.begins_with("ann2_last_piece_sys_"),"match waits briefly before speaking")
 	flow.dock.execute("offer 0")
-	check(run.triples==1 and ann.next.begins_with("triple_sys_"),"a confirmed purchase triggers one merge call")
+	check(run.triples==1 and ann.next.begins_with("ann2_triple_done_sys_"),"a confirmed purchase triggers one merge call")
 	advance(.4)
-	check(ann.active.begins_with("triple_sys_") and not run.pending.is_empty(),"actual discovery screen")
+	check(ann.active.begins_with("ann2_triple_done_sys_") and not run.pending.is_empty(),"actual discovery screen")
 	var before := ann.port_state(run)
 	run.p.pieces[0] = 3
 	ann.port_change(run,before)
@@ -170,7 +185,7 @@ func dock_and_sortie() -> void:
 	before=ann.port_state(run)
 	run.p.pieces[1]=3
 	ann.port_change(run,before)
-	check(ann.next=="faction_sys_1","activation is distinct from stack growth")
+	check(ann.next=="","activation stays quiet")
 	advance(.3)
 	silence()
 	advance(18.)
@@ -178,16 +193,98 @@ func dock_and_sortie() -> void:
 	run.p.layers[0]+=1
 	ann.port_change(run,before)
 	check(ann.next=="","one layer is quiet")
-	run.p.layers[0]+=Ann.STACK_GAIN
+	run.p.layers[0]+=12
 	ann.port_change(run,before)
-	check(ann.next=="faction_sys_2","substantial stack growth")
-	advance(.5)
+	check(ann.next=="","no faction reports")
 	run.pending.clear()
+	run.slots[9]=run.card(52)
+	run.rebuild()
+	run.offers[0]=52
+	ann.stock_arrived(run,[])
+	advance(1.)
+	check(ann.active.begins_with("ann2_owned_sys_"),"new matching supply")
 	flow.dock.execute("launch")
 	advance(1.)
-	check(ann.active=="faction_sys_2" and ann.next=="" and ann.departure_line=="","departure preserves the port line without queuing a greeting")
+	check(ann.next=="" and ann.departure_line=="","no extra handoff during a report")
 	if flow.bridge.departing: flow.bridge.finish_departure(true)
 	check(lab.sector!=null,"voyage reaches live combat")
+
+func payments() -> void:
+	silence()
+	var duel := lab.duel
+	var ship := lab.ship
+	var build := Run.P.new()
+	for pact: int in [Run.P.HEAT,Run.P.TIME]:
+		build.pieces[pact]=build.required(pact,true)
+	build.compile_stats()
+	ship.equip(build)
+	duel.equip(build)
+	duel.armor=80.
+	duel.shield=2.
+	ship.energy=0.
+	ship.budget=duel.heat_budget()
+	ship._meter_heat(true)
+	duel.fire_cost(ship)
+	ann.in_flight([])
+	check(ann.next=="" and not duel.heat_armor_cost,"shield-only forced fire is silent")
+	duel.shield=.01
+	duel.fire_cost(ship)
+	ann.in_flight([])
+	advance(.2)
+	check(ann.active.begins_with("ann2_heat_armor_sys_") and not ann.active.ends_with("_3"),"forced fire crossed shield")
+	silence()
+	duel.pulse=1
+	duel.shield=2.
+	duel._timers(ship,false)
+	ann.in_flight([])
+	check(not duel.time_armor_cost and ann.next=="","shield-only extension stays silent")
+	duel.shield=0.
+	duel._timers(ship,false)
+	ann.in_flight([])
+	advance(.2)
+	check(ann.active.begins_with("ann2_borrow_hull_sys_"),"extension payment has a distinct warning")
+	silence()
+	duel._timers(ship,true)
+	ann.in_flight([])
+	check(ann.next=="" and not duel.sustaining_time,"stopped extension is silent")
+	ship.equip(lab.campaign.p)
+	duel.equip(lab.campaign.p)
+	ship.energy=ship.pacts.heat
+
+func lead() -> void:
+	silence()
+	advance(10.)
+	var sector := lab.sector
+	var duel := lab.duel
+	sector.intro=0
+	duel.safe_ticks=120
+	duel.shield=duel.pacts.shield
+	var previous := ann.initial_count
+	ann.initial_count=4
+	var relief := sector.relief
+	sector.relief=null
+	var stream := sector.stream
+	var waves := sector.waves
+	sector.stream=null
+	sector.waves=PackedStringArray()
+	sector.make("C",Vector2(800,100),100)
+	sector.make("C",Vector2(800,300),100)
+	var first := sector.make("C",Vector2.ZERO,1)
+	var second := sector.make("C",Vector2(0,600),2)
+	sector.kill(first)
+	ann.in_flight([])
+	check(ann.next=="","one kill alone does not earn praise")
+	sector.kill(second)
+	ann.in_flight([])
+	check(ann.next.begins_with("ann2_edge_sys_"),"two main kills with a safe lead")
+	advance(.9)
+	check(ann.active.begins_with("ann2_edge_sys_"),"manual advantage acknowledged")
+	silence()
+	advance(20.)
+	ann.initial_count=previous
+	sector.relief=relief
+	sector.stream=stream
+	sector.waves=waves
 
 func incidents() -> void:
 	silence()
@@ -199,7 +296,7 @@ func incidents() -> void:
 	duel.hurt(174.,Game.Duel.Kind.DIRECT,Vector2.UP)
 	lab._present_combat_cues()
 	advance(.2)
-	check(ann.active.begins_with("m_armor_sys_") and ann.next=="","critical shot wins over shield and hit on the same tick")
+	check(ann.active.begins_with("ann2_armor_sys_") and ann.next=="","critical shot wins over shield and hit on the same tick")
 	silence()
 	duel.armor=100.
 	duel.shield=10.
@@ -208,15 +305,16 @@ func incidents() -> void:
 	duel.hurt(10.,Game.Duel.Kind.DIRECT,Vector2.RIGHT)
 	lab._present_combat_cues()
 	advance(.25)
-	check(ann.active.begins_with("m_shield_sys_"),"loss of shield has its own warning")
+	check(ann.active.begins_with("ann2_break_sys_"),"loss of shield has its own warning")
 	silence()
 	duel.cues.clear()
 	duel.protected_ticks=0
 	duel.hurt(1.,Game.Duel.Kind.DIRECT,Vector2.LEFT)
 	lab._present_combat_cues()
 	advance(.3)
-	check(ann.active.begins_with("m_hit_sys_"),"armor hit")
+	check(ann.active.begins_with("ann2_hull_sys_"),"armor hit")
 	silence()
+	advance(5.)
 	duel.pulse = 200
 	ann.in_flight(["pulse"])
 	duel.pulse = 0
@@ -225,7 +323,7 @@ func incidents() -> void:
 	duel.pulse = 200
 	ann.in_flight(["pulse"])
 	advance(.4)
-	check(ann.active.begins_with("m_drive_sys_"),"confirmed overdrive")
+	check(ann.active.begins_with("ann2_drive_sys_"),"confirmed overdrive")
 	var drive := ann.active
 	lab.set_halt(true)
 	advance(.15)
@@ -248,7 +346,7 @@ func incidents() -> void:
 	var elite := lab.sector.make("E",Vector2.ZERO,1)
 	lab.sector.kill(elite)
 	advance(.42)
-	check(ann.active.begins_with("m_elite_sys_"),"enemy destruction, not sighting, credits a kill")
+	check(ann.active=="","a single elite kill stays quiet")
 	silence()
 	duel.finished=true
 	ann.outcome()
@@ -304,6 +402,31 @@ func autopilot() -> void:
 	silence()
 	lab.tick=240
 	lab.sector.intro=0
+	lab.duel.shield=0.
+	lab.pilot.brain.choice="escape"
+	ann.in_flight(["break"])
+	advance(.18)
+	check(ann.active=="ann2_auto_break_warm_1","auto break reports an actual escape")
+	advance(Ann.Bank[ann.active].length)
+	advance(ann.quiet_until-ann.timer-.001)
+	lab.duel.armor=lab.duel.pacts.armor*.2
+	ann.in_flight(["armor"])
+	check(ann.active=="" and ann.next=="","low armor cannot bypass the last millisecond of the hard gap")
+	lab.duel.armor=lab.duel.pacts.armor
+	ann.in_flight([])
+	ann._report("heat_armor",1,"heat_cost",Ann.DANGER,.1,3)
+	ann._report("borrow_hull",2,"time_cost",Ann.DANGER,.1)
+	check(ann.next=="","neither armor payment can bypass the hard gap")
+	advance(.25)
+	check(ann.active=="" and ann.next=="" and ann.available(),"expired alerts do not wait in a queue")
+	lab.pilot.brain.choice=""
+	lab.duel.armor=lab.duel.pacts.armor*.2
+	ann.in_flight(["armor"])
+	advance(.18)
+	check(ann.active=="ann2_auto_armor_warm_2","neutral alert if no evasion is confirmed")
+	silence()
+	lab.duel.armor=lab.duel.pacts.armor
+	ann.in_flight([])
 	var rhythm := lab.pilot.rhythm
 	for grade in 3:
 		rhythm.start=lab.tick
@@ -311,20 +434,20 @@ func autopilot() -> void:
 		rhythm.age=0
 		rhythm.until=rhythm.start+rhythm.DURATION[grade]
 		advance(.65)
-		var expected: String = ["a_regular_warm_","a_ace_warm_","a_rookie_warm_"][grade]
-		check(ann.active.begins_with(expected),"actual autopilot interval "+expected)
+		check(ann.active=="" and ann.next=="","no autopilot rating")
 		advance(52.)
 		check(ann.active=="" and ann.next=="","held grade does not repeat")
 		lab.tick+=600
+	lab.duel.shield=0
 	ann.in_flight(["armor"])
 	advance(.32)
-	check(ann.active.begins_with("a_hit_warm_"),"autopilot uses the first person")
+	check(ann.active.begins_with("ann2_auto_hull_warm_"),"autopilot uses the first person")
 	flow.title()
 	advance(.2)
-	check(ann.active.begins_with("a_hit_warm_") and ann.visible,"returning to the console keeps the active voice")
+	check(ann.active.begins_with("ann2_auto_hull_warm_") and ann.visible,"returning to the console keeps the active voice")
 	flow.open_radio(false)
 	advance(.25)
-	check(ann.active.begins_with("a_hit_warm_") and ann.next=="","joining a crew during speech skips the handoff without cutting the line")
+	check(ann.active.begins_with("ann2_auto_hull_warm_") and ann.next=="","joining a crew during speech skips the handoff without cutting the line")
 	flow.coop.leave()
 	flow.title()
 	silence()
@@ -408,6 +531,8 @@ func play() -> void:
 	catalog()
 	admission()
 	dock_and_sortie()
+	payments()
+	lead()
 	incidents()
 	autopilot()
 	challenge_transitions()

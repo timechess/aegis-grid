@@ -185,7 +185,7 @@ func port_and_flight() -> void:
 	lab.campaign.p.pieces[1] = 3
 	ann.port_change(lab.campaign,before)
 	ann.advance(.3)
-	check(ann.active=="faction_sys_1","the port still announces real protocol changes")
+	check(ann.active=="","protocol changes remain quiet")
 	flow.title()
 	ann.select_voice(true)
 	start_story()
@@ -196,7 +196,7 @@ func port_and_flight() -> void:
 	lab.duel.armor = 1
 	ann.in_flight(["armor"])
 	ann.advance(.15)
-	check(ann.active.begins_with("m_armor_warm_"),"first critical armor warning is heard")
+	check(ann.active.begins_with("ann2_armor_warm_"),"first critical armor warning is heard")
 	ann.advance(10.)
 	check(remains_quiet(220),"no combat idle")
 	ann.select_voice(false)

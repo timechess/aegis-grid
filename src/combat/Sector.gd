@@ -31,6 +31,7 @@ var batch_id := 0
 var relay := false
 var relief: Relay
 var defeated: Array[int] = []
+var main_kills := 0
 var shared_damage := 0
 
 var ram_unit: Unit
@@ -946,6 +947,7 @@ func _destroy(u: Unit,derived: bool) -> void:
 		u.hp = 0
 		_break_fx(u,true)
 		return
+	if not boss and _main(u): main_kills += 1
 	if u.fleet_id>0: defeated.append(u.fleet_id)
 	if boss and u==boss.core: target_destroyed.emit(u.k,true)
 	elif u.k in Stats.ELITE: target_destroyed.emit(u.k,false)

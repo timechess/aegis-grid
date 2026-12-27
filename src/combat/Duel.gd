@@ -16,6 +16,10 @@ var contact_id := 0
 var ram_ok := false
 var ramming := false
 var sustaining_time := false
+# Per-step presentation facts. Payments and hostile hits can share a tick.
+var heat_armor_cost := false
+var time_armor_cost := false
+var shield_damage := 0.
 var borrowed_ticks := 0
 
 func equip(build: Pacts) -> void:
@@ -32,7 +36,9 @@ func pay(amount: float) -> void:
 
 func fire_cost(ship: Model) -> float:
 	if ship.spent>0:
+		var pre_fire := armor
 		pay(ship.spent)
+		heat_armor_cost = armor<pre_fire
 		# Remove only floating-point residue at whole-number boundaries.
 		# The HUD rounds up and the exact half-shield threshold is strict.
 		if absf(shield-roundf(shield))<0.00000001: shield = roundf(shield)
@@ -268,6 +274,9 @@ func hit_charge() -> int:
 	return Pacts.TIME_PER_HIT if pacts.active(Pacts.TIME) else HIT_CHARGE
 
 func _timers(ship: Model, activate: bool) -> void:
+	heat_armor_cost = false
+	time_armor_cost = false
+	shield_damage = 0.
 	craft = ship
 	cues.clear()
 	impacts.clear()
@@ -292,7 +301,9 @@ func _timers(ship: Model, activate: bool) -> void:
 		pulse = 1
 		activate = false
 	elif pulse==1 and pacts.advanced(Pacts.TIME) and borrowed_ticks<Pacts.TIME_LIMIT and shield+armor>=1.0+Pacts.TIME_DRAIN*Model.DT:
+		var pre_extension := armor
 		pay(Pacts.TIME_DRAIN*Model.DT)
+		time_armor_cost = armor<pre_extension
 		borrowed_ticks += 1
 		sustaining_time = true
 		pulse += 1
@@ -467,6 +478,7 @@ func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 		return true
 	var before := shield
 	shield = maxf(0,shield-amount)
+	shield_damage += before-shield
 	if amount>before:
 		armor = maxf(0,armor-(amount-before)*(0.5 if before>0 else 1.0))
 	damage_kind = kind

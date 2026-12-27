@@ -4,10 +4,7 @@ extends "res://src/audio/AnnChannel.gd"
 # or change a decision, a clock, a network message or a save checkpoint.
 const Run := preload("res://src/campaign/DockRun.gd")
 const Voyage := Run.Voyage
-const Rhythm := preload("res://src/flight/PilotRhythm.gd")
-const Stats := preload("res://src/enemies/EnemyStats.gd")
 const LOW_ARMOR := .25
-const STACK_GAIN := 12
 const IDLE_DELAY := {"window":20.,"home":32.,"mode":32.,"catalog":35.}
 const IDLE_REST_MIN := 20.
 const IDLE_REST_MAX := 30.
@@ -21,8 +18,23 @@ var idle_rest := -1.
 var idle_played := {}
 var last_idle := ""
 var departure_line := ""
-var pilot_interval := -1
-var last_grade := -1
+var calls := {}
+var hits: Array[Vector2] = []
+var initial_count := 0
+var kills := 0
+var last_kill := -100.
+var last_hit := -100.
+var last_danger := -100.
+var fired_at := -100.
+var warn_until := -100.
+var paying_heat := false
+var paying_time := false
+var was_locked := false
+var stock := {}
+var stock_until := 0.
+var stock_at := -100.
+var offer_slot := -1
+var offer_id := 0
 var critical := false
 var boss_destroyed := false
 var voyage_seen := false
@@ -79,6 +91,10 @@ func greet() -> void:
 
 func _start() -> void:
 	super._start()
+	if next_scope=="stock": stock_at = timer
+	elif active.begins_with("ann2_") and next_scope!="port":
+		calls[next_scope] = int(calls.get(next_scope,0))+1
+		if next_scope=="edge": recent["edge"] = timer
 	if last_was_idle:
 		# Only consume a line once it actually starts, never on a canceled request.
 		last_idle = active
@@ -103,7 +119,19 @@ func launch(plan: Voyage, first: bool) -> void:
 	next = ""
 	departure_line = ""
 	if plan.cooperative or not _alone(): return
-	pilot_interval = -1
+	calls.clear()
+	hits.clear()
+	stock.clear()
+	initial_count = lab.sector.outstanding() if lab.sector else 0
+	kills = 0
+	last_kill = -100.
+	last_hit = -100.
+	last_danger = -100.
+	fired_at = -100.
+	warn_until = -100.
+	paying_time = false
+	paying_heat = false
+	was_locked = false
 	boss_destroyed = false
 	critical = lab.duel.armor<=lab.duel.pacts.armor*LOW_ARMOR
 	if lab.sector and not lab.sector.target_destroyed.is_connected(destroyed):
@@ -120,47 +148,101 @@ func _departure() -> void:
 	departure_line = ""
 	reserve(event,variant(event,3 if event=="auto_launch" else 2),INTRO,"launch",.12,1.,18.)
 
-func destroyed(key: String, boss: bool) -> void:
+func destroyed(_key: String, boss: bool) -> void:
 	if not _alone(): return
 	if boss:
 		boss_destroyed = true
 		var event := _mode()+"boss"
 		var count := 2 if _mode()=="a_" else 3
 		reserve(event,variant(event,count),OUTCOME,"result",.54,1.75,8.)
-	elif key in Stats.ELITE:
-		var event := _mode()+"elite"
-		reserve(event,variant(event,2 if _mode()=="a_" else 3),NOTICE,"fight",.26,.6,22.)
+
+func _report(event: String, count: int, scope: String, rank: int, delay: float, first := 1) -> void:
+	if not available(): return
+	if calls.has(scope) and scope not in ["critical","shield","heat_cost","time_cost"]: return
+	if scope=="shield" and int(calls.get(scope,0))>=2: return
+	if scope=="shield" and calls.has(scope) and count==1 and int(last.get("ann2_"+event,0))==first: return
+	var cooldown := 24. if scope=="shield" else 20.
+	var group := "ann2_"+event
+	reserve(group,variant(group,count,first),rank,scope,delay,.55,cooldown)
+
+func _evading() -> bool:
+	return lab.pilot!=null and lab.pilot.brain.choice in ["escape","dodge"]
+
+func _safe_lead() -> bool:
+	var s: Node = lab
+	if not s.sector or s.sector.boss or s.sector.intro or s.sector.voyage.endless: return false
+	var left: int = s.sector.outstanding()
+	return left>0 and left<=2 and left*2<=initial_count and s.duel.shield>0 and s.duel.armor>s.duel.pacts.armor*.5 and s.duel.safe_ticks>=75 and timer>=warn_until
+
+func _advantage(auto: bool) -> void:
+	if not lab.sector or initial_count<4 or lab.sector.boss or calls.has("edge"): return
+	var total: int = lab.sector.main_kills
+	if total==kills: return
+	var pair := total-kills>=2 or timer-last_kill<=10.
+	kills = total
+	last_kill = timer
+	if not pair or not _safe_lead() or timer-last_at<14.: return
+	var rally := timer-last_danger<25.
+	if auto: _report("auto_edge",1,"edge",INTRO,.85,2 if rally else 1)
+	elif rally: _report("rally",2,"edge",INTRO,.85)
+	else: _report("edge",3,"edge",INTRO,.85)
 
 func in_flight(cues: Array) -> void:
 	if not _alone() or lab.duel.finished or lab.duel.armor<=0: return
-	var prefix := _mode()
-	var low: bool = lab.duel.armor<=lab.duel.pacts.armor*LOW_ARMOR
-	if low and not critical:
-		critical = true
-		var name_ := prefix+"armor"
-		reserve(name_,variant(name_,2),DANGER,"critical",.07,.78,20.)
+	var d: RefCounted = lab.duel
+	var auto := _mode()=="a_"
+	var fraction: float = d.armor/d.pacts.armor
+	var low := fraction<=LOW_ARMOR
+	if fraction>.38: critical = false
+	if lab.ship.shot: fired_at = timer
+	if "warn" in cues or "laser" in cues or "pin" in cues: warn_until = timer+.65
+	if d.shield_damage>0:
+		while not hits.is_empty() and timer-hits[0].x>1.: hits.pop_front()
+		hits.append(Vector2(timer,d.shield_damage))
+		last_hit = timer
+	var heat: bool = d.heat_armor_cost
+	var sustain: bool = d.time_armor_cost
+	var start_heat := heat and not paying_heat
+	var start_time := sustain and not paying_time
+	var locked: bool = lab.ship.locked
+	var lock_started := locked and not was_locked
+	paying_heat = heat
+	paying_time = sustain
+	was_locked = locked
+	if low or "break" in cues: last_danger = timer
+	if low:
+		if not critical:
+			critical = true
+			if auto: _report("auto_armor",1,"critical",DANGER,.07,1 if _evading() else 2)
+			else: _report("armor",2,"critical",DANGER,.07)
+		return
+	if start_heat:
+		_report("heat_armor",1 if auto else 2,"heat_cost",DANGER,.1,3 if auto else 1)
+	elif start_time:
+		_report("borrow_hull",2,"time_cost",DANGER,.1)
 	elif "break" in cues:
-		var name_ := prefix+"shield"
-		reserve(name_,variant(name_,2),CAUTION,"shield",.085,.7,16.)
-	elif "pulse" in cues:
-		var name_ := prefix+"drive"
-		reserve(name_,variant(name_,2 if prefix=="a_" else 3),NOTICE,"drive",.19,.58,25.)
-	elif "armor" in cues and not low:
-		var name_ := prefix+"hit"
-		reserve(name_,variant(name_,2 if prefix=="a_" else 3),NOTICE,"fight",.14,.52,28.)
-	if lab.duel.armor>lab.duel.pacts.armor*.38: critical = false
-
-func _grade() -> void:
-	if not lab.pilot or lab.duel.finished or lab.sector.intro or lab.tick<180: return
-	var rhythm: Rhythm = lab.pilot.rhythm
-	if rhythm.start==pilot_interval or rhythm.until<0: return
-	pilot_interval = rhythm.start
-	if rhythm.grade==last_grade or Rhythm.DURATION[rhythm.grade]-rhythm.age<180: return
-	var event: String = ["a_regular","a_ace","a_rookie"][rhythm.grade]
-	if timer-float(recent.get("pilot",-100.))<48.: return
-	if reserve(event,variant(event,2),INTRO,"grade",.35,.68):
-		last_grade = rhythm.grade
-		recent["pilot"] = timer
+		if auto:
+			var retreat: bool = lab.pilot!=null and lab.pilot.brain.choice=="escape"
+			_report("auto_break",1,"shield",CAUTION,.09,1 if retreat else 2)
+		else: _report("break",2,"shield",CAUTION,.09)
+	elif "armor" in cues and fraction>.5 and timer-last_danger>2.:
+		_report("auto_hull" if auto else "hull",1 if auto else 2,"hit",NOTICE,.15)
+	elif lock_started:
+		_report("hot_lock",1,"lock",CAUTION,.1)
+	elif "shield" in cues and d.shield>0 and d.shield_damage>0:
+		var loss := 0.
+		for hit in hits: loss += hit.y
+		if loss>=d.pacts.shield/3.:
+			if d.shield<d.pacts.shield*.3: _report("heavy",1,"heavy",NOTICE,.17,2)
+			else: _report("heavy",2,"heavy",NOTICE,.17)
+	elif "pulse" in cues and timer-last_at>=12. and timer-last_danger>=5.:
+		if auto and lab.sector and not lab.sector.boss and lab.sector.outstanding()<=1: return
+		if lab.ship.overloaded() and lab.ship.holds_heat(true):
+			_report("overload",2,"power",NOTICE,.52)
+		elif auto:
+			if timer-fired_at<.35: _report("auto_drive",2 if timer-last_hit<3. and fraction>.5 else 1,"power",NOTICE,.2)
+		else: _report("drive",2,"power",NOTICE,.2)
+	_advantage(auto)
 
 func outcome() -> void:
 	if not _alone(): return
@@ -180,31 +262,84 @@ func outcome() -> void:
 			# Only this recording does not refer to a depleted defense line.
 			reserve("m_loss",2,OUTCOME,"result",.52,2.)
 		return
-	if boss_destroyed: return
+	if boss_destroyed or timer-float(recent.get("edge",-100.))<20.: return
 	var event := _mode()+"clear"
 	reserve(event,variant(event,2),OUTCOME,"result",.43,1.7,14.)
 
 func port_state(run: Run) -> Array:
 	if not _alone() or not flow.dock.visible or run!=lab.campaign: return []
-	var flags := 0
-	for t in run.p.NAMES.size():
-		if run.p.active(t): flags |= 1<<t
-	return [run.triples,flags,run.p.layers.duplicate()]
+	return [run.triples,run.offers.duplicate(),run.rolls]
+
+func stock_arrived(run: Run, kept: Array) -> void:
+	stock.clear()
+	if next_scope=="stock": next = ""
+	if not _alone() or run!=lab.campaign: return
+	for j in run.offers.size():
+		if run.offers[j] and (j>=kept.size() or kept[j]!=run.offers[j]):
+			stock[j] = run.offers[j]
+	stock_until = timer+10.
+
+func _matching(run: Run, j: int, n: int) -> int:
+	if j<0 or j>=run.offers.size() or run.offers[j]!=n or run.offer_elite(j) or n in run.blocked: return 0
+	return run.triple_parts(n).size()
+
+func _shop() -> void:
+	if stock.is_empty(): return
+	var run: Run = lab.campaign
+	if timer>stock_until or run.locked_port():
+		stock.clear()
+		return
+	if flow.dock.arrival.visible or not run.pending.is_empty() or not available(): return
+	var best := 0
+	for j: int in stock:
+		var count := _matching(run,j,stock[j])
+		if count>best:
+			best = count
+			offer_slot = j
+			offer_id = stock[j]
+	stock.clear()
+	if best==0 or timer-stock_at<12.: return
+	var event := "ann2_last_piece" if best==2 else "ann2_owned"
+	var choices := 1 if best==2 and run.p.funds<run.price(offer_slot) else 3
+	reserve(event,variant(event,choices),INTRO,"stock",.75,.6)
 
 func port_change(run: Run, before: Array) -> void:
 	if before.is_empty() or not flow.dock.visible or not _alone(): return
 	if run.triples>before[0]:
+		stock.clear()
+		if next_scope=="stock": next = ""
 		var choice: bool = not run.pending.is_empty() and run.pending.front().type==0
-		reserve("triple",variant("triple",2 if choice else 1),NOTICE,"port",.24,1.1,12.)
-		return
-	var activated := false
-	var stacks := 0
-	for t in run.p.NAMES.size():
-		if not run.p.active(t): continue
-		if (int(before[1])&(1<<t))==0: activated = true
-		stacks += maxi(0,run.p.layers[t]-before[2][t])
-	if activated or stacks>=STACK_GAIN:
-		reserve("faction",1 if activated else 2,INTRO,"port",.23,.72,23.)
+		reserve("ann2_triple_done",variant("ann2_triple_done",3 if choice else 2),NOTICE,"port",.24,1.1,12.)
+	elif run.rolls!=before[2]:
+		stock_arrived(run,[])
+	elif run.offers!=before[1]:
+		stock_arrived(run,before[1])
+
+func _valid_report(context: String) -> bool:
+	var d: RefCounted = lab.duel
+	var remaining: float = Bank[next].length+.15
+	if d.finished or d.armor<=0: return false
+	if context=="critical":
+		if next.begins_with("ann2_auto_armor") and next.ends_with("_1") and not _evading(): return false
+		return d.armor<=d.pacts.armor*LOW_ARMOR
+	if d.armor<=d.pacts.armor*LOW_ARMOR: return false
+	match context:
+		"shield":
+			if next.begins_with("ann2_auto_break") and next.ends_with("_1") and (not lab.pilot or lab.pilot.brain.choice!="escape"): return false
+			return d.shield<=0
+		"hit": return d.shield<=0 and d.armor>d.pacts.armor*.5
+		"heat_cost": return paying_heat and not lab.ship.locked
+		"time_cost": return paying_time and d.sustaining_time
+		"lock": return lab.ship.locked and (lab.ship.lock_steps-lab.ship.quiet)/60.>=remaining
+	if timer<warn_until or paying_heat or paying_time: return false
+	match context:
+		"edge": return _safe_lead()
+		"heavy": return d.shield>0
+		"power":
+			if lab.ship.locked or d.pulse/60.<remaining+.15: return false
+			if next.begins_with("ann2_overload"): return lab.ship.overloaded() and timer-fired_at<.35
+			return _mode()!="a_" or timer-fired_at<.35
+	return false
 
 func _where() -> String:
 	if not focused or lab.exiting or lab.halted or flow.settings.visible or flow.builds.visible: return ""
@@ -234,11 +369,19 @@ func _valid(context: String, place: String) -> bool:
 		"link": return place in ["window","home","mode","bridge","catalog"]
 		"launch": return place=="flight" and not lab.duel.finished
 		"result": return place=="result" or (place=="flight" and boss_destroyed)
-		"shield": return place=="flight" and lab.duel.shield<=0
-		"critical": return place=="flight" and critical
-		"drive": return place=="flight" and lab.duel.pulse>0
-		"fight": return place=="flight"
-		"grade": return place=="flight" and lab.pilot!=null and lab.pilot.rhythm.grade==last_grade
+		"stock":
+			if place!="port": return false
+			var run: Run = lab.campaign
+			if run.locked_port() or not run.pending.is_empty(): return false
+			var third := next.begins_with("ann2_last_piece")
+			if _matching(run,offer_slot,offer_id)!=(2 if third else 1): return false
+			return not third or next.ends_with("_1") or run.p.funds>=run.price(offer_slot)
+		"port":
+			if place!="port": return false
+			if next.ends_with("_3"): return not lab.campaign.pending.is_empty() and lab.campaign.pending.front().type==0
+			return true
+		"shield","critical","hit","heavy","power","edge","lock","time_cost","heat_cost":
+			return place=="flight" and _valid_report(context)
 		_: return place==context
 
 func _idle_line(place: String) -> String:
@@ -299,8 +442,8 @@ func advance(delta: float) -> void:
 	if next!="" and (place=="" or not _valid(next_scope,place)): next = ""
 	if place=="flight" and _alone():
 		if departure_line!="": _departure()
-		if not flow.bridge.departing: _grade()
 	else: departure_line = ""
+	if place=="port" and _alone(): _shop()
 	_idle_call(place if in_menu else "",delta)
 	if place=="window": caption_y = 810.
 	elif place=="flight": caption_y = 130.

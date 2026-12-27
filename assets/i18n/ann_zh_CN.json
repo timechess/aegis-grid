@@ -1672,5 +1672,251 @@
 		"如果有一天能见到海，我想，我会认得潮汐。",
 		"这么多船，慢慢靠过来，又慢慢离开。",
 		"港口已经教了我很久。"
+	],
+	"ann2_drive_sys_1": [
+		"超频启动。限制解除。"
+	],
+	"ann2_drive_warm_1": [
+		"超频已开，全力开火。"
+	],
+	"ann2_break_sys_1": [
+		"护盾离线。"
+	],
+	"ann2_break_warm_1": [
+		"盾破了，立即规避。"
+	],
+	"ann2_armor_sys_1": [
+		"护甲危急。脱离火线。"
+	],
+	"ann2_armor_warm_1": [
+		"护甲告急，先脱离火线。"
+	],
+	"ann2_heat_armor_sys_1": [
+		"过热耗甲。停止射击。"
+	],
+	"ann2_heat_armor_warm_1": [
+		"松开扳机，已经烧到护甲了。"
+	],
+	"ann2_borrow_hull_sys_1": [
+		"超频续时消耗护甲。"
+	],
+	"ann2_borrow_hull_warm_1": [
+		"注意，超频开始消耗护甲了。"
+	],
+	"ann2_edge_sys_1": [
+		"压制有效。取得优势。"
+	],
+	"ann2_edge_warm_1": [
+		"打得漂亮，主动权在我们手里。"
+	],
+	"ann2_rally_sys_1": [
+		"局势逆转。重新占优。"
+	],
+	"ann2_rally_warm_1": [
+		"漂亮，局面扳回来了。"
+	],
+	"ann2_owned_sys_1": [
+		"发现同型组件。"
+	],
+	"ann2_owned_warm_1": [
+		"舰长，货架上有同款。"
+	],
+	"ann2_last_piece_sys_1": [
+		"第三件已到货。"
+	],
+	"ann2_last_piece_warm_1": [
+		"舰长，差的那一件到了。"
+	],
+	"ann2_triple_done_sys_1": [
+		"三件整合完成。"
+	],
+	"ann2_triple_done_warm_1": [
+		"三件齐了，精锐组件就绪。"
+	],
+	"ann2_auto_break_sys_1": [
+		"护盾失效。转入规避。"
+	],
+	"ann2_auto_break_warm_1": [
+		"盾破了，我先拉开距离。"
+	],
+	"ann2_auto_armor_sys_1": [
+		"护甲危急。规避优先。"
+	],
+	"ann2_auto_armor_warm_1": [
+		"护甲告急，我先避开。"
+	],
+	"ann2_overload_sys_1": [
+		"主炮过载。火力达峰。"
+	],
+	"ann2_overload_warm_1": [
+		"主炮进入过载，注意炮温。"
+	],
+	"ann2_hot_lock_sys_1": [
+		"过热。主炮锁定。"
+	],
+	"ann2_hot_lock_warm_1": [
+		"主炮过热，暂时不能开火。"
+	],
+	"ann2_heavy_sys_1": [
+		"护盾遭受重击。"
+	],
+	"ann2_heavy_warm_1": [
+		"重击。护盾还在。"
+	],
+	"ann2_hull_sys_1": [
+		"舰体中弹。"
+	],
+	"ann2_hull_warm_1": [
+		"护甲中弹，注意规避。"
+	],
+	"ann2_auto_hull_sys_1": [
+		"舰体受损。"
+	],
+	"ann2_auto_hull_warm_1": [
+		"护甲中弹，操控正常。"
+	],
+	"ann2_auto_edge_sys_1": [
+		"本舰占优。"
+	],
+	"ann2_auto_edge_warm_1": [
+		"压制有效，我们占上风了。"
+	],
+	"ann2_auto_drive_sys_1": [
+		"超频接通。持续开火。"
+	],
+	"ann2_auto_drive_warm_1": [
+		"超频已开，我来压制。"
+	],
+	"ann2_drive_sys_2": [
+		"超频接通。"
+	],
+	"ann2_drive_warm_2": [
+		"限制解除，保持火力。"
+	],
+	"ann2_break_sys_2": [
+		"护盾归零。保持机动。"
+	],
+	"ann2_break_warm_2": [
+		"失去护盾，别停下。"
+	],
+	"ann2_armor_sys_2": [
+		"低护甲警报。"
+	],
+	"ann2_armor_warm_2": [
+		"护甲快撑不住了。规避！"
+	],
+	"ann2_heat_armor_sys_2": [
+		"强制射击消耗护甲。"
+	],
+	"ann2_heat_armor_warm_2": [
+		"停火！主炮在消耗护甲。"
+	],
+	"ann2_borrow_hull_sys_2": [
+		"护甲正为超频供能。"
+	],
+	"ann2_borrow_hull_warm_2": [
+		"超频还在继续，护甲在掉。"
+	],
+	"ann2_edge_sys_2": [
+		"敌方战力已削弱。"
+	],
+	"ann2_edge_warm_2": [
+		"这一轮打得好，我们占上风了。"
+	],
+	"ann2_rally_sys_2": [
+		"主动权已收回。"
+	],
+	"ann2_rally_warm_2": [
+		"反击很及时，舰长。"
+	],
+	"ann2_owned_sys_2": [
+		"补给清单中有同型组件。"
+	],
+	"ann2_owned_warm_2": [
+		"这一款，船上已经有了。"
+	],
+	"ann2_last_piece_sys_2": [
+		"整合条件满足。"
+	],
+	"ann2_last_piece_warm_2": [
+		"买下这件，就能合成精锐。"
+	],
+	"ann2_triple_done_sys_2": [
+		"精锐组件已生成。"
+	],
+	"ann2_triple_done_warm_2": [
+		"整合成功，拿到精锐了。"
+	],
+	"ann2_auto_break_sys_2": [
+		"护盾耗尽。"
+	],
+	"ann2_auto_break_warm_2": [
+		"失去护盾，护甲还在。"
+	],
+	"ann2_auto_armor_sys_2": [
+		"护甲余量极低。"
+	],
+	"ann2_auto_armor_warm_2": [
+		"注意，护甲已到警戒线。"
+	],
+	"ann2_overload_sys_2": [
+		"过载状态确认。"
+	],
+	"ann2_overload_warm_2": [
+		"已过载，火力达到峰值。"
+	],
+	"ann2_heavy_sys_2": [
+		"护盾大幅受损。"
+	],
+	"ann2_heavy_warm_2": [
+		"护盾大幅受损，留意来弹。"
+	],
+	"ann2_hull_sys_2": [
+		"护甲受损。"
+	],
+	"ann2_hull_warm_2": [
+		"这一击伤到了护甲。"
+	],
+	"ann2_auto_edge_sys_2": [
+		"反击成功。优势恢复。"
+	],
+	"ann2_auto_edge_warm_2": [
+		"反击奏效，局面扳回来了。"
+	],
+	"ann2_auto_drive_sys_2": [
+		"解除限制。转入反击。"
+	],
+	"ann2_auto_drive_warm_2": [
+		"顶住了。现在还击。"
+	],
+	"ann2_heat_armor_sys_3": [
+		"过热射击消耗护甲。"
+	],
+	"ann2_heat_armor_warm_3": [
+		"主炮过热，已经在消耗护甲。"
+	],
+	"ann2_edge_sys_3": [
+		"战术优势确立。"
+	],
+	"ann2_edge_warm_3": [
+		"漂亮，舰长。保持压制。"
+	],
+	"ann2_owned_sys_3": [
+		"同型组件到货。"
+	],
+	"ann2_owned_warm_3": [
+		"注意货架，出现同款了。"
+	],
+	"ann2_last_piece_sys_3": [
+		"同型组件可整合。"
+	],
+	"ann2_last_piece_warm_3": [
+		"第三件，正好能凑齐。"
+	],
+	"ann2_triple_done_sys_3": [
+		"整合完成。额外补给待选。"
+	],
+	"ann2_triple_done_warm_3": [
+		"合好了，您还能选一份补给。"
 	]
 }

@@ -2205,5 +2205,333 @@
 			5.636,
 			11.015
 		]
+	},
+	"ann2_drive_sys_1": {
+		"length": 2.7167,
+		"gain_db": 0.0
+	},
+	"ann2_drive_warm_1": {
+		"length": 2.6384,
+		"gain_db": 0.0
+	},
+	"ann2_break_sys_1": {
+		"length": 1.5412,
+		"gain_db": 0.0
+	},
+	"ann2_break_warm_1": {
+		"length": 2.2204,
+		"gain_db": 0.0
+	},
+	"ann2_armor_sys_1": {
+		"length": 1.8286,
+		"gain_db": 0.0
+	},
+	"ann2_armor_warm_1": {
+		"length": 1.8286,
+		"gain_db": 0.0
+	},
+	"ann2_heat_armor_sys_1": {
+		"length": 2.6906,
+		"gain_db": 0.0
+	},
+	"ann2_heat_armor_warm_1": {
+		"length": 2.4555,
+		"gain_db": 0.0
+	},
+	"ann2_borrow_hull_sys_1": {
+		"length": 2.4033,
+		"gain_db": 0.0
+	},
+	"ann2_borrow_hull_warm_1": {
+		"length": 1.9331,
+		"gain_db": 0.0
+	},
+	"ann2_edge_sys_1": {
+		"length": 2.9518,
+		"gain_db": 0.0
+	},
+	"ann2_edge_warm_1": {
+		"length": 2.6122,
+		"gain_db": 0.0
+	},
+	"ann2_rally_sys_1": {
+		"length": 2.8996,
+		"gain_db": 0.0
+	},
+	"ann2_rally_warm_1": {
+		"length": 2.5078,
+		"gain_db": 0.0
+	},
+	"ann2_owned_sys_1": {
+		"length": 1.8808,
+		"gain_db": 0.0
+	},
+	"ann2_owned_warm_1": {
+		"length": 2.3771,
+		"gain_db": 0.0
+	},
+	"ann2_last_piece_sys_1": {
+		"length": 1.6196,
+		"gain_db": 0.0
+	},
+	"ann2_last_piece_warm_1": {
+		"length": 2.2988,
+		"gain_db": 0.0
+	},
+	"ann2_triple_done_sys_1": {
+		"length": 1.9069,
+		"gain_db": 0.0
+	},
+	"ann2_triple_done_warm_1": {
+		"length": 2.56,
+		"gain_db": 0.0
+	},
+	"ann2_auto_break_sys_1": {
+		"length": 1.9853,
+		"gain_db": 0.0
+	},
+	"ann2_auto_break_warm_1": {
+		"length": 1.9853,
+		"gain_db": 0.0
+	},
+	"ann2_auto_armor_sys_1": {
+		"length": 2.3249,
+		"gain_db": 0.0
+	},
+	"ann2_auto_armor_warm_1": {
+		"length": 2.0376,
+		"gain_db": 0.0
+	},
+	"ann2_overload_sys_1": {
+		"length": 2.1682,
+		"gain_db": 0.0
+	},
+	"ann2_overload_warm_1": {
+		"length": 2.4294,
+		"gain_db": 0.0
+	},
+	"ann2_hot_lock_sys_1": {
+		"length": 1.9592,
+		"gain_db": 0.0
+	},
+	"ann2_hot_lock_warm_1": {
+		"length": 2.3771,
+		"gain_db": 0.0
+	},
+	"ann2_heavy_sys_1": {
+		"length": 1.698,
+		"gain_db": 0.0
+	},
+	"ann2_heavy_warm_1": {
+		"length": 2.4033,
+		"gain_db": 0.0
+	},
+	"ann2_hull_sys_1": {
+		"length": 1.2016,
+		"gain_db": 0.0
+	},
+	"ann2_hull_warm_1": {
+		"length": 2.3249,
+		"gain_db": 0.0
+	},
+	"ann2_auto_hull_sys_1": {
+		"length": 1.3845,
+		"gain_db": 0.0
+	},
+	"ann2_auto_hull_warm_1": {
+		"length": 2.56,
+		"gain_db": 0.0
+	},
+	"ann2_auto_edge_sys_1": {
+		"length": 1.7763,
+		"gain_db": 0.0
+	},
+	"ann2_auto_edge_warm_1": {
+		"length": 1.6457,
+		"gain_db": 0.0
+	},
+	"ann2_auto_drive_sys_1": {
+		"length": 2.6384,
+		"gain_db": 0.0
+	},
+	"ann2_auto_drive_warm_1": {
+		"length": 2.4294,
+		"gain_db": 0.0
+	},
+	"ann2_drive_sys_2": {
+		"length": 1.7502,
+		"gain_db": 0.0
+	},
+	"ann2_drive_warm_2": {
+		"length": 2.2727,
+		"gain_db": 0.0
+	},
+	"ann2_break_sys_2": {
+		"length": 1.9592,
+		"gain_db": 0.0
+	},
+	"ann2_break_warm_2": {
+		"length": 1.9069,
+		"gain_db": 0.0
+	},
+	"ann2_armor_sys_2": {
+		"length": 1.6196,
+		"gain_db": 0.0
+	},
+	"ann2_armor_warm_2": {
+		"length": 1.8024,
+		"gain_db": 0.0
+	},
+	"ann2_heat_armor_sys_2": {
+		"length": 2.0114,
+		"gain_db": 0.0
+	},
+	"ann2_heat_armor_warm_2": {
+		"length": 2.5861,
+		"gain_db": 0.0
+	},
+	"ann2_borrow_hull_sys_2": {
+		"length": 1.9592,
+		"gain_db": 0.0
+	},
+	"ann2_borrow_hull_warm_2": {
+		"length": 2.5339,
+		"gain_db": 0.0
+	},
+	"ann2_edge_sys_2": {
+		"length": 1.7763,
+		"gain_db": 0.0
+	},
+	"ann2_edge_warm_2": {
+		"length": 2.5339,
+		"gain_db": 0.0
+	},
+	"ann2_rally_sys_2": {
+		"length": 1.5412,
+		"gain_db": 0.0
+	},
+	"ann2_rally_warm_2": {
+		"length": 2.2727,
+		"gain_db": 0.0
+	},
+	"ann2_owned_sys_2": {
+		"length": 1.9592,
+		"gain_db": 0.0
+	},
+	"ann2_owned_warm_2": {
+		"length": 1.9592,
+		"gain_db": 0.0
+	},
+	"ann2_last_piece_sys_2": {
+		"length": 1.698,
+		"gain_db": 0.0
+	},
+	"ann2_last_piece_warm_2": {
+		"length": 2.3249,
+		"gain_db": 0.0
+	},
+	"ann2_triple_done_sys_2": {
+		"length": 1.9069,
+		"gain_db": 0.0
+	},
+	"ann2_triple_done_warm_2": {
+		"length": 2.56,
+		"gain_db": 0.0
+	},
+	"ann2_auto_break_sys_2": {
+		"length": 1.489,
+		"gain_db": 0.0
+	},
+	"ann2_auto_break_warm_2": {
+		"length": 2.1943,
+		"gain_db": 0.0
+	},
+	"ann2_auto_armor_sys_2": {
+		"length": 1.8024,
+		"gain_db": 0.0
+	},
+	"ann2_auto_armor_warm_2": {
+		"length": 2.0376,
+		"gain_db": 0.0
+	},
+	"ann2_overload_sys_2": {
+		"length": 1.5673,
+		"gain_db": 0.0
+	},
+	"ann2_overload_warm_2": {
+		"length": 2.9257,
+		"gain_db": 0.0
+	},
+	"ann2_heavy_sys_2": {
+		"length": 1.6718,
+		"gain_db": 0.0
+	},
+	"ann2_heavy_warm_2": {
+		"length": 3.0302,
+		"gain_db": 0.0
+	},
+	"ann2_hull_sys_2": {
+		"length": 1.3061,
+		"gain_db": 0.0
+	},
+	"ann2_hull_warm_2": {
+		"length": 2.142,
+		"gain_db": 0.0
+	},
+	"ann2_auto_edge_sys_2": {
+		"length": 3.0041,
+		"gain_db": 0.0
+	},
+	"ann2_auto_edge_warm_2": {
+		"length": 2.351,
+		"gain_db": 0.0
+	},
+	"ann2_auto_drive_sys_2": {
+		"length": 2.2465,
+		"gain_db": 0.0
+	},
+	"ann2_auto_drive_warm_2": {
+		"length": 2.0376,
+		"gain_db": 0.0
+	},
+	"ann2_heat_armor_sys_3": {
+		"length": 2.2465,
+		"gain_db": 0.0
+	},
+	"ann2_heat_armor_warm_3": {
+		"length": 2.4816,
+		"gain_db": 0.0
+	},
+	"ann2_edge_sys_3": {
+		"length": 2.0898,
+		"gain_db": 0.0
+	},
+	"ann2_edge_warm_3": {
+		"length": 2.6384,
+		"gain_db": 0.0
+	},
+	"ann2_owned_sys_3": {
+		"length": 1.7502,
+		"gain_db": 0.0
+	},
+	"ann2_owned_warm_3": {
+		"length": 1.698,
+		"gain_db": 0.0
+	},
+	"ann2_last_piece_sys_3": {
+		"length": 2.2988,
+		"gain_db": 0.0
+	},
+	"ann2_last_piece_warm_3": {
+		"length": 1.8808,
+		"gain_db": 0.0
+	},
+	"ann2_triple_done_sys_3": {
+		"length": 2.8735,
+		"gain_db": 0.0
+	},
+	"ann2_triple_done_warm_3": {
+		"length": 2.56,
+		"gain_db": 0.0
 	}
 }

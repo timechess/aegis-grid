@@ -1672,5 +1672,251 @@
 		"If I ever see an ocean, I think I'll recognize the tide.",
 		"All these ships drawing close, then pulling away again.",
 		"The harbor's been teaching me for a long time."
+	],
+	"ann2_drive_sys_1": [
+		"Overdrive online. Limiters off."
+	],
+	"ann2_drive_warm_1": [
+		"Overdrive's on. Give it everything."
+	],
+	"ann2_break_sys_1": [
+		"Shields offline."
+	],
+	"ann2_break_warm_1": [
+		"Shields down. Evade now."
+	],
+	"ann2_armor_sys_1": [
+		"Armor critical. Break away."
+	],
+	"ann2_armor_warm_1": [
+		"Armor critical. Get clear."
+	],
+	"ann2_heat_armor_sys_1": [
+		"Overheat. Armor drain. Cease fire."
+	],
+	"ann2_heat_armor_warm_1": [
+		"Release the trigger. We're burning armor."
+	],
+	"ann2_borrow_hull_sys_1": [
+		"Overdrive extension draining armor."
+	],
+	"ann2_borrow_hull_warm_1": [
+		"Overdrive's draining our armor."
+	],
+	"ann2_edge_sys_1": [
+		"Suppression effective. Advantage secured."
+	],
+	"ann2_edge_warm_1": [
+		"Nice work. We have the initiative."
+	],
+	"ann2_rally_sys_1": [
+		"Situation reversed. Advantage regained."
+	],
+	"ann2_rally_warm_1": [
+		"Well done. We turned it around."
+	],
+	"ann2_owned_sys_1": [
+		"Matching module detected."
+	],
+	"ann2_owned_warm_1": [
+		"Captain, they've got a matching module."
+	],
+	"ann2_last_piece_sys_1": [
+		"Third unit in stock."
+	],
+	"ann2_last_piece_warm_1": [
+		"Captain, there's the one we needed."
+	],
+	"ann2_triple_done_sys_1": [
+		"Three units integrated."
+	],
+	"ann2_triple_done_warm_1": [
+		"All three. Enhanced module ready."
+	],
+	"ann2_auto_break_sys_1": [
+		"Shield failure. Evading."
+	],
+	"ann2_auto_break_warm_1": [
+		"Shields down. Pulling back."
+	],
+	"ann2_auto_armor_sys_1": [
+		"Armor critical. Evasion first."
+	],
+	"ann2_auto_armor_warm_1": [
+		"Armor critical. Breaking away."
+	],
+	"ann2_overload_sys_1": [
+		"Overload. Peak firepower."
+	],
+	"ann2_overload_warm_1": [
+		"Guns overloaded. Watch the heat."
+	],
+	"ann2_hot_lock_sys_1": [
+		"Overheat. Cannon locked."
+	],
+	"ann2_hot_lock_warm_1": [
+		"Guns overheated. Can't fire yet."
+	],
+	"ann2_heavy_sys_1": [
+		"Heavy shield impact."
+	],
+	"ann2_heavy_warm_1": [
+		"Heavy hit. Shields still up."
+	],
+	"ann2_hull_sys_1": [
+		"Hull struck."
+	],
+	"ann2_hull_warm_1": [
+		"Armor hit. Take evasive action."
+	],
+	"ann2_auto_hull_sys_1": [
+		"Hull damaged."
+	],
+	"ann2_auto_hull_warm_1": [
+		"Armor hit. I still have control."
+	],
+	"ann2_auto_edge_sys_1": [
+		"Advantage established."
+	],
+	"ann2_auto_edge_warm_1": [
+		"We've got the upper hand."
+	],
+	"ann2_auto_drive_sys_1": [
+		"Overdrive engaged. Sustaining fire."
+	],
+	"ann2_auto_drive_warm_1": [
+		"Overdrive on. I'll pin them down."
+	],
+	"ann2_drive_sys_2": [
+		"Overdrive engaged."
+	],
+	"ann2_drive_warm_2": [
+		"Limiters off. Keep firing."
+	],
+	"ann2_break_sys_2": [
+		"Shields down. Stay mobile."
+	],
+	"ann2_break_warm_2": [
+		"No shields. Keep moving."
+	],
+	"ann2_armor_sys_2": [
+		"Low armor warning."
+	],
+	"ann2_armor_warm_2": [
+		"Armor's failing. Evade!"
+	],
+	"ann2_heat_armor_sys_2": [
+		"Forced fire draining armor."
+	],
+	"ann2_heat_armor_warm_2": [
+		"Cease fire. Guns are draining armor."
+	],
+	"ann2_borrow_hull_sys_2": [
+		"Armor powering overdrive."
+	],
+	"ann2_borrow_hull_warm_2": [
+		"Overdrive's still on. Armor's dropping."
+	],
+	"ann2_edge_sys_2": [
+		"Enemy strength reduced."
+	],
+	"ann2_edge_warm_2": [
+		"Good work. We've got the upper hand."
+	],
+	"ann2_rally_sys_2": [
+		"Initiative regained."
+	],
+	"ann2_rally_warm_2": [
+		"Well-timed counterattack, Captain."
+	],
+	"ann2_owned_sys_2": [
+		"Matching module in stock."
+	],
+	"ann2_owned_warm_2": [
+		"We already have one of these."
+	],
+	"ann2_last_piece_sys_2": [
+		"Integration available."
+	],
+	"ann2_last_piece_warm_2": [
+		"Buy this one and we can upgrade."
+	],
+	"ann2_triple_done_sys_2": [
+		"Enhanced module created."
+	],
+	"ann2_triple_done_warm_2": [
+		"All set. We've got the enhanced module."
+	],
+	"ann2_auto_break_sys_2": [
+		"Shields depleted."
+	],
+	"ann2_auto_break_warm_2": [
+		"Shields gone. Armor holding."
+	],
+	"ann2_auto_armor_sys_2": [
+		"Armor dangerously low."
+	],
+	"ann2_auto_armor_warm_2": [
+		"Armor's at the critical threshold."
+	],
+	"ann2_overload_sys_2": [
+		"Overload confirmed."
+	],
+	"ann2_overload_warm_2": [
+		"We're at peak output. Guns overloaded."
+	],
+	"ann2_heavy_sys_2": [
+		"Major shield damage."
+	],
+	"ann2_heavy_warm_2": [
+		"Heavy shield damage. Watch for incoming fire."
+	],
+	"ann2_hull_sys_2": [
+		"Armor damaged."
+	],
+	"ann2_hull_warm_2": [
+		"That hit damaged our armor."
+	],
+	"ann2_auto_edge_sys_2": [
+		"Counterattack effective. Advantage regained."
+	],
+	"ann2_auto_edge_warm_2": [
+		"Our counterattack turned it around."
+	],
+	"ann2_auto_drive_sys_2": [
+		"Limiters off. Returning fire."
+	],
+	"ann2_auto_drive_warm_2": [
+		"We held. Returning fire."
+	],
+	"ann2_heat_armor_sys_3": [
+		"Overheated fire draining armor."
+	],
+	"ann2_heat_armor_warm_3": [
+		"Guns overheated. They're draining armor."
+	],
+	"ann2_edge_sys_3": [
+		"Tactical advantage established."
+	],
+	"ann2_edge_warm_3": [
+		"Nice work, Captain. Keep the pressure on."
+	],
+	"ann2_owned_sys_3": [
+		"Matching unit available."
+	],
+	"ann2_owned_warm_3": [
+		"There's a match on the shelf."
+	],
+	"ann2_last_piece_sys_3": [
+		"Matching modules ready to combine."
+	],
+	"ann2_last_piece_warm_3": [
+		"That's the third one we need."
+	],
+	"ann2_triple_done_sys_3": [
+		"Integrated. Additional supplies available."
+	],
+	"ann2_triple_done_warm_3": [
+		"All set. You can pick a bonus module."
 	]
 }

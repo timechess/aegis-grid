@@ -98,6 +98,7 @@ func open(run: Run, returning := false) -> void:
 	keyboard_choice = -1
 	promotion_slot = -1
 	draft_age = 0.0
+	var kept := r.offers.duplicate() if r.frozen else []
 	if not returning:
 		r.enter()
 	r.rebuild()
@@ -115,6 +116,8 @@ func open(run: Run, returning := false) -> void:
 	show()
 	if returning or (r.uses_defense() and r.wave==15): arrival.finish()
 	else: arrival.begin(r,animate)
+	if not returning and flow and flow.dock==self:
+		flow.assistant.stock_arrived(r,kept)
 	checkpoint()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
