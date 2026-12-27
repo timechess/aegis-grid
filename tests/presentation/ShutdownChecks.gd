@@ -13,6 +13,27 @@ func check_close(ok: bool, message: String) -> void:
 		failed += 1
 		push_error(message)
 
+func menu_save_error() -> void:
+	# A settings file cannot be a directory. Keep this failed write
+	# completely separate from the checkpoint used by the launch below.
+	var previous := flow.session.archive
+	var blocked := flow.session.Archive.new()
+	blocked.prefix = "user://settings.cfg/blocked"
+	blocked.dirty = true
+	flow.session.archive = blocked
+	check_close(Input.mouse_mode==Input.MOUSE_MODE_HIDDEN,"the bridge owns the menu pointer")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var dialog := flow.get_child(-1) as ConfirmationDialog
+	check_close(dialog and dialog.visible and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and not flow.bridge.sight.visible,
+			"the native save dialog has one visible system pointer")
+	if dialog: dialog.get_cancel_button().pressed.emit()
+	await get_tree().process_frame
+	check_close(not exiting and Input.mouse_mode==Input.MOUSE_MODE_HIDDEN and is_processing_input(),
+			"cancel restores the menu cursor and input")
+	flow.session.archive = previous
+
 func _ready() -> void:
 	if DisplayServer.get_name()=="headless":
 		push_error("Desktop shutdown checks require a graphical display")
@@ -39,6 +60,7 @@ func _ready() -> void:
 		check_close(get_window().size.x<=960 and get_window().title.begins_with("Aegis Grid"),"apply saved window size and language at startup")
 	check_close(get_tree().current_scene==self and not get_tree().auto_accept_quit,"root owns close request")
 	check_close(audio.music.current>=0 and audio.music.active.playing,"title plays synchronized stems")
+	if restore: await menu_save_error()
 	preload("res://tests/fixtures/BuildFixture.gd").launch(self,3,4)
 	await get_tree().create_timer(0.19).timeout
 	audio.notify("phase")

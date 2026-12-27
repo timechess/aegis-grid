@@ -132,6 +132,11 @@ func activate() -> void:
 	if get_tree().current_scene==flow.lab:Input.mouse_mode=Input.MOUSE_MODE_HIDDEN
 	_center()
 
+func release_pointer() -> void:
+	panel.release()
+	prompt.release()
+	sight.leave()
+
 func cover() -> void:
 	# An interrupted launch (return, reconnect, scene change) must release
 	# the same simulation lock without announcing the discarded wave.
@@ -142,9 +147,7 @@ func cover() -> void:
 		panel.locked=false
 		panel.sfx.stop_passage()
 	if not visible:return
-	panel.release()
-	prompt.release()
-	sight.leave()
+	release_pointer()
 	shade.hide()
 	hide()
 	if get_tree().current_scene==flow.lab:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
