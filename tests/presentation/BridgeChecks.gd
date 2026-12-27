@@ -500,6 +500,22 @@ func confirm_chain() -> void:
 	flow.session.archive = previous
 	flow.title()
 
+func steady_trial() -> void:
+	if not gpu: return
+	flow.title()
+	var panel := flow.bridge.panel
+	lab.preferences.steady = true
+	Driver.path(lab,["launch","solo"])
+	panel.choose(Mode.RUSH)
+	Driver.settle(lab)
+	for page: String in ["solo","mission"]:
+		if page=="mission": Driver.confirm(lab)
+		await frame()
+		check(panel.page==page and panel.fleet.visible and panel.fleet.material.get_shader_parameter("opacity")>0.9,
+				"steady mode keeps the trial target lit in "+page)
+	lab.preferences.steady = false
+	flow.title()
+
 func other_routes() -> void:
 	for mode: int in [Mode.SURVIVAL,Mode.RUSH]:
 		flow.title()
@@ -555,6 +571,7 @@ func play() -> void:
 	in_flight_bindings()
 	settings()
 	await first_flight()
+	await steady_trial()
 	await other_routes()
 	await lab.audio.shutdown()
 	lab.queue_free()

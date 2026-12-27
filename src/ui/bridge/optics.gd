@@ -177,7 +177,7 @@ func gauntlet(c:Vector2,t:float) -> void:
 			ellipse(p,214,157,-b+.094,-a-.094,Color(Ice,.52),1.18,32)
 	var id_:String=Best.SECTIONS[2][target]
 	var clock_:=(progress-target)
-	var vis:=smoothstep(0.,.054,clock_)*(1.-smoothstep(.94,1.,clock_))
+	var vis:=1. if prefs.steady else smoothstep(0.,.054,clock_)*(1.-smoothstep(.94,1.,clock_))
 	var center:=p+Vector2(0,8.)
 	specimen("enemies",id_,center,.617*(.89+.11*vis),0.)
 	fleet.material.set_shader_parameter("opacity",vis)

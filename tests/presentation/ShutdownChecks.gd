@@ -13,7 +13,7 @@ func check_close(ok: bool, message: String) -> void:
 		failed += 1
 		push_error(message)
 
-func menu_save_error() -> void:
+func save_error(during_departure := false) -> void:
 	# A settings file cannot be a directory. Keep this failed write
 	# completely separate from the checkpoint used by the launch below.
 	var previous := flow.session.archive
@@ -28,10 +28,14 @@ func menu_save_error() -> void:
 	var dialog := flow.get_child(-1) as ConfirmationDialog
 	check_close(dialog and dialog.visible and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and not flow.bridge.sight.visible,
 			"the native save dialog has one visible system pointer")
+	if during_departure:
+		# The flight can take over while the player is reading the warning.
+		flow.bridge.finish_departure()
 	if dialog: dialog.get_cancel_button().pressed.emit()
 	await get_tree().process_frame
-	check_close(not exiting and Input.mouse_mode==Input.MOUSE_MODE_HIDDEN and is_processing_input(),
-			"cancel restores the menu cursor and input")
+	var expected := Input.MOUSE_MODE_VISIBLE if during_departure else Input.MOUSE_MODE_HIDDEN
+	check_close(not exiting and Input.mouse_mode==expected and is_processing_input(),
+			"cancel restores input and the current screen's pointer")
 	flow.session.archive = previous
 
 func _ready() -> void:
@@ -60,8 +64,11 @@ func _ready() -> void:
 		check_close(get_window().size.x<=960 and get_window().title.begins_with("Aegis Grid"),"apply saved window size and language at startup")
 	check_close(get_tree().current_scene==self and not get_tree().auto_accept_quit,"root owns close request")
 	check_close(audio.music.current>=0 and audio.music.active.playing,"title plays synchronized stems")
-	if restore: await menu_save_error()
+	if restore: await save_error()
 	preload("res://tests/fixtures/BuildFixture.gd").launch(self,3,4)
+	if restore:
+		flow.bridge.depart(false)
+		await save_error(true)
 	await get_tree().create_timer(0.19).timeout
 	audio.notify("phase")
 	audio.cue("gun")

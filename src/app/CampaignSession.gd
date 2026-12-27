@@ -155,7 +155,8 @@ func confirm_exit() -> bool:
 	dialog.custom_action.connect(exit_decided.emit)
 	# The bridge normally hides the system pointer and draws its own.
 	var mouse_mode := Input.mouse_mode
-	if flow.bridge.visible: flow.bridge.release_pointer()
+	var on_bridge: bool = flow.bridge.visible
+	if on_bridge: flow.bridge.release_pointer()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	dialog.present(flow)
 	var choice: StringName = await exit_decided
@@ -163,7 +164,8 @@ func confirm_exit() -> bool:
 		choice = await exit_decided
 	dialog.hide()
 	dialog.queue_free()
-	Input.mouse_mode = mouse_mode
+	# A departure may have handed the pointer to the flight during the dialog.
+	if on_bridge==flow.bridge.visible: Input.mouse_mode = mouse_mode
 	if choice in [&"retry",&"discard"]: return true
 	flow.lab.set_process_input(input)
 	if flying: flow.lab.set_halt(false)
