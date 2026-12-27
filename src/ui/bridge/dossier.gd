@@ -25,7 +25,10 @@ func keycap(x:float,y:float,w:float,title:String,id:String,on:=false,fs:=23) -> 
 	stroke([a,v-9,a+9,v,b-9,v,b,v-9],Color(Dim,.36 if hi else .19),1.22)
 	line(a+15,u+3.,b-15,u+3.,Color(Dim,.17))
 	var ink:=Frost if hot_ else (Lit if hi else Color("acc3d3"))
-	if w>91.:
+	var value:=localize(title)
+	var face:=Faces.display() if fs>=30 else F
+	var decorated:=w>91. and face.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x<=w-58.
+	if decorated:
 		for j in 3:
 			var h:=(v+u)*.5+j*6.-6.
 			line(b-21,h,b-8,h,deep,2.7)
@@ -42,7 +45,9 @@ func keycap(x:float,y:float,w:float,title:String,id:String,on:=false,fs:=23) -> 
 		var dir_:=1. if title=="›" else -1.
 		stroke([cx-dir_*5.,center-8.,cx+dir_*4.,center,cx-dir_*5.,center+8.],ink,2.8)
 	else:
-		label(a,center+fs*.34,title,fs,ink,b-a-(4. if w>91. else .0),1)
+		var width:=w-(58. if decorated else 16.)
+		var point:=Language.fitted(face,value,width,fs)
+		draw_string(face,Vector2(roundf(x+(w-width)*.5),roundf(center+point*.34)),value,HORIZONTAL_ALIGNMENT_CENTER,width,point,ink)
 func main_key(x:float,y:float,w:float,title:String,id:String,legend:String) -> void:
 	if id=="engage":
 		ignition(x,y,w,title,legend)

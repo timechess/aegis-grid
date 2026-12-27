@@ -240,7 +240,8 @@ func _body(p: Vector2,width: int,body: String,ink: Color,max_lines := 6,pt := 24
 
 func _bar(rect: Rect2,caption: String,lit: bool,ink := MINT) -> void:
 	panel.key(rect,ink,lit,rect.has_point(pointer))
-	_text(rect.position.x+12,rect.get_center().y+8,caption,25,ink if lit else WHITE,rect.size.x-24,HORIZONTAL_ALIGNMENT_CENTER)
+	var width := Port.caption_width(rect.size.x,false)
+	_text(rect.get_center().x-width*0.5,rect.get_center().y+8,caption,25,ink if lit else WHITE,width,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _masthead(title: String,section: String,ink: Color) -> void:
 	var origin := Vector2(158,129)
@@ -275,7 +276,7 @@ func _buttons() -> void:
 		panel.key(b,Port.ACTIVE,lit,b.has_point(pointer))
 		var tint := Port.FROST if lit else Port.SCALE
 		var caption: String = COMMANDS[command]
-		_text(p.x+38,p.y+54,caption,31,tint,b.size.x-141)
+		_text(p.x+38,p.y+54,caption,31,tint,230 if command==&"next" else b.size.x-141)
 		if command==&"next":
 			_text(p.x+283,p.y+55,Stats.caption(run.voyage.boss_key),27,tint if lit else GOLD,318,HORIZONTAL_ALIGNMENT_RIGHT)
 		if lit: Chart.chevron(self,b.end-Vector2(63,43),11,tint,3.8)
@@ -495,7 +496,7 @@ func _swap() -> void:
 		var n := run.at(i)
 		var ink := Port.ACTIVE if selected==i else DIM
 		panel.key(b,Port.ACTIVE,selected==i,b.has_point(pointer))
-		_text(p.x+26,p.y+43,"%02d   /   "%(i+1)+L.t(Run.PART[i/2]),22,ink,327)
+		_text(p.x+39,p.y+43,"%02d   /   "%(i+1)+L.t(Run.PART[i/2]),22,ink,314)
 		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(69,112),87,[])
 		_text(p.x+133,p.y+121,Run.DATA[n].name,29,WHITE,224)
 

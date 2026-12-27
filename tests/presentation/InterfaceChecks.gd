@@ -772,13 +772,28 @@ func crew_controls() -> void:
 	room.add(2,"South")
 	for id: int in room.s.order: room.apply(id,room.s.seq,1,"ready",[true])
 	room.apply(1,room.s.seq,2,"start",[])
-	while room.strategy_turn():
-		var id := room.strategy_turn()
-		room.apply(id,room.s.seq,room.s.pilots[id].ack+1,"strategy",[id])
 	ui.party.self_id = 1
 	ui.party.serial = 20
 	ui.show()
 	ui.set_process(false)
+	ui._transition()
+	var english := Lab.L.english
+	var b := f.bans
+	for lang: bool in [false,true]:
+		Lab.L.english = lang
+		click(b.offset+b.plans.POOL.get_center())
+		click(b.offset+b.TOGGLE.get_center())
+		await paint("crew-protocols-"+str(int(lang)))
+		check(b.details and not b.selecting and not ui.confirm_leave,"protocol details stay distinct from the team exit")
+		var caption := Lab.L.msg("ban_panel_back_to_strategies")
+		var width := b.marks.caption_width(b.BACK.size.x,false)
+		check(Lab.L.fitted(b.Type.body(),caption,width,22)==22,"the full return label clears the lamp at normal size")
+		click(b.offset+b.BACK.get_center())
+		check(b.selecting and not ui.confirm_leave,"back returns to strategies in both languages")
+	Lab.L.english = english
+	while room.strategy_turn():
+		var id := room.strategy_turn()
+		room.apply(id,room.s.seq,room.s.pilots[id].ack+1,"strategy",[id])
 	ui._transition()
 	dock.arrival.finish()
 	var r := lab.campaign

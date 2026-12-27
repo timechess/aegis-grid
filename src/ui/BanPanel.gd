@@ -13,6 +13,7 @@ var marks := preload("PortConsole.gd").new()
 const EffectText := preload("res://src/ui/EffectText.gd")
 
 const Run := preload("res://src/campaign/DockRun.gd")
+const Strategy := preload("StrategyPanel.gd")
 const P := Run.P
 const FONT := Type.MEDIUM
 const ICON := preload("res://src/render/FactionBadges.gd").BADGES
@@ -23,13 +24,13 @@ const DIM := Color("94b2ca")
 const MINT := Color("81d4ff")
 const RED := Color("ff9383")
 const CTA := Rect2(1488,946,366,82)
-const BACK := Rect2(1640,34,214,58)
-const TOGGLE := Rect2(1266,34,351,58)
+const BACK := Strategy.BACK
+const TOGGLE := Strategy.POOL
 const METHODS := [Msg.ban_panel_heat_gun_power,Msg.ban_panel_ram_relaunch,Msg.ban_panel_charge_overdrive,Msg.ban_panel_marks_damage_over_time,Msg.ban_panel_flames_burst,Msg.ban_panel_shield_extra_damage]
 var details := false
 var selecting := false
 var team := false
-var plans := preload("StrategyPanel.gd").new()
+var plans := Strategy.new()
 var remaining := PackedInt32Array()
 var counts := PackedInt32Array()
 var elapsed := 1.0
@@ -313,18 +314,21 @@ func _draw() -> void:
 		return
 	label(114,76,Msg.factions_this_run,39,TEXT,290)
 	if details:
-		var legend := Msg.ban_panel_a_restricted_core_faction_removes_its
-		if run.cooperative: label(309,70,legend,19,DIM,683)
-		else: label(421,70,legend,21,DIM,819)
-	marks.key(BACK,DIM,false,BACK.has_point(pointer))
-	label(1640,72,Msg.ban_panel_back_to_strategies if team else (Msg.pilot_flow_return if run.wave==0 else Msg.ban_panel_close),22,TEXT,214,HORIZONTAL_ALIGNMENT_CENTER)
+		var width := 571 if team else 819
+		var lines := EffectText.effect_lines(Msg.ban_panel_a_restricted_core_faction_removes_its,width,19)
+		for i in lines.size():
+			label(421,70+(i-(lines.size()-1)*0.5)*26,lines[i],19,DIM,width)
+	var back := Msg.ban_panel_back_to_strategies if team else (Msg.pilot_flow_return if run.wave==0 else Msg.ban_panel_close)
+	marks.command(BACK,L.t(back),false,BACK.has_point(pointer),TEXT,22)
 	marks.key(TOGGLE,MINT,details,TOGGLE.has_point(pointer))
 	var tab := L.msg("ban_panel_overview") if details else L.msg("ban_panel_excluded")%run.blocked.size()
-	label(1266,72,tab,22,MINT,351,HORIZONTAL_ALIGNMENT_CENTER)
+	var tab_width := marks.caption_width(TOGGLE.size.x,false)
+	label(TOGGLE.get_center().x-tab_width*0.5,70,tab,22,MINT,tab_width,HORIZONTAL_ALIGNMENT_CENTER)
 	if details: excluded_list()
 	else: overview()
 	supply()
 	marks.release_key(CTA,CTA.has_point(pointer))
 	var next := Msg.pilot_flow_returning_to_port if run.wave else (Msg.ban_panel_back_to_strategies if team else Msg.ban_panel_pick_a_strategy)
-	label(1587,987,next,26,TEXT,168,HORIZONTAL_ALIGNMENT_CENTER)
+	var caption := marks.caption_width(CTA.size.x,true)
+	label(CTA.get_center().x-caption*0.5,985,next,26,TEXT,caption,HORIZONTAL_ALIGNMENT_CENTER)
 	marks.stamp_id(Vector2(1568,1010),Lex.legend("berth") if run.wave else (Lex.legend("draft") if team else Lex.legend("strategy")),16,MINT,206,HORIZONTAL_ALIGNMENT_CENTER)

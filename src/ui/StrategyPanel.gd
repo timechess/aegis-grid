@@ -19,8 +19,8 @@ const MINT := Color("81d4ff")
 const GOLD := Chart.GOLD
 const RED := Color("ff9383")
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
-const POOL := Rect2(1266,34,351,58)
-const BACK := Rect2(1640,34,214,58)
+const POOL := Rect2(1266,34,290,58)
+const BACK := Rect2(1579,34,275,58)
 const OK := Rect2(1292,944,562,82)
 const PASS := Rect2(932,955,310,64)
 const GRID_COLS := 3
@@ -272,10 +272,8 @@ func draw(c: Variant) -> void:
 		if my_turn:
 			Chart.turn_signal(c,Vector2(549,68),216,c.flow.coop.clock-c.flow.coop.since,c.flow.lab.steady)
 		c.label(553,77,Msg.bounty_cue_your_turn if my_turn else L.fmt(Msg.strategy_panel_is_picking,[room.s.pilots[room.strategy_turn()].name]),23,MINT if my_turn else DIM,441)
-	c.marks.key(BACK,DIM,false,BACK.has_point(c.pointer))
-	c.label(BACK.position.x,72,Msg.relay_console_leave_room if room else Msg.pilot_flow_return,22,WHITE,BACK.size.x,CENTER)
-	c.marks.key(POOL,MINT,false,POOL.has_point(c.pointer))
-	c.label(1266,72,Msg.factions_this_run,22,MINT,351,CENTER)
+	c.marks.command(BACK,L.t(Msg.relay_console_leave_room if room else Msg.pilot_flow_return),false,BACK.has_point(c.pointer),WHITE,22)
+	c.marks.command(POOL,L.t(Msg.factions_this_run),false,POOL.has_point(c.pointer),MINT,22)
 	_strip(c,room,me)
 	for id: int in ids: _tile(c,id,room)
 	_detail(c,shown,room)
@@ -289,8 +287,7 @@ func draw(c: Variant) -> void:
 			c.label(p.x+39,989,Msg.strategy_panel_active if j==0 else Msg.strategy_panel_passive,21,ink,120)
 		c.label(475,991,Msg.strategy_panel_pick_one_for_the_run_use,21,DIM,766)
 	if room and room.can_pass(me):
-		c.marks.key(PASS,MINT,false,PASS.has_point(c.pointer))
-		c.label(PASS.position.x,996,Msg.strategy_panel_pass,22,MINT,PASS.size.x,CENTER)
+		c.marks.command(PASS,L.t(Msg.strategy_panel_pass),false,PASS.has_point(c.pointer),MINT,22)
 	var available := my_turn and not taken and shown==focus
 	c.marks.release_key(OK,OK.has_point(c.pointer),false,available)
 	if available:

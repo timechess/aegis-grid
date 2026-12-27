@@ -151,6 +151,8 @@ func command(b: Rect2,caption: String,primary: bool,focused: bool,tone := SCALE,
 # Twin release jaws share their stroke and light-pipe geometry with the
 # cockpit's ignition switch. The key face moves down within its fixed well.
 func release_key(b: Rect2,hot: bool,down := false,enabled := true) -> void:
+	hot = enabled and hot
+	down = enabled and down
 	var p := b.get_center()
 	var a := b.size.x*0.5-4
 	var h := b.size.y*0.5-3
