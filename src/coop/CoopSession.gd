@@ -57,6 +57,7 @@ var pick_sent := false
 var sealed := false
 var zones := {}
 var focus := ""
+var prompt := ""
 var cursor := Vector2.INF
 var reconnecting := false
 var receipts := 0
@@ -152,6 +153,7 @@ func open(auto_flight := false) -> void:
 func _browse() -> void:
 	room_page = 0
 	zones.clear()
+	prompt = ""
 	focus = "join" if console.receiving else "host"
 	_fields(true)
 	directory.browse()
@@ -161,6 +163,7 @@ func last_page() -> int:
 
 func _turn_page(delta: int) -> void:
 	room_page = clampi(room_page+delta,0,last_page())
+	zones.clear()
 	focus = ""
 	queue_redraw()
 
@@ -218,6 +221,9 @@ func connect_party(hosting := true) -> void:
 func leave() -> void:
 	directory.close()
 	confirm_leave = false
+	zones.clear()
+	prompt = ""
+	focus = ""
 	if party:
 		if party.joined() and lab.sector:
 			var d: Sector = lab.sector
@@ -260,8 +266,11 @@ func _note(text_: String) -> void:
 	toast = text_
 	toast_until = clock+2.8
 
+func in_session() -> bool:
+	return party and party.joined() and not party.closing and not party.closed and party.problem==""
+
 func port_locked() -> bool:
-	return party and party.joined() and not party.paused and state.stage=="dock" and state.pilots[me].life>0 and (sealed or party.room.port_locked())
+	return in_session() and not party.paused and state.stage=="dock" and state.pilots[me].life>0 and (sealed or party.room.port_locked())
 
 func _port_clock() -> void:
 	if state.stage!="dock" or party.paused or state.pilots[me].life<=0:
@@ -417,6 +426,7 @@ func _transition() -> void:
 	preview = -1
 	pick_sent = false
 	sealed = false
+	prompt = ""
 	focus = ""
 	zones.clear()
 	# Freeze growth for the entire joint defense, including pilot changes.
@@ -662,6 +672,7 @@ func _process(dt: float) -> void:
 	if pause!=reconnecting:
 		reconnecting = pause
 		lab.waiting = pause or not flying
+		cover_flight(pause)
 	if not pause:
 		_progress()
 		if flying:
@@ -675,6 +686,32 @@ func _key_at(pos: Vector2) -> String:
 	for key: String in zones:
 		if zones[key].has_point(pos-offset): return key
 	return ""
+
+func awaiting_watch() -> bool:
+	return not observer and state.pilots[me].life==0 and (state.stage=="dock" or state.stage in Room.BATTLES or state.stage in Room.PICKS)
+
+# Several screens reuse "exit". Never carry that selection into a different
+# decision, even if two input events arrive before the next canvas redraw.
+func _sync_prompt() -> void:
+	var next := ""
+	if not in_session():
+		confirm_leave = false
+	elif party.paused:
+		confirm_leave = false
+		next = "reconnect"
+	elif confirm_leave: next = "cancel"
+	elif state.stage=="end" and not defeating: next = "exit"
+	elif awaiting_watch(): next = "watch"
+	if prompt==next: return
+	prompt = next
+	zones.clear()
+	focus = "" if next=="reconnect" else next
+
+func _confirm_leave(value: bool) -> void:
+	confirm_leave = value
+	cover_flight(value)
+	_sync_prompt()
+	queue_redraw()
 
 func execute(key: String) -> void:
 	if key=="" or port_locked(): return
@@ -711,13 +748,13 @@ func execute(key: String) -> void:
 				bounty_cue.finish()
 				preview = index
 				focus = key
-		"watch": observer = true
+		"watch":
+			observer = true
+			_sync_prompt()
 		"switch":
 			chosen_camera = index
 		"exit": leave()
-		"confirm","cancel":
-			confirm_leave = key=="confirm"
-			cover_flight(confirm_leave)
+		"confirm","cancel": _confirm_leave(key=="confirm")
 	queue_redraw()
 
 func hands_off() -> bool:
@@ -732,36 +769,46 @@ func cover_flight(covered: bool) -> void:
 func _escape() -> void:
 	if not party or party.problem!="" or not party.joined():
 		execute("back")
+	elif party.paused: return
 	elif state.stage=="end" and defeating:
 		# The end screen is already committed, but its result is still hidden.
 		return
 	elif state.stage in ["lobby","end"]: leave()
-	elif lab.campaign and state.pilots[me].life>0 and not confirm_leave and not party.paused:
+	elif lab.campaign and state.pilots[me].life>0 and not confirm_leave:
 		flow.builds.open()
 	else:
-		confirm_leave = not confirm_leave
-		cover_flight(confirm_leave)
+		_confirm_leave(not confirm_leave)
 
 func handle(event: InputEvent) -> bool:
-	var key := KEY_NONE
-	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
-	if port_locked() or (party and party.closing): return true
+	if port_locked() or (party and (party.closing or party.closed)): return true
 	# A local captain may commit a new stage on mouse down. Consume its
 	# release and any repeat input until that stage has initialized its UI.
-	if party and party.joined() and serial!=state.seq: return true
-	if party and party.joined() and not confirm_leave and not party.paused and state.stage=="strategy":
+	var in_room := in_session()
+	if in_room and serial!=state.seq: return true
+	_sync_prompt()
+	var key := KEY_NONE
+	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
+	elif prompt!="" and event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_A: key = KEY_ENTER
+			JOY_BUTTON_B: key = KEY_ESCAPE
+			JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP: key = KEY_LEFT
+			JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN: key = KEY_RIGHT
+	var active := in_room and prompt==""
+	if active and state.stage=="strategy":
 		flow.bans.handle(event)
 		return true
-	if party and party.joined() and not confirm_leave and not party.paused and state.stage=="dock" and state.pilots[me].life>0:
-		if flow.bans.visible: flow.bans.handle(event)
-		elif not state.pilots[me].ready: flow.dock.handle(event)
-		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: toggle_ready()
-		else:
-			if key==KEY_ESCAPE: _escape()
-			elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-				execute(_key_at(event.position))
-		return true
-	if port_view and port_view.visible and not confirm_leave and not party.paused and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+	if active and state.stage=="dock" and state.pilots[me].life>0:
+		if flow.bans.visible:
+			flow.bans.handle(event)
+			return true
+		if not state.pilots[me].ready:
+			flow.dock.handle(event)
+			return true
+		if key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			toggle_ready()
+			return true
+	if active and port_view and port_view.visible and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var pt: Vector2 = (event.position-port_view.position)/port_view.scale
 		if Rect2(Vector2.ZERO,port_view.size).has_point(pt):
 			port_view.inspect_at(pt)
@@ -769,8 +816,9 @@ func handle(event: InputEvent) -> bool:
 	if key==KEY_ESCAPE:
 		_escape()
 		return true
-	if party and party.joined() and party.room.playing(me) and not local_done and not confirm_leave and not party.paused:
-		return false
+	if active and party.room.playing(me) and not local_done: return false
+	if prompt!="" and zones.is_empty(): return true
+	if party and not in_room and not zones.has("back"): return true
 	if not party and console.drag(event): return true
 	if event is InputEventMouseMotion:
 		if cursor!=event.position:
@@ -779,14 +827,17 @@ func handle(event: InputEvent) -> bool:
 			if next!=focus and next!="" and console.visible: lab.audio.notify("ui_detent",1.15)
 			focus = next
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		execute(_key_at(event.position))
+		cursor = event.position
+		focus = _key_at(cursor)
+		execute(focus)
 	elif input_ip.has_focus() or input_name.has_focus() or host_port.has_focus() or join_port.has_focus(): return true
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and zones.has(focus):
 		execute(focus)
 	elif key in [KEY_LEFT,KEY_RIGHT,KEY_DOWN,KEY_UP,KEY_TAB] and not zones.is_empty():
 		var step := -1 if key in [KEY_LEFT,KEY_UP] else 1
 		var actions := zones.keys()
-		focus = actions[posmod(actions.find(focus)+step,actions.size())]
+		if not zones.has(focus): focus = prompt if zones.has(prompt) else actions[0 if step>0 else -1]
+		else: focus = actions[posmod(actions.find(focus)+step,actions.size())]
 		if not party and focus in ["host","join"]: console.channel(focus=="join")
 		elif console.visible: lab.audio.notify("ui_detent",1.06)
 	elif key>=KEY_1 and key<=KEY_6:
@@ -797,6 +848,7 @@ func handle(event: InputEvent) -> bool:
 
 func _draw() -> void:
 	if not visible: return
-	if party and party.joined() and serial!=state.seq and not party.closing: return
+	if in_session() and serial!=state.seq: return
+	_sync_prompt()
 	zones.clear()
 	art.draw()

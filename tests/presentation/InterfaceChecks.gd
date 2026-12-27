@@ -644,6 +644,77 @@ func passage() -> void:
 	lab.manual = false
 	lab.set_process(true)
 
+func crew_pad(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	for down: bool in [true,false]:
+		event.pressed = down
+		lab.flow.handle(event)
+
+func crew_prompts() -> void:
+	var ui := lab.flow.coop
+	var pilot: Dictionary = ui.state.pilots[ui.me]
+	var life: int = pilot.life
+	pilot.life = 0
+	ui._transition()
+	ui.queue_redraw()
+	await paint("crew-out")
+	check(ui.focus=="watch" and ui.zones.has("watch"),"spectating is the safe default after elimination")
+	var comms := lab.flow.comms
+	comms._process(0.0)
+	var atlas := comms.atlas
+	check(comms.visible and atlas!=null,"a fallen pilot can still signal the crew")
+	var hover := InputEventMouseMotion.new()
+	hover.position = ui.offset+ui.zones.exit.get_center()
+	lab.flow.handle(hover)
+	check(ui.focus=="exit","the pointer can explicitly choose leave")
+	strategy_key(KEY_ESCAPE)
+	check(ui.confirm_leave and ui.zones.is_empty(),"opening a prompt invalidates the previous click targets immediately")
+	hover.position = Vector2.ZERO
+	lab.flow.handle(hover)
+	ui.queue_redraw()
+	await paint("crew-leave")
+	check(ui.focus=="cancel" and ui.zones.has("cancel") and not ui.zones.has("watch"),"the leave prompt cannot inherit exit focus")
+	comms._process(0.0)
+	check(not comms.visible and not comms.available(),"a modal cannot be covered by crew comms")
+	crew_pad(JOY_BUTTON_DPAD_LEFT)
+	ui.queue_redraw()
+	await paint("")
+	check(ui.focus=="exit","redrawing preserves an explicit selection")
+	crew_pad(JOY_BUTTON_DPAD_RIGHT)
+	crew_pad(JOY_BUTTON_A)
+	check(not ui.confirm_leave and not ui.observer and ui.zones.is_empty(),"a controller can cancel without activating spectate on release")
+	ui.execute("confirm")
+	ui.party.paused = 1
+	ui.party.rejoin_left = 16000
+	await paint("crew-reconnect")
+	check(not ui.confirm_leave and ui.focus=="" and ui.zones.keys()==["exit"],"reconnecting supersedes leave without arming exit")
+	check(not comms.available(),"do not offer transmissions over a broken link")
+	strategy_key(KEY_ESCAPE)
+	strategy_key(KEY_ENTER)
+	check(not ui.confirm_leave and not ui.party.closing,"Escape and Enter cannot stack a prompt or exit during reconnect")
+	strategy_key(KEY_TAB)
+	check(ui.focus=="exit","reconnect permits deliberate keyboard exit")
+	ui.party._clear_pause()
+	ui.queue_redraw()
+	await paint("")
+	check(ui.focus=="watch","reconnection drops the temporary exit selection")
+	comms._process(0.0)
+	check(comms.visible and comms.atlas==atlas,"resume the same crew palette after reconnecting")
+	click(ui.offset+ui.zones.watch.get_center())
+	check(ui.observer and ui.zones.is_empty(),"spectating immediately retires both old targets")
+	await paint("crew-watch")
+	click(ui.offset+ui.zones["switch 2"].get_center())
+	check(ui.chosen_camera==2 and ui.focus=="switch 2","clicks update keyboard focus even without prior mouse motion")
+	strategy_key(KEY_ESCAPE)
+	ui.queue_redraw()
+	await paint("")
+	strategy_key(KEY_ENTER)
+	check(not ui.confirm_leave and ui.observer,"Enter safely resumes spectating")
+	ui.observer = false
+	ui.chosen_camera = 0
+	pilot.life = life
+
 func crew_controls() -> void:
 	var f := lab.flow
 	var ui := f.coop
@@ -721,10 +792,22 @@ func crew_controls() -> void:
 	dock.arrival.finish()
 	ui.queue_redraw()
 	await paint("crew-dock")
+	room.s.pilots[1].ready = true
+	ui.queue_redraw()
+	await paint("crew-ready")
+	var over := InputEventMouseMotion.new()
+	over.position = ui.offset+ui.zones.ready.get_center()
+	f.handle(over)
+	check(ui.focus=="ready","the unready switch tracks the cursor while the crew assembles")
+	strategy_key(KEY_ENTER)
+	check(not room.s.pilots[1].ready,"Enter can still cancel readiness")
+	ui.queue_redraw()
+	await paint("")
 	tap("receipt")
 	check(dock.dialog.kind==dock.Kind.REPORT,"time-limited team result can be reopened at port")
 	strategy_key(KEY_ESCAPE)
 	dock.hide()
+	await crew_prompts()
 	room.s.wave = 4
 	for kind: String in ["module","bounty"]:
 		room._draft(kind)
@@ -766,9 +849,11 @@ func crew_controls() -> void:
 	ui.queue_redraw()
 	await paint("final-loss")
 	check(not ui.receipt and not f.last_report and not ui.defeating and ui.zones.has("exit"),"final defeat shows standings without stacks or a clear animation")
+	check(ui.focus=="exit","the finished voyage has a keyboard return action")
 	ui.defeating = true
 	strategy_key(KEY_ESCAPE)
-	check(ui.visible and ui.party and not ui.party.closing,"Escape during the final collapse cannot dismiss unread standings")
+	strategy_key(KEY_ENTER)
+	check(ui.visible and ui.party and not ui.party.closing and ui.zones.is_empty(),"Escape and Enter cannot dismiss unread standings during the final collapse")
 	ui.defeating = false
 	ui.party = null
 	ui.hide()

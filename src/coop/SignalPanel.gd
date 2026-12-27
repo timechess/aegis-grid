@@ -43,11 +43,17 @@ func _ready() -> void:
 	hide()
 
 func available() -> bool:
-	return crew.visible and crew.party and crew.party.joined() and not crew.port_locked() and not crew.party.closing and not crew.party.closed and crew.party.problem==""
+	return crew.visible and crew.in_session() and not crew.port_locked() and not crew.party.paused and not crew.confirm_leave
 
 func _process(_dt: float) -> void:
 	if not available():
-		if visible: finish()
+		if party and (party!=crew.party or not crew.visible or not crew.in_session()):
+			finish()
+		elif visible:
+			# A reconnect or confirmation only covers this room temporarily.
+			# Keep the decoded atlas and the pilot's last selection.
+			cancel()
+			hide()
 		return
 	if party!=crew.party:
 		finish()
@@ -55,7 +61,7 @@ func _process(_dt: float) -> void:
 		atlas = load("res://assets/mascots_192.png")
 		seat = party.self_id
 		selected = 0
-		show()
+	if not visible: show()
 	if position_in_room!=crew.serial:
 		cancel()
 		position_in_room = crew.serial
