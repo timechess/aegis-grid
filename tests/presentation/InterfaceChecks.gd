@@ -717,6 +717,31 @@ func crew_prompts() -> void:
 	ui.chosen_camera = 0
 	pilot.life = life
 
+func crew_panel_updates() -> void:
+	var ui := lab.flow.coop
+	var room := ui.party.room
+	var dock := lab.flow.dock
+	room.now = room.due-15500
+	ui._refresh_panel()
+	await RenderingServer.frame_post_draw
+	var draws := [0]
+	var count := func() -> void: draws[0] += 1
+	dock.draw.connect(count)
+	room.now += 20
+	ui._refresh_panel()
+	await RenderingServer.frame_post_draw
+	check(draws[0]==0,"an idle room within the same second keeps the shop layout")
+	room.apply(2,room.s.seq,room.s.pilots[2].ack+1,"ready",[true])
+	ui._refresh_panel()
+	await RenderingServer.frame_post_draw
+	check(draws[0]==1,"a peer's ready flag repaints the shop without waiting a second")
+	room.now += 1000
+	ui._refresh_panel()
+	await RenderingServer.frame_post_draw
+	check(draws[0]==2,"a clock update alone repaints the countdown")
+	room.apply(2,room.s.seq,room.s.pilots[2].ack+1,"ready",[false])
+	dock.draw.disconnect(count)
+
 func crew_controls() -> void:
 	var f := lab.flow
 	var ui := f.coop
@@ -743,6 +768,7 @@ func crew_controls() -> void:
 	var r := lab.campaign
 	r.slots[0] = r.card(1)
 	r.rebuild()
+	await crew_panel_updates()
 	room.now = room.due-10001
 	ui._port_clock()
 	check(not f.gate.visible,"no port warning before ten seconds")

@@ -138,10 +138,28 @@ func check_ranks() -> void:
 		check(face.get_data() not in faces,"distinct rank glyph")
 		faces.append(face.get_data())
 
+func check_thaw_hint() -> void:
+	var light := Dock.PortFX.new()
+	add_child(light)
+	var shown := [0]
+	light.thawed.connect(func() -> void: shown[0] += 1)
+	light.begin(true,true)
+	light.market.reset(false)
+	light._process(0.50)
+	check(light.thawing() and shown[0]==0,"do not cover the thaw animation with the freeze hint")
+	light._process(0.06)
+	light._process(1.0)
+	check(not light.thawing() and shown[0]==1,"a stationary pointer receives the freeze hint once")
+	light.begin(false,true)
+	light.market.reset(false)
+	check(not light.thawing(),"reduced motion does not wait for a disabled animation")
+	light.free()
+
 func _ready() -> void:
 	check_ranks()
 	check_bans()
 	check_advice()
+	check_thaw_hint()
 	seed(45)
 	add_child(lab)
 	lab.audio.muted = true

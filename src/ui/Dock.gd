@@ -72,6 +72,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(lights)
+	lights.thawed.connect(queue_redraw)
 	add_child(radar)
 	add_child(arrival)
 	arrival.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -627,7 +628,7 @@ func fittings(preview := -1) -> void:
 		var plan: Dictionary = Run.Strategy.CARDS[r.strategy]
 		hint = plan.upgrade if r.tactics.get("flipped",false) else plan.effect
 	elif key=="roll": hint = Forecast.roll_hint(r)
-	elif key=="lock" and not r.frozen and lights.market.elapsed>=0.55: hint = Msg.dock_frozen_until_next_dock
+	elif key=="lock" and not r.frozen and not lights.thawing(): hint = Msg.dock_frozen_until_next_dock
 	elif key.begins_with("slot "):
 		var index := key.get_slice(" ",1).to_int()
 		if index>=8 and r.at(index):

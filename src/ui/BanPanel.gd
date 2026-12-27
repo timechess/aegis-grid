@@ -50,7 +50,8 @@ func index_tray() -> void:
 
 func _process(dt: float) -> void:
 	elapsed += dt
-	if not visible or elapsed>=0.62: set_process(false)
+	var signaling: bool = team and selecting and flow.coop.clock-flow.coop.since<Chart.TURN_SIGNAL_TIME
+	if not visible or (elapsed>=0.62 and not signaling): set_process(false)
 	queue_redraw()
 
 func open(current: Run) -> void:
@@ -82,6 +83,7 @@ func open_team(state: Dictionary) -> void:
 		team = true
 		selecting = true
 	if state.draft.turns.front()==flow.coop.me: selecting = true
+	if not flow.lab.steady: set_process(true)
 	queue_redraw()
 
 func view_pool() -> void:

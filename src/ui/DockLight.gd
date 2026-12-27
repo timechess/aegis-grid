@@ -1,5 +1,7 @@
 extends Node2D
 
+signal thawed
+
 # Keep the animated overlay separate. A stationary port should not re-layout
 # hundreds of labels just to move a glint along the rim of the reactor.
 const Plate := preload("ModulePlate.gd")
@@ -78,10 +80,15 @@ func transit() -> void:
 		draw_polyline(PackedVector2Array([pt+tip,pt+tip.orthogonal(),pt-tip,pt-tip.orthogonal(),pt+tip]),ink,2.3,true)
 		Chart.flare(self,pt,4+u*2,ink)
 
+func thawing() -> bool:
+	return is_processing() and not market.frozen and market.elapsed<0.55
+
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	clock += dt
+	var was_thawing := thawing()
 	market.elapsed += dt
+	if was_thawing and not thawing(): thawed.emit()
 	flip += dt
 	for i in range(flights.size()-1,-1,-1):
 		flights[i].t += dt

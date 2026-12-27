@@ -48,6 +48,8 @@ var last_frame := -1
 var tail_epoch := -1
 var tail_until := 0.0
 var relay_left := 0
+var panel_rev := -1
+var panel_second := -1
 var clock := 0.0
 var since := 0.0
 var toast := ""
@@ -405,6 +407,7 @@ func _announce_pick() -> void:
 
 func _transition() -> void:
 	bounty_cue.finish()
+	panel_rev = -1
 	if port_view: port_view.clear_view()
 	next_port_sync = 0
 	party.dock_inbox.clear()
@@ -622,6 +625,17 @@ func _transmit(at: int, urgent := false) -> void:
 			if frame.is_empty(): return
 		party.radio.send(k,frame,true)
 
+# The room can correct its clock between revisions. A ready/leave event can
+# also change the crew while the displayed second stays the same.
+func _refresh_panel() -> void:
+	if state.stage!="dock" and state.stage!="strategy": return
+	var second := ceili(party.room.remaining()/1000.0)
+	if panel_rev==state.rev and panel_second==second and (party.paused!=0)==reconnecting: return
+	panel_rev = state.rev
+	panel_second = second
+	if state.stage=="dock": flow.dock.queue_redraw()
+	else: flow.bans.queue_redraw()
+
 func _process(dt: float) -> void:
 	if not visible: return
 	clock += dt
@@ -668,8 +682,7 @@ func _process(dt: float) -> void:
 		if state.stage=="relay_intro": since = clock
 		flow.dissolve()
 	if state.stage=="relay": relay_left = party.room.remaining()
-	if state.stage=="dock": flow.dock.queue_redraw()
-	if state.stage=="strategy": flow.bans.queue_redraw()
+	_refresh_panel()
 	var flying := party.room.playing(me) and not local_done
 	material = lab.instruments.material if flying and not confirm_leave and not party.paused else null
 	var pause: bool = party.paused!=0

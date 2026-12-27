@@ -9,6 +9,7 @@ const INK := Color("0e171e")
 const DIM := Color("aec1ca")
 const LINE := Color("3d505a")
 const GOLD := Color("ffc16b")
+const TURN_SIGNAL_TIME := 0.65
 static var bloom: GradientTexture2D
 
 static func glow(c: CanvasItem,p: Vector2,r: Vector2,color: Color) -> void:
@@ -108,7 +109,7 @@ static func flare(c: CanvasItem,p: Vector2,r: float,ink: Color) -> void:
 	c.draw_polyline(points,ink,0.9,true)
 
 static func turn_signal(c: CanvasItem,p: Vector2,w: float,age: float,steady: bool) -> void:
-	var t := 1.0 if steady else smoothstep(0.0,0.65,age)
+	var t := 1.0 if steady else smoothstep(0.0,TURN_SIGNAL_TIME,age)
 	var ink := MINT.lerp(WHITE,sin(t*PI))
 	var tip := p+Vector2(-7,0)
 	chevron(c,tip,7,ink)
