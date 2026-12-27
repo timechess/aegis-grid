@@ -4,7 +4,6 @@ const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
 
 const Party := preload("Party.gd")
-const Pref := preload("res://src/app/Preferences.gd")
 const Room := Party.Room
 const Routes := Room.Rules
 const Run := preload("res://src/campaign/DockRun.gd")
@@ -815,7 +814,6 @@ func handle(event: InputEvent) -> bool:
 	_sync_prompt()
 	var key := KEY_NONE
 	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
-	elif prompt!="" and event is InputEventJoypadButton: key = Pref.menu_button(event)
 	var active := in_room and prompt==""
 	if active and state.stage=="strategy":
 		flow.bans.handle(event)

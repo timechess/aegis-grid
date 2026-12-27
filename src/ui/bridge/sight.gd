@@ -24,7 +24,7 @@ func leave() -> void:
 	held=false
 	hide()
 func handle(e:InputEvent) -> void:
-	if e is InputEventKey or e is InputEventJoypadButton:
+	if e is InputEventKey:
 		if e.is_pressed():last_motion=-100.
 		return
 	if not e is InputEventMouse:return

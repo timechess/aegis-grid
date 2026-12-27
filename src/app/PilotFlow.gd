@@ -1,5 +1,6 @@
 extends Control
 
+const Pref := preload("res://src/app/Preferences.gd")
 const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
 const Hints := preload("res://src/ui/CombatHints.gd")
@@ -434,6 +435,18 @@ func _choose(i: int) -> void:
 # Every handled press belongs to the UI, including global shortcuts.
 # Releases still reach the active panel if the modifiers have changed.
 func handle(event: InputEvent) -> bool:
+	# POST tracks the physical button until release. Beyond it, all menus
+	# share one set of navigation keys without changing the flight bindings.
+	if event is InputEventJoypadButton and not (bridge.visible and bridge.cold):
+		var code := Pref.menu_button(event)
+		if code==KEY_NONE: return true
+		if code!=KEY_ESCAPE:
+			if settings.visible and settings.capture.action>=0: return true
+			if bridge.visible and bridge.panel.capture.action>=0: return true
+		var press := InputEventKey.new()
+		press.keycode = code
+		press.pressed = true
+		event = press
 	if bridge.visible and (bridge.cold or bridge.closing or bridge.departing or bridge.panel.page=="settings"):
 		bridge.handle(event)
 		return true

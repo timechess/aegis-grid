@@ -16,6 +16,14 @@ func _initialize() -> void:
 func key(code: Key) -> void:
 	Driver.key(lab,code)
 
+func button_press(button: JoyButton) -> void:
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = button
+	for down: bool in [true,false]:
+		pad.pressed = down
+		lab._input(pad)
+	Driver.settle(lab)
+
 func back() -> void:
 	key(KEY_ESCAPE)
 	Driver.settle(lab)
@@ -181,15 +189,42 @@ func boot() -> void:
 	lab._input(pad)
 	panel.choose(0)
 	for button: JoyButton in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_A,JOY_BUTTON_B]:
-		pad.button_index = button
-		for down: bool in [true,false]:
-			pad.pressed = down
-			lab._input(pad)
-		Driver.settle(lab)
+		button_press(button)
 		match button:
 			JOY_BUTTON_DPAD_DOWN: check(panel.chosen==1,"one gamepad detent per press after startup")
 			JOY_BUTTON_A: check(panel.page=="db","gamepad opens the highlighted database")
 			JOY_BUTTON_B: check(panel.page=="home" and panel.chosen==1,"gamepad returns to the previous row")
+	flow.title()
+
+func training_pad() -> void:
+	var desk := flow.desk
+	Driver.path(lab,["launch","solo"])
+	for i in 4: button_press(JOY_BUTTON_DPAD_DOWN)
+	button_press(JOY_BUTTON_A)
+	check(desk.visible and not flow.bridge.visible,"gamepad opens training from the solo menu")
+	var initial := desk.focus
+	button_press(JOY_BUTTON_DPAD_DOWN)
+	check(desk.focus==initial+1,"one D-pad press moves one loadout row")
+	button_press(JOY_BUTTON_Y)
+	var before := desk.targets.choice
+	button_press(JOY_BUTTON_DPAD_DOWN)
+	check(desk.targets.selecting and desk.targets.choice!=before and desk.focus==initial+1,
+			"the drill selector owns gamepad input on its tab")
+	button_press(JOY_BUTTON_B)
+	check(desk.visible and not desk.targets.selecting,"back closes only the drill selector")
+	button_press(JOY_BUTTON_B)
+	check(not desk.visible and flow.bridge.visible,"gamepad returns to the cockpit from training")
+	Driver.solo(lab,4)
+	button_press(JOY_BUTTON_A)
+	check(lab.training and not desk.visible and not lab.halted,"confirm runs the selected drill")
+	button_press(JOY_BUTTON_B)
+	button_press(JOY_BUTTON_Y)
+	button_press(JOY_BUTTON_A)
+	check(lab.halted and flow.settings.visible,"pause options are accessible from the same controller")
+	button_press(JOY_BUTTON_B)
+	check(not flow.settings.visible and lab.halted,"closing settings does not also resume")
+	button_press(JOY_BUTTON_B)
+	check(not lab.halted,"a fresh back press resumes practice")
 	flow.title()
 
 func modified_key(code: Key,modifier: String) -> void:
@@ -327,8 +362,10 @@ func in_flight_bindings() -> void:
 	check(sheet.capture.action==0 and sheet.dragging<0,"in-flight binding takes over from a volume drag")
 	mouse_at(point,false)
 	binding_shortcuts()
+	button_press(JOY_BUTTON_A)
 	check(sheet.capture.action==0 and sheet.edit.keys==lab.preferences.keys and sheet.error.is_empty(),"both editors reject the same shortcuts")
-	if sheet.capture.action>=0: key(KEY_ESCAPE)
+	button_press(JOY_BUTTON_B)
+	check(sheet.capture.action<0 and sheet.visible,"gamepad back cancels the binding without closing settings")
 	key(KEY_TAB)
 	key(KEY_ENTER)
 	shift_key(true)
@@ -567,6 +604,7 @@ func play() -> void:
 	for ch in "星轨协议借时者局前策略限池休整港插件筛选返航":
 		check(Type.BOLD.has_char(ch.unicode_at(0)) and Type.MEDIUM.has_char(ch.unicode_at(0)),"console glyph "+ch)
 	await boot()
+	training_pad()
 	settings_gestures()
 	in_flight_bindings()
 	settings()

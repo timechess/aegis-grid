@@ -490,9 +490,6 @@ func handle(event:InputEvent) -> void:
 		elif event is InputEventMouseButton:_pointer_button(event)
 	elif event is InputEventKey and event.pressed:
 		_menu_key(event.keycode)
-	elif event is InputEventJoypadButton:
-		var key:=Pref.menu_button(event)
-		if key!=KEY_NONE:_menu_key(key)
 
 func _move_pointer(event:InputEventMouseMotion) -> void:
 	if page=="log" and armed.begins_with("note") and drag_start.distance_to(hub)<radius*.83:

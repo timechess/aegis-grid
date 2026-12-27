@@ -97,6 +97,7 @@ static func menu_button(event: InputEventJoypadButton) -> Key:
 	match event.button_index:
 		JOY_BUTTON_A: return KEY_ENTER
 		JOY_BUTTON_B: return KEY_ESCAPE
+		JOY_BUTTON_Y: return KEY_TAB
 		JOY_BUTTON_DPAD_UP: return KEY_UP
 		JOY_BUTTON_DPAD_DOWN: return KEY_DOWN
 		JOY_BUTTON_DPAD_LEFT: return KEY_LEFT
