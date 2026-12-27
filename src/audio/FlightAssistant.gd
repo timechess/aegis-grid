@@ -5,7 +5,7 @@ extends "res://src/audio/AnnChannel.gd"
 const Run := preload("res://src/campaign/DockRun.gd")
 const Voyage := Run.Voyage
 const LOW_ARMOR := .25
-const IDLE_DELAY := {"window":20.,"home":32.,"mode":32.,"catalog":35.}
+const IDLE_DELAY := 20.
 const IDLE_REST_MIN := 20.
 const IDLE_REST_MAX := 30.
 var flow: Control
@@ -13,7 +13,6 @@ var lab: Node
 var heard_intro := false
 var focused := true
 var idle := 0.
-var idle_place := ""
 var idle_rest := -1.
 var idle_played := {}
 var last_idle := ""
@@ -44,7 +43,7 @@ func attach(owner_flow: Control) -> void:
 	lab = flow.lab
 	flow.bridge.assistant_chosen.connect(select_voice)
 	flow.bridge.optics_online.connect(greet)
-	flow.bridge.hidden.connect(dismiss_idle)
+	flow.bridge.hidden.connect(_bridge_hidden)
 	lab.audio.silenced.connect(_scene_audio_stopped)
 	get_window().focus_exited.connect(_focus.bind(false))
 	get_window().focus_entered.connect(_focus.bind(true))
@@ -58,15 +57,27 @@ func _scene_audio_stopped() -> void:
 
 func _focus(value: bool) -> void:
 	focused = value
-	if not value:
+	# The OS can request network access before or during the lobby greeting.
+	if value:
+		output.stream_paused = false
+	elif _in_lobby():
+		if active!="" and audible_start and not simulate: output.stream_paused = true
+		return
+	else:
 		departure_line = ""
 		reset_channel()
 	idle = 0.
 
+func _in_lobby() -> bool:
+	return flow.coop.visible and not flow.coop.party and not lab.exiting
+
+func _bridge_hidden() -> void:
+	# The archive and records also cover the bridge. They share its clock.
+	if lab.campaign!=null or not lab.menu: dismiss_idle()
+
 func dismiss_idle() -> void:
 	super.dismiss_idle()
 	idle = 0.
-	idle_place = ""
 	idle_rest = -1.
 
 func select_voice(kind: bool) -> void:
@@ -105,6 +116,7 @@ func _start() -> void:
 
 func join_crew() -> void:
 	if not enabled: return
+	dismiss_idle()
 	next = ""
 	reserve("coop",variant("coop",3),CAUTION,"crew",.2,1.,45.)
 
@@ -406,35 +418,35 @@ func _idle_line(place: String) -> String:
 	return fresh[rng.randi_range(0,fresh.size()-1)] if not fresh.is_empty() else ""
 
 func _idle_call(place: String, delta: float) -> void:
-	if idle_place!=place:
-		idle_place = place
-		idle = 0.
-	if not IDLE_DELAY.has(place) or next!="" or (last_was_idle and active!=""): return
-	# Page dwell starts the first story. Later pauses belong to the shared pool.
-	var continuing := idle_rest>=0.
-	if continuing:
+	if place=="" or next!="" or (last_was_idle and active!=""): return
+	# One clock from cockpit entry, independent of navigation and input.
+	if idle_rest>=0.:
 		idle_rest = maxf(0.,idle_rest-delta)
 		if idle_rest>0.: return
 	else:
-		idle += delta
-		if idle<IDLE_DELAY[place]: return
-	if not available():
-		idle = 0.
-		return
-	if timer-last_at<18.: return
+		idle = minf(IDLE_DELAY,idle+delta)
+		if idle<IDLE_DELAY: return
+	if not available(): return
 	var key := _idle_line(place)
-	if key!="" and reserve_line(key,IDLE,place,0. if continuing else .18,1.1):
+	if key!="" and reserve_line(key,IDLE,place,0.,1.1):
 		idle = 0.
 		idle_rest = -1.
+
+func _in_cockpit() -> bool:
+	if not lab.menu or lab.campaign!=null or lab.training or lab.demo or flow.coop.visible: return false
+	if flow.bridge.departing or flow.bridge.closing: return false
+	return flow.bridge.visible or flow.book.visible or flow.records.visible or flow.settings.visible or flow.desk.visible
 
 func advance(delta: float) -> void:
 	if not enabled: return
 	var place := _where()
 	# A launch flyby also uses the bridge, but belongs to the active voyage.
-	var in_menu: bool = flow.bridge.visible and not flow.bridge.departing and lab.menu and lab.campaign==null
+	var in_menu := _in_cockpit()
 	if not in_menu: dismiss_idle()
 	audible = not lab.audio.muted and lab.preferences.levels[0]>0 and lab.preferences.levels[3]>0
 	captions = not lab.preferences.captions_off
+	# Freeze both the reservation expiry and the audio/caption timeline.
+	if not focused and _in_lobby() and (audible or captions): return
 	# Silent screens forbid new lines, but keep the audio and captions running.
 	if not focused or lab.exiting or not (audible or captions):
 		if active!="" or next!="": reset_channel()
@@ -444,7 +456,9 @@ func advance(delta: float) -> void:
 		if departure_line!="": _departure()
 	else: departure_line = ""
 	if place=="port" and _alone(): _shop()
-	_idle_call(place if in_menu else "",delta)
+	if in_menu and focused and not lab.exiting and not lab.halted and not flow.bridge.silent and (audible or captions):
+		var topic := "catalog" if flow.book.visible else place
+		_idle_call("bridge" if topic=="" else topic,delta)
 	if place=="window": caption_y = 810.
 	elif place=="flight": caption_y = 130.
 	else: caption_y = 1014.

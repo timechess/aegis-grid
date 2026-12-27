@@ -28,6 +28,7 @@ func play() -> void:
 	ann.rng.seed = 176
 	check(lab.preferences.file.is_empty(),"use an isolated cockpit")
 	rotation()
+	continuous_navigation()
 	menu_changes()
 	repeated_stays()
 	port_and_flight()
@@ -59,7 +60,7 @@ func rotation() -> void:
 		for i in expected.size():
 			ann.mix(100.)
 			ann._idle_call("",0.)
-			ann._idle_call(place,Ann.IDLE_DELAY[place]+.01)
+			ann._idle_call(place,Ann.IDLE_DELAY+.01)
 			ann.mix(.2)
 			var id := ann.active
 			check(expected.has(id) and not seen.has(id) and id!=previous,"shared rotation in "+place+" "+id)
@@ -82,19 +83,31 @@ func rotation() -> void:
 			check(id!="window_sys_3" or place=="window","exterior view is contextual")
 			ann.mix(10.)
 
+func continuous_navigation() -> void:
+	flow.title()
+	ann.select_voice(true)
+	ann.mix(100.)
+	var driver := preload("BridgeDriver.gd")
+	for i in 4:
+		flow.bridge.panel.page="home"
+		driver.key(lab,KEY_DOWN)
+		advance(2.)
+		flow.bridge.panel.page="plugins"
+		advance(2.)
+		flow.bridge.panel.page="log"
+		advance(1.)
+	advance(.3)
+	check(ann.active!="" and ann.last_was_idle,"first story after twenty seconds across active cockpit pages")
+	flow.title()
+
 func menu_changes() -> void:
 	ann.select_voice(true)
 	ann.mix(100.)
-	advance(31.99)
-	check(ann.active=="" and ann.next=="","console waits for dwell")
-	ann.advance(.02)
-	var canceled := ann.next
-	check(canceled!="" and ann.idle_played.is_empty(),"reservation alone does not consume a story")
+	advance(9.99)
 	flow.bridge.panel.page = "plugins"
-	ann.advance(.3)
-	check(ann.next=="" and ann.active=="" and ann.idle_played.is_empty(),"changing page cancels pending voice")
-	advance(34.72)
-	ann.advance(.21)
+	advance(10.)
+	check(ann.active=="" and ann.next=="","initial cockpit delay")
+	ann.advance(.02)
 	var story := ann.active
 	check(story!="" and ann.last_idle==story and ann.visible,"archive starts a real shared story")
 	flow.bridge.panel.page = "home"
@@ -112,8 +125,8 @@ func menu_changes() -> void:
 	flow.title()
 	ann.mix(100.)
 	flow.bridge.panel.page = "enemies"
-	advance(35.05)
-	check(ann.next!="","pending before committing the voyage")
+	advance(19.95)
+	check(ann.next=="" and ann.active=="","just before the first call")
 	flow.begin_voyage()
 	check(ann.next=="" and ann.active=="" and not ann.visible,"a pending story cannot enter the voyage")
 	flow.title()
@@ -133,7 +146,7 @@ func repeated_stays() -> void:
 			var expected: String = {"window":"window","home":"home","solo":"mode","plugins":"catalog"}[page]
 			check(place==expected,"reach "+page)
 			if place!=expected: return
-			advance(Ann.IDLE_DELAY[place]+.5)
+			advance(Ann.IDLE_DELAY+.5)
 			var heard := {}
 			var pauses := {}
 			for i in 4:
@@ -207,7 +220,13 @@ func port_and_flight() -> void:
 func play_stream() -> void:
 	# Use the actual stream even with the test runner's dummy audio driver.
 	ann.simulate = false
-	start_story()
+	ann.select_voice(true)
+	ann.mix(100.)
+	advance(12.)
+	flow.book.open()
+	advance(8.1)
+	flow.title()
+	check(ann.last_was_idle and ann.active!="","automatic story survives the handbook transition")
 	for i in 20:
 		await create_timer(.05).timeout
 		ann.advance(.05)
@@ -234,8 +253,27 @@ func playback_exit() -> void:
 	await play_stream()
 	flow.open_radio(false)
 	await check_stopped("crew handoff stops the story immediately")
+	ann.simulate = false
+	ann._focus(false)
+	advance(15.)
+	check(ann.next.begins_with("coop_warm_") and ann.active=="","permission prompt preserves pending handoff")
+	ann._focus(true)
 	ann.advance(.3)
 	check(ann.active.begins_with("coop_warm_"),"immediate handoff after idle")
+	await create_timer(.16).timeout
+	ann.advance(.16)
+	var greeting := ann.active
+	var position := ann.played
+	ann._focus(false)
+	advance(15.)
+	await create_timer(.2).timeout
+	check(ann.output.stream_paused and ann.active==greeting and ann.played==position and ann.visible,"permission prompt pauses audio and captions")
+	ann._focus(true)
+	await create_timer(.2).timeout
+	ann.advance(.2)
+	check(ann.output.playing and ann.active==greeting and ann.played>position,"same handoff resumes with the mixer")
+	ann.reset_channel()
+	await check_stopped("release the lobby stream")
 	flow.coop.leave()
 	flow.title()
 	lab.preferences.levels[3] = 0

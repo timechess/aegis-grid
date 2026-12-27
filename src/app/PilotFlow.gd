@@ -249,6 +249,7 @@ func title() -> void:
 	bridge.panel.status = session.warning()
 
 func _start(stage: int, showing: bool, example := DriftDemo.BOTH) -> void:
+	if stage>=0 or lab.campaign!=null: assistant.dismiss_idle()
 	gate.finish()
 	wave_cue.finish()
 	approach.finish()
