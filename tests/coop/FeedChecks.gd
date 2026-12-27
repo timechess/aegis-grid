@@ -701,8 +701,10 @@ func relay_show() -> void:
 	lab.fx.now = lab.tick
 	for kind: int in [52,107,127]:
 		lab.fx.rays.clear()
+		lab.feedback.clear()
 		if kind==52:
 			for i in Live.EVENT_HISTORY: view.seen[i] = true
+			lab.feedback.receive("nova",lab.ship.pos,Vector2.UP,lab.tick,lab.ship.tune,false)
 		lab.fx.glow(lab.ship.pos,lab.ship.pos+Vector2.RIGHT*260,"ffffff",24,20,kind)
 		lab.fx.rays.back().merge({"slots":1,"threads":10,"contacts":[lab.ship.pos],"first":kind!=52})
 		var packet := Live.capture(lab,709,22500)
@@ -717,6 +719,7 @@ func relay_show() -> void:
 			if show_fx:
 				check(show_fx.stage.rays.size()==1,"single replay of pilot event")
 				check(show_fx.veil.get_canvas_layer_node()==view.get_canvas_layer_node() and show_fx.veil.size==view.sector.arena_size,"time stop covers the viewed arena")
+				check_relay_tail(show_fx)
 		else:
 			check(view.latest.beams[0].first,"signature streamed on the triggering ray")
 			check((not show_fx or not show_fx.active) and not lab.audio.music.clock_held,"only Chrono stops time")
@@ -753,6 +756,23 @@ func relay_show() -> void:
 	check(not view.spectacle.charging_remote,"charge cleared on handoff")
 	lab.fx = null
 	view.audio = null
+
+func check_relay_tail(show_fx: Live.ClockShow) -> void:
+	var last := view.play_tick
+	view.present(29700)
+	check(show_fx.stage.clock==0 and view.feedback.contrast>0,"a network stall holds the observed impact")
+	if graphical:
+		check(view.sky.get_shader_parameter("impact")>0,"last impact reached the spectator sky")
+	view.finishing = true
+	view.present(29900)
+	check(show_fx.stage.rays[0].played,"the final volley fires after the last packet")
+	view.present(30400)
+	check(not lab.audio.music.clock_held and show_fx.released,"the last volley releases the music before handoff")
+	check(view.feedback.events.is_empty() and view.play_tick==last,"only presentation advances after the final anchor")
+	if graphical:
+		check(view.sky.get_shader_parameter("impact")==0 and view.sky.get_shader_parameter("wave_a")==Vector4.ZERO,"impact and wave fade together")
+	view.present(31000)
+	check(not show_fx.active and not show_fx.veil.visible,"the final volley clears without another packet")
 
 func module_anchor() -> void:
 	const M := Live.Frame.DisplayState

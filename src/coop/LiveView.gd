@@ -187,7 +187,13 @@ func present(now: int) -> void:
 		_attachments(first)
 		_layout()
 	elif previous==play_ms:
-		if finishing: feedback.advance_fx(elapsed/1000.0,ship.pos)
+		# A receipt ends the stream. Let the final impact and volley finish
+		# on the frozen pose without predicting another tick or replaying cues.
+		if finishing and elapsed>0:
+			var delta := elapsed/1000.0
+			feedback.advance_fx(delta,ship.pos)
+			if spectacle and spectacle.active: spectacle.present(delta)
+			update_sky(sector,sector,play_tick)
 		return
 	var t := (play_ms-first.stamp)/maxf(1,next.stamp-first.stamp)
 	play_tick = lerpf(first.tick,next.tick,t)
