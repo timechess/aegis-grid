@@ -859,6 +859,24 @@ func replica(seat: int) -> Party:
 	peer.room.restore(room.s.duplicate(true),room.remaining(),peer.now)
 	return peer
 
+func signal_deadline() -> void:
+	var guest := Party.Radio.new()
+	guest.invite = "127.0.0.1:29001"
+	guest.id = 3
+	guest.captain = 2
+	guest.promoted = true
+	guest.relocate([2,3],100)
+	guest.poll(100+guest.SIGNAL_MS)
+	check(guest.error=="timeout" and not guest.all_connected(),"a missing migration ticket cannot strand the lobby")
+	guest.close()
+	var linked := Party.Radio.new()
+	linked.promoted = true
+	linked.until = 5000
+	linked._read(["welcome",3.0,2.0,{}],500)
+	linked._disconnected(700,"network")
+	check(linked.error=="network" and not linked.retry_at,"a released lobby seat does not retry as a new pilot")
+	linked.close()
+
 func captain_timeout() -> void:
 	start(3)
 	for seat: int in [1,2]:
@@ -1428,6 +1446,7 @@ func _initialize() -> void:
 	frozen_exit_order()
 	frozen_relay_exit()
 	bounded_pause()
+	signal_deadline()
 	captain_timeout()
 	frozen_handoff()
 	simultaneous_departures()

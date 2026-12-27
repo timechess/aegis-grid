@@ -141,7 +141,10 @@ func _broadcast(force := false) -> void:
 	if room.s.is_empty() or (not force and sent==room.s.rev): return
 	if not force and holding_damage(): return
 	# A withdrawal can end a frozen room, including during captain handoff.
-	if room.s.stage=="end": _clear_pause()
+	if room.s.stage=="end":
+		_clear_pause()
+		# Keep the existing data channels for the result and leave acks.
+		radio.stop_signaling()
 	# A fresh snapshot supersedes any older failed write. A slow peer
 	# must not make everyone else receive the same snapshot every frame.
 	unsent.clear()
@@ -245,6 +248,7 @@ func _state(k: int, msg: Array) -> void:
 	if room.port_locked() and next.seq==room.s.seq: left = mini(left,room.remaining())
 	room.restore(next,left,now)
 	if room.s.stage!="lobby": radio.locked = true
+	if room.s.stage=="end": radio.stop_signaling()
 	if msg[3] and next.stage!="end":
 		missing = msg[3]
 		rejoin_left = msg[4]

@@ -8,6 +8,8 @@ var b := Party.new()
 var c := Party.new()
 var replacement := Party.new()
 var late := Party.new()
+var stale := Party.Radio.new()
+var interrupted := false
 var stage := 0
 var start := 0
 var code := ""
@@ -24,13 +26,14 @@ func _initialize() -> void:
 	b.open("B",code)
 
 func finish(ok: bool) -> void:
-	if ok: print("PASS LAN lobby and mid-voyage migration, sealed rejoin, repaired WebRTC and launch")
+	if ok: print("PASS LAN lobby and mid-voyage migration, sealed rejoin, repaired WebRTC, launch and departure")
 	else:
 		printerr("Lobby failure at ",stage)
 		for p: Party in [a,b,c,replacement]:
 			print(p.radio.label," ",p.self_id," ",p.problem," ",p.room.s.get("order",[])," links ",p.radio.links.keys()," ready ",p.ready_links())
 	for p: Party in [a,b,c,replacement]: p.close()
 	late.close()
+	stale.close()
 	quit(0 if ok else 1)
 
 func survivors(at: String) -> bool:
@@ -56,10 +59,30 @@ func _process(_dt: float) -> bool:
 				a.leave()
 				stage += 1
 		2:
+			# Drop the new socket before the first greeting. The old mesh
+			# is healthy but can't make this seat ready on its own.
+			if not interrupted and c.radio.promoted and c.radio.socket and not c.radio.announced:
+				interrupted = true
+				c.radio.socket.close()
+			if c.radio.retry_at:
+				if c.ready_links():
+					finish(false)
+					return false
+				c.radio.retry_at = now
 			if a.closed and b.captain() and b.ready_links() and c.ready_links() and b.radio.invite!=code and b.radio.invite==c.radio.invite:
-				replacement.open("D",b.radio.invite)
+				# A previous voyage at the same endpoint must never reserve D's seat.
+				stale.open("Former",b.radio.invite,false,now)
+				stale.id = 1
 				stage += 1
 		3:
+			if replacement.radio.label.is_empty():
+				stale.poll(now)
+				if not stale.error: return false
+				if stale.error!="missing" or not interrupted:
+					finish(false)
+					return false
+				stale.close()
+				replacement.open("D",b.radio.invite)
 			if replacement.ready_links() and b.ready_links() and c.ready_links() and b.room.s.order==[2,3,1]:
 				for p: Party in [b,c,replacement]: p.action("ready",[true])
 				stage += 1
@@ -111,5 +134,21 @@ func _process(_dt: float) -> bool:
 				replacement.action("ready",[true])
 				stage += 1
 		11:
-			if survivors("battle"): finish(c.room.s.seq==wave_seq+1 and replacement.pending.is_empty())
+			if survivors("battle") and replacement.pending.is_empty():
+				if c.room.s.seq!=wave_seq+1:
+					finish(false)
+					return false
+				for id: int in c.room.s.order: c.room.s.pilots[id].life = 1
+				c.room._resolve("breach")
+				stage += 1
+		12:
+			if survivors("end"):
+				if c.radio.service or replacement.radio.socket or replacement.radio.retry_at or not c.radio.connected(1):
+					finish(false)
+					return false
+				c.leave()
+				stage += 1
+		13:
+			if c.closed and replacement.captain():
+				finish(replacement.radio.address.is_empty() and not replacement.radio.retry_at)
 	return false

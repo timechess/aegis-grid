@@ -62,8 +62,8 @@ func _names(room: Dictionary) -> Dictionary:
 	return names
 
 func _register(c: Dictionary, message: Array, at: int) -> void:
-	# [hello, rules, room key, create, display name, reconnect nonce]
-	if message.size()!=6 or message[0]!="hello" or message[1]!=version:
+	# [hello/resume, rules, room key, create, display name, reconnect nonce]
+	if message.size()!=6 or message[0] not in ["hello","resume"] or message[1]!=version:
 		_deny(c,"version")
 		return
 	if not message[2] is String or not message[3] is bool or not message[4] is String or not message[5] is String:
@@ -71,6 +71,10 @@ func _register(c: Dictionary, message: Array, at: int) -> void:
 		return
 	var code: String = message[2]
 	var create: bool = message[3]
+	var resume_only: bool = message[0]=="resume"
+	if create and resume_only:
+		_deny(c,"invalid")
+		return
 	# A LAN listener serves just one lobby. Joining by endpoint never grants
 	# permission to create it or take over an existing pilot's reserved seat.
 	if not create and code.is_empty() and not private_code.is_empty(): code = private_code
@@ -93,6 +97,9 @@ func _register(c: Dictionary, message: Array, at: int) -> void:
 	var r: Dictionary = rooms[code]
 	var id: int = r.resumes.get(nonce,0)
 	if id==0:
+		if resume_only:
+			_deny(c,"missing")
+			return
 		if r.locked or r.resumes.size()>=limit or r.peers.size()>=limit:
 			_deny(c,"closed")
 			return

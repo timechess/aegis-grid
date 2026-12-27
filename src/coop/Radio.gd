@@ -139,6 +139,7 @@ func relocate(order: Array, now: int) -> void:
 	address = ""
 	retry_at = 0
 	retry_listen_at = 0
+	until = 0 if locked else now+SIGNAL_MS
 	if id!=captain or (locked and order.size()<2): return
 	var former := invite.get_slice(":",0)
 	var old_port := parse_port(invite.get_slice(":",1))
@@ -203,11 +204,18 @@ func _connect(now: int) -> void:
 	socket = WebSocketPeer.new()
 	socket.heartbeat_interval = 5.0
 	announced = false
-	until = now+SIGNAL_MS
+	if not locked and not until: until = now+SIGNAL_MS
 	if socket.connect_to_url(address)!=OK:
-		if not locked: error = "network"
-		socket = null
+		_disconnected(now,"network")
+
+func _disconnected(now: int,reason: String) -> void:
+	socket = null
+	# An adopted seat is reserved until its first welcome. A later
+	# disconnect from an open lobby releases it and must be reported.
+	if locked or (promoted and until and reason=="network"):
 		retry_at = now+RETRY_MS
+	elif not error:
+		error = reason
 
 func _signal(msg: Array) -> void:
 	if socket and socket.get_ready_state()==WebSocketPeer.STATE_OPEN: socket.send_text(JSON.stringify(msg))
@@ -278,6 +286,7 @@ func _read(msg: Array, now: int) -> void:
 		"welcome":
 			if msg.size()!=4 or not msg[1] is float or not msg[2] is float or not msg[3] is Dictionary: return
 			if id and id!=int(msg[1]): return
+			until = 0
 			id = int(msg[1])
 			if not locked: captain = int(msg[2])
 			for key: String in msg[3]:
@@ -313,6 +322,7 @@ func connected(k: int) -> bool:
 	return links.has(k) and links[k].open
 
 func all_connected() -> bool:
+	if not locked and until: return false
 	for k: int in links:
 		if not connected(k): return false
 	return true
@@ -370,7 +380,7 @@ func _poll_peer(k: int, now: int) -> void:
 func poll(now: int) -> void:
 	if error!="": return
 	if service: service.poll(now)
-	if not socket and locked and retry_at>0 and now>=retry_at:
+	if not socket and retry_at>0 and now>=retry_at:
 		retry_at = 0
 		_connect(now)
 	if socket:
@@ -378,28 +388,37 @@ func poll(now: int) -> void:
 		if socket.get_ready_state()==WebSocketPeer.STATE_OPEN:
 			if not announced:
 				announced = true
-				_signal(["hello",protocol,token,creating and id==0,label,nonce])
+				# A LAN endpoint may already serve a different voyage.
+				var intent := "resume" if id and token.is_empty() else "hello"
+				_signal([intent,protocol,token,creating and id==0,label,nonce])
 			for i in mini(64,socket.get_available_packet_count()):
 				var msg: Variant = JSON.parse_string(socket.get_packet().get_string_from_utf8())
 				if msg is Array: _read(msg,now)
 		elif socket.get_ready_state()==WebSocketPeer.STATE_CLOSED:
-			if not locked and not promoted and error=="":
-				var reason := socket.get_close_reason()
-				error = reason if socket.get_close_code()==1008 and reason in ["closed","invalid","in_use","version","missing"] else "network"
-			socket = null
-			if locked: retry_at = now+RETRY_MS
-		if id==0 and now>=until and error=="": error = "timeout"
+			var reason := socket.get_close_reason()
+			if socket.get_close_code()!=1008 or reason not in ["closed","invalid","in_use","version","missing"]:
+				reason = "network"
+			_disconnected(now,reason)
+	if not locked and until and now>=until and not error: error = "timeout"
 	for k: int in links.keys(): _poll_peer(k,now)
 
-func close() -> void:
+func stop_signaling() -> void:
+	address = ""
+	until = 0
+	retry_at = 0
+	retry_listen_at = 0
+	moving.clear()
 	if socket:
 		_signal(["bye"])
 		socket.poll()
 		socket.close()
 		socket = null
-	for k: int in links.keys(): _drop(k)
 	if service:
 		service.stop()
 		service = null
+
+func close() -> void:
+	stop_signaling()
+	for k: int in links.keys(): _drop(k)
 	events.clear()
 	frames.clear()
