@@ -925,7 +925,8 @@ func _begin_tick() -> void:
 			# Settle deferred hits before deciding if the reactor can draw.
 			ship.budget = duel.heat_budget()
 		audio.source_pos = duel.sentry
-		effects.cool()
+		# Only the duel sentry draws impact fissures on its hull.
+		if not sector and not duel.dummy: effects.cool()
 	elif lesson==2:
 		duel.begin(ship,0,activate)
 
@@ -1150,7 +1151,7 @@ func _present_combat_cues() -> void:
 				if strike.source==Pacts.Source.MAIN:
 					hit_confirm = 7
 					last_tone = strike.tone
-				effects.scorch(strike.point,duel.aim.angle())
+				if not sector and not duel.dummy: effects.scorch(strike.point,duel.aim.angle())
 				_present(strike.tone,strike.point,strike.normal,strike.rapid,strike.source==Pacts.Source.MAIN)
 			"win": _present(cue,duel.sentry,duel.impacts.back().normal if index>0 else -ship.gun)
 			"ready","pulse": _present(cue,ship.pos,ship.gun)
