@@ -19,7 +19,10 @@ def wsl_path(path):
 
 def linux_command(wsl, user, binary, signal=None):
     home = wsl_path(user)
-    cmd = [*wsl, "env", "GODOT_SILENCE_ROOT_WARNING=1", "XDG_DATA_HOME=" + home,
+    # wsl.exe may reopen the shared Windows log at two independent offsets.
+    # Merge inside Linux so buffered stdout cannot overwrite an engine error.
+    cmd = [*wsl, "sh", "-c", 'exec "$@" 2>&1', "aegis-grid", "env",
+           "GODOT_SILENCE_ROOT_WARNING=1", "XDG_DATA_HOME=" + home,
            "XDG_CONFIG_HOME=" + home, "XDG_CACHE_HOME=" + home]
     if signal:
         cmd.append("AEGIS_SIGNAL_URL=" + signal)

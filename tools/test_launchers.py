@@ -12,12 +12,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 if __package__:
-    from . import compare_pilots, godot_env, test as runner, test_coop
+    from . import compare_pilots, godot_env, test as runner, test_coop, test_desktop
 else:
     import compare_pilots
     import godot_env
     import test as runner
     import test_coop
+    import test_desktop
 
 
 class SuiteChecks(unittest.TestCase):
@@ -318,6 +319,17 @@ class LauncherChecks(unittest.TestCase):
         for lines in ([partial], [result, result], ["RESULT 2 FAIL timeout", result]):
             self.assertIsNone(test_coop.result_for(2, lines))
         self.assertIsNone(test_coop.result_for(1, [result]))
+
+    @unittest.skipUnless(os.name == "posix", "runs the Linux side of the WSL launcher")
+    def test_linux_diagnostics_share_one_stream_before_crossing_wsl(self):
+        with patch.object(test_desktop, "wsl_path", side_effect=str):
+            cmd = test_desktop.linux_command([], "/mnt/e/QA crew", sys.executable)
+        probe = ("import os, sys; print('ERROR: bad frame', file=sys.stderr); "
+                 "print(os.environ['XDG_DATA_HOME'], sys.argv[1])")
+        result = subprocess.run([*cmd, "-c", probe, "seat $2"], check=True, capture_output=True,
+                                text=True, timeout=10)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.stdout.splitlines(), ["ERROR: bad frame", "/mnt/e/QA crew seat $2"])
 
     def test_zero_exit_does_not_hide_a_split_engine_error(self):
         child = Mock()
