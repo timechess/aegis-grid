@@ -63,8 +63,10 @@ func _hull_status(damage: Duel,layers: int) -> void:
 func _ensure_clock(spectator: bool) -> void:
 	if clock_show: return
 	clock_show = ClockShow.new()
+	clock_show.lab = self
 	clock_show.spectator = spectator
-	add_child(clock_show)
+	# Spectator shots share the ship's clipped arena, not the room overlay.
+	hull.get_parent().add_child(clock_show)
 
 func mount_flight(world: Node, threats: Node) -> void:
 	sky.shader = preload("res://assets/shaders/Space.gdshader")
@@ -110,7 +112,7 @@ func restore_fire() -> void:
 # current phase and clock, but no AI thresholds or combat simulation.
 func sync_flight_materials(zone: Sector, damage: Duel, frame_tick: float) -> void:
 	# Project only after camera motion, including recoil on the launch frame.
-	if clock_show: clock_show.project_stop()
+	if clock_show: clock_show.sync_pose()
 	var time := 0.0 if steady else frame_tick/60.0
 	var scene := Vector4.ZERO
 	if zone and zone.boss:

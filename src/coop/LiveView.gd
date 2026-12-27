@@ -30,7 +30,13 @@ var replayed := 0
 var seen := {}
 var passage_id := 0
 var heard_until := 0
-var viewport_size := Vector2.ZERO
+var viewport_size := Vector2.ZERO:
+	set(value):
+		if value==viewport_size or value.x<=0 or value.y<=0: return
+		viewport_size = value
+		if span:
+			_layout()
+			if clock_show: clock_show.sync_pose()
 var audio: Node
 
 var border := ColorRect.new()

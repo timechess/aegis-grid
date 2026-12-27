@@ -243,6 +243,7 @@ const NORMAL := preload("res://assets/audio/sfx/clock_ray.wav")
 const VEILED := preload("res://assets/audio/sfx/clock_veil.wav")
 const CATCH := preload("res://assets/audio/sfx/clock_catch.wav")
 const RELEASE := preload("res://assets/audio/sfx/clock_break.wav")
+var beams := Node2D.new()
 var stage := Stage.new()
 var post := ShaderMaterial.new()
 var veil := ColorRect.new()
@@ -260,15 +261,15 @@ var motion: float:
 
 
 func _ready() -> void:
-	lab = get_parent()
+	add_child(beams)
 	add_child(stage)
-	stage.z_index = 50
 	if spectator:
-		# LiveView already lives inside the room UI layer, above the solo
-		# world. Keep the post-process inside that arena and below room UI.
+		# Keep tree order under the room. Positive z would draw beams and
+		# post-processing over the reconnect and leave controls.
 		add_child(veil)
-		veil.z_index = 51
 	else:
+		beams.z_index = 49
+		stage.z_index = 50
 		var layer := CanvasLayer.new()
 		layer.layer = 3
 		add_child(layer)
@@ -276,7 +277,7 @@ func _ready() -> void:
 		veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post.shader = preload("res://assets/shaders/ClockStop.gdshader")
-	get_viewport().size_changed.connect(project_stop)
+	get_viewport().size_changed.connect(sync_pose)
 	set_reduced(lab.steady)
 	veil.material = post
 	veil.hide()
@@ -355,9 +356,8 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 	r.surface.rotation = r.axis.angle()
 	r.surface.material = r.mat
 	r.surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.surface.z_index = 49
 	r.surface.hide()
-	add_child(r.surface)
+	beams.add_child(r.surface)
 	for p: Vector2 in info.contacts:
 		var near := false
 		for h in stage.scars:
@@ -376,7 +376,7 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 func set_reduced(value: bool) -> void:
 	stage.reduce = value
 	post.set_shader_parameter("weak", motion)
-	project_stop()
+	sync_pose()
 	if value:
 		post.set_shader_parameter("cut", 0.)
 	stage.queue_redraw()
@@ -388,7 +388,9 @@ func hold_world() -> bool:
 
 # ClockStop samples framebuffer pixels. The ship and HUD use canvas units,
 # even when a small window or an embedded viewport stretches that canvas.
-func project_stop() -> void:
+func sync_pose() -> void:
+	if not stage.visible: return
+	stage.center = lab.hull.position
 	if not stage.full: return
 	var screen := get_viewport().get_final_transform()
 	var center := get_global_transform_with_canvas() * stage.center
@@ -422,7 +424,6 @@ func present(delta: float) -> void:
 	if not stage.visible:
 		stage.clock = 0
 		return
-	stage.center = lab.ship.pos
 	stage.gun = lab.ship.gun
 	if not spectator:
 		stage.power = fx.lance_power()

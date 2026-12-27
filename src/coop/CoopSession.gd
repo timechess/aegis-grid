@@ -78,6 +78,8 @@ func _ready() -> void:
 	set_process(false)
 	live.show_behind_parent = true
 	add_child(live)
+	# A paused feed has no packets to carry a change in the room's aspect.
+	resized.connect(func() -> void: live.viewport_size = size)
 	console.c = self
 	add_child(console)
 	add_child(distant)

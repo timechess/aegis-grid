@@ -1,5 +1,6 @@
 extends "res://tests/fixtures/TestTree.gd"
 
+const Game := preload("res://src/app/Game.gd")
 const Renderer := preload("res://src/render/ModuleRenderer.gd")
 const Feedback := preload("res://src/render/CombatFeedback.gd")
 const Hull := preload("res://src/render/FlightHull.gd")
@@ -152,7 +153,7 @@ func clock_stop() -> void:
 	view.size = Vector2i(960,540)
 	view.size_2d_override = view.size*2
 	view.size_2d_override_stretch = true
-	var lab := preload("res://src/app/Game.gd").new()
+	var lab := Game.new()
 	view.add_child(lab)
 	lab.process_mode = Node.PROCESS_MODE_DISABLED
 	lab.audio.muted = true
@@ -167,6 +168,20 @@ func clock_stop() -> void:
 	var origin: Vector2 = show_fx.post.get_shader_parameter("origin")
 	var pilot := lab.hull.get_global_transform_with_canvas().origin*0.5
 	check(origin.is_equal_approx(pilot),"the clock wave follows the current camera in framebuffer pixels")
+	lab.previous_pos = lab.ship.pos-Vector2(24,0)
+	lab._display(0.25)
+	lab._sky()
+	origin = show_fx.post.get_shader_parameter("origin")
+	pilot = lab.hull.get_global_transform_with_canvas().origin*0.5
+	check(origin.is_equal_approx(pilot),"the wave follows the visible hull between physics steps")
+	var marker := ColorRect.new()
+	marker.position = Vector2(26,22)
+	marker.size = Vector2(10,10)
+	lab.hud.add_child(marker)
+	lab._process(0.18)
+	var held := await frame()
+	check(held.get_pixel(15,13).v>0.9,"zoom keeps a fixed cockpit marker visible during play")
+	marker.queue_free()
 	lab._process(show_fx.stage.release-show_fx.stage.clock+0.015)
 	lab.set_halt(true)
 	var kick: Vector2 = show_fx.post.get_shader_parameter("kick")
@@ -182,5 +197,38 @@ func clock_stop() -> void:
 		check(projected.distance_to(readout*0.5)<0.01,"clock zoom and recoil keep the armor counter in place")
 	show_fx.reset()
 	check(lab.hud.transform==Transform2D.IDENTITY,"an interrupted volley restores the cockpit")
+	lab.set_halt(false)
+	await relay_stop(lab)
 	await lab.audio.shutdown()
 	lab.queue_free()
+
+func relay_stop(lab: Game) -> void:
+	var room := lab.flow.coop
+	var live := room.live
+	room.lab = lab
+	room.show()
+	live.audio = lab.audio
+	lab.fx.now = lab.tick
+	lab.fx.glow(lab.ship.pos,lab.ship.pos+Vector2.RIGHT*600,"ffffff",24,20,52)
+	lab.fx.rays.back().merge({"slots":1,"threads":10,"contacts":[],"first":false})
+	var packet := live.capture(lab,709,22500)
+	check(live.accept(packet,709,29500,room.size),"receive a full volley")
+	if not live.clock_show:
+		check(false,"watching the pilot starts the clock effect")
+		return
+	live.clock_show.present(0.26)
+	live.sync_flight_materials(live.sector,live.sector,live.play_tick)
+	# A room button at the center must remain above both beam and post-process.
+	var button := ColorRect.new()
+	button.position = Vector2(840,480)
+	button.size = Vector2(240,120)
+	button.color = Color.RED
+	room.add_child(button)
+	var shot := await frame()
+	var center := shot.get_pixel(480,270)
+	check(center.r>0.9 and center.g<0.1,"time stop leaves the room overlay untouched")
+	room.size = Vector2(2400,1080)
+	check(live.position==room.size*0.5 and (live.scale*live.border.size).is_equal_approx(room.size),"a paused relay fits a wider room without another packet")
+	var origin: Vector2 = live.clock_show.post.get_shader_parameter("origin")
+	check(origin.is_equal_approx(live.hull.get_global_transform_with_canvas().origin*0.5),"the frozen wave is recentered with the arena")
+	live.reset(0)
