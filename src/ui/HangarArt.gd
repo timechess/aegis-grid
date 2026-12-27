@@ -1,8 +1,14 @@
 extends "PortConsole.gd"
 
+# The protocol column ends above chat even with every faction expanded.
+# Keep the market hint and the four transient call signs on separate rows.
+const CREW_CHAT := Rect2(49,988,274,65)
+const CREW_HINT := Rect2(365,993,1080,31)
+const CREW_SIGNALS := Rect2(354,1027,1112,50)
+
 # The side stations are fixed to the hull. The central well stays open, with
 # a rail above the stores and one uninterrupted lip beneath the prices.
-func bridge(view: Rect2) -> void:
+func bridge(view: Rect2,crew := false) -> void:
 	film(view,DEEP,BLACK)
 	var width := view.size.x
 	var x := view.position.x
@@ -41,8 +47,11 @@ func bridge(view: Rect2) -> void:
 	tick(p,4,14,ICE)
 	tick(p,14,4,ICE)
 	halo(p,42,Color(ACTIVE,0.56))
-	slashes(Vector2(348,1051),6,Color("505e63"),13,12)
-	edge(Vector2(441,1045),Vector2(1466,1045),STEEL,2)
+	if crew:
+		rule(CREW_HINT.position.x,CREW_HINT.end.y,CREW_HINT.size.x,STEEL)
+	else:
+		slashes(Vector2(348,1051),6,Color("505e63"),13,12)
+		edge(Vector2(441,1045),Vector2(1466,1045),STEEL,2)
 	flush()
 
 func route(wave: int,bosses: Array) -> void:
@@ -171,8 +180,8 @@ func mounted(b: Rect2,cargo: bool,ink: Color,elite: bool,hot: bool) -> void:
 # A silhouette on the daylight side of an orbital yard. Only painted when
 # the pact column has room. The curve is sampled along x to keep both ends
 # inside the column without a scissor rectangle.
-func observatory() -> void:
-	var base := Vector2(43,1022)
+func observatory(crew := false) -> void:
+	var base := Vector2(43,CREW_CHAT.position.y-10 if crew else 1022)
 	for i in 74:
 		var point := base+Vector2(fposmod(i*121.24,283),-fposmod(i*76.15,217))
 		disc(point,1.9 if i%9==0 else 1.2,Color("b8ddeb66"))

@@ -6,7 +6,9 @@ const Msg: Dictionary = Lex.ZH.messages
 # One selector above all room screens. The same atlas cells are drawn in
 # the lobby berths, pilot list and the temporary transmissions in port.
 const Party := preload("Party.gd")
+const Routes := preload("Routes.gd")
 const Deck := preload("CrewDeck.gd")
+const Hangar := preload("res://src/ui/HangarArt.gd")
 const Chart := preload("res://src/ui/StarChart.gd")
 const L := Chart.L
 const COLS := 6
@@ -108,7 +110,7 @@ func button() -> Rect2:
 	if party.room.s.stage=="lobby": return Deck.LOBBY_CHAT
 	if party.room.s.stage=="strategy": return Rect2(1016,34,224,58)
 	if party.room.s.stage in Party.Room.PICKS: return Deck.DRAFT_CHAT
-	if _market(): return Rect2(460,1003,204,55)
+	if _market(): return Hangar.CREW_CHAT
 	return Rect2(50,979,216,60)
 
 func cell(index: int) -> Rect2:
@@ -230,6 +232,22 @@ func _call_button() -> void:
 	var opacity: float = crew.art._visibility(b,party.watching>0) if small and _battle() else 1.0
 	Deck.chat_button(self,b,over,opacity)
 
+static func market_cell(index: int) -> Rect2:
+	var row := Hangar.CREW_SIGNALS
+	var width := row.size.x/Routes.CAPACITY
+	return Rect2(row.position+R*width*index,Vector2(width-6,row.size.y))
+
+func _market_signal(index: int,id: int,callsign: String) -> void:
+	var b := market_cell(index)
+	var color: Color = crew.art.COLORS[id-1]
+	var alpha := _opacity(id)
+	Chart.plate(self,b,Color("102033",0.92*alpha),Color(color,0.39*alpha),6)
+	var center := b.position+Vector2(30,b.size.y*0.5)
+	sticker(self,id,center,48)
+	var width := b.size.x-70
+	var pt := L.fitted(Chart.FONT,callsign,width,20)
+	draw_string(Chart.FONT,center+Vector2(31,pt*0.34),callsign,HORIZONTAL_ALIGNMENT_LEFT,width,pt,Color(color,alpha))
+
 func _inbox() -> void:
 	var board: bool = crew.flow.builds.visible
 	var intro: bool = crew.flow.approach.visible
@@ -242,10 +260,7 @@ func _inbox() -> void:
 		var pilot: Dictionary = party.room.s.pilots[id]
 		if intro and pilot.life>0: continue
 		if row:
-			var p := Vector2(716+193*index,1038)
-			sticker(self,id,p,83)
-			var tint := Color(crew.art.COLORS[id-1],_opacity(id))
-			draw_string(Chart.FONT,p+Vector2(47,7),pilot.name,HORIZONTAL_ALIGNMENT_LEFT,98,L.fitted(Chart.FONT,pilot.name,98,19),tint)
+			_market_signal(index,id,pilot.name)
 			index += 1
 			continue
 		var pt := Vector2(48,824-118*index) if board else Vector2(99,854-148*index)
@@ -262,7 +277,10 @@ func _inbox() -> void:
 		Chart.plate(self,nameplate,Color("081218",0.95*fade),Color(ink,0.64*fade),6)
 		var max_w := w-9
 		var font_size := L.fitted(Chart.FONT,pilot.name,max_w,19)
-		draw_string(Chart.FONT,nameplate.position+Vector2(4,22),pilot.name,MID,max_w,font_size,ink)
+		if font_size==12 and Chart.FONT.get_string_size(pilot.name,MID,-1,font_size).x>max_w:
+			draw_multiline_string(Chart.FONT,nameplate.position+Vector2(4,12),pilot.name,MID,max_w,font_size,2,ink,TextServer.BREAK_GRAPHEME_BOUND)
+		else:
+			draw_string(Chart.FONT,nameplate.position+Vector2(4,22),pilot.name,MID,max_w,font_size,ink)
 		index += 1
 
 func _picker() -> void:

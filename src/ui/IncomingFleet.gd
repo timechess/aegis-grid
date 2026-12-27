@@ -42,7 +42,6 @@ func show_ship(key: String,at: Vector2,bounds: Vector2,known: bool) -> void:
 
 func plot(desk: Control,run: Run,seen: Dictionary,mouse: Vector2) -> bool:
 	used = 0
-	show()
 	var focus := ""
 	var plan := run.voyage
 	desk.label(LEFT,493,Msg.handbook_incoming,24,Chart.WHITE)

@@ -249,7 +249,7 @@ func available_factions() -> void:
 		if step>110:
 			label(147,y+47,L.msg("dock_active_upgrade")%[r.p.required(i),r.p.required(i,true)],17,DIM,167)
 		row += 1
-	hangar.observatory()
+	hangar.observatory(r.cooperative)
 
 func faction_rows(preview := -1) -> void:
 	label(49,148,Msg.dock_factions,25)
@@ -261,7 +261,7 @@ func faction_rows(preview := -1) -> void:
 		return
 	var step := minf(89,792.0/list.size())
 	var key_y := minf(997,213+step*list.size())
-	if key_y<797: hangar.observatory()
+	if key_y<797: hangar.observatory(r.cooperative)
 	var index := preview if preview>=0 else offer
 	var slot := inspect_slot(preview)
 	var n := inspected_module(slot,index)
@@ -636,14 +636,19 @@ func fittings(preview := -1) -> void:
 			for t: int in r.tags(index):
 				if t in Run.CARGO_PACTS: counted.append(L.t(P.NAMES[t]))
 			if counted.size(): hint = L.msg("dock_cargo_counts")+L.list(counted)
+	var ink := AQUA
 	if lights.overflow and not hint and r.note.is_empty():
 		var names := PackedStringArray()
 		for reward in r.waiting: names.append(L.t(D[reward.id].name))
-		label(365,1026,L.msg("dock_waiting")+L.list(names),20,alert,1080)
-		return
+		hint = L.msg("dock_waiting")+L.list(names)
+		ink = alert
 	if not hint: hint = r.note
-	if hint: label(365,1026,hint,20,AQUA,1080)
-	elif r.frozen and not r.fitting and not read_only: label(365,1026,Msg.dock_frozen_until_next_dock,20,AQUA,1080)
+	if not hint and r.frozen and not r.fitting and not read_only: hint = Msg.dock_frozen_until_next_dock
+	if hint:
+		var row := hangar.CREW_HINT
+		var line := L.t(hint)
+		var at := Vector2(row.position.x,row.position.y+23 if r.cooperative else 1026)
+		draw_string(Type.body(),at,line,HORIZONTAL_ALIGNMENT_LEFT,row.size.x,L.fitted(Type.body(),line,row.size.x,20),ink)
 
 # Show receivers for this exact card, with the current partner and any
 # added badges. Use the same snapshot as award(), never a separate rule.
@@ -695,9 +700,10 @@ func inspector(preview := -1) -> void:
 	var index := preview if preview>=0 else offer
 	var slot := inspect_slot(preview)
 	var n := inspected_module(slot,index)
+	radar.visible = not n and not r.fitting and not modal_open()
 	if not n:
 		var contact := false
-		if not r.fitting and not modal_open():
+		if radar.visible:
 			contact = radar.plot(self,r,flow.session.encounters() if flow else {},pointer)
 		if not contact:
 			label(x,148,Msg.dock_ship_stats,25,TEXT)
@@ -1215,11 +1221,11 @@ func _draw() -> void:
 	offset = (size-Vector2(1920,1080))/2
 	draw_set_transform(offset)
 	hangar.c = self
-	if not drafting and r.pending.is_empty(): hangar.bridge(Rect2(-offset,size))
+	if not drafting and r.pending.is_empty(): hangar.bridge(Rect2(-offset,size),r.cooperative)
 	drag_badge.visible = drag_from>=0 and not modal_open() and not drafting
 	if drag_badge.visible: drag_badge.queue_redraw()
 	radar.position = offset
-	radar.hide()
+	if drafting or not r.pending.is_empty(): radar.hide()
 	lights.position = offset
 	lights.visible = lights.is_processing() and not drafting and not modal_open()
 	lights.elite.clear()

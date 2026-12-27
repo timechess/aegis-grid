@@ -798,6 +798,22 @@ func crew_panel_updates() -> void:
 	await RenderingServer.frame_post_draw
 	check(draws[0]==3,"clear the last message before the radio rests")
 	comms.draw.disconnect(count)
+	dock.show_all = true
+	dock.queue_redraw()
+	await RenderingServer.frame_post_draw
+	var chat := comms.button()
+	var hint := dock.hangar.CREW_HINT
+	check(chat==dock.hangar.CREW_CHAT and not chat.intersects(hint),"port instructions have their own row above the crew")
+	check(dock.zones.all(func(zone: Array) -> bool: return not chat.intersects(zone[0])),
+			"the expanded faction list and market controls stay clear of chat")
+	var previous := Rect2()
+	for i in comms.Routes.CAPACITY:
+		var b := comms.market_cell(i)
+		check(not b.intersects(previous) and not b.intersects(hint) and dock.hangar.CREW_SIGNALS.encloses(b),
+				"each transmission clears the instructions and adjacent call signs")
+		previous = b
+	dock.show_all = false
+	dock.queue_redraw()
 
 func crew_controls() -> void:
 	var f := lab.flow
