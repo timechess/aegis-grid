@@ -61,13 +61,21 @@ func _ready() -> void:
 	reset(0)
 
 func reset(id: int) -> void:
+	finishing = false
+	seen.clear()
+	passage_id = 0
+	heard_until = 0
+	_reset_stream(id)
+
+# A gap discards interpolation state. Only a new pilot or battle starts
+# a new cue history. A late packet may still belong to the report tail.
+func _reset_stream(id: int) -> void:
 	if spectacle: spectacle.reset()
 	if audio is Frame.Audio and (subject!=id or latest!=null): audio.clear_combat()
 	fx.dials.clear()
 	fx.panel = Frame.DisplayState.blank()
 	restore_fire()
 	subject = id
-	finishing = false
 	collapsing = false
 	ordnance.show()
 	discharge.show()
@@ -76,9 +84,6 @@ func reset(id: int) -> void:
 	latest = null
 	frames.clear()
 	span = null
-	seen.clear()
-	passage_id = 0
-	heard_until = 0
 	sector = Sector.new()
 	previous_ms = -1
 	last_step = -1
@@ -102,11 +107,12 @@ func accept(packet: PackedByteArray, seq: int, now: int, viewport: Vector2) -> b
 	var data := Wire.unpack(packet,true)
 	if not Frame.newer(data,seq,number): return false
 	var frame := Frame.new()
-	if not frame.decode(data,seq) or (latest and frame.stamp<=latest.stamp): return false
+	# Successive physics ticks can send urgent updates in the same millisecond.
+	if not frame.decode(data,seq) or (latest and frame.stamp<latest.stamp): return false
 	# A newly subscribed pilot, a pause, or a long network stall all start
 	# from an independent anchor. Never fast forward through an old battle.
 	if latest and (frame.tick-number>30 or frame.stamp-latest.stamp>550 or now-received>550):
-		reset(subject)
+		_reset_stream(subject)
 	var offset := float(now-frame.stamp)
 	if latest:
 		var variation := absi((now-received)-(frame.stamp-latest.stamp))
@@ -160,7 +166,8 @@ func _process(delta: float) -> void:
 # an already displayed action and never predicts hits beyond the last anchor.
 func present(now: int) -> void:
 	if frames.is_empty(): return
-	var elapsed := maxi(0,now-previous_ms) if previous_ms>=0 else 0
+	var anchor := previous_ms<0
+	var elapsed := 0 if anchor else maxi(0,now-previous_ms)
 	previous_ms = now
 	var target := now-clock_offset-delay
 	var previous := play_ms
@@ -204,7 +211,7 @@ func present(now: int) -> void:
 	feedback.suppress_ram_flash = steady or sector.hit_fx>0
 	_flight(t)
 	feedback.advance_fx((play_ms-previous)/1000.0,ship.pos)
-	_events(first)
+	_events(first,anchor)
 	if next!=first: _events(next)
 	if spectacle: spectacle.present((play_ms-previous)/1000.0)
 	if audio: _strikes(first)
@@ -347,7 +354,7 @@ func _present_special(ray: Dictionary) -> void:
 	_ensure_clock()
 	spectacle.launch(ray,maxi(1,ray.slots),ray.threads)
 
-func _events(frame: Frame) -> void:
+func _events(frame: Frame, anchor := false) -> void:
 	if audio:
 		for cue: String in frame.accents:
 			var start: int = frame.accents[cue]
@@ -378,7 +385,9 @@ func _events(frame: Frame) -> void:
 			_remember(key)
 			audio.trick(cue,1)
 	for id: int in frame.flashes:
-		if seen.has(id): continue
+		# A fresh anchor restores surviving geometry but not its old sound.
+		var repeated := seen.has(id)
+		if repeated and not anchor: continue
 		var flash: Feedback.Flash = frame.flashes[id]
 		var age := flash.age+(play_ms-frame.stamp)*0.001
 		if age<0: continue
@@ -388,7 +397,7 @@ func _events(frame: Frame) -> void:
 		flash.reduced = steady
 		if feedback.events.size()>=Feedback.MAX_EVENTS: feedback.events.pop_front()
 		feedback.events.append(flash)
-		if audio and age<0.1:
+		if audio and not repeated and age<0.1:
 			audio.source_pos = flash.origin
 			# Spectator frames carry the impact, not the pilot's ram chain.
 			if flash.kind=="slam": audio.trick("slam",1)

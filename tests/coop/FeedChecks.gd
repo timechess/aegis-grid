@@ -587,14 +587,54 @@ func projectile_history() -> void:
 	check(shots.size()==Shots.SHOT*Shots.MAX_SHOTS and Shots.restore_shots(shots,22,index),"bounded shot history fits the wire decoder")
 	check(logbook.projectiles(22+Log.HISTORY+1).size()==Log.MAX_FLYING,"retired rounds age out of the replay window")
 
-func wrapped_projectile() -> void:
+func launch_lane() -> void:
 	var lane := {"seat":1,"groups":["SS"],"hull":1.0,"hit":1.0,"basis":0,"cap":0,"extra":0,"bounty":0}
 	lab.flow.launch(Voyage.new(1,RandomNumberGenerator.new(),"",null,0,0,lane))
+	lab.tick = 20
+
+func stream_restart() -> void:
+	launch_lane()
+	var viewport := Vector2(1280,720)
+	var probe := SoundProbe.new()
+	view.reset(1)
+	view.audio = probe
+	lab.fx = Game.ModuleFX.new(lab,Game.Run.new())
+	lab.fx.now = lab.tick
+	lab.fx.sound_ticks.dial_brake = lab.tick
+	lab.feedback.receive("nova",Z,Vector2.LEFT,lab.tick,lab.ship.tune,false)
+	var counts := PackedByteArray([1,0,0,0])
+	check(view.accept(Live.capture(lab,711,1000,counts),711,3000,viewport),"first anchor before the pause")
+	view.set_process(false)
+	check(probe.played==[["dial_brake",1],"nova"],"one module and one impact sound")
+	view.finishing = true
+	lab.tick += 4
+	lab.feedback.advance_fx(4.0/60,Z)
+	var late := Live.capture(lab,711,1700,counts)
+	check(view.accept(late,711,3700,viewport),"same sender resumes on a fresh anchor")
+	view.set_process(false)
+	check(view.finishing and view.frames.size()==1,"a late anchor retains the report tail")
+	check(probe.played.size()==2 and view.feedback.events.size()==1,"restore a recent impact without replaying its sound")
+	lab.tick += 1
+	counts[0] = 0
+	var final_hit := Live.capture(lab,711,1700,counts)
+	check(view.accept(final_hit,711,3701,viewport),"successive urgent kills can share a millisecond")
+	view.present(3900)
+	check(view.span.a.tally==counts and view.play_tick==lab.tick,"same-millisecond final tally is displayed")
+	check(not view.accept(final_hit,711,3901,viewport) and not view.accept(late,711,3901,viewport),"replayed ticks still rejected")
+	lab.tick += 1
+	check(not view.accept(Live.capture(lab,711,1699),711,3902,viewport),"reject a time reversal even on a newer tick")
+	view.reset(2)
+	check(not view.finishing and view.seen.is_empty(),"changing pilots starts a new event history")
+	view.audio = null
+	probe.free()
+	lab.fx = null
+
+func wrapped_projectile() -> void:
+	launch_lane()
 	var run := Game.Run.new()
 	run.slots[0] = run.card(100)
 	run.rebuild()
 	lab.fx = Game.ModuleFX.new(lab,run)
-	lab.tick = 20
 	var edge := lab.sector.half_size.x
 	lab.emit_shot(Vector2(edge-40,0),Vector2.RIGHT*1920,Game.Round.BASIC,10,{"shield":true,"hot":true})
 	var first := Live.Frame.new()
@@ -1083,6 +1123,7 @@ func _ready() -> void:
 	overlay.add_child(view)
 	if graphical: sky_warning()
 	impact_sounds()
+	stream_restart()
 	wrapped_projectile()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 327
