@@ -451,7 +451,7 @@ func _reward() -> void:
 		var ink := Color(art.Marks.TRIM[Run.DATA[id].tier]) if module else Color(Text.ACCENT[id])
 		var rect := box(i)
 		var pos := rect.position
-		var center := pos+Vector2(261,161)
+		var center := pos+Vector2(rect.size.x*0.5,Supply.DIAL_Y)
 		var category := Msg.mode_panel_combat_module if module else Msg.mode_panel_activate_faction
 		var title: String = Run.DATA[id].name if module else P.NAMES[id]
 		var settle := 1.0 if steady or selected!=i else smoothstep(0.0,SETTLE_SECONDS,flow.clock-focused_at)
@@ -461,13 +461,13 @@ func _reward() -> void:
 		if grow:
 			category = Msg.modules_strengthen_faction
 			_text(pos.x+334,pos.y+351,L.msg("dock_stacks")%S.amount(option),30,ink,150,HORIZONTAL_ALIGNMENT_RIGHT)
-		_text(pos.x+36,pos.y+50,"0%d"%(i+1),24,ink,47)
-		_text(pos.x+93,pos.y+50,category,23,ink,288)
+		_text(pos.x+36,pos.y+42,"0%d"%(i+1),24,ink,47)
+		_text(pos.x+93,pos.y+42,category,23,ink,288)
 		if module:
-			art.Marks.rank(self,Run.DATA[id].tier,pos+Vector2(459,42),28)
+			art.Marks.rank(self,Run.DATA[id].tier,pos+Vector2(459,34),28)
 			art.paint(self,(size-VIEW)*0.5,id,center,189,[])
 		else:
-			draw_texture_rect(Icons[id],Rect2(center-Vector2.ONE*96,Vector2.ONE*192),false,ink)
+			draw_texture_rect(Icons[id],Rect2(center-Vector2.ONE*88,Vector2.ONE*176),false,ink)
 		_text(pos.x+36,pos.y+351,title,39,WHITE,298 if grow else 447)
 		_body(pos+Vector2(37,399),449,descriptions[i],Color("cee0e9"),5,25)
 	_loadout()
@@ -518,8 +518,8 @@ func _swap() -> void:
 		var ink := Port.ACTIVE if selected==i else DIM
 		panel.key(b,Port.ACTIVE,selected==i,highlights.over(b))
 		_text(p.x+39,p.y+43,"%02d   /   "%(i+1)+L.t(Run.PART[i/2]),22,ink,314)
-		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(69,112),87,[])
-		_text(p.x+133,p.y+121,Run.DATA[n].name,29,WHITE,224)
+		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(81,112),87,[])
+		_text(p.x+140,p.y+121,Run.DATA[n].name,29,WHITE,217)
 
 func _draw() -> void:
 	if not visible: return
