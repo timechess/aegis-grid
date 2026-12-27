@@ -841,6 +841,7 @@ func relay_show() -> void:
 				check(show_fx.stage.rays.size()==1,"single replay of pilot event")
 				check(show_fx.veil.get_canvas_layer_node()==view.get_canvas_layer_node() and show_fx.veil.size==view.sector.arena_size,"time stop covers the viewed arena")
 				check_relay_tail(show_fx)
+				check_interrupted_volley(show_fx,packet)
 		else:
 			check(view.latest.beams[0].first,"signature streamed on the triggering ray")
 			check((not show_fx or not show_fx.active) and not lab.audio.music.clock_held,"only Chrono stops time")
@@ -900,6 +901,31 @@ func check_relay_tail(show_fx: Live.ClockShow) -> void:
 		check(view.sky.get_shader_parameter("impact")==0 and view.sky.get_shader_parameter("wave_a")==Vector4.ZERO,"impact and wave fade together")
 	view.present(31000)
 	check(not show_fx.active and not show_fx.veil.visible,"the final volley clears without another packet")
+
+func check_interrupted_volley(show_fx: Live.ClockShow,packet: PackedByteArray) -> void:
+	var viewport := Vector2(1920,1080)
+	var start := lab.tick
+	view.reset(3)
+	check(view.accept(packet,709,32000,viewport),"a new battle starts its own full volley")
+	view.set_process(false)
+	var first := show_fx.stage.rays[0]
+	lab.tick += 4
+	lab.fx.now = lab.tick
+	lab.fx.glow(lab.ship.pos,lab.ship.pos+Vector2.RIGHT*260,"ffffff",24,20,52)
+	lab.fx.rays.back().merge({"slots":2,"threads":10,"contacts":[lab.ship.pos]})
+	check(view.accept(Live.capture(lab,709,23200),709,32700,viewport),"second lance after a paused sender")
+	view.set_process(false)
+	check(show_fx.stage.full and show_fx.veil.visible and lab.audio.music.clock_held,
+			"the second lance keeps the full clock treatment through a stream gap")
+	check(show_fx.stage.rays.size()==2 and show_fx.stage.rays[0]==first and not first.played,
+			"the held first lance survives without being launched twice")
+	lab.tick += 45
+	lab.fx.now = lab.tick
+	lab.fx.rays.clear()
+	check(view.accept(Live.capture(lab,709,24000),709,33500,viewport),"fresh anchor after the discharge")
+	check(not show_fx.active and not lab.audio.music.clock_held,"an expired volley cannot hold a later stream")
+	lab.tick = start
+	lab.fx.now = start
 
 func module_anchor() -> void:
 	const M := Live.Frame.DisplayState

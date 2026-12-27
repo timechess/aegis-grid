@@ -67,8 +67,8 @@ func reset(id: int) -> void:
 
 # A gap discards interpolation state. Only a new pilot or battle starts
 # a new cue history. A late packet may still belong to the report tail.
-func _reset_stream(id: int) -> void:
-	if clock_show: clock_show.reset()
+func _reset_stream(id: int,keep_volley := false) -> void:
+	if clock_show and not keep_volley: clock_show.reset()
 	if audio is Frame.Audio and (subject!=id or latest!=null): audio.clear_combat()
 	fx.dials.clear()
 	fx.panel = Frame.DisplayState.blank()
@@ -101,6 +101,15 @@ func _reset_stream(id: int) -> void:
 	hide()
 	set_process(false)
 
+# The sender can pause between two lances. An overlapping, already
+# presented beam identifies the same volley without replaying its opener.
+func _continues_volley(frame: Frame) -> bool:
+	if not clock_show or not clock_show.active or clock_show.released: return false
+	for ray: Dictionary in frame.beams:
+		if ray.kind!=52 or ray.get("linked",false) or ray.threads!=10 or ray.end<=frame.tick: continue
+		if seen.has(Vector2i(52,ray.end-ray.life)): return true
+	return false
+
 func accept(packet: PackedByteArray, seq: int, now: int, viewport: Vector2) -> bool:
 	var data := Wire.unpack(packet,true)
 	if not Frame.newer(data,seq,number): return false
@@ -110,7 +119,7 @@ func accept(packet: PackedByteArray, seq: int, now: int, viewport: Vector2) -> b
 	# A newly subscribed pilot, a pause, or a long network stall all start
 	# from an independent anchor. Never fast forward through an old battle.
 	if latest and (frame.tick-number>30 or frame.stamp-latest.stamp>550 or now-received>550):
-		_reset_stream(subject)
+		_reset_stream(subject,_continues_volley(frame))
 	var offset := float(now-frame.stamp)
 	if latest:
 		var variation := absi((now-received)-(frame.stamp-latest.stamp))
