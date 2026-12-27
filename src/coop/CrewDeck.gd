@@ -15,6 +15,38 @@ func rail(x: float,y: float,w: float) -> void:
 	screw(p+Vector2(9,0))
 	screw(q-Vector2(9,0))
 
+# Fifteen notches grouped by boss encounters. The wave count is also
+# printed on the glass so the bar is optional for understanding the result.
+func journey(p: Vector2,wave: int,amount: float,ink: Color) -> void:
+	var end := p+Vector2(351,0)
+	rib(p,end,18,EDGE,BLACK)
+	for i in 15:
+		var at := p+Vector2(6+23*i,0)
+		var high := 10.0 if i%5==4 else 6.0
+		var lit := i<wave and i<15*amount
+		var light := ink if lit else EDGE
+		var a := at+Vector2(3,-high)
+		var b := at+Vector2(-1,high)
+		sheet(a,a+Vector2(17,0),b,b+Vector2(17,0),light,light.darkened(0.37))
+		if lit and i==wave-1:
+			halo(at+Vector2(9,0),30,Color(ink,0.50),1.8)
+			edge(a,a+Vector2(17,0),FROST,2)
+	flush()
+
+func share_bar(p: Vector2,w: float,fraction: float,ink: Color) -> void:
+	var base := Rect2(p-Vector2(0,8),Vector2(w,16))
+	film(base.grow(3),BLACK,EDGE)
+	film(base,Color("07121e"),FACE)
+	if fraction>0:
+		var fill := Rect2(base.position,Vector2(w*fraction,16))
+		film(fill,ink,ink.darkened(0.36))
+		edge(fill.position,fill.position+Vector2(fill.size.x,0),Color(FROST,0.62),1.8)
+		halo(p+Vector2(fill.size.x,0),25,Color(ink,0.36),1.8)
+	for i in range(1,10):
+		var at := p+Vector2(i*w/10,0)
+		edge(at-Vector2(0,8),at+Vector2(0,8),BLACK,2 if i!=5 else 4)
+	flush()
+
 func stations(b: Rect2,n: int) -> void:
 	film(b,Color("162c41"),Color("08131e"))
 	rail(b.position.x,b.position.y,b.size.x)
