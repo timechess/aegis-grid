@@ -6,7 +6,7 @@
       "Archive", "Dock", "Market", "ModeFlow", "Modes", "Session", "StrategyRecords", "Voyage",
       "Boss", "Duel", "Endurance", "Fleet", "NewFleet", "Passage", "Sector", "BossTrace",
       "Control", "Flight", "PilotInput", "Rebound", "Style", "Pilot", "Visual", "Signal",
-      "Music", "Assistant", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown"
+      "Music", "Assistant", "AssistantIdle", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown"
     ],
     "Coop": ["Feed", "StrategyDraft", "Room", "RelayConsole", "Peers", "Wire"],
     "AI": ["Autopilot"],
@@ -16,7 +16,7 @@
   "graphics": {
     "required": ["ImpactPixels", "Interface", "Render", "Shutdown"],
     "optional": ["Dock", "Duel", "Flight", "Pact", "Sector", "Pilot", "Signal", "Feed", "RelayConsole",
-                 "Assistant", "Bridge", "BridgeArchive", "PortArrival"],
+                 "Assistant", "AssistantIdle", "Bridge", "BridgeArchive", "PortArrival"],
     "flags": [
       "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
       "--resolution", "1920x1080", "--position", "-3200,-1800", "--disable-vsync"

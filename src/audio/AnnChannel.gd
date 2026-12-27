@@ -8,7 +8,7 @@ const Chinese: Dictionary = preload("res://assets/i18n/ann_zh_CN.json").data
 const Text := preload("res://src/ui/FlightText.gd")
 const Faces := preload("res://src/ui/bridge/Type.gd")
 const DIR := "res://assets/audio/ann/"
-# Only the end of playback starts the gap, never a screen transition.
+# Ordinary calls keep their gap across scenes. Menu chatter yields on departure.
 const HARD_GAP := 8.
 const INTRO := 3
 const NOTICE := 4
@@ -33,6 +33,7 @@ var start_at := 0.
 var expires := 0.
 var last_at := -100.
 var quiet_until := 0.
+var last_was_idle := false
 var last: Dictionary = {}
 var recent: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -56,6 +57,14 @@ func reset_channel() -> void:
 	next = ""
 	_end()
 
+func dismiss_idle() -> void:
+	# Do not cut a report or waive its cooldown when closing the bridge.
+	if next_priority==IDLE: next = ""
+	if not last_was_idle: return
+	if active!="": _end()
+	quiet_until = timer
+	last_was_idle = false
+
 func _end() -> void:
 	if active!="": quiet_until = timer+HARD_GAP
 	output.stop()
@@ -75,9 +84,13 @@ func available() -> bool:
 	return enabled and (audible or captions) and active=="" and timer>=quiet_until
 
 func reserve(event: String, number: int, rank: int, context: String, delay: float, ttl: float, cooldown := 0.) -> bool:
-	if not available(): return false
 	var key := event+("_warm_" if warm else "_sys_")+str(number)
+	return reserve_line(key,rank,context,delay,ttl,cooldown)
+
+func reserve_line(key: String, rank: int, context: String, delay: float, ttl: float, cooldown := 0.) -> bool:
+	if not available() or not Bank.has(key): return false
 	if next!="" and rank<=next_priority: return false
+	var event := key.get_slice("_warm_" if warm else "_sys_",0)
 	if float(recent.get(event,-1000.))+cooldown>timer: return false
 	next = key
 	next_scope = context
@@ -89,8 +102,10 @@ func reserve(event: String, number: int, rank: int, context: String, delay: floa
 func _start() -> void:
 	active = next
 	next = ""
-	var group := active.get_slice("_warm_" if warm else "_sys_",0)
-	last[group] = active.right(1).to_int()
+	last_was_idle = next_priority==IDLE
+	var separator := "_warm_" if warm else "_sys_"
+	var group := active.get_slice(separator,0)
+	last[group] = active.get_slice(separator,1).to_int()
 	recent[group] = timer
 	last_at = timer
 	played = 0.

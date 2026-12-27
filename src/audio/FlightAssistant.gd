@@ -8,7 +8,7 @@ const Rhythm := preload("res://src/flight/PilotRhythm.gd")
 const Stats := preload("res://src/enemies/EnemyStats.gd")
 const LOW_ARMOR := .25
 const STACK_GAIN := 12
-const IDLE_DELAY := {"window":20.,"home":32.,"mode":32.,"catalog":35.,"port":40.}
+const IDLE_DELAY := {"window":20.,"home":32.,"mode":32.,"catalog":35.}
 var flow: Control
 var lab: Node
 var heard_intro := false
@@ -16,6 +16,8 @@ var focused := true
 var idle := 0.
 var idle_place := ""
 var idle_sent := false
+var idle_played := {}
+var last_idle := ""
 var departure_line := ""
 var pilot_interval := -1
 var last_grade := -1
@@ -28,6 +30,7 @@ func attach(owner_flow: Control) -> void:
 	lab = flow.lab
 	flow.bridge.assistant_chosen.connect(select_voice)
 	flow.bridge.optics_online.connect(greet)
+	flow.bridge.hidden.connect(dismiss_idle)
 	lab.audio.silenced.connect(_scene_audio_stopped)
 	get_window().focus_exited.connect(_focus.bind(false))
 	get_window().focus_entered.connect(_focus.bind(true))
@@ -52,6 +55,9 @@ func select_voice(kind: bool) -> void:
 	warm = kind
 	recent.clear()
 	last.clear()
+	idle_played.clear()
+	last_idle = ""
+	idle_sent = false
 	heard_intro = false
 	idle = 0.
 
@@ -65,6 +71,12 @@ func greet() -> void:
 
 func _start() -> void:
 	super._start()
+	if last_was_idle:
+		# Only consume a line once it actually starts, never on a canceled request.
+		last_idle = active
+		idle_played[active] = true
+		recent["idle"] = timer
+		recent["idle/"+idle_place] = timer
 	if active.begins_with("first_link_") and not lab.preferences.met_ann:
 		lab.preferences.met_ann = true
 		lab.preferences.save()
@@ -108,9 +120,7 @@ func destroyed(key: String, boss: bool) -> void:
 		boss_destroyed = true
 		var event := _mode()+"boss"
 		var count := 2 if _mode()=="a_" else 3
-		var number := variant(event,count)
-		if warm and _mode()=="m_" and number==2 and lab.duel.armor<lab.duel.pacts.armor*.5: number = 1
-		reserve(event,number,OUTCOME,"result",.54,1.75,8.)
+		reserve(event,variant(event,count),OUTCOME,"result",.54,1.75,8.)
 	elif key in Stats.ELITE:
 		var event := _mode()+"elite"
 		reserve(event,variant(event,2 if _mode()=="a_" else 3),NOTICE,"fight",.26,.6,22.)
@@ -225,15 +235,34 @@ func _valid(context: String, place: String) -> bool:
 		"grade": return place=="flight" and lab.pilot!=null and lab.pilot.rhythm.grade==last_grade
 		_: return place==context
 
+func _idle_line(place: String) -> String:
+	# The ID prefix records the original script category, not the current screen.
+	# Draw from real keys: new warm stories have gaps and no system counterparts.
+	var marker := "_warm_" if warm else "_sys_"
+	var candidates: Array[String] = []
+	var fresh: Array[String] = []
+	for id: String in Bank:
+		var group := id.get_slice(marker,0)
+		if group not in ["window","console","catalog","dock"] or id==last_idle: continue
+		if not warm:
+			# Status reports must still describe the hardware in use.
+			if group=="dock" or (group=="catalog" and place!="catalog"): continue
+			if id=="window_sys_3" and place!="window": continue
+		if id=="catalog_warm_1" and not voyage_seen: continue
+		candidates.append(id)
+		if not idle_played.has(id): fresh.append(id)
+	if fresh.is_empty():
+		idle_played.clear()
+		fresh = candidates
+	return fresh[rng.randi_range(0,fresh.size()-1)] if not fresh.is_empty() else ""
+
 func _idle_call(place: String, delta: float) -> void:
 	if idle_place!=place:
 		idle_place = place
 		idle = 0.
-		idle_sent = false
+		# A continuing story also counts for the page the pilot just opened.
+		idle_sent = last_was_idle and active!=""
 	if idle_sent or not IDLE_DELAY.has(place): return
-	if place=="port" and (flow.dock.drafting or flow.dock.arrival.visible or flow.dock.modal!="" or not flow.dock.r.pending.is_empty()):
-		idle = 0.
-		return
 	idle += delta
 	if idle<IDLE_DELAY[place]: return
 	# Reaching the idle threshold during a line or its gap consumes the event.
@@ -242,29 +271,17 @@ func _idle_call(place: String, delta: float) -> void:
 		idle_sent = true
 		return
 	if timer-last_at<18. or timer-float(recent.get("idle",-120.))<65.: return
-	var group := place
-	var number := 1
-	match place:
-		"window": number = variant("window",3)
-		"home","mode":
-			group = "console"
-			number = variant(group,2) if warm else (2 if place=="mode" else 1)
-		"catalog": number = variant(group,2) if voyage_seen or not warm else 2
-		"port":
-			group = "dock"
-			var run: Run = lab.campaign
-			var fitted := false
-			for slot in 8:
-				if run.at(slot): fitted = true
-			number = variant(group,2) if fitted or warm else 1
-			if warm and run.wave<=1: number = 2
-	if reserve(group,number,IDLE,place,.18,1.1,90.):
+	if timer-float(recent.get("idle/"+place,-120.))<90.: return
+	var key := _idle_line(place)
+	if key!="" and reserve_line(key,IDLE,place,.18,1.1):
 		idle_sent = true
-		recent["idle"] = timer
 
 func advance(delta: float) -> void:
 	if not enabled: return
 	var place := _where()
+	# A launch flyby also uses the bridge, but belongs to the active voyage.
+	var in_menu: bool = flow.bridge.visible and not flow.bridge.departing and lab.menu and lab.campaign==null
+	if not in_menu: dismiss_idle()
 	audible = not lab.audio.muted and lab.preferences.levels[0]>0 and lab.preferences.levels[3]>0
 	captions = not lab.preferences.captions_off
 	# Silent screens forbid new lines, but keep the audio and captions running.
@@ -276,7 +293,7 @@ func advance(delta: float) -> void:
 		if departure_line!="": _departure()
 		if not flow.bridge.departing: _grade()
 	else: departure_line = ""
-	_idle_call(place,delta)
+	_idle_call(place if in_menu else "",delta)
 	if place=="window": caption_y = 810.
 	elif place=="flight": caption_y = 130.
 	else: caption_y = 1014.

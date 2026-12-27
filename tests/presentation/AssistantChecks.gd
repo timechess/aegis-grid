@@ -16,9 +16,13 @@ func _initialize() -> void:
 func catalog() -> void:
 	var han := RegEx.create_from_string("[一-龥]")
 	var missing := ""
-	var family := {}
-	check(Ann.Bank.size()==148 and Ann.Chinese.size()==148 and Ann.English.size()==148,"two complete voice sets")
+	var shared := 0
+	var stories := 0
+	check(Ann.Bank.size()==256 and Ann.Chinese.size()==256 and Ann.English.size()==256,"complete voice and caption catalogs")
 	for id: String in Ann.Bank:
+		if not Ann.English.has(id) or not Ann.Chinese.has(id):
+			check(false,"missing caption key "+id)
+			continue
 		var item: Dictionary = Ann.Bank[id]
 		var en: Array = Ann.English[id]
 		var zh: Array = Ann.Chinese[id]
@@ -29,16 +33,22 @@ func catalog() -> void:
 			at=t
 		for phrase: String in en:
 			check(not phrase.is_empty() and not han.search(phrase),"English speech caption "+id)
-		for phrase: String in zh:
+		for phrase: String in zh+en:
+			check(not phrase.is_empty() and FontSet.body().get_string_size(phrase,0,-1,29).x<=1133.,"fits without shrinking "+id)
 			for ch in phrase:
-				if not FontSet.MEDIUM.has_char(ch.unicode_at(0)) and ch not in missing: missing+=ch
+				var cp := ch.unicode_at(0)
+				if cp>32 and not FontSet.MEDIUM.has_char(cp) and not FontSet.FALLBACK.has_char(cp) and ch not in missing: missing+=ch
 		var stream := load(Ann.file(id)) as AudioStream
 		check(stream!=null and absf(stream.get_length()-item.length)<.12,"decodable complete line "+id)
 		check(stream!=null and not stream.has_loop(),"non-looping voice "+id)
-		var neutral := id.replace("_warm_","_sys_")
-		family[neutral] = int(family.get(neutral,0))+1
+		if "_sys_" in id:
+			shared += 1
+			check(Ann.Bank.has(id.replace("_sys_","_warm_")),"paired call "+id)
+		elif not Ann.Bank.has(id.replace("_warm_","_sys_")):
+			stories += 1
+			check(id.get_slice("_warm_",0) in ["window","console","catalog","dock"],"warm-only line is a story "+id)
 	check(missing=="","missing subtitle characters "+missing)
-	for id: String in family: check(family[id]==2,"mirrored personality choices "+id)
+	check(shared==74 and stories==108,"74 paired calls and 108 new warm stories")
 	check(ann.output.bus==&"Voice" and AudioServer.get_bus_send(AudioServer.get_bus_index("Voice"))==&"Master","separate voice route")
 
 func advance(duration: float) -> void:
