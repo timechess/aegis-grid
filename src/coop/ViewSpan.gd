@@ -127,6 +127,12 @@ func _pilot() -> void:
 				if jump[axis]!=0 and (shift[axis]*jump[axis]>0 or j==poses.size()-1):
 					jump_step[axis] = minf(jump_step[axis],j)
 
+func bank_at(t: float) -> float:
+	return lerpf(a.lights[0],b.lights[0],t)
+
+func scale_at(t: float) -> Vector2:
+	return a.lights[3].lerp(b.lights[3],t)
+
 func pilot(ship: Model, elapsed: float) -> int:
 	var f := clampf(elapsed/ticks,0,1)*(poses.size()-1)
 	var i := mini(floori(f),poses.size()-2)

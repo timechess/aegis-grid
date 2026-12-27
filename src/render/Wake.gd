@@ -129,9 +129,11 @@ func rebase(delta: Vector2) -> void:
 		for i in MAX_POINTS: paths[lane][i] -= delta
 	for i in debris.size(): debris[i] -= delta
 
-func display(center: Vector2, forward: Vector2) -> void:
+func display(center: Vector2, forward: Vector2, size: Vector2, tilt: float) -> void:
 	core = center
 	engine = forward
+	shape = size
+	bank = tilt
 	queue_redraw()
 
 # One indexed mesh for the two nozzle wakes, wing traces, live flame and sparks.

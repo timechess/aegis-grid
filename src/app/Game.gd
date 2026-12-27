@@ -1221,7 +1221,7 @@ func _display(weight: float) -> void:
 	hull.position = previous_pos.lerp(ship.pos,weight)
 	hull.rotation = lerp_angle(previous_heading.angle(),ship.heading.angle(),weight)+PI/2
 	rings.position = hull.position
-	wake.display(hull.position,Vector2.from_angle(hull.rotation-PI/2))
+	wake.display(hull.position,Vector2.from_angle(hull.rotation-PI/2),hull.scale,hull.bank)
 	discharge.visible = not menu and (fx!=null or ship.pacts.active(Model.Pacts.RAM) or factions.fold>0 or factions.chrono>0)
 	if discharge.visible:
 		if fx: fx.panel = fx.DisplayState.sample(fx)

@@ -172,7 +172,16 @@ func present(now: int) -> void:
 	var target := now-clock_offset-delay
 	var previous := play_ms
 	play_ms = clampf(maxf(previous,minf(target,previous+elapsed*1.18)),frames[0].stamp,latest.stamp)
-	while frames.size()>1 and frames[1].stamp<=play_ms: frames.pop_front()
+	while frames.size()>1 and frames[1].stamp<=play_ms:
+		# A slow display can cross the boundary before recording the last
+		# few nozzle positions. The next span no longer has those poses.
+		if last_step+1<frames[1].tick:
+			var past := span
+			if not past or past.a!=frames[0] or past.b!=frames[1]:
+				past = Span.new(frames[0],frames[1])
+				replayed += past.controls_used
+			_record_wake(past,frames[1].tick-1,false)
+		frames.pop_front()
 	var first := frames[0]
 	var next := frames[1] if frames.size()>1 else first
 	if not span or span.a!=first or span.b!=next:
@@ -233,24 +242,31 @@ func _layout() -> void:
 	sky.set_shader_parameter("sector_id",float(sector.level))
 	sky.set_shader_parameter("extent",background.size)
 
+# Only physical steps enter the history. Sampling a skipped span must not
+# replay a burst of old gun sounds when the display catches up.
+func _record_wake(path: Span, through: int, live: bool) -> void:
+	ship.tune = path.a.craft.tune
+	for step in range(maxi(last_step+1,path.a.tick),through+1):
+		var elapsed := step-path.a.tick
+		path.pilot(ship,elapsed)
+		var weight := float(elapsed)/path.ticks
+		wake.record(ship,path.scale_at(weight),path.a.sector.pulse>0,path.bank_at(weight))
+		if live and ship.shot:
+			hull.flash_muzzles()
+			if audio and not (path.a.optics&511): audio.cue("gun",100.0*(1.0-rings.heat_ratio),hull.overdrive,rings.overload_at)
+	last_step = through
+
 func _flight(t: float) -> void:
 	var a := span.a
 	var b := span.b
-	hull.bank = lerpf(a.lights[0],b.lights[0],t)
+	hull.bank = span.bank_at(t)
 	hull.sweep = lerpf(a.lights[1],b.lights[1],t)
 	rings.heat_ratio = lerpf(a.gauges[1],b.gauges[1],t)
 	rings.overload_at = Sector.Pacts.heat_threshold((a.options>>Frame.FUSE_SHIFT)&3) if a.options&Frame.REACTOR else 0.0
-	hull.scale = a.lights[3].lerp(b.lights[3],t)
+	hull.scale = span.scale_at(t)
 	hull.skin.set_shader_parameter("bank",hull.bank)
 	hull.overdrive = sector.pulse>0
-	# Keep the physical exhaust path at 60 Hz even on a 144 Hz display.
-	for step in range(maxi(last_step+1,a.tick),tick+1):
-		span.pilot(ship,step-a.tick)
-		wake.record(ship,hull.scale,hull.overdrive,hull.bank)
-		if ship.shot:
-			hull.flash_muzzles()
-			if audio and not (a.optics&511): audio.cue("gun",100.0*(1.0-rings.heat_ratio),hull.overdrive,rings.overload_at)
-	last_step = tick
+	if last_step<tick: _record_wake(span,tick,true)
 	var lights := span.pilot(ship,play_tick-a.tick)
 	hull.drift_lights(lights&15,bool(lights&16))
 	hull.position = ship.pos
@@ -266,7 +282,7 @@ func _flight(t: float) -> void:
 	armor = roundi(sector.armor)
 	shield = roundi(sector.shield)
 	hull.integrity(sector.shield,rings.heat_ratio,rings.locked,tick,steady,rings.overload_at,(a.options>>Frame.HEAT_SHIFT)&255,sector.hit_fx>0)
-	wake.display(ship.pos,ship.heading)
+	wake.display(ship.pos,ship.heading,hull.scale,hull.bank)
 
 func _accent(key: String, at: Vector2) -> void:
 	audio.source_pos = at

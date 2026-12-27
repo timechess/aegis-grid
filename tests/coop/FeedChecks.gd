@@ -629,6 +629,35 @@ func stream_restart() -> void:
 	probe.free()
 	lab.fx = null
 
+func wake_sampling() -> void:
+	launch_lane()
+	var viewport := Vector2(1280,720)
+	var first := Live.capture(lab,712,1000)
+	lab.tick += 4
+	lab.hull.bank = 1.0
+	lab.hull.scale = Vector2(0.95,1.05)
+	lab.ship.pos += Vector2.RIGHT*20
+	var next := Live.capture(lab,712,1080)
+	var paths := []
+	# Both displays receive the same two poses. One skips ticks 1 and 3.
+	for dense: bool in [true,false]:
+		view.reset(1)
+		check(view.accept(first,712,3000,viewport) and view.accept(next,712,3080,viewport),"banked flight samples")
+		view.set_process(false)
+		var start := 3000+roundi(view.delay)
+		if dense: view.present(start+20)
+		view.present(start+40)
+		view.present(start+50)
+		check(view.wake.bank==view.hull.bank and view.wake.shape==view.hull.scale,"nozzles track the fractional hull pose")
+		if dense: view.present(start+60)
+		view.present(start+80)
+		check(view.wake.samples==5,"include the last physical step before a new anchor")
+		for lane in view.wake.LANES:
+			var trail := view.wake.paths[lane].slice(1,view.wake.head+1)
+			if dense: paths.append(trail)
+			else: check(trail==paths[lane],"display cadence cannot move recorded exhaust lane %d"%lane)
+	view.reset(0)
+
 func wrapped_projectile() -> void:
 	launch_lane()
 	var run := Game.Run.new()
@@ -1124,6 +1153,7 @@ func _ready() -> void:
 	if graphical: sky_warning()
 	impact_sounds()
 	stream_restart()
+	wake_sampling()
 	wrapped_projectile()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 327
