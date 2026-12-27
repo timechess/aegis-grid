@@ -646,6 +646,9 @@ func _read_beams(rows: Array) -> bool:
 		var effect := {"a":ray[0],"b":ray[1],"color":Color.hex(ray[2]),"radius":ray[3],
 			"end":ray[4],"life":ray[5],"kind":ray[6],"damage":ray[7],"contacts":[],"cuts":[],
 			"axis":Vector2.RIGHT,"first":false,"layers":1,"petals":0,"slots":0,"threads":1,"weak":false,"linked":false}
+		# Older bow waves omit the launch flag. Only a wave carried into
+		# joint defense sends an explicit false value.
+		if effect.kind==91: effect.first = true
 		for key: Variant in ray[8]:
 			if key not in BEAM_KEYS: return false
 			var prop: Variant = ray[8][key]

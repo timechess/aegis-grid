@@ -389,7 +389,7 @@ func _events(frame: Frame, anchor := false) -> void:
 			elif ray.kind==99: cue = "trio_ray"
 			elif ray.kind==126: cue = "star_lance"
 			elif ray.kind==75: cue = "medal_lock"
-			elif ray.kind==91: cue = "bow_shear"
+			elif ray.kind==91 and ray.first: cue = "bow_shear"
 			elif ray.kind==148: cue = "keel_hammer"
 			elif ray.kind==104: cue = "etch_seal" if ray.slots==1 else "etch_press"
 			elif ray.kind==93 and ray.first: cue = "ember_ray"

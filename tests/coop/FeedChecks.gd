@@ -61,7 +61,7 @@ func impact_sounds() -> void:
 	frame.beams.append({"kind":104,"life":36,"end":88,"slots":2})
 	view._events(frame)
 	check(probe.played.slice(8)==[["keel_hammer",1],["etch_seal",1],["etch_press",1]],"hammer and stamp sounds follow their own ticks once")
-	frame.beams = [{"kind":75,"life":24,"end":76},{"kind":91,"life":48,"end":100}]
+	frame.beams = [{"kind":75,"life":24,"end":76},{"kind":91,"life":48,"end":100,"first":true}]
 	view._events(frame)
 	view._events(frame)
 	check(probe.played.slice(11)==[["medal_lock",1],["bow_shear",1]],"simultaneous ram cues play once")
@@ -467,6 +467,45 @@ func inbound_anchor() -> void:
 	view.reset(4)
 	check(not view.sector.relief and not view.span,"handoff clears pilot-specific states")
 
+func enter_after_volley() -> void:
+	var ui := lab.flow.coop
+	var fx := Game.ModuleFX.new(lab,Game.Run.new())
+	lab.fx = fx
+	fx.now = lab.tick
+	fx.sound_ticks.dial_brake = lab.tick
+	lab.ship.shot = true
+	lab.hull.flash_muzzles()
+	fx.glow(Z,Vector2.RIGHT*260,"ffffff",24,20,52)
+	fx.rays.back().merge({"slots":1,"threads":10,"contacts":[Z]})
+	fx.glow(Z,Vector2.LEFT,"ffffff",5,16,71,12) # damage already dealt
+	fx.glow(Z,Vector2.UP,"ffffff",5,13,100)
+	for kind: int in [91,96,100]:
+		fx.glow(Z,Vector2.DOWN*100,"ffffff",5,12,kind,42)
+		fx.rays.back().cuts = []
+		fx.rays.back().contacts = []
+	var lane := Live.Frame.new()
+	check(lane.decode(Live.Wire.unpack(Live.capture(lab,ui.state.seq-1,1100),true),ui.state.seq-1),"last lane frame")
+	ui._resume()
+	check(fx.rays.size()==3 and fx.rays.all(func(ray: Dictionary) -> bool: return ray.damage==42),
+		"handoff keeps only attacks with pending hits")
+	var first := Live.Frame.new()
+	var packet := Live.capture(lab,ui.state.seq,1200)
+	check(first.decode(Live.Wire.unpack(packet,true),ui.state.seq),"first relay frame after the lane's last volley")
+	check(first.accents.is_empty() and not first.craft.shot and first.lights.back()==0,"no old gun flash or sound on entry")
+	check(first.beams.size()==3 and first.beams.all(func(ray: Dictionary) -> bool: return ray.kind in [91,96,100]),
+		"the first relay packet cannot replay the lane's Chrono volley")
+	var probe := SoundProbe.new()
+	view.audio = probe
+	for frame: Live.Frame in [lane,first]:
+		view.reset(1)
+		view.play_tick = frame.tick
+		view._events(frame)
+	check(probe.played.count(["bow_shear",1])==1,"a carried bow wave sounds only in its original lane")
+	view.reset(0)
+	view.audio = null
+	probe.free()
+	lab.fx = null
+
 func relay_exit() -> void:
 	var ui := lab.flow.coop
 	ui.lab = lab
@@ -490,7 +529,7 @@ func relay_exit() -> void:
 	room.step(room.due)
 	lab.flow.launch(Voyage.new(s.wave,room.rng,"",null,0,0,s.lanes[1]))
 	var d := lab.sector
-	ui.front.enter(d,lab.ship,s)
+	enter_after_volley()
 	for tick in range(1,Game.Sector.Light.FLIGHT+1):
 		d.begin(lab.ship,tick,false)
 		d.resolve(lab.ship,lab.ship.pos)

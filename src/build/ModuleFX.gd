@@ -530,6 +530,16 @@ func fire(a: Vector2, dir: Vector2, rapid: bool, shield: bool, hot: bool, main: 
 			lab.audio.notify("star_lance")
 	return info
 
+func enter_relay() -> void:
+	# A pilot can enter before the next physics step clears the lane's cues.
+	# Keep the three attacks still resolved by step(). Damage on a hit
+	# marker is a past receipt, not an attack waiting to land.
+	sound_ticks.clear()
+	rays = rays.filter(func(ray: Dictionary) -> bool:
+		return ray.kind in [91,96] or (ray.kind==100 and ray.damage>0))
+	for ray in rays:
+		if ray.kind==91: ray.first = false # The bow is moving, not launching again.
+
 func reset_batch() -> void:
 	sound_ticks.clear()
 	last_hot_shot = -999

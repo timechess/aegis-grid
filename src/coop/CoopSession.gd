@@ -326,6 +326,10 @@ func _resume() -> void:
 	lab.restore_fire()
 	front.enter(lab.sector,lab.ship,state)
 	if automatic: lab.begin_auto_flight()
+	if lab.clock_show: lab.clock_show.reset()
+	if lab.fx: lab.fx.enter_relay()
+	lab.ship.shot = false
+	lab.hull.clear_flash()
 	lab.feedback.clear()
 	lab.threat_layer.layer = 2
 	lab.clear_rounds()
