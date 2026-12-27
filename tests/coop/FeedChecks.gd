@@ -472,6 +472,15 @@ func enter_after_volley() -> void:
 	lab.fx = fx
 	fx.now = lab.tick
 	fx.sound_ticks.dial_brake = lab.tick
+	fx.hull.wedge_end = lab.tick+10
+	fx.hull.blocks = 1
+	fx.hull.anchor_until = lab.tick+15
+	fx.exhaust.rings.append({"pos":Z,"end":lab.tick+12,"left":3})
+	fx.flight.bubbles.append({"pos":Z,"expires":lab.tick+32})
+	fx.flight.owed = 3
+	fx.flight.due = lab.tick
+	fx.flight.receipts = 1
+	var hp := lab.duel.shield+lab.duel.armor
 	lab.ship.shot = true
 	lab.hull.flash_muzzles()
 	fx.glow(Z,Vector2.RIGHT*260,"ffffff",24,20,52)
@@ -485,6 +494,9 @@ func enter_after_volley() -> void:
 	var lane := Live.Frame.new()
 	check(lane.decode(Live.Wire.unpack(Live.capture(lab,ui.state.seq-1,1100),true),ui.state.seq-1),"last lane frame")
 	ui._resume()
+	check(fx.flight.batch==lab.sector.batch_id and fx.flight.bubbles.is_empty() and fx.hull.wedge_end<=lab.tick,
+		"relay entry retires lane attachments before the first new physics step")
+	check(fx.flight.owed==3 and lab.duel.shield+lab.duel.armor==hp,"entry does not collect or forgive a deferred hit")
 	check(fx.rays.size()==3 and fx.rays.all(func(ray: Dictionary) -> bool: return ray.damage==42),
 		"handoff keeps only attacks with pending hits")
 	var first := Live.Frame.new()
@@ -492,7 +504,7 @@ func enter_after_volley() -> void:
 	check(first.decode(Live.Wire.unpack(packet,true),ui.state.seq),"first relay frame after the lane's last volley")
 	check(first.accents.is_empty() and not first.craft.shot and first.lights.back()==0,"no old gun flash or sound on entry")
 	check(first.beams.size()==3 and first.beams.all(func(ray: Dictionary) -> bool: return ray.kind in [91,96,100]),
-		"the first relay packet cannot replay the lane's Chrono volley")
+		"the first relay packet cannot replay a lane volley, shield, tether, orbit or bubble")
 	var probe := SoundProbe.new()
 	view.audio = probe
 	for frame: Live.Frame in [lane,first]:

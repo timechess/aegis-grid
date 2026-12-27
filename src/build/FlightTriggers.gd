@@ -278,21 +278,21 @@ func imprint() -> void:
 		spread(target)
 		ray.first = lab.fx.damage(target,volley.amount,volley.origin)
 
+func reset_batch() -> void:
+	batch = lab.sector.batch_id
+	bubbles.clear()
+	opening_hits = 0
+	credited = 0
+	unsettled = 0
+	etched_once.clear()
+	volleys.clear()
+	last = null
+	bubble_until = -1
+	sand = 0
+
 func begin() -> void:
 	collect()
-
-	if batch!=lab.sector.batch_id:
-		batch = lab.sector.batch_id
-		bubbles.clear()
-		opening_hits = 0
-		credited = 0
-		unsettled = 0
-		etched_once.clear()
-		volleys.clear()
-		lab.fx.reset_batch()
-		last = null
-		bubble_until = -1
-		sand = 0
+	if batch!=lab.sector.batch_id: lab.fx.reset_batch()
 	lab.fx.heat.begin()
 	lab.fx.etch.advance()
 	if unsettled>0 and not lab.duel.pulse and lab.duel.charge<100 and not lab.sector.intro:
