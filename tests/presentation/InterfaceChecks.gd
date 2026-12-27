@@ -741,6 +741,22 @@ func crew_panel_updates() -> void:
 	check(draws[0]==2,"a clock update alone repaints the countdown")
 	room.apply(2,room.s.seq,room.s.pilots[2].ack+1,"ready",[false])
 	dock.draw.disconnect(count)
+	var comms := lab.flow.comms
+	comms._process(0.0)
+	await RenderingServer.frame_post_draw
+	draws[0] = 0
+	comms.draw.connect(count)
+	for i in 2: await RenderingServer.frame_post_draw
+	check(draws[0]==0,"the radio button stays painted while the port is idle")
+	ui.party.emotes[2] = {"at":ui.party.now,"frame":1}
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	check(draws[0]==2,"incoming messages animate on each frame")
+	ui.party.emotes.clear()
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	check(draws[0]==3,"clear the last message before the radio rests")
+	comms.draw.disconnect(count)
 
 func crew_controls() -> void:
 	var f := lab.flow

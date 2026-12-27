@@ -36,6 +36,10 @@ var sheet := Rect2()
 var pitch := 0
 var seat := 0
 var position_in_room := -1
+var idle_button := Rect2()
+var idle_offset := Vector2.INF
+var idle_hover := false
+var idle_english := false
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -65,6 +69,18 @@ func _process(_dt: float) -> void:
 	if position_in_room!=crew.serial:
 		cancel()
 		position_in_room = crew.serial
+	# The battle button fades near threats. Elsewhere the closed radio is
+	# static until its position, language or hover changes.
+	if picking or not party.emotes.is_empty() or _battle():
+		idle_button = Rect2()
+	else:
+		var b := button()
+		var over := b.has_point(pointer)
+		if b==idle_button and idle_offset==crew.offset and over==idle_hover and idle_english==Lex.english: return
+		idle_button = b
+		idle_offset = crew.offset
+		idle_hover = over
+		idle_english = Lex.english
 	queue_redraw()
 
 func finish() -> void:
@@ -72,6 +88,7 @@ func finish() -> void:
 	party = null
 	atlas = null
 	position_in_room = -1
+	idle_button = Rect2()
 	pointer = Vector2.INF
 	hide()
 
