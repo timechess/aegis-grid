@@ -321,7 +321,7 @@ func relay_attacks() -> void:
 	d.setup(Run.Voyage.new(9,RandomNumberGenerator.new()))
 	var state := {"seq":1,"field":[110],"ships":{110:{"k":"v","prize":0}},"wounds":{}}
 	var windups := {"v":74,"p":74,"s":74,"c":74,"r":74,"E":104,"N":117,"L":110,"V":48}
-	var zones := {"v":1,"p":2,"s":3,"c":2,"r":1,"E":4}
+	var zones := {"p":2,"s":3,"c":2,"E":4}
 	for k: String in windups:
 		var lead: int = windups[k]
 		state.ships[110].k = k
@@ -336,12 +336,18 @@ func relay_attacks() -> void:
 			if k=="N": check(d.live("mote").size()==3,label+" loads its empty chambers")
 			if k=="L": check(u.link!=null and u.link.k=="orb",label+" can still be interrupted")
 			if k=="V": check(u.face.is_equal_approx(u.p.direction_to(ship.pos)),label+" aims at the new pilot")
-			if k!="v": continue
+			if k not in ["v","r"]: continue
+			check(d.zones.is_empty(),label+" does not reconstruct a retired wave")
+			if k=="r": check(d.live("buoy").size()==1,label+" still deploys one support buoy")
 			for step in lead:
 				d.protected_ticks = 90
 				d.resolve(ship,ship.pos)
 				d.begin(ship,step+2,false)
-			check(d.active.size()==9 and d.active.all(func(b: Variant) -> bool: return not b.velocity.is_zero_approx()),label+" launches moving rounds")
+			# The buoy fires its own pair of arcs before the five-round bloom.
+			var arcs := d.active.filter(func(b: Variant) -> bool: return b.pattern==Front.Sector.Path.ARC)
+			var blooms := d.active.filter(func(b: Variant) -> bool: return b.pattern==Front.Sector.Path.BLOOM)
+			check(arcs.size()==(9 if k=="v" else 2) and blooms.size()==(0 if k=="v" else 5),label+" keeps its original salvo")
+			check(d.active.all(func(b: Variant) -> bool: return not b.velocity.is_zero_approx()),label+" launches moving rounds")
 	# At zero the salvo was already fired. A new pilot must not trigger it again.
 	state.ships[110].k = "v"
 	for cd: int in [0,-1,-47]:
