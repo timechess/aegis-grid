@@ -10,7 +10,7 @@ const V := Run.Voyage
 const S := Lab.Sector
 const Z := Vector2.ZERO
 const X := Vector2.RIGHT
-var lab := Lab.new()
+var lab: Lab
 var profile: Archive
 var folder := ""
 var part := "all"
@@ -170,7 +170,9 @@ func clear_sector() -> void:
 
 func resume_and_finish() -> void:
 	var f := lab.flow
-	check(profile.progress.get("stop")=="battle" and not profile.seen.is_empty(),"new process acquired the pre-wave snapshot and sightings")
+	if profile.progress.get("stop")!="battle" or profile.seen.is_empty():
+		check(false,"missing pre-wave checkpoint or sightings in "+folder)
+		return
 	var start := profile.progress.duplicate(true)
 	Console.solo(lab)
 	Console.choose(lab,"new")
@@ -322,9 +324,18 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("part="): part = arg.trim_prefix("part=")
 		if arg.begins_with("folder="): folder = arg.trim_prefix("folder=")
-	if folder.is_empty():
+	var owns_folder := folder.is_empty()
+	if part not in ["save","load","all"] or (owns_folder and part!="all"):
+		check(false,"use part=all or provide a shared folder for part=save or part=load")
+		finish_suite()
+		return
+	if owns_folder:
 		folder = "user://session-test-"+Crypto.new().generate_random_bytes(12).hex_encode()
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+		if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(folder))!=OK:
+			check(false,"could not create private checkpoint folder")
+			finish_suite()
+			return
+	lab = Lab.new()
 	add_child(lab)
 	var settings_path := folder.path_join("settings.cfg")
 	lab.preferences.open(settings_path,"zh")
@@ -333,15 +344,15 @@ func _ready() -> void:
 	lab.set_physics_process(false)
 	load_profile()
 	if part!="load": await open_run()
-	if part!="save":
-		if part=="all": lab.flow.title()
+	if part=="all":
+		lab.flow.title()
 		load_profile()
-		await resume_and_finish()
+	if part!="save": await resume_and_finish()
 	lab.queue_free()
 	await get_tree().process_frame
-	if folder.begins_with("user://session-test-"):
-		if FileAccess.file_exists(settings_path): DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
-		for i in 2:
-			if FileAccess.file_exists(profile.path(i)): DirAccess.remove_absolute(ProjectSettings.globalize_path(profile.path(i)))
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
+	if owns_folder:
+		for path: String in [settings_path,profile.path(0),profile.path(1)]:
+			if FileAccess.file_exists(path):
+				check(DirAccess.remove_absolute(ProjectSettings.globalize_path(path))==OK,"remove private checkpoint file")
+		check(DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))==OK,"remove private checkpoint folder")
 	finish_suite()
