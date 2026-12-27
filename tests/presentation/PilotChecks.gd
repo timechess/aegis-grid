@@ -282,9 +282,38 @@ func browse_guide() -> void:
 	key(KEY_ESCAPE)
 	check(not book.visible and flow.bridge.visible,"leave the guide without launching")
 
+func formation_preview() -> void:
+	var targets := lab.flow.desk.targets
+	var scope := targets.scope
+	targets.set_process(false)
+	targets.flip(true)
+	targets.select(scope.FORMATION)
+	targets.paused = false
+	targets.clock = scope.CHANGEOVER-1
+	targets.indexed = targets.INDEX_TIME
+	await RenderingServer.frame_post_draw
+	var draws := [0]
+	var count := func() -> void: draws[0] += 1
+	scope.draw.connect(count)
+	targets._process(1.0/60)
+	await RenderingServer.frame_post_draw
+	check(draws[0]==1 and scope.tick==105,"the second flight lights up on frame 105, between normal preview updates")
+	targets._process(1.0/60)
+	await RenderingServer.frame_post_draw
+	check(draws[0]==1 and scope.tick==106,"the time readout advances without redrawing identical formation cards")
+	targets.clock = scope.PERIOD-1
+	targets._process(1.0/60)
+	await RenderingServer.frame_post_draw
+	check(draws[0]==2 and scope.tick==0,"the first flight returns as the timeline wraps")
+	scope.draw.disconnect(count)
+	targets.select(0)
+	targets.flip(false)
+	targets.set_process(true)
+
 func training_desk() -> void:
 	Console.solo(lab,4)
 	await snap("desk")
+	if DisplayServer.get_name()!="headless": await formation_preview()
 	key(KEY_ENTER)
 	check(lab.duel.dummy and lab.training,"dummy is the default")
 	run_gate_drill()

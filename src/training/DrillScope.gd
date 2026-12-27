@@ -21,6 +21,10 @@ const LAUNCH := Book.READY
 const STOP := LAUNCH+Book.RETURN_TIME
 const SHOT := LAUNCH+Book.FIXED
 const PERIOD := 210
+const FORMATION := 5
+const CHANGEOVER := PERIOD/2.0
+var _english := false
+var _scale := 0.0
 var model := Model.new()
 var ink := Sight.new()
 var id := 0
@@ -46,6 +50,12 @@ func _init() -> void:
 		stock.append(idle)
 
 func sample(index: int,at: int,reduced: bool) -> void:
+	# The two formation cards are static until the lead flight changes.
+	var same_pose := tick==at or (index==FORMATION and (tick<CHANGEOVER)==(at<CHANGEOVER))
+	if id==index and steady==reduced and same_pose and _english==L.english \
+			and _scale==get_screen_transform().x.length_squared():
+		tick=at
+		return
 	id=index
 	tick=at
 	steady=reduced
@@ -92,7 +102,7 @@ func phase() -> String:
 			if tick<LAUNCH:return Msg.drill_scope_scanning
 			if tick<SHOT:return Msg.drill_scope_locked
 			if tick<SHOT+Book.BURST_STEP*2+90: return Msg.drill_scope_burst_fire
-		5: return Msg.drill_scope_flight if tick<PERIOD/2.0 else Msg.drill_scope_flight_2
+		FORMATION: return Msg.drill_scope_flight if tick<CHANGEOVER else Msg.drill_scope_flight_2
 	return Msg.drill_scope_recovery
 
 # Clip only the miniature range. The caller also uses the very same posed
@@ -178,7 +188,7 @@ func _watch(u: Unit) -> void:
 	_pilot(pilot,-X)
 
 func _formation() -> void:
-	var m := int(tick>=PERIOD/2.0)
+	var m := int(tick>=CHANGEOVER)
 	for i in 2:
 		var selected := m==i
 		var base := size*Vector2(0.25+0.50*i,0.53)
@@ -196,9 +206,11 @@ func _formation() -> void:
 	ink.flush()
 
 func _draw() -> void:
+	_english = L.english
+	_scale = get_screen_transform().x.length_squared()
 	ink.c=self
 	ink.pixel=1
-	if id==5:
+	if id==FORMATION:
 		_formation()
 		return
 	var origin := Vector2(68,size.y*0.5)

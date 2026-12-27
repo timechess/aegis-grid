@@ -28,6 +28,7 @@ var paused := false
 var scrubbing := false
 var clock := 0.0
 var pointer := Vector2.ZERO
+var highlights := preload("res://src/ui/HoverRegions.gd").new()
 var indexed := INDEX_TIME
 
 func _ready() -> void:
@@ -46,14 +47,15 @@ func _process(delta: float) -> void:
 	if pointer!=p:
 		pointer=p
 		if scrubbing: scrub(p.x)
-		queue_redraw()
+		if highlights.changed(p): queue_redraw()
 	if selecting and indexed<INDEX_TIME:
 		indexed = minf(INDEX_TIME,indexed+delta)
 		queue_redraw()
 	if selecting and not paused:
-		var before := floori(clock/2)
+		var before := clock
 		clock=fposmod(clock+delta*60,Scope.PERIOD)
-		if before!=floori(clock/2): queue_redraw()
+		var switched := choice==Scope.FORMATION and (before<Scope.CHANGEOVER)!=(clock<Scope.CHANGEOVER)
+		if switched or floori(before/2)!=floori(clock/2): queue_redraw()
 
 func select(index: int) -> void:
 	choice=posmod(index,Book.ROSTER.size())
@@ -74,8 +76,10 @@ func row(i: int) -> Rect2:
 	return Rect2(0,146+i*124,395,116)
 
 func scrub(x: float) -> void:
+	var frame := roundf(clampf((x-TRACK.position.x)/TRACK.size.x,0.0,1.0)*(Scope.PERIOD-1))
+	if paused and frame==clock: return
 	paused=true
-	clock=roundf(clampf((x-TRACK.position.x)/TRACK.size.x,0.0,1.0)*(Scope.PERIOD-1))
+	clock=frame
 	queue_redraw()
 
 func _end_scrub() -> void:
@@ -136,7 +140,7 @@ func thumbnail(index: int,p: Vector2,s: float) -> void:
 	else: scope.hull(self,index,p,s,-0.28,-1)
 
 func _tab() -> void:
-	var over := TAB.has_point(pointer)
+	var over := highlights.over(TAB)
 	marks.key(TAB,BEAM,true,over)
 	var center := Vector2(590,50)
 	var title := Msg.drill_panel_loadout if selecting else Msg.drill_panel_target
@@ -162,7 +166,7 @@ func _list() -> void:
 	for i in Book.ROSTER.size():
 		var box := row(i)
 		var on := i==choice
-		var lit := box.has_point(pointer) or on
+		var lit := on or highlights.over(box)
 		var y := box.get_center().y
 		var tint := BEAM if lit else DIM
 		var opacity := 0.24 if on else (0.13 if lit else 0.055)
@@ -204,8 +208,8 @@ func _model(tone: Color) -> void:
 	marks.collar(mid,184,tone,-0.66*(1.-phase),80)
 	marks.edge(Vector2(913,286),Vector2(913,660),Color(marks.EDGE,0.73),1.3)
 	marks.flush()
-	if choice==5:
-		var start := 0 if clock<Scope.PERIOD/2.0 else 2
+	if choice==Scope.FORMATION:
+		var start := 0 if clock<Scope.CHANGEOVER else 2
 		for j in 2:
 			var index := Book.ROSTER.find(Book.ROSTER[5][start+j])
 			scope.hull(self,index,mid+Vector2(51,-71)*(1-j*2),1.52,-0.34,-1)
@@ -215,7 +219,7 @@ func _model(tone: Color) -> void:
 		scope.hull(self,choice,mid,scale_,angle,clock/60)
 
 func _project(tone: Color) -> void:
-	var mouse := FIELD.has_point(pointer)
+	var mouse := highlights.over(FIELD)
 	var tint := tone if mouse else Color(tone,0.56)
 	text(960,285,Msg.drill_panel_attack_demo,22,tone,165)
 	text(1147,285,scope.phase(),23,ICE,250)
@@ -243,10 +247,10 @@ func _project(tone: Color) -> void:
 	for event: int in scope.impacts():
 		var point := from.lerp(to,event/float(Scope.PERIOD-1))
 		marks.tick(point-Vector2(0,13),4.8,5.1,ICE)
-	marks.tick(at,8.7,12.6,ICE if TRACK.has_point(pointer) else tone)
+	marks.tick(at,8.7,12.6,ICE if highlights.over(TRACK) else tone)
 	marks.halo(at,38,Color(tone,0.58))
 	marks.flush()
-	marks.key(PLAY,tone,paused,PLAY.has_point(pointer))
+	marks.key(PLAY,tone,paused,highlights.over(PLAY))
 	var center := PLAY.get_center()
 	if paused:
 		marks.tri(center+Vector2(-8,-12),center+Vector2(12,0),center+Vector2(-8,12),tone,ICE,tone)
@@ -268,6 +272,7 @@ func _notes(tone: Color) -> void:
 			text(608,y-10*(words.size()-1)+j*30,words[j],25,ICE,1067)
 
 func _draw() -> void:
+	highlights.begin(pointer)
 	marks.c=self
 	_tab()
 	var tone := Color(Book.TONES[choice]).lerp(BEAM,0.78)

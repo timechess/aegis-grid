@@ -47,6 +47,7 @@ var font := Type.body()
 var elapsed := WAKE
 var origin := Vector2.ZERO
 var mouse := Vector2.ZERO
+var highlights := preload("res://src/ui/HoverRegions.gd").new()
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -71,6 +72,7 @@ func _process(delta: float) -> void:
 	var at := get_local_mouse_position()
 	if at==mouse and elapsed>=WAKE: return
 	mouse = at
+	if elapsed>=WAKE and not highlights.changed(at-origin): return
 	elapsed = minf(elapsed+delta,WAKE)
 	queue_redraw()
 
@@ -221,7 +223,7 @@ static func summary_for(p: P, focus: int) -> String:
 
 func adjust(box: Rect2,plus: bool,enabled: bool,tone: Color) -> void:
 	var p := box.get_center()
-	var lit := enabled and box.has_point(mouse-origin)
+	var lit := enabled and highlights.over(box)
 	var ink := tone if lit else (ICE if enabled else Color(DIM,0.37))
 	if lit:
 		marks.film(Rect2(p-Vector2(16,21),Vector2(32,42)),Color(tone,0.22),Color(tone,0.08))
@@ -246,7 +248,7 @@ func row(i: int) -> void:
 	var top := box.position.y
 	var y := top+50
 	var on := build.active(i)
-	var hover := box.has_point(mouse-origin)
+	var hover := highlights.over(box)
 	var selected := i==focus
 	var lit := selected or hover
 	var tone := Color(EffectText.ACCENT[i]).lerp(CYAN,0.51) if on else CYAN
@@ -281,7 +283,7 @@ func row(i: int) -> void:
 	var layers := build.layers[i]
 	var entry := editing and selected
 	var field := Rect2(x+430,top+17,90,50)
-	var edge := ICE if entry else (CYAN if field.has_point(mouse-origin) else marks.EDGE)
+	var edge := ICE if entry else (CYAN if highlights.over(field) else marks.EDGE)
 	marks.film(field,marks.BLACK,marks.FACE if entry else INK)
 	marks.rule(field.position.x,field.end.y,field.size.x,edge,0.5)
 	if entry: marks.rule(field.position.x,field.position.y,field.size.x,CYAN)
@@ -296,6 +298,7 @@ func _draw() -> void:
 	if not visible or not build: return
 	var offset := (size-VIEW)*0.5
 	origin = offset+Vector2(96,40)
+	highlights.begin(mouse-origin)
 	targets.position = origin
 	build.compile_stats()
 	draw_set_transform(offset)
@@ -357,7 +360,7 @@ func _footer() -> void:
 	marks.rule(0,902,1728,marks.EDGE)
 	for i in (1 if targets.selecting else 2):
 		var box := action(i)
-		var lit := box.has_point(mouse-origin)
+		var lit := highlights.over(box)
 		marks.key(box,CYAN,false,lit)
 		label(box.position.x+12,959,[Msg.pilot_flow_return,Msg.training_desk_clear_all][i],23,CYAN if lit else ICE,176,HORIZONTAL_ALIGNMENT_CENTER)
 	var count := 0
@@ -374,5 +377,5 @@ func _footer() -> void:
 	var link := L.msg("training_desk_active")+"   %02d     /     "%count+L.msg("training_desk_upgraded")+"   %02d"%upgrades
 	label(766,959,link,22,DIM,488)
 	var begin := action(2)
-	marks.release_key(begin,begin.has_point(mouse-origin))
+	marks.release_key(begin,highlights.over(begin))
 	label(begin.position.x+94,960,Msg.training_desk_start_practice,26,ICE,212,HORIZONTAL_ALIGNMENT_CENTER)
