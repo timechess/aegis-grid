@@ -28,6 +28,7 @@ const PANEL := Color("101b22")
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 const COLORS := [MINT,Color("88baff"),GOLD,Color("ff9c77")]
+const STALE_FEED_MS := 850
 var c: Variant
 var module := Module.new()
 var deck := preload("CrewDeck.gd").new()
@@ -449,20 +450,26 @@ func _briefing() -> void:
 	_result_body()
 	_button(Rect2(715,957,490,82),Lex.line("relay_console_leave_room",Lex.english),"exit",true)
 
-func _leaks(id: int) -> int:
-	if c.party.watching>0 and c.live.span and c.live.span.a.tally.size()==Rules.CAPACITY and Time.get_ticks_msec()-c.live.received<=850:
-		return c.live.span.a.tally[id-1]
+# Pick one source for the whole HUD. Sampling per pilot can mix a live
+# frame with the room snapshot when the feed expires mid-draw.
+func _relay_tally(now: int) -> PackedByteArray:
+	if s.stage!="relay" and c.tail_epoch<0: return PackedByteArray()
+	if c.party.watching>0 and c.live.span and c.live.span.a.tally.size()==Rules.CAPACITY and now-c.live.received<=STALE_FEED_MS:
+		return c.live.span.a.tally
 	if s.stage=="relay" and s.pilot==me and c.lab.sector and c.lab.sector.relay:
-		return c.front.tally(c.lab.sector,s)[id-1]
-	return c.party.room.count(id)
+		return c.front.tally(c.lab.sector,s)
+	var counts := PackedByteArray()
+	counts.resize(Rules.CAPACITY)
+	for ship: Dictionary in s.ships.values(): counts[ship.owner-1] += 1
+	return counts
 
-func _status(id: int) -> String:
+func _status(id: int,counts := PackedByteArray()) -> String:
 	var p: Dictionary = s.pilots[id]
 	if p.life==0: return Lex.line("squad_art_out",Lex.english)
 	if s.stage=="dock": return Lex.line("relay_console_ready",Lex.english) if p.ready else Lex.line("squad_art_at_port",Lex.english)
-	if s.stage=="relay" or c.tail_epoch>=0:
+	if not counts.is_empty():
 		if id==s.pilot: return Lex.line("squad_art_defending",Lex.english)
-		if p.status=="down": return Lex.line("squad_art_left_3",Lex.english)%_leaks(id)
+		if p.status=="down": return Lex.line("squad_art_left_3",Lex.english)%counts[id-1]
 	match p.status:
 		"fly": return Lex.line("squad_art_in_battle",Lex.english)
 		"core": return Lex.line("squad_art_boss",Lex.english)
@@ -510,6 +517,7 @@ func _badge(id: int, pos: Vector2, radius: float, alpha := 1.0) -> void:
 
 func _roster(y: float,compact := false) -> void:
 	embedded = true
+	var counts := _relay_tally(Time.get_ticks_msec())
 	var n: int = s.order.size()
 	var width := minf(470,1556.0/n)
 	deck.stations(Rect2(960-width*n/2,y,width*n,190 if compact else 235),n)
@@ -521,7 +529,7 @@ func _roster(y: float,compact := false) -> void:
 		var badge := Vector2(x+width/2,y+(43 if compact else 52))
 		_badge(id,badge,29 if compact else 33)
 		_text(x+24,y+(125 if compact else 145),_name(id),25,h,width-48,CENTER)
-		var status := _status(id)
+		var status := _status(id,counts)
 		if s.stage in ["report","end"]:
 			var loss: int = s.report.loss.get(id,0)
 			if loss: status = Lex.line("squad_art_defense",Lex.english)%loss if p.life else Lex.line("squad_art_out",Lex.english)
@@ -550,7 +558,7 @@ func _wait() -> void:
 	if out: _button(Rect2(758,903,404,80),Lex.line("relay_console_leave_room",Lex.english),"exit")
 
 func _bar(finished := false) -> void:
-	var relay: bool = s.stage=="relay" or c.tail_epoch>=0
+	var now := Time.get_ticks_msec()
 	var boss: bool = s.stage=="boss" or finished
 	var watching: bool = c.party.watching>0
 	if finished and c.distant.visible:
@@ -562,7 +570,7 @@ func _bar(finished := false) -> void:
 		_mid(513,Lex.line("squad_art_connecting_to_live_view",Lex.english),38,DIM)
 	if watching:
 		Chart.plate(c,Rect2(34,26,500,85),PANEL,LINE)
-		var stalled: bool = c.live.visible and Time.get_ticks_msec()-c.live.received>850
+		var stalled: bool = c.live.visible and now-c.live.received>STALE_FEED_MS
 		var tag := Lex.line("squad_art_restoring_feed",Lex.english) if stalled else Lex.line("squad_art_live",Lex.english)
 		_text(57,62,tag%_name(c.party.watching),25,GOLD if stalled else MINT,450)
 		_text(57,94,Lex.line("squad_art_hull_shield",Lex.english)%[c.live.armor,c.live.shield],20,WHITE,450)
@@ -577,6 +585,8 @@ func _bar(finished := false) -> void:
 		if fraction>0: c.draw_line(Vector2(697,y+15),Vector2(697+526*fraction,y+15),GOLD,6)
 	if finished: return
 	embedded = true
+	var counts := _relay_tally(now)
+	var relay := not counts.is_empty()
 	var pool: int = c.party.room.reserve() if boss else 0
 	var top := 105 if not watching else 148
 	for i: int in s.order.size():
@@ -588,7 +598,7 @@ func _bar(finished := false) -> void:
 		Chart.plate(c,box,Color(PANEL,0.85*alpha),Color(hue,0.35*alpha),10)
 		_badge(id,Vector2(73,y+24),22,alpha)
 		_text(119,y+28,_name(id),19,Color(hue,alpha),198)
-		_text(119,y+53,_status(id),17,Color(DIM,alpha),140)
+		_text(119,y+53,_status(id,counts),17,Color(DIM,alpha),140)
 		if not boss and s.pilots[id].earned:
 			_text(224,y+53,"+%d"%s.pilots[id].earned,18,Color(GOLD,alpha),87,RIGHT)
 		if watching and c.party.room.playing(id): c.zones["switch %d"%id] = box
@@ -604,7 +614,7 @@ func _bar(finished := false) -> void:
 		var total := 0
 		var leaks := 0
 		for id: int in s.order:
-			var count := _leaks(id)
+			var count := counts[id-1]
 			total += count
 			if watching and id==me and me!=s.pilot: leaks = count
 		# A cleared pilot needs only the shared formation readout.

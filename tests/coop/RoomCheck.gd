@@ -190,6 +190,26 @@ func arrival_contact() -> void:
 	d.resolve(ship,start_pos)
 	check(d.taken>0,"after separating, another contact with the same hull is dangerous")
 
+func relay_display(front: Front,d: Sector) -> void:
+	var art := preload("res://src/coop/SquadArt.gd").new()
+	var live_counts := PackedByteArray([1,2,0,0])
+	art.c = {"party":{"watching":0},"live":{"span":{"a":{"tally":live_counts}},"received":1000},
+		"front":front,"lab":{"sector":d},"tail_epoch":-1}
+	art.s = room.s.duplicate()
+	art.me = 4
+	check(art._relay_tally(1000)==PackedByteArray([7,6,0,0]),"defender excludes kills in transit")
+	art.me = 1
+	art.c.party.watching = 4
+	var fallback := PackedByteArray([room.count(1),room.count(2),room.count(3),room.count(4)])
+	check(art._relay_tally(1850)==live_counts,"fresh spectator counts include the last live millisecond")
+	check(art._relay_tally(1851)==fallback,"stalled spectator uses the replicated room")
+	art.c.live.span.a.tally = PackedByteArray()
+	check(art._relay_tally(1200)==fallback,"missing feed counts fall back to the room")
+	art.s.stage = "report"
+	check(art._relay_tally(1200).is_empty(),"report leaves relay mode")
+	art.c.tail_epoch = 1
+	check(art._relay_tally(1200)==fallback,"delayed relay keeps its count while draining the last frames")
+
 func relay_entries() -> void:
 	start(4)
 	battle(9)
@@ -265,6 +285,7 @@ func relay_entries() -> void:
 	front.sync(d,ship,room.s)
 	check(d.escorts()==5 and d.relief.flights.size()==1 and d.relief.waiting.size()==2,"triple kill never creates a spawn pile")
 	check(front.tally(d,room.s)==PackedByteArray([7,6,0,0]),"in-flight and reserve cost, excluding unacknowledged kills")
+	relay_display(front,d)
 	hit(4,d.defeated.duplicate(),false,0,Front.hulls(d))
 	d.defeated.clear()
 	front.sync(d,ship,room.s)
