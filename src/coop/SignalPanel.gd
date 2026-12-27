@@ -160,6 +160,7 @@ func _send(index: int) -> void:
 func handle(event: InputEvent) -> bool:
 	if not available() or party!=crew.party: return false
 	if event is InputEventKey and event.keycode==KEY_T:
+		if not picking and _manual() and crew.lab.preferences.flight_binding(event): return false
 		if event.echo: return true
 		if event.pressed:
 			if picking: cancel()

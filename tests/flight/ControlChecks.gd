@@ -282,6 +282,17 @@ func modified_controls() -> void:
 	check(lab._drive()==Vector2.UP and lab.ship.shot,"release restores unmodified thrust and fire")
 	physical(KEY_W,false)
 	physical(KEY_J,false)
+	for letter: Key in [KEY_R,KEY_C,KEY_T]:
+		lab.flow._start(0,false)
+		lab.training = true
+		var shot := InputEventKey.new()
+		shot.keycode = letter
+		shot.physical_keycode = KEY_J
+		shot.pressed = true
+		lab._input(shot)
+		check(lab.tap and not lab.flow.desk.visible,"a physical fire binding takes priority over a translated practice key")
+		shot.pressed = false
+		lab._input(shot)
 	lab.preferences.keys = Lab.Preferences.DEFAULT.duplicate()
 	lab.preferences.apply_controls()
 	lab.flow.title()
@@ -547,6 +558,14 @@ func crew_palette() -> void:
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
 	check(not panel.picking and crew.party.emotes.get(1,{}).get("frame")==1,"send the second sticker by keyboard")
+	crew.state.stage = "battle"
+	crew.state.pilots[1].life = 10
+	crew.state.pilots[1].status = "fly"
+	var thrust := InputEventKey.new()
+	thrust.keycode = KEY_T
+	thrust.physical_keycode = KEY_W
+	thrust.pressed = true
+	check(not panel.handle(thrust) and not panel.picking,"translated T cannot open chat instead of flying")
 	crew._return_title()
 	check(not panel.visible and panel.atlas==null,"leaving the room releases the palette")
 

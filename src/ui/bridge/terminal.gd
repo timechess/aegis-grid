@@ -669,7 +669,8 @@ func act(id:String,from_press:=false) -> void:
 			1:draft.fullscreen=not draft.fullscreen
 			2:
 				if not OS.has_feature("web") and not draft.fullscreen:
-					draft.resolution=posmod(draft.resolution+(-1 if hovered.x<1580 else 1),Pref.max_index(Pref.usable(get_window()).size)+1)
+					var step:=-1 if from_press and hovered.x<1580 else 1
+					draft.resolution=posmod(draft.resolution+step,Pref.max_index(Pref.usable(get_window()).size)+1)
 			3:draft.steady=not draft.steady
 			4:draft.economy=not draft.economy
 			5,6,7,Settings.VOICE:

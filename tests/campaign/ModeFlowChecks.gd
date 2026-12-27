@@ -358,7 +358,14 @@ func rush() -> void:
 	key(KEY_ESCAPE)
 	flow._process(0)
 	check(lab.halted and flow.selected==0,"pausing over Exit still defaults to Resume")
+	var opener := lab.campaign
+	key(KEY_TAB)
+	key(KEY_RIGHT)
+	check(flow.option_focus==0 and flow.selected==0,"settings owns the horizontal keys without changing Resume")
 	key(KEY_ESCAPE)
+	check(lab.halted and flow.option_focus<0 and flow.selected==0,"leaving settings restores Resume")
+	key(KEY_ENTER)
+	check(not lab.halted and lab.campaign==opener,"resume the same fight after leaving pause settings")
 	flow.position.x += 10
 	lab._lost_focus()
 	flow._process(0)

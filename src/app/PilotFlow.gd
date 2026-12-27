@@ -406,7 +406,7 @@ func _options_input(event: InputEvent,key: int) -> bool:
 	if key in [KEY_ESCAPE,KEY_UP,KEY_DOWN]:
 		option_focus = -1
 		return true
-	return false
+	return key in [KEY_LEFT,KEY_RIGHT]
 
 func _choose(i: int) -> void:
 	if voyage_complete():
@@ -475,7 +475,10 @@ func _panel_input(event: InputEvent) -> bool:
 
 func _flight_input(event: InputEvent) -> bool:
 	var key := KEY_NONE
-	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
+	if event is InputEventKey and event.pressed and not event.echo:
+		if not lab.halted and not complete and not lab.duel.finished and not lab.demo and lab.preferences.flight_binding(event):
+			return false
+		key = event.keycode
 	if lab.halted and not lab.duel.finished and not complete and _options_input(event,key): return true
 	if (lab.lesson or lab.training) and _practice_shortcut(key): return true
 	if key==KEY_ESCAPE: _escape()

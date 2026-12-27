@@ -327,6 +327,18 @@ func in_flight_bindings() -> void:
 func settings() -> void:
 	var p := flow.bridge.panel
 	check(Driver.choose(lab,"settings"),"open console settings")
+	if not OS.has_feature("web") and p.Pref.max_index(p.Pref.usable(p.get_window()).size)>=2:
+		p.draft.fullscreen = false
+		p.digit = 2
+		for x: float in [50.0,1850.0]:
+			p.hovered = Vector2(x,100)
+			p.draft.resolution = 1
+			key(KEY_ENTER)
+			check(p.draft.resolution==2,"keyboard resolution changes ignore a stationary mouse")
+		p.hovered = Vector2(1500,100)
+		p.draft.resolution = 1
+		p.act("opt2",true)
+		check(p.draft.resolution==0,"a click on the left half still lowers the resolution")
 	var levels := lab.preferences.levels.duplicate()
 	p.act("opt0")
 	check(p.display_values()[0]=="English" and not Game.L.english and p.localize(Game.L.Msg.settings_defaults)=="Defaults","preview language for the entire console")

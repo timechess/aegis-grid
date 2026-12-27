@@ -6,6 +6,7 @@ const Lex := preload("res://src/ui/locale/Catalog.gd")
 # positions so that switching the OS input method doesn't stop the ship.
 const L := preload("res://src/ui/FlightText.gd")
 const ACTIONS := ["move_up","dash","fire","overdrive","roll","freeze","mute","music"]
+const FLIGHT_ACTIONS := 4
 const DEFAULT := [KEY_W,KEY_SHIFT,-MOUSE_BUTTON_LEFT,KEY_SPACE,KEY_R,KEY_F,KEY_M,KEY_B]
 const SIZES := [Vector2i(960,540),Vector2i(1152,648),Vector2i(1280,720),Vector2i(1440,810),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3840,2160)]
 var file := ""
@@ -84,11 +85,11 @@ func draft(defaults := false) -> RefCounted:
 	return copy
 
 static func allowed(i: int,code: int) -> bool:
-	if code<0: return i<4 and -code in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]
+	if code<0: return i<FLIGHT_ACTIONS and -code in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]
 	if code==KEY_R: return i==4 # Also retry in flight.
 	if code in [KEY_T,KEY_V,KEY_C,KEY_G,KEY_U]: return false
-	if code in [KEY_SPACE,KEY_SHIFT]: return i<4
-	if code>=KEY_0 and code<=KEY_9: return i<4
+	if code in [KEY_SPACE,KEY_SHIFT]: return i<FLIGHT_ACTIONS
+	if code>=KEY_0 and code<=KEY_9: return i<FLIGHT_ACTIONS
 	return code>=KEY_A and code<=KEY_Z
 
 static func event_code(event: InputEvent) -> int:
@@ -113,6 +114,11 @@ static func caption(code: int,en: bool) -> String:
 
 func matches(action: String,event: InputEvent) -> bool:
 	return event_code(event)==keys[ACTIONS.find(action)]
+
+# A physical control may produce a reserved letter on another keyboard layout.
+func flight_binding(event: InputEventKey) -> bool:
+	var index := keys.find(event_code(event))
+	return index>=0 and index<FLIGHT_ACTIONS
 
 func apply_controls() -> void:
 	var labels := {}
