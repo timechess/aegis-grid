@@ -204,22 +204,23 @@ func notes() -> void:
 	var entry:Array=RELEASES[cur]
 	tag(c.x-141,c.y+235,"%02d    /    %02d"%[item+1,RELEASES.size()],17,Lit,282,1,mono)
 	draw_set_transform(Vector2(0,(1.-f)*19.))
-	side_title(entry[1],Lex.legend("ag_syslog")+str(entry[0]),1191.,290.)
+	var left:=1222.
+	side_title(entry[1],Lex.legend("ag_syslog")+str(entry[0]),left,290.)
 	if entry[0]==Note.VERSION:
 		var y:=373.
 		for key: String in ["systems_cockpit","systems_formations","systems_protocols"]:
-			label(1190,y,Lex.line(key,Copy.english),26,Ice)
-			y=paragraph(1190,y+39,Lex.line(key+"_body",Copy.english),554,22)+12.
+			label(left,y,Lex.line(key,Copy.english),26,Ice)
+			y=paragraph(left,y+39,Lex.line(key+"_body",Copy.english),554,22)+12.
 	elif entry[0]=="0.9.2":
 		for j in range(1,4):
-			label(1190,282+j*136,MODES[j][0],28,Ice)
-			paragraph(1190,334+j*136,Copy.t(Modes.COPY[j]),554,24)
+			label(left,282+j*136,MODES[j][0],28,Ice)
+			paragraph(left,334+j*136,Copy.t(Modes.COPY[j]),554,24)
 	elif entry[0]=="0.9.3":
-		label(1190,416,Lex.line("systems_strategy_and_difficulty",Copy.english),26,Ice)
-		paragraph(1190,465,Lex.line("systems_review_the_available_factions_then_choose",Copy.english),550,24)
-		label(1190,645,Lex.line("systems_loadout_and_fleet",Copy.english),26,Ice)
-		paragraph(1190,694,Lex.line("systems_the_database_now_contains_modules_in",Copy.english),550,24)
-	else:paragraph(1190,451,Copy.t(entry[2]),548,27)
-	tape_marks(1190,908,245,item*19+3)
-	tag(1455,908,Lex.legend("end_of_record"),15,Dim,274,2,mono)
+		label(left,416,Lex.line("systems_strategy_and_difficulty",Copy.english),26,Ice)
+		paragraph(left,465,Lex.line("systems_review_the_available_factions_then_choose",Copy.english),550,24)
+		label(left,645,Lex.line("systems_loadout_and_fleet",Copy.english),26,Ice)
+		paragraph(left,694,Lex.line("systems_the_database_now_contains_modules_in",Copy.english),550,24)
+	else:paragraph(left,451,Copy.t(entry[2]),548,27)
+	tape_marks(left,908,245,item*19+3)
+	tag(left+265,908,Lex.legend("end_of_record"),15,Dim,274,2,mono)
 	draw_set_transform(Vector2.ZERO)

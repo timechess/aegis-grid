@@ -68,7 +68,13 @@ func destination() -> void:
 		tag(110,650,Lex.legend("level"),15,Ice,176,1,small)
 		quadrant()
 	else:
-		label(1169,497,Msg.bay_rules,26,Ice)
-		paragraph(1169,578,Copy.t(Modes.COPY[mode]),523,30)
+		# The trial parks the illuminated selector at three o'clock.
+		var left:=x+58.
+		diamond(Vector2(left-22,488),6.,Ice,false)
+		label(left,497,Msg.bay_rules,26,Ice)
+		rule(left-1,521,426,Color(Dim,.69))
+		paragraph(left,578,Copy.t(Modes.COPY[mode]),400,30)
 	var docked:=mode in [Voyage.Mode.STANDARD,Voyage.Mode.AUTO]
-	main_key(x,910,515,Msg.bay_begin_route if docked else Msg.handbook_launch,"engage",Lex.legend("preflight") if docked else Lex.legend("launch"))
+	var legend:=Lex.legend("preflight") if docked else Lex.legend("launch")
+	if Copy.english and not docked:legend=OS.get_keycode_string(KEY_ENTER).to_upper()
+	main_key(x,910,515,Msg.bay_begin_route if docked else Msg.handbook_launch,"engage",legend)
