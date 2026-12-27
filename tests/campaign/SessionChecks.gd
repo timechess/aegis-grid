@@ -52,6 +52,7 @@ func pending_exit() -> ConfirmationDialog:
 func close_checks() -> void:
 	var prefix := profile.prefix
 	var revision := profile.revision
+	var child_count := lab.flow.get_child_count()
 	# A real file cannot be the parent directory of another generation.
 	profile.prefix = profile.path(profile.revision%2).path_join("blocked")
 	profile.dirty = true
@@ -63,10 +64,16 @@ func close_checks() -> void:
 		return
 	lab.advance(Z,X,false,Z)
 	check(modal.visible and modal.exclusive and not lab.is_processing_input() and lab.tick==tick,"save error blocks flight and game input")
-	modal.confirmed.emit()
+	await get_tree().process_frame
+	var retry := modal.get_ok_button()
+	check(retry.size.x>=400 and retry.size.y>=64 and retry.has_focus(),"the laid-out prompt keeps a full-size retry button as its keyboard default")
+	check(not retry.get_rect().intersects(modal.get_cancel_button().get_rect()),"save and cancel have separate hit areas")
+	retry.pressed.emit()
 	check(exit_result==0 and modal.visible and profile.dirty,"repeated write failure leaves one prompt and pending progress")
-	modal.canceled.emit()
+	modal.get_cancel_button().pressed.emit()
 	check(exit_result==-1 and not lab.halted and lab.is_processing_input() and profile.dirty,"cancel restores the live battle")
+	await get_tree().process_frame
+	check(lab.flow.get_child_count()==child_count,"cancel releases the exit panel and its shade")
 	lab.set_halt(true)
 	modal = await pending_exit()
 	modal.canceled.emit()

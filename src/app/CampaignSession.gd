@@ -8,6 +8,7 @@ const L := preload("res://src/ui/FlightText.gd")
 # Campaign checkpoints are tied to committed actions, never to a render frame.
 const Run := preload("res://src/campaign/DockRun.gd")
 const Archive := preload("res://src/persistence/VoyageArchive.gd")
+const SavePrompt := preload("res://src/ui/SavePrompt.gd")
 const Mode := Run.Mode
 var archive := Archive.new()
 var alternatives: Dictionary[int,Archive] = {}
@@ -148,20 +149,11 @@ func confirm_exit() -> bool:
 	# An embedded dialog added during the close broadcast would receive that
 	# same notification and cancel itself immediately.
 	await flow.get_tree().process_frame
-	var dialog := ConfirmationDialog.new()
-	dialog.theme = Theme.new()
-	dialog.theme.default_font = flow.font
-	dialog.title = L.msg("campaign_session_unsaved_progress")
-	dialog.dialog_text = L.t(warning())+"\n"+L.msg("campaign_session_quitting_now_will_lose_unsaved_progress")
-	dialog.ok_button_text = L.msg("campaign_session_retry_save_and_quit")
-	dialog.cancel_button_text = L.msg("campaign_session_cancel")
-	dialog.dialog_hide_on_ok = false
-	dialog.add_button(L.msg("campaign_session_quit_without_saving"),true,&"discard")
+	var dialog := SavePrompt.new(warning())
 	dialog.confirmed.connect(exit_decided.emit.bind(&"retry"))
 	dialog.canceled.connect(exit_decided.emit.bind(&"cancel"))
 	dialog.custom_action.connect(exit_decided.emit)
-	flow.add_child(dialog)
-	dialog.popup_centered()
+	dialog.present(flow)
 	var choice: StringName = await exit_decided
 	while choice==&"retry" and not flush():
 		choice = await exit_decided

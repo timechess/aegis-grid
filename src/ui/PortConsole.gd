@@ -8,6 +8,7 @@ const Text := preload("FlightText.gd")
 const Type := preload("bridge/Type.gd")
 const FROST := Color("e7f7ff")
 const ACTIVE := Color("75ceff")
+const CAUTION := Color("ffac92")
 const SCALE := Color("87abc5")
 const EDGE := Color("365573")
 const BLACK := Color("030813")
@@ -141,12 +142,13 @@ static func caption_width(width: float,primary: bool) -> float:
 
 func command(b: Rect2,caption: String,primary: bool,focused: bool,tone := SCALE,pt := 26) -> void:
 	if primary: release_key(b,focused)
-	else: key(b,ACTIVE,false,focused)
+	else: key(b,CAUTION if tone==CAUTION else ACTIVE,false,focused)
 	var width := caption_width(b.size.x,primary)
 	var face := Type.display() if primary else Type.body()
 	var size_ := Text.fitted(face,caption,width,pt)
 	var pos := b.get_center()+Vector2(-width*0.5,roundf(size_*0.31))
-	c.draw_string(face,pos,caption,HORIZONTAL_ALIGNMENT_CENTER,width,size_,FROST if primary or focused else tone)
+	var ink := FROST if primary or (focused and tone!=CAUTION) else tone
+	c.draw_string(face,pos,caption,HORIZONTAL_ALIGNMENT_CENTER,width,size_,ink)
 
 # Twin release jaws share their stroke and light-pipe geometry with the
 # cockpit's ignition switch. The key face moves down within its fixed well.
