@@ -118,6 +118,42 @@ func crew() -> void:
 	check(not ui.console.visible and ui.zones.is_empty(),"No lobby controls during draft")
 	check(room.s.stage=="strategy" and lab.flow.bans.visible,"Launch into team selection")
 
+func first_port() -> void:
+	var room := ui.party.room
+	while room.strategy_turn():
+		var id := room.strategy_turn()
+		if not room.apply(id,room.s.seq,room.s.pilots[id].ack+1,"strategy",[id]):
+			check(false,"Select the opening strategy")
+			return
+	ui._transition()
+	lab.flow.dock.arrival.finish()
+
+func connection_lost() -> void:
+	first_port()
+	var old := lab.campaign
+	old.slots[0] = old.card(18)
+	old.rebuild()
+	var name_ := ui.input_name.text
+	var previous := ui.party
+	previous.problem = "network"
+	refresh()
+	click(Radio.JOIN.get_center())
+	refresh()
+	check(previous.closed and not ui.party and ui.console.scene=="search","A failed voyage returns to the room search")
+	check(ui.input_name.text==name_ and not lab.campaign and not lab.flow.dock.visible,"The callsign survives a lost link, the old voyage does not")
+	crew()
+	first_port()
+	check(lab.campaign!=old and not lab.campaign.at(0) and lab.flow.dock.visible,"Joining another room at the same wave opens a clean port")
+
+	# Both pilots may ready up before the final one-second lock.
+	var room := ui.party.room
+	room.now = room.due-33000
+	room.s.pilots[1].ready = true
+	ui.execute("confirm")
+	check(ui.confirm_leave and room.apply(2,room.s.seq,room.s.pilots[2].ack+1,"ready",[true]) and room.s.stage=="battle","The last pilot launches over a pending port prompt")
+	ui._transition()
+	check(not ui.confirm_leave and not ui.hands_off(),"An early launch retires the port prompt like the timed lock")
+
 func run() -> void:
 	lab.steady = true
 	lab.preferences.tutorial_seen = true
@@ -131,6 +167,7 @@ func run() -> void:
 		if not enter(auto_flight): break
 		if not auto_flight: search()
 		crew()
+		if not auto_flight: connection_lost()
 		ui._return_title()
 		check(lab.flow.bridge.visible and not lab.flow.modes.visible and not ui.visible,"Back to bridge")
 	await lab.audio.shutdown()

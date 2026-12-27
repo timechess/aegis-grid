@@ -120,21 +120,25 @@ func _submitted(_text: String) -> void:
 
 func open(auto_flight := false) -> void:
 	automatic = auto_flight
-	directory.close()
-	directory.prefix = Directory.AUTO_PREFIX if automatic else Directory.PREFIX
 	lab = flow.lab
-	flow.bridge.cover()
-	flow.gate.finish()
-	flow.wave_cue.finish()
-	console.reset()
-	cursor = Vector2.INF
-	receipt = null
-	clearing = false
-	material = null
 	input_name.text = Lex.line("default_callsign",Lex.english)%randi_range(1,99)
 	host_port.text = ""
 	input_ip.text = ""
 	join_port.text = ""
+	_open_search(false)
+
+func _open_search(receiving: bool) -> void:
+	directory.close()
+	directory.prefix = Directory.AUTO_PREFIX if automatic else Directory.PREFIX
+	flow.bridge.cover()
+	flow.gate.finish()
+	flow.wave_cue.finish()
+	console.reset()
+	console.receiving = receiving
+	cursor = Vector2.INF
+	receipt = null
+	clearing = false
+	material = null
 	front = Front.new()
 	observer = false
 	reconnecting = false
@@ -448,7 +452,9 @@ func _transition() -> void:
 	if state.stage=="dock":
 		receipts = 0
 		toast = ""
-	if state.stage not in Room.BATTLES: confirm_leave = false
+	# The last ready pilot can launch before the port's one-second lock.
+	# Neither path carries a port confirmation into a new battle.
+	if state.stage!="relay": confirm_leave = false
 	var won: bool = state.stage in ["report","end"] and state.report.get("result","")=="boss_won"
 	if won:
 		if state.stage=="end" and lab.campaign and lab.campaign.cooperative:
@@ -727,13 +733,19 @@ func execute(key: String) -> void:
 		"earlier": _turn_page(-1)
 		"later": _turn_page(1)
 		"back":
-			if party:
+			if not party:
+				_return_title()
+			elif state.get("stage","lobby")!="lobby":
+				# A broken in-flight link owns a campaign and live views. Release
+				# them like a normal exit, but keep the user's endpoint and mode.
+				var receiving := console.receiving
+				_return_title()
+				_open_search(receiving)
+			else:
 				party.close()
 				party = null
 				serial = -1
 				_browse()
-			else:
-				_return_title()
 		"copy":
 			DisplayServer.clipboard_set(party.radio.invite)
 			_note(Lex.line("coop_session_ip_and_port_copied",Lex.english))
