@@ -1,4 +1,4 @@
-# Aegis Grid · Flight manual 0.10.0
+# Aegis Grid · Flight manual 0.10.1
 
 Use a keyboard and mouse. Extract the whole desktop archive before launching.
 

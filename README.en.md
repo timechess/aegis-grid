@@ -7,7 +7,7 @@
 </h1>
 
 <p align="center">
-  <strong>Windows x64 · Linux x64 · Web</strong> · Solo / 2–4 player desktop co-op · English / 简体中文 · Demo 0.10.0
+  <strong>Windows x64 · Linux x64 · Web</strong> · Solo / 2–4 player desktop co-op · English / 简体中文 · Demo 0.10.1
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@ Fit your own ship and defend your lane. If a pilot goes down, watch the rest of 
 
 [Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/ageis-grid/releases)
 
-**[0.10.0 · Cockpit Redesign](docs/releases/0.10.0.md)** · Meet Ann, choose her personality and face new light ship formations.
+**[0.10.1 · Ann’s Comms](docs/releases/0.10.1.md)** · Hear Ann’s new stories, combat warnings and port reports.
 
 Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
@@ -195,7 +195,7 @@ python tools/test_coop.py --godot Godot_v4.8-stable_win64_console.exe --players 
 Choose **Actions → Game Release → Run workflow** and select the branch. By default, the workflow reads the project version, runs the tests, builds all three ZIPs, checks the Web entry point and launches the desktop builds on Windows and Ubuntu. It then publishes all three ZIPs and `SHA256SUMS.txt` to GitHub Releases.
 
 - To test a build, uncheck **发布到 GitHub Releases**. The packages are available under **Artifacts** on the workflow run.
-- Pushing a matching version tag such as `v0.10.0` also publishes a release. Use a new build number such as `v0.10.0+1` to repackage the same version. The workflow leaves existing tags in place.
+- Pushing a matching version tag such as `v0.10.1` also publishes a release. Use a new build number such as `v0.10.1+1` to repackage the same version. The workflow leaves existing tags in place.
 
 [Release workflow](.github/workflows/release.yml) · [Flight manual](docs/Play.md)
 

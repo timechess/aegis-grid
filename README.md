@@ -7,7 +7,7 @@
 </h1>
 
 <p align="center">
-  <strong>Windows x64 · Linux x64 · Web</strong> · 单人 / 桌面端 2 至 4 人合作 · 简体中文 / English · 试玩版 0.10.0
+  <strong>Windows x64 · Linux x64 · Web</strong> · 单人 / 桌面端 2 至 4 人合作 · 简体中文 / English · 试玩版 0.10.1
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 
 [在 itch.io 玩单人版](https://timechess.itch.io/aegis-grid) · [查看已发布版本](https://github.com/timechess/ageis-grid/releases)
 
-**[0.10.0 座舱重构](docs/releases/0.10.0.md)** · 在全新座舱中为 AI 助手「安」选择人格，迎战轻舰编队。
+**[0.10.1 安的通讯频道](docs/releases/0.10.1.md)** · 新增战斗与休整港语音，安会在舷窗、主控台和图鉴与你分享故事。
 
 下载时在 **Assets** 中选择对应的 ZIP。使用键盘和鼠标，桌面版请完整解压。
 
@@ -197,7 +197,7 @@ python tools/test_coop.py --godot Godot_v4.8-stable_win64_console.exe --players 
 进入 **Actions → Game Release → Run workflow**，选择分支。默认读取工程版本，跑完测试后导出三端，检查 Web 包入口，分别在 Windows 和 Ubuntu 上启动桌面包，再将三个 ZIP 和 `SHA256SUMS.txt` 发布到 Releases。
 
 - 只想试构建时，取消勾选「发布到 GitHub Releases」，在本次运行的 **Artifacts** 下载产物。
-- 新版本可直接推送与工程版本匹配的标签，例如 `v0.10.0`。同一版本需要重新打包时，使用新标签，例如 `v0.10.0+1`。发布不会移动已有标签。
+- 新版本可直接推送与工程版本匹配的标签，例如 `v0.10.1`。同一版本需要重新打包时，使用新标签，例如 `v0.10.1+1`。发布不会移动已有标签。
 
 [工作流配置](.github/workflows/release.yml)
 

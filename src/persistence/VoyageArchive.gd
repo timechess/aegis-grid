@@ -32,7 +32,7 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	# Import histories, even when a ruleset change has retired the voyage.
 	# A broken generation must not resurrect an older version.
 	var source := version
-	var compatible := ["0.9.3",FIRST_EXPEDITION,"0.9.1","0.9.0","0.8.0","0.7.1","0.7.0"]
+	var compatible := ["0.10.0","0.9.3",FIRST_EXPEDITION,"0.9.1","0.9.0","0.8.0","0.7.1","0.7.0"]
 	if version==str(ProjectSettings.get_setting("application/config/version")) and version not in compatible:
 		compatible.push_front(version)
 	if version in compatible:

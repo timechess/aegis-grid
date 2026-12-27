@@ -206,7 +206,7 @@ func notes() -> void:
 	draw_set_transform(Vector2(0,(1.-f)*19.))
 	var left:=1222.
 	side_title(entry[1],Lex.legend("ag_syslog")+str(entry[0]),left,290.)
-	if entry[0]==Note.VERSION:
+	if entry[0]=="0.10.0":
 		var y:=373.
 		for key: String in ["systems_cockpit","systems_formations","systems_protocols"]:
 			label(left,y,Lex.line(key,Copy.english),26,Ice)
