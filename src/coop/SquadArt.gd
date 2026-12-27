@@ -44,15 +44,14 @@ func _text(x: float, y: float, message: String, pt := 24, color := WHITE, width 
 func _mid(y: float, message: String, pt := 24, color := WHITE, w := 1350.0) -> void:
 	_text(960-w/2,y,message,pt,color,w,CENTER)
 
-func _button(b: Rect2, caption: String, key: String, primary := false, ink := MINT, enabled := true) -> void:
-	if enabled: c.zones[key] = b
-	var hot: bool = enabled and key==c.focus
-	var tone := ink if enabled else Color(DIM,0.42)
-	if primary and enabled:
-		Chart.launch(c,b,t,false,hot)
-	else: Chart.control(c,b,tone,hot,false)
-	var pt := 27 if b.size.y>61 else 22
-	_text(b.position.x+16,b.get_center().y+pt*0.34,caption,pt,Chart.INK if primary and enabled else tone,b.size.x-(96 if primary and enabled else 32),CENTER)
+func _button(b: Rect2,caption: String,key: String,primary := false,ink := BLUE) -> void:
+	c.zones[key] = b
+	var hot: bool = key==c.focus
+	if primary: deck.release_key(b,hot)
+	else: deck.key(b,ink,false,hot)
+	var inset := 93.0 if primary else 19.0+deck.key_offset(b.size.x)
+	var pt := 28 if b.size.y>61 else 22
+	_text(b.position.x+inset,b.get_center().y+pt*0.31,caption,pt,deck.FROST if primary or hot else ink,b.size.x-2*inset,CENTER)
 
 func _sky() -> void:
 	c.draw_set_transform(Vector2.ZERO)
@@ -681,17 +680,43 @@ func _port() -> void:
 		Chart.plate(c,Rect2(x,9,158,46),PANEL,LINE)
 		_text(x,42,_time(),26,_timer_ink(),158,CENTER)
 
-func _modal(title: String, hint: String, back: String, key: String, accept := "", other := "") -> void:
+func _modal() -> void:
 	c.zones.clear()
-	_veil()
-	Chart.console(c,Rect2(475,316,970,446))
-	_mid(436,title,42,WHITE,882)
-	_mid(521,hint,24,DIM,877)
-	if other=="":
-		_button(Rect2(751,611,418,72),back,key)
+	for node: Node2D in c.previews: node.hide()
+	var title: String
+	var hint: String
+	var action := ""
+	var hue := GOLD
+	match c.prompt:
+		"watch":
+			title = L.msg("squad_art_defense_breached")
+			hint = L.msg("squad_art_your_crew_is_still_flying_you")
+			action = L.msg("squad_art_spectate")
+			hue = ROSE
+		"cancel":
+			title = L.msg("squad_art_leave_room")
+			hint = L.msg("squad_art_leaving_is_final_the_clock_is")
+			action = L.msg("squad_art_continue")
+		"reconnect":
+			title = L.msg("squad_art_reconnecting")
+			hint = L.msg("squad_art_clock_paused_s")%ceili(c.party.rejoin_left/1000.0)
+			hue = BLUE
+	var panel := Rect2(420,312,1080,456)
+	if c.awaiting_watch():
+		Chart.glow(c,panel.get_center(),Vector2(1590,820),Color(deck.ACTIVE,0.13))
 	else:
-		_button(Rect2(558,611,390,72),back,key,false,DIM)
-		_button(Rect2(973,611,390,72),accept,other,true)
+		_veil()
+	Chart.console(c,panel,0,hue)
+	deck.rule(436,586,1048,deck.SCALE)
+	deck.prompt_dial(Vector2(588,456),c.prompt,hue)
+	_text(748,447,title,50,deck.FROST,706)
+	_text(748,512,hint,26,Color("b4ccde"),706)
+	var leave := L.msg("relay_console_leave_room")
+	if action.is_empty():
+		_button(Rect2(741,624,438,86),leave,"exit",false,DIM)
+	else:
+		_button(Rect2(490,624,444,86),leave,"exit",false,DIM)
+		_button(Rect2(956,624,474,86),action,c.prompt,true)
 
 func draw() -> void:
 	embedded = false
@@ -703,6 +728,7 @@ func draw() -> void:
 	c.draw_set_transform(c.offset)
 	if c.console.present(): embedded = s.get("stage","")=="lobby"
 	elif s.stage=="strategy": pass # BanPanel underneath draws the shared selector.
+	elif c.awaiting_watch(): _sky()
 	elif c.defeating: _bar(true)
 	elif c.clearing and s.stage in ["battle","relay","relay_intro","report"]: pass
 	elif s.stage in ["report","end"] and s.report.get("result","") in ["boss_won","boss_lost"]: _ranking()
@@ -710,19 +736,13 @@ func draw() -> void:
 	elif c.tail_epoch>=0: _bar()
 	elif s.stage=="relay_intro": _relay_intro()
 	elif s.stage=="report": _report()
-	elif s.pilots[me].life==0 and not c.observer:
-		_sky()
-		_modal(Lex.line("squad_art_defense_breached",Lex.english),Lex.line("squad_art_your_crew_is_still_flying_you",Lex.english),Lex.line("relay_console_leave_room",Lex.english),"exit",Lex.line("squad_art_spectate",Lex.english),"watch")
 	elif s.stage in ["module","bounty"]: _draft()
 	elif s.stage=="dock" and s.pilots[me].life>0: _port()
 	elif s.stage=="dock": _watch_port()
 	elif (c.party.room.playing(me) and not c.local_done) or c.party.watching>0: _bar()
 	else: _wait()
-	if c.party and c.party.paused:
-		_modal(Lex.line("squad_art_reconnecting",Lex.english),Lex.line("squad_art_clock_paused_s",Lex.english)%ceili(c.party.rejoin_left/1000.0),Lex.line("relay_console_leave_room",Lex.english),"exit")
-	if c.confirm_leave:
-		for node: Node2D in c.previews: node.hide()
-		_modal(Lex.line("squad_art_leave_room",Lex.english),Lex.line("squad_art_leaving_is_final_the_clock_is",Lex.english),Lex.line("relay_console_leave_room",Lex.english),"exit",Lex.line("squad_art_continue",Lex.english),"cancel")
-	if c.toast!="" and c.clock<c.toast_until and s.get("stage","") not in ["report","end"]:
+	if c.prompt in ["watch","cancel","reconnect"]:
+		_modal()
+	elif c.toast!="" and c.clock<c.toast_until and s.get("stage","") not in ["report","end"]:
 		Chart.plate(c,Rect2(565,956,790,70),PANEL,MINT)
 		_mid(1001,c.toast,24,MINT,736)

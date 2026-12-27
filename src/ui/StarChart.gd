@@ -30,23 +30,37 @@ static var sphere := preload("StarMap.gd").new()
 static func sky(c: CanvasItem,size: Vector2,clear_top := 0.0) -> void:
 	sphere.draw_chart(c,size,clear_top)
 
-static var trim := preload("DeckArt.gd").new()
+static var trim := preload("PortConsole.gd").new()
 
-# Inset panel with one lit catch, used for modal screens in port and in flight.
-static func console(c: CanvasItem,b: Rect2,head := 0.0,ink := MINT) -> void:
+# The recessed glass is also used without the frame for instrument readouts.
+static func glass(c: CanvasItem,b: Rect2,cut := 18.0) -> void:
+	var high := Color("10283e")
+	var low := Color("06101d")
+	c.draw_polygon(outline(b,cut),PackedColorArray([high,Color("0c1c30"),low,low,Color("091626"),high]))
+	frame(c,b,trim.EDGE,cut)
+
+static func console(c: CanvasItem,b: Rect2,head := 0.0,ink := Color("75ceff")) -> void:
 	trim.c = c
-	trim.film(b.grow(9),Color("05090ca1"),Color("020508c8"))
-	trim.film(b,Color("18232b"),Color("0b1217"))
+	var p := b.position
+	var q := b.end
+	plate(c,b.grow(11),Color("010611ce"),Color("020609a4"),32,3.0)
+	plate(c,b.grow(6),trim.FACE,trim.EDGE,29)
+	glass(c,b,25)
 	if head>0:
-		trim.film(Rect2(b.position,Vector2(b.size.x,head)),Color("29353d"),Color("151f25"))
-		trim.edge(b.position+Vector2(0,head),Vector2(b.end.x,b.position.y+head),LINE,1.8)
-	trim.spine(b.position.x,b.position.y,b.end.y,1)
-	trim.spine(b.end.x,b.position.y,b.end.y,-1)
-	trim.rib(b.position,Vector2(b.end.x,b.position.y),6,trim.RIM,trim.STEEL)
-	trim.rib(Vector2(b.position.x,b.end.y),b.end,7,trim.STEEL,trim.BED)
-	var start := b.position+Vector2(29,0)
-	trim.lamp(start,start+Vector2(106,0),ink,3.6)
-	trim.slashes(b.end-Vector2(91,12),5,trim.RIM,11,10)
+		var top := Vector2(q.x,p.y)
+		trim.sheet(p+Vector2(26,1),top,p+Vector2(1,26),top+Vector2.DOWN*26,trim.FACE,trim.DEEP)
+		trim.film(Rect2(p+Vector2(1,26),Vector2(b.size.x-2,head-26)),trim.DEEP,Color("0f2034"))
+		trim.frame_light(p+Vector2(1,head),top+Vector2(-1,head),trim.EDGE)
+	trim.edge(p+Vector2(25,0),Vector2(q.x,p.y),trim.SCALE,1.4)
+	for side: int in [1,-1]:
+		var at := p if side==1 else q
+		var u := Vector2(side,0)
+		var v := Vector2(0,side)
+		trim.edge(at+u*25,at+v*25,ink,2.4)
+		trim.edge(at+v*25,at+v*72,ink,2.0)
+		trim.lamp(at+u*26,at+u*125,ink,2.8)
+		trim.slashes(at+u*143+v*4,4,trim.SCALE,side*10,side*8)
+		trim.screw(at+u*(b.size.x-11)+v*11,3.6)
 	trim.flush()
 
 # Position and contrast remain visible even when accent colors are identical.
@@ -120,26 +134,9 @@ static func turn_signal(c: CanvasItem,p: Vector2,w: float,age: float,steady: boo
 static func chevron(c: CanvasItem,p: Vector2,h: float,color: Color,w := 2.5) -> void:
 	c.draw_polyline(PackedVector2Array([p-Vector2(h,h),p,p-Vector2(h,-h)]),color,w,true)
 
-# A switch has one illuminated contact when latched. Hover brings up a
-# separate short underline, preserving both states without relying on hue.
 static func control(c: CanvasItem,b: Rect2,ink: Color,on: bool,over: bool) -> void:
-	var p := b.position
-	var q := b.end
-	var top := Vector2(q.x,p.y)
-	var base := Vector2(p.x,q.y)
-	var cut := Vector2(minf(13,b.size.y*0.22),0)
-	var tone := ink if on or over else Color("768b96")
-	var a := Color("26343d").lerp(ink,0.18 if on else (0.13 if over else 0.0))
-	var d := Color("141f26").lerp(ink,0.11 if on else (0.05 if over else 0.0))
-	c.draw_polygon(PackedVector2Array([p,top, q-cut,base]),PackedColorArray([a,a,d,d]))
-	c.draw_line(p,top,Color(tone,0.96 if on or over else 0.57),2.0 if on else 1.5,true)
-	c.draw_line(base,q-cut,Color("070c10"),3.1,true)
-	if on:
-		c.draw_line(p,base-Vector2(0,3),ink,5.5,true)
-		c.draw_line(top-Vector2(6,0),q-cut-Vector2(6,3),Color(ink,0.6),2.7,true)
-	if over:
-		c.draw_line(base-Vector2(0,2),q-cut-Vector2(0,2),ink,3.0,true)
-		c.draw_line(top,q-cut,ink,2.0,true)
+	trim.c = c
+	trim.key(b,ink,on,over)
 
 static func tab(c: CanvasItem,b: Rect2,ink: Color,on: bool,over: bool) -> void:
 	var p := Vector2(b.position.x,b.end.y)
@@ -153,29 +150,6 @@ static func tab(c: CanvasItem,b: Rect2,ink: Color,on: bool,over: bool) -> void:
 
 static func label(c: CanvasItem,p: Vector2,body: String,sz: int,color: Color,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	L.draw(c,FONT,p,body,align,w,sz,color)
-
-# The same amber release lever used on the title and in port.
-static func launch(c: CanvasItem,b: Rect2,time: float,saved: bool,focused := false) -> void:
-	var p := b.position
-	var e := b.end
-	var q := Vector2(e.x,p.y)
-	var base := Vector2(p.x,e.y)
-	var width := minf(b.size.x*0.14,b.size.y*0.36)
-	var end := Vector2(width,0)
-	var gap := Vector2(12,0)
-	var edge := Color("ffcf82")
-	var metal := Color("ee993b")
-	c.draw_polygon(PackedVector2Array([p,q-gap,e-end-gap,base]),PackedColorArray([edge,GOLD,metal,Color("ffb54b")]))
-	c.draw_polygon(PackedVector2Array([q-gap*0.55,q,e-end,e-end-gap*0.55]),PackedColorArray([edge,GOLD,metal,GOLD]))
-	c.draw_line(p,q-gap,Color("ffe5b5"),2.0,true)
-	c.draw_line(base,e-end-gap,Color("b7772d"),2.3,true)
-	if focused:
-		c.draw_line(p,base,WHITE,5.0,true)
-		c.draw_line(p,q-gap,WHITE,3.3,true)
-		c.draw_line(base,e-end-gap,WHITE,2.7,true)
-	var tip := Vector2(e.x-(43 if focused else 49)+2.0*sin(time*4.0),b.get_center().y)
-	chevron(c,tip,10,INK,3.7)
-	if not saved: chevron(c,tip-Vector2(14,0),10,Color(INK,0.72),3.7)
 
 static func coin(c: CanvasItem,p: Vector2,ink: Color) -> void:
 	c.draw_circle(p,11,ink,false,2.2,true)

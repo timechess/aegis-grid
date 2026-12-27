@@ -1,10 +1,8 @@
-extends "../ui/DeckArt.gd"
+extends "../ui/PortConsole.gd"
 
-const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
 
 const Chart := preload("res://src/ui/StarChart.gd")
-const Type := preload("res://src/ui/bridge/Type.gd")
 const LOBBY_CHAT := Rect2(108,881,180,62)
 const DRAFT_CHAT := Rect2(1648,39,182,61)
 
@@ -45,13 +43,50 @@ func station(b: Rect2,ink: Color,focus: bool,taken: bool,confirm: bool) -> void:
 		edge(a,a+extent*0.074,ink if focus else RIM,3.3)
 	flush()
 
+# The same fixed dial carries a breach, a departure or a lost link. Its
+# silhouette still identifies the message when warning colors look alike.
+func prompt_dial(p: Vector2,mode: String,ink: Color) -> void:
+	collar(p,92,ink)
+	halo(p,74,Color(ink,0.31))
+	match mode:
+		"watch":
+			var tip := p+Vector2(0,49)
+			for side: int in [-1,1]:
+				var a := p+Vector2(side*42,-31)
+				var b := p+Vector2(side*37,10)
+				var d := p+Vector2(side*25,32)
+				var top := p+Vector2(0,-46)
+				tri(top,a,p,Color(ink,0.33),Color(ink,0.55),Color(ink,0.04))
+				tri(p,a,b,Color(ink,0.04),Color(ink,0.55),Color(ink,0.25))
+				tri(p,b,tip,Color(ink,0.04),Color(ink,0.25),Color(ink,0.08))
+				stroke(PackedVector2Array([top,a,b,d,tip]),ink,3.5)
+			var split := PackedVector2Array([p+Vector2(14,-48),p+Vector2(-10,-3),p+Vector2(10,-6),p+Vector2(-12,45)])
+			stroke(split,BLACK,10)
+			stroke(split,FROST,2.6)
+		"cancel":
+			stroke(PackedVector2Array([p+Vector2(6,-22),p+Vector2(6,-41),p+Vector2(-36,-41),p+Vector2(-36,41),p+Vector2(6,41),p+Vector2(6,22)]),ink,3.5)
+			edge(p-Vector2(16,0),p+Vector2(44,0),FROST,4)
+			stroke(PackedVector2Array([p+Vector2(25,-19),p+Vector2(44,0),p+Vector2(25,19)]),FROST,4)
+		"reconnect":
+			for i in 2:
+				for angle: float in [0.0,PI]:
+					arc(p,27+18*i,ink,4-i,angle-0.93,angle+0.93)
+			disc(p,8,FROST)
+			halo(p,38,Color(ink,0.74))
+			edge(p+Vector2(0,9),p+Vector2(0,43),FROST,4)
+			edge(p+Vector2(-14,43),p+Vector2(14,43),FROST,3)
+	flush()
+
 static func chat_button(canvas: CanvasItem,b: Rect2,over: bool,opacity: float) -> void:
 	var small := b.size.x<=110
 	var tint := Color(Color("c2edff" if over else "9fc5de"),opacity)
-	var at := b.get_center() if small else b.position+Vector2(33,b.size.y*0.5)
-	Chart.plate(canvas,b,Color("193442" if over else "0d1b23",0.92*opacity),tint if over else Color(Chart.LINE,opacity),8)
+	var at := b.get_center() if small else b.position+Vector2(52,b.size.y*0.5)
+	if small:
+		Chart.plate(canvas,b,Color("193442" if over else "0d1b23",0.92*opacity),tint if over else Color(Chart.LINE,opacity),8)
+	else:
+		Chart.control(canvas,b,ACTIVE,false,over)
 	# An open speech balloon and three luminous pips.
 	canvas.draw_polyline(PackedVector2Array([at+Vector2(-6,11),at+Vector2(-16,11),at+Vector2(-16,-8),at+Vector2(-12,-12),at+Vector2(16,-12),at+Vector2(16,8),at+Vector2(12,11),at+Vector2(2,11),at+Vector2(-6,17),at+Vector2(-6,10)]),tint,2,true)
 	for i in 3: canvas.draw_circle(at+Vector2.RIGHT*7*(i-1),2.1,tint)
 	if not small:
-		Chart.L.draw(canvas,Type.body(),at+Vector2(20,8),Msg.crew_deck_crew_comms,HORIZONTAL_ALIGNMENT_CENTER,b.size.x-65,21,tint)
+		Chart.L.draw(canvas,Type.body(),at+Vector2(22,7),Msg.crew_deck_crew_comms,HORIZONTAL_ALIGNMENT_CENTER,b.size.x-94,21,tint)
