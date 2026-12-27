@@ -11,6 +11,7 @@ var replacement := Party.new()
 var late := Party.new()
 var stale := Party.Radio.new()
 var interrupted := false
+var observed_vote := false
 var stage := 0
 var start := 0
 var code := ""
@@ -30,7 +31,7 @@ func finish(ok: bool) -> void:
 	if ok: print("PASS LAN lobby migration, new occupant vote, sealed rejoin, repaired WebRTC, launch and departure")
 	else:
 		printerr("Lobby failure at ",stage)
-		for p: Party in [a,b,c,replacement]:
+		for p: Party in [a,b,c,voter,replacement]:
 			print(p.radio.label," ",p.self_id," ",p.problem," ",p.room.s.get("order",[])," links ",p.radio.links.keys()," ready ",p.ready_links())
 	for p: Party in [a,b,c,voter,replacement]: p.close()
 	late.close()
@@ -88,7 +89,12 @@ func _process(_dt: float) -> bool:
 				voter.pump(now)
 				if not voter.problem:
 					if voter.ready_links() and not voter.serial: voter.action("ready",[true])
-					if b.room.s.pilots.has(1) and b.room.s.pilots[1].ready: voter.radio.socket.close()
+					if not observed_vote and b.room.s.pilots.has(1) and b.room.s.pilots[1].ready:
+						observed_vote = true
+						voter.radio.socket.close()
+				elif not observed_vote:
+					finish(false)
+					return false
 				# Stay on the error screen with the old WebRTC channels open.
 				elif not b.radio.service.rooms[b.radio.token].peers.has(1):
 					replacement.open("D",b.radio.invite)

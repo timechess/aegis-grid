@@ -835,6 +835,9 @@ class TestLink extends Congested:
 	var delivered: Array[Array] = []
 	var relocated: Array = []
 
+	func _drop(k: int) -> void:
+		links.erase(k)
+
 	func relocate(order: Array, _at: int) -> void:
 		relocated = order.duplicate()
 
@@ -850,6 +853,8 @@ func replica(seat: int) -> Party:
 	var peer := Party.new()
 	var link := TestLink.new()
 	link.blocked = 0
+	link.id = seat
+	link.captain = room.s.host
 	peer.radio = link
 	peer.self_id = seat
 	peer.now = room.now+100
@@ -882,8 +887,6 @@ func captain_timeout() -> void:
 	for seat: int in [1,2]:
 		var peer := replica(seat)
 		var link := peer.radio as TestLink
-		link.id = seat
-		link.captain = room.s.host
 		link.locked = true
 		peer._connection()
 		check(peer.missing==3-seat,"the host monitors its first absent peer and guests monitor the host")
@@ -950,6 +953,11 @@ func _check_departures(leaving: int) -> void:
 	survivor._message(leaving,link.last)
 	check(survivor.room.s.host==1,"a future transfer cannot skip a term")
 	survivor._message(1,transfer)
+	if room.s.stage=="lobby" and leaving==2:
+		# C has left the old signal server. B still owes C a second handoff.
+		link.links[3] = {"open":true,"offline":false}
+		link._read(["offline",3.0],guest.now)
+		check(link.connected(3) and not link.released.has(3),"a departing captain keeps the surviving channel for retries")
 	var attempts := link.attempts.size()
 	guest.pump(guest.now+Party.INPUT_RETRY)
 	check(link.attempts.size()==attempts+1,"an unconfirmed redirect survives cross-channel reordering")

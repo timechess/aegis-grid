@@ -487,6 +487,9 @@ func _depart() -> void:
 	closing = now+1200
 	if captain():
 		_leave_seat(self_id)
+		# The old listener may still report departures while we owe the
+		# next captain a retry. Those seats are no longer ours to release.
+		radio.captain = room.s.host
 		radio._signal(["host",room.s.host])
 		_broadcast(true)
 	else:
