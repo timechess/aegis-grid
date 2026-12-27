@@ -5,7 +5,12 @@ const Model := preload("res://src/flight/FlightModel.gd")
 var release := 0.0
 var golden := false
 var muzzles := Node2D.new()
-var _flash := 0.0
+var _flash := 0.0:
+	set(value):
+		if _flash==value: return
+		_flash = value
+		# Spectator snapshots also write this field, including the final zero.
+		muzzles.queue_redraw()
 var servo := 0.0
 var bank := 0.0
 var strain := 0.0
@@ -19,6 +24,10 @@ var overheat := false
 var redline_growth := 0.0
 var muted_vents := false
 var vent_phase := 0
+# Thresholds compare with the painted hull, not with the last physics step.
+var _drawn_sweep := 0.0
+var _drawn_glow := 0.0
+var _drawn_vents := 0.0
 
 func _init() -> void:
 	skin.shader = preload("res://assets/shaders/Bank.gdshader")
@@ -30,18 +39,15 @@ func _init() -> void:
 
 func flash_muzzles() -> void:
 	_flash = 0.05
-	muzzles.queue_redraw()
 
 func _process(delta: float) -> void:
 	if _flash<=0.0: return
 	_flash = maxf(0.0,_flash-delta)
-	muzzles.queue_redraw()
 
 func pose(ship: Model) -> void:
-	var old_sweep := sweep
 	sweep = lerpf(sweep,1.0 if ship.burst>0 else smoothstep(480,1110,ship.vel.length()),0.29)
 	drift_lights(ship.drift_phase(),ship.perfect_turn)
-	if absf(old_sweep-sweep)>0.004: queue_redraw()
+	if absf(_drawn_sweep-sweep)>0.004: queue_redraw()
 	var lateral := ship.heading.orthogonal()
 	var target := ship.yaw/deg_to_rad(ship.tune.turn)+lateral.dot(ship.thrust)*0.66-lateral.dot(ship.vel)/1250.0
 	bank = lerpf(bank,clampf(target,-1,1),0.24)
@@ -67,7 +73,6 @@ func clear_flash() -> void:
 	output = 0.0
 	overheat = false
 	_flash = 0
-	muzzles.queue_redraw()
 	sweep = 0
 	glow = 0
 	overdrive = false
@@ -99,7 +104,8 @@ func integrity(shield: float,heat: float,locked: bool,tick: int,steady: bool,cap
 		temperature = 0.78+0.22*heat
 	elif heat>=1.0:
 		temperature = 1.0 if steady else 0.89+0.11*cos(tick*0.20)
-	if exposed!=bare or locked!=jammed or overheat!=forced or output!=power or absf(glow-warm)>0.005 or absf(vents-temperature)>0.005:
+	var heat_changed := absf(_drawn_glow-warm)>0.005 or absf(_drawn_vents-temperature)>0.005
+	if exposed!=bare or locked!=jammed or overheat!=forced or output!=power or heat_changed:
 		queue_redraw()
 	bare = exposed
 	vents = temperature
@@ -146,8 +152,14 @@ func _wing_flare() -> void:
 
 func _draw() -> void:
 	super()
+	_drawn_sweep = sweep
+	_drawn_glow = glow
+	_drawn_vents = vents
 	if release>0: _wing_flare()
-	if not bare and vents<=0.01 and output<=0.01: return
+	if bare or vents>0.01 or output>0.01: _draw_heat_and_damage()
+	ink.flush()
+
+func _draw_heat_and_damage() -> void:
 	for s: int in [-1,1]:
 		var side := Vector2(s,0)
 		var tip := Vector2(s*(38-7*sweep),22+8*sweep)
@@ -188,7 +200,6 @@ func _draw() -> void:
 			if jammed:
 				ink.edge(gun-side*5,gun+side*5,NAVY,8)
 				ink.edge(gun-side*5,gun+side*5,Color("ff4958"),4.7)
-	ink.flush()
 
 func _draw_muzzle_flashes() -> void:
 	if _flash<=0: return

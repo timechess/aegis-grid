@@ -2,6 +2,7 @@ extends "res://tests/fixtures/TestTree.gd"
 
 const Renderer := preload("res://src/render/ModuleRenderer.gd")
 const Feedback := preload("res://src/render/CombatFeedback.gd")
+const Hull := preload("res://src/render/FlightHull.gd")
 const LIFE := Renderer.TrailArt.Exhaust.AFTERGLOW
 var view := SubViewport.new()
 var canvas := Node2D.new()
@@ -18,8 +19,8 @@ func _initialize() -> void:
 func paint() -> void:
 	var a := Vector2(96,96)
 	Renderer.draw_rays(canvas,[{"kind":93,"a":a,"b":a+Vector2.RIGHT*length,"color":Color("f1bc7c"),"life":LIFE,"end":LIFE,"first":true,"weak":false,"layers":120,"radius":0,"contacts":[a+Vector2.RIGHT*length]}],age,null,null,false)
-func frame(item: CanvasItem) -> Image:
-	item.queue_redraw()
+func frame(item: CanvasItem = null) -> Image:
+	if item: item.queue_redraw()
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	return view.get_texture().get_image()
@@ -32,6 +33,7 @@ func sample() -> void:
 	await exhaust()
 	view.size = Vector2i(384,384)
 	await shatter()
+	await hull_lights()
 	finish_suite()
 
 func exhaust() -> void:
@@ -68,3 +70,38 @@ func shatter() -> void:
 		var expired := await frame(fx)
 		check(not expired.get_used_rect().has_area(),kind+" leaves no fragments after expiry")
 	fx.queue_free()
+
+func hull_lights() -> void:
+	var hull := Hull.new()
+	view.add_child(hull)
+	hull.position = Vector2(view.size)/2
+	hull.set_process(false)
+	hull.integrity(25,0,false,0,true)
+	var idle := await frame()
+	hull.drift_lights(Hull.Model.DRIFT_FLASH,true)
+	var drift := await frame()
+	check(drift.get_data()!=idle.get_data(),"shielded cold wings light on the first drift frame")
+	hull.drift_lights(0,false)
+	var stopped := await frame()
+	check(stopped.get_data()==idle.get_data(),"no drift light leaks into the next draw")
+	hull.flash_muzzles()
+	var firing := await frame()
+	check(firing.get_data()!=idle.get_data(),"muzzle flashes are visible")
+	# A spectator anchor may clear the flash before the next process tick.
+	hull.set("_flash",0.0)
+	var quiet := await frame()
+	check(quiet.get_data()==idle.get_data(),"a quiet anchor clears the muzzle canvas")
+	hull.integrity(25,1,true,0,true,0.30)
+	var hot := await frame()
+	for step in range(1,16):
+		hull.integrity(25,1.0-step/float(Hull.Model.LOCK_STEPS-Hull.Model.COOL_WAIT),true,step,true,0.30)
+	var cooling := await frame()
+	check(cooling.get_data()!=hot.get_data(),"small cooling steps eventually update the grille")
+	hull.clear_flash()
+	var ship := Hull.Model.new()
+	ship.vel = ship.heading*510
+	var straight := await frame()
+	for step in 8: hull.pose(ship)
+	var swept := await frame()
+	check(swept.get_data()!=straight.get_data(),"gradual sweep changes accumulate from the painted pose")
+	hull.queue_free()

@@ -312,9 +312,11 @@ func result_focus() -> void:
 	check(flow.complete and flow.selected==0,"a stationary cursor cannot replace Next Lesson with Return")
 	flow.position = origin
 	flow._start(0,false)
+	lab.hull.flash_muzzles()
 	lab.duel.finished = true
 	lab.feedback.finish_delay = 0.3
 	lab._finish_combat()
+	check(lab.hull._flash==0 or lab.hull.is_processing(),"victory cannot freeze the last muzzle flash")
 	flow._process(0)
 	flow.position += flow.get_local_mouse_position()-flow._button_rect(1).get_center()
 	flow._process(0)

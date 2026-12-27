@@ -1167,10 +1167,10 @@ func _finish_combat() -> void:
 	if flow: flow.combat_finished()
 	if duel.armor<=0:
 		hull.hide()
+		hull.set_process(false)
 		rings.hide()
 		wake.hide()
 	audio.stop_engines()
-	hull.set_process(false)
 	rings.set_process(false)
 
 func _update_gate(pre: Vector2, drive: Vector2) -> void:
