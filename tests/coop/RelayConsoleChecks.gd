@@ -170,6 +170,9 @@ func run() -> void:
 	ui.directory = Offline.new()
 	for auto_flight: bool in [false,true]:
 		if not enter(auto_flight): break
+		var relay := ui.console.sky.material as ShaderMaterial
+		var stage := lab.flow.bridge.stage.material as ShaderMaterial
+		check(relay.shader==stage.shader and relay.get_shader_parameter("sky_id")==stage.get_shader_parameter("sky_id") and relay.get_shader_parameter("world_phase")==stage.get_shader_parameter("world_phase"),"co-op keeps the cockpit field and lighting")
 		if not auto_flight: search()
 		crew()
 		if not auto_flight: connection_lost()

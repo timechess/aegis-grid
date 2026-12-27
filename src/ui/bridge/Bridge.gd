@@ -3,6 +3,8 @@ extends Control
 # The optical link is a layer in PilotFlow. CampaignSession is the only owner
 # of checkpoints. The flight underneath this layer is always Game's live arena.
 const Optical := preload("OpticalLink.gd")
+const StarFields := preload("StarFields.gd")
+const Preferences := preload("res://src/app/Preferences.gd")
 const Terminal := preload("terminal.gd")
 const Passage := preload("flight.gd")
 const Prompt := preload("LinkPrompt.gd")
@@ -24,6 +26,7 @@ signal optics_online
 var flight := Passage.new()
 var sight := preload("sight.gd").new()
 var stage: ColorRect
+var sky_index := -1
 var lens: ColorRect
 var glass: ColorRect
 var blackout: ColorRect
@@ -59,7 +62,8 @@ func _ready() -> void:
 	shade.mouse_filter=MOUSE_FILTER_IGNORE
 	shade.hide()
 	hide()
-	stage=_sheet(preload("orbit.gdshader"))
+	stage=_sheet(null)
+	optics_online.connect(_remember_sky)
 	add_child(ui)
 	add_child(flight)
 	glass=_sheet(preload("glass.gdshader"))
@@ -89,10 +93,21 @@ func _draw() -> void:
 	# Keep the underlying horizon out of the sensor's black phase.
 	if not departing or age<4.1:draw_rect(Rect2(Vector2.ZERO,SCREEN),Color.BLACK)
 
+# Preferences are loaded after _ready. Record only an actual connection,
+# so opening and cancelling at the voice prompt cannot skip a sky.
+func _remember_sky() -> void:
+	var prefs: Preferences = flow.lab.preferences
+	if prefs.last_sky!=sky_index:
+		prefs.last_sky=sky_index
+		prefs.save()
+
 func present(cold_start:=false, quick:=false) -> void:
 	# Return directly to the instruments after debrief; never replay POST.
 	if closing:return
 	panel.prefs=flow.lab.preferences
+	if sky_index<0:
+		sky_index=StarFields.choose(panel.prefs.last_sky)
+		StarFields.apply(stage.material,sky_index)
 	panel.release()
 	panel.locked=false
 	panel.requested=""
@@ -111,6 +126,7 @@ func present(cold_start:=false, quick:=false) -> void:
 	elapsed=0. if cold_start else maxf(16.5,elapsed)
 	quick_start=cold_start and quick
 	if cold_start:
+		ui.hint_since=3.94
 		prompt.begin(panel.prefs.steady)
 		if quick_start or panel.prefs.steady:
 			elapsed=Prompt.PAUSE
@@ -154,6 +170,7 @@ func cover() -> void:
 
 func look_up() -> void:
 	if go<0. or reverse or departing or closing:return
+	ui.hint_since=elapsed-7.23
 	return_from=ui.tilt
 	reverse=true
 	go=elapsed
@@ -238,6 +255,8 @@ func handle(event:InputEvent) -> void:
 				panel.sfx.clock=prompt.time
 				panel.sfx.play("step",-6.)
 			return
+		if event is InputEventMouseMotion and event.relative.length_squared()>1.:
+			ui.hint_since=elapsed-7.23
 		if click or key!=KEY_NONE or (event is InputEventJoypadButton and event.pressed):
 			go=elapsed
 			panel.enter_console(elapsed)
@@ -303,7 +322,6 @@ func paint() -> void:
 		if age>4.:queue_redraw()
 	ui.tilt=k
 	ui.t=t
-	ui.spin=.98+.06*drift+.006*sin(.27*t)
 	ui.zoom=1.+.062*drift+.034*k
 	ui.origin=Vector2(1530.-3*k-78.*drift+9*sin(.24*t),1570.+140.*drift+6*cos(.33*t)-540*k)
 	if flight.visible:
@@ -316,19 +334,17 @@ func paint() -> void:
 		ui.origin=ui.origin.lerp(flight.GLOBE,lock)
 		ui.zoom=lerpf(ui.zoom,flight.RADIUS/1048.,lock)
 		flight.register_chart(ui.origin,ui.zoom)
-	ui.sweep=1.89+fposmod(maxf(0.,t-2.65)*.54,4.6)
 	if panel.prefs.steady and not departing:
-		ui.spin=.98
-		ui.sweep=0.
 		ui.origin=Vector2(1530.,1570.-540*k)
-	stage.visible=t>1.91
+	# Prime the selected shader behind the closed lens, before Ann speaks.
+	# A fast or reduced-motion boot starts directly at the voice selector.
+	var prime := elapsed<.18 or (prompt.awaiting and prompt.time<.12)
+	stage.visible=t>1.91 or prime
 	lens.visible=t<4.04
 	stage.material.set_shader_parameter("centre",ui.origin)
 	stage.material.set_shader_parameter("time_s",t if not panel.prefs.steady else 5.)
-	stage.material.set_shader_parameter("angle",ui.spin)
 	stage.material.set_shader_parameter("zoom",ui.zoom)
 	stage.material.set_shader_parameter("focus",smoothstep(2.4,3.53,t))
-	stage.material.set_shader_parameter("packet",ui.sweep)
 	lens.material.set_shader_parameter("t",t)
 	glass.visible=k>.001
 	glass.material.set_shader_parameter("tilt",k)
@@ -337,7 +353,7 @@ func paint() -> void:
 	sight.acquire(panel,not departing and k>.981 and not closing)
 	glass.material.set_shader_parameter("deck_scale",panel.scale)
 	glass.material.set_shader_parameter("deck_offset",panel.position)
-	glass.material.set_shader_parameter("sunlight",ui.origin.x-.425*1048.*ui.zoom)
+	glass.material.set_shader_parameter("sunlight",StarFields.sunlight(sky_index,ui.origin,ui.zoom))
 	glass.material.set_shader_parameter("center",panel.hub)
 	glass.material.set_shader_parameter("radius",panel.radius)
 	glass.material.set_shader_parameter("rotor",panel.spin)

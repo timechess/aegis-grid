@@ -463,10 +463,13 @@ func preferences() -> void:
 	var first := Prefs.new()
 	first.open(path,"zh")
 	check(not first.english and not first.economy,"new Chinese profile at full detail")
+	check(first.last_sky==-1,"a new profile can draw any sky")
 	var legacy := ConfigFile.new()
+	legacy.set_value("display","last_sky","bad")
 	legacy.set_value("volume","effects",72)
 	legacy.save(path)
 	first.open(path,"zh")
+	check(first.last_sky==-1,"ignore invalid sky history")
 	check(first.levels==[100,100,72,90] and not first.captions_off and not first.met_ann,"upgrade three-channel settings")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	first.open(path,"fr")
@@ -528,6 +531,7 @@ func preferences() -> void:
 	check(InputMap.action_get_events("move_up")[0].physical_keycode==KEY_E,"held controls use new key")
 	key(KEY_ESCAPE)
 	lab.preferences.met_ann = true
+	lab.preferences.last_sky = 37
 	lab.preferences.tutorial_seen = true
 	lab.preferences.difficulty = 2
 	var builds := lab.flow.builds
@@ -537,6 +541,7 @@ func preferences() -> void:
 	settings_click(0)
 	settings_click(page.APPLY)
 	loaded.open(path)
+	check(loaded.last_sky==37,"defaults retain the last visible star field")
 	check(loaded.met_ann and not loaded.captions_off and loaded.levels==Prefs.VOLUMES,"reset audio settings without replaying introduction")
 	check(loaded.difficulty==2 and loaded.tutorial_seen,"defaults keep difficulty and completed tutorial")
 	check(not lab.economy and not lab.flow.coop.live.economy,"defaults restore both views")

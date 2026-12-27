@@ -49,7 +49,7 @@ Fit your own ship and defend your lane. If a pilot goes down, watch the rest of 
 
 [Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/ageis-grid/releases)
 
-**[0.10.1 · Ann’s Comms](docs/releases/0.10.1.md)** · Hear Ann’s new stories, combat warnings and port reports. Later waves give you more room to dodge.
+**[0.10.1 · Ann’s Comms](docs/releases/0.10.1.md)** · Watch 40 animated skies and hear Ann’s new stories, warnings and port reports. Later waves give you more room to dodge. All gapped wave rings have been removed.
 
 Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole desktop archive before launching.
 

@@ -7,6 +7,7 @@ const Lex := preload("res://src/ui/locale/Catalog.gd")
 const ScaleDial := preload("res://src/ui/bridge/DialScale.gd")
 const Fighter := preload("res://src/render/Starfighter.gd")
 const Routes := preload("Routes.gd")
+const StarFields := preload("res://src/ui/bridge/StarFields.gd")
 const VIEW := Vector2(1920,1080)
 const HUB := Vector2(730,589)
 const FIELDS := [Rect2(1302,332,441,64),Rect2(1187,498,191,75),
@@ -65,9 +66,11 @@ func _ready() -> void:
 # Single-player runs never allocate the extra display or ship renderers.
 func _mount() -> void:
 	matte = _plate(null,VIEW)
-	sky = _plate(preload("res://src/ui/bridge/orbit.gdshader"),VIEW)
+	var window := c.flow.bridge.stage.material as ShaderMaterial
+	sky = _plate(window.shader,VIEW)
+	sky.material.set_shader_parameter("world_phase",window.get_shader_parameter("world_phase"))
+	sky.material.set_shader_parameter("sky_id",window.get_shader_parameter("sky_id"))
 	sky.material.set_shader_parameter("focus",1.0)
-	sky.material.set_shader_parameter("angle",0.98)
 	sky.material.set_shader_parameter("zoom",1.034)
 	glass = _plate(preload("res://src/ui/bridge/glass.gdshader"),VIEW)
 	glass.material.set_shader_parameter("keys",0)
@@ -168,9 +171,10 @@ func present() -> bool:
 	if page=="link": bearing = 0.0
 	pointer_axis = lerpf(pointer_axis,bearing,1.0 if quiet else 1.0-exp(-dt*19))
 	var sweep := anim*0.82+relay_k*PI
-	sky.material.set_shader_parameter("time_s",anim)
-	sky.material.set_shader_parameter("centre",Vector2(1527+sin(anim*0.24)*9,1030+cos(anim*0.33)*6))
-	sky.material.set_shader_parameter("packet",1.89+fposmod(anim*0.54,4.6))
+	var centre := Vector2(1527+sin(anim*0.24)*9,1030+cos(anim*0.33)*6) if not quiet else Vector2(1530,1030)
+	sky.material.set_shader_parameter("time_s",5.0 if quiet else anim)
+	sky.material.set_shader_parameter("centre",centre)
+	glass.material.set_shader_parameter("sunlight",StarFields.sunlight(c.flow.bridge.sky_index,centre,1.034))
 	glass.material.set_shader_parameter("time",anim)
 	glass.material.set_shader_parameter("heading",pointer_axis)
 	glass.material.set_shader_parameter("rotor",-pointer_axis*0.34)

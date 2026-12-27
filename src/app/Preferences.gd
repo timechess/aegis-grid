@@ -13,6 +13,7 @@ var file := ""
 var english := false
 var fullscreen := false
 var resolution := 2
+var last_sky := -1
 var steady := false
 var economy := false
 const FLAGS := ["fullscreen","steady","economy","muted","music_off","captions_off"]
@@ -40,6 +41,8 @@ func open(path := "user://settings.cfg",locale := OS.get_locale_language()) -> v
 	difficulty = clampi(level,0,preload("res://src/campaign/Voyage.gd").HARD) if level is int else 1
 	met_ann = cfg.get_value("voyage","met_ann",false)==true
 	tutorial_seen = cfg.get_value("voyage","tutorial_seen",false)==true
+	var sky: Variant = cfg.get_value("display","last_sky",-1)
+	last_sky = sky if sky is int else -1
 	var width: Variant = cfg.get_value("display","width",1280)
 	resolution = 2
 	for i in SIZES.size():
@@ -59,6 +62,7 @@ func save() -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display","language","en" if english else "zh")
 	cfg.set_value("display","width",SIZES[resolution].x)
+	cfg.set_value("display","last_sky",last_sky)
 	cfg.set_value("voyage","met_ann",met_ann)
 	cfg.set_value("voyage","tutorial_seen",tutorial_seen)
 	cfg.set_value("voyage","difficulty",difficulty)
@@ -74,6 +78,7 @@ func draft(defaults := false) -> RefCounted:
 	var copy := new()
 	copy.file = file
 	copy.english = english
+	copy.last_sky = last_sky
 	copy.tutorial_seen = tutorial_seen
 	copy.met_ann = met_ann
 	copy.difficulty = difficulty

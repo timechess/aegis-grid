@@ -6,6 +6,7 @@ const Game := preload("res://src/app/Game.gd")
 const Driver := preload("BridgeDriver.gd")
 const Mode := Game.Run.Mode
 const Type := preload("res://src/ui/bridge/Type.gd")
+const Skies := preload("res://src/ui/bridge/StarFields.gd")
 var lab := Game.new()
 var flow: Game.Flow
 var gpu := DisplayServer.get_name()!="headless"
@@ -54,10 +55,37 @@ func pointer(id: String,drag_away := false) -> void:
 		return
 	check(false,"missing live hit area "+id)
 
+func star_fields() -> void:
+	var count := Skies.PHASES.size()
+	check(count==40 and count==Skies.SHADERS.size()*Skies.PER_SHADER,"all forty fields are addressable")
+	var mat := ShaderMaterial.new()
+	var seen := {}
+	for index in count:
+		var next := Skies.choose(index)
+		check(next>=0 and next<count and next!=index,"exclude last launch %d"%index)
+		Skies.apply(mat,index)
+		var plate: Vector2 = mat.get_shader_parameter("sky_id")
+		var phase: Vector4 = mat.get_shader_parameter("world_phase")
+		var address := mat.shader.code
+		check(not seen.has(address) and plate.x>=0 and plate.x<Skies.PER_SHADER,"unique sky program %d"%index)
+		seen[address] = true
+		check(is_equal_approx(phase.x,deg_to_rad(Skies.PHASES[index].x)),"preserve longitude %d"%index)
+	for old: int in [-1,count,999]:
+		var fresh := Skies.choose(old)
+		check(fresh>=0 and fresh<count,"missing or stale last field")
+	check(Skies.sunlight(1,Vector2.ZERO,1.)<0,"no reflected sunrise on night side")
+
 func boot() -> void:
 	var bridge := flow.bridge
+	var first := bridge.sky_index
 	bridge.present(true)
+	check(first>=0 and bridge.sky_index==first,"startup reserves one sky")
 	check(bridge.visible and bridge.cold and bridge.silent,"cold start is quiet")
+	check(bridge.stage.visible and bridge.lens.visible,"compile the sky behind the closed lens before speech")
+	await frame()
+	if gpu:
+		var centre := root.size/2
+		check(root.get_texture().get_image().get_pixel(centre.x,centre.y).v<.04,"warmup never reveals a sky through the closed lens")
 	Driver.settle(lab,8)
 	check(not bridge.panel.visible and not bridge.stage.visible,"terminal remains below the window")
 	check(bridge.boot.visible,"cold startup shows the self-test")
@@ -81,6 +109,13 @@ func boot() -> void:
 	check(bridge.silent and bridge.cold,"do not announce the menu before the optic opens")
 	Driver.settle(lab,25)
 	check(not bridge.silent and bridge.cold and bridge.stage.visible and not bridge.panel.visible,"the window waits without showing a console")
+	check(lab.preferences.last_sky==first,"remember the field once optics come online")
+	Driver.settle(lab,120)
+	check(bridge.cold and bridge.ui.hint_alpha()==0.,"unobstructed window after the prompt fades")
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(7,2)
+	lab._input(motion)
+	check(bridge.cold and bridge.ui.hint_alpha()>0.,"pointer restores the prompt without opening the console")
 	key(KEY_M)
 	check(not lab.audio.muted and not lab.preferences.muted,"wake key does not toggle audio")
 	Driver.settle(lab,20)
@@ -100,6 +135,14 @@ func boot() -> void:
 	key(KEY_ESCAPE)
 	Driver.settle(lab,15)
 	check(bridge.cold and bridge.stage.visible and not bridge.panel.visible,"look up without power cycling")
+	check(bridge.sky_index==first and bridge.ui.hint_alpha()>0.,"look up restores the prompt and the same sky")
+	lab.preferences.steady = true
+	Driver.settle(lab,2)
+	var origin: Vector2 = bridge.ui.origin
+	var still: float = bridge.stage.material.get_shader_parameter("time_s")
+	Driver.settle(lab,8)
+	check(bridge.ui.origin==origin and still==bridge.stage.material.get_shader_parameter("time_s"),"reduce motion freezes sky and globe")
+	lab.preferences.steady = false
 	key(KEY_K)
 	Driver.settle(lab,16)
 	check(not bridge.cold and panel.visible and panel.page=="home","return to instruments")
@@ -603,6 +646,7 @@ func play() -> void:
 	check(lab.preferences.file.is_empty(),"isolated profile")
 	for ch in "星轨协议借时者局前策略限池休整港插件筛选返航":
 		check(Type.BOLD.has_char(ch.unicode_at(0)) and Type.MEDIUM.has_char(ch.unicode_at(0)),"console glyph "+ch)
+	star_fields()
 	await boot()
 	training_pad()
 	settings_gestures()
