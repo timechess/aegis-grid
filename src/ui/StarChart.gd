@@ -73,19 +73,6 @@ static func row(c: CanvasItem,b: Rect2,ink: Color,marked: bool,over: bool) -> vo
 		trim.flush()
 	c.draw_line(bottom,b.end,ink if over else LINE,1.8 if over else 1.1,true)
 
-static func header(c: CanvasItem,view: Rect2,origin: Vector2,height: float) -> void:
-	var p := Vector2(view.position.x,0)
-	var q := Vector2(view.end.x,0)
-	var down := Vector2(0,height)
-	var a := Color("28343d")
-	var d := Color("111a21")
-	c.draw_polygon(PackedVector2Array([p,q,q+down,p+down]),PackedColorArray([a,a,d,d]))
-	c.draw_line(p+down,q+down,LINE,3)
-	c.draw_line(p+down+Vector2(0,4),q+down+Vector2(0,4),Color("080e13"),4)
-	for j in 3:
-		var mark := origin+Vector2(j*10,0)
-		c.draw_line(mark,mark+Vector2(21,-39),GOLD,5.0,true)
-
 static func outline(b: Rect2,cut: float) -> PackedVector2Array:
 	var p := b.position
 	var q := b.end

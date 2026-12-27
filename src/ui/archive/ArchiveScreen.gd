@@ -77,9 +77,9 @@ func background(title: String, sub: String,scope: RefCounted = null) -> void:
 		scope.console_base(Rect2(-offset,size))
 	else:
 		draw_rect(Rect2(-offset,size),BG)
-	Chart.header(self,Rect2(-offset,size),Vector2(45,80),118)
-	text(105,78,title,42,WHITE,218)
-	text(347,76,sub,23,DIM)
+	keys.header(Rect2(-offset,size),-1,1.0)
+	text(119,78,title,42,WHITE,218)
+	text(362,76,sub,23,DIM,BACK.position.x-392)
 	tab(BACK,"back",Msg.relay_console_back)
 
 func paragraph(x: float,y: float,w: float,body: String,sz := 22,ink := WHITE) -> float:
