@@ -757,9 +757,37 @@ func crew_prompts() -> void:
 	await paint("")
 	strategy_key(KEY_ENTER)
 	check(not ui.confirm_leave and ui.observer,"Enter safely resumes spectating")
+	await watch_controls()
 	ui.observer = false
 	ui.chosen_camera = 0
 	pilot.life = life
+
+func watch_controls() -> void:
+	var ui := lab.flow.coop
+	var peer: Dictionary = ui.state.pilots[2]
+	var previous: String = peer.status
+	ui.state.stage = "battle"
+	peer.status = "fly"
+	ui.party.watching = 2
+	ui.queue_redraw()
+	await paint("")
+	crew_pad(JOY_BUTTON_DPAD_DOWN)
+	check(ui.focus=="switch 2","focus starts on a pilot in the live feed")
+	ui.queue_redraw()
+	await paint("crew-switch")
+	crew_pad(JOY_BUTTON_DPAD_DOWN)
+	check(ui.focus=="confirm" and not ui.zones.has("exit"),"the live feed must ask before leaving")
+	if ui.focus=="confirm":
+		crew_pad(JOY_BUTTON_A)
+		await paint("")
+		check(ui.confirm_leave and ui.focus=="cancel","leaving the feed defaults to keep watching")
+		crew_pad(JOY_BUTTON_A)
+	ui.party.watching = 0
+	ui.queue_redraw()
+	await paint("")
+	check(ui.zones.has("confirm") and not ui.zones.has("exit"),"waiting between feeds also protects the spectator")
+	ui.state.stage = "dock"
+	peer.status = previous
 
 func crew_panel_updates() -> void:
 	var ui := lab.flow.coop

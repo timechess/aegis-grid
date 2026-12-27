@@ -494,6 +494,9 @@ func _watch_after_elimination(s: Dictionary, age: int) -> void:
 		watch_dock()
 		if age>14000: end(false,"spectator dock step %d"%port_step)
 	if s.wave==2 and stage=="battle" and ui.live.visible and age>500:
+		if not ui.confirm_leave:
+			control("confirm")
+			return
 		departed = control("exit")
 
 func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:

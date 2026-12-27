@@ -579,7 +579,7 @@ func _wait() -> void:
 	_result_body()
 	if s.stage=="boss" and s.wave==15:
 		Dial.draw(c,Vector2(847,355),c.party.room.remaining(),c.party.room.reserve())
-	if out: _button(Rect2(758,903,404,80),Lex.line("relay_console_leave_room",Lex.english),"exit")
+	if out: _button(Rect2(758,903,404,80),Lex.line("relay_console_leave_room",Lex.english),"confirm")
 
 func _bar(finished := false) -> void:
 	var now := Time.get_ticks_msec()
@@ -618,13 +618,21 @@ func _bar(finished := false) -> void:
 		var hue: Color = COLORS[id-1] if s.pilots[id].life>0 else DIM
 		var box := Rect2(37,y,298,64)
 		var alpha := _visibility(box,watching)
-		Chart.plate(c,box,Color(PANEL,0.85*alpha),Color(hue,0.35*alpha),10)
+		var focus := false
+		if watching and c.party.room.playing(id):
+			var key := "switch %d"%id
+			c.zones[key] = box
+			focus = c.focus==key
+		var edge := Color(WHITE,alpha) if focus else Color(hue,0.35*alpha)
+		Chart.plate(c,box,Color(PANEL,0.85*alpha),edge,10,2.5 if focus else 1.5)
+		if watching and c.party.watching==id:
+			c.draw_line(Vector2(41,y+13),Vector2(41,y+51),Color(hue,alpha),4,true)
+		if focus: Chart.chevron(c,Vector2(27,y+32),8,WHITE)
 		_badge(id,Vector2(73,y+24),22,alpha)
 		_text(119,y+28,_name(id),19,Color(hue,alpha),198)
 		_text(119,y+53,_status(id,counts),17,Color(DIM,alpha),140)
 		if not boss and s.pilots[id].earned:
 			_text(224,y+53,"+%d"%s.pilots[id].earned,18,Color(GOLD,alpha),87,RIGHT)
-		if watching and c.party.room.playing(id): c.zones["switch %d"%id] = box
 	var box_time := Rect2(1601,82,276,61)
 	var fade := _visibility(box_time,watching)
 	Chart.plate(c,box_time,Color(PANEL,0.87*fade),Color(LINE,fade))
@@ -665,7 +673,7 @@ func _bar(finished := false) -> void:
 		var hint := Lex.line("squad_art_joint_defense_live",Lex.english) if relay else Lex.line("squad_art_live_2",Lex.english)
 		if available>1: hint = Lex.line("squad_art_live_select_a_pilot_to_switch",Lex.english)
 		_mid(1015,hint,22,DIM)
-		if c.observer: _button(Rect2(1615,956,254,68),Lex.line("relay_console_leave_room",Lex.english),"exit",false,DIM)
+		if c.observer: _button(Rect2(1615,956,254,68),Lex.line("relay_console_leave_room",Lex.english),"confirm",false,DIM)
 
 func _visibility(rect: Rect2, watching: bool) -> float:
 	rect.position += c.offset
