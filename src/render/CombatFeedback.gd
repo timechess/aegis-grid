@@ -11,6 +11,26 @@ const BRIGHT := Color("f5ffff")
 const MAX_EVENTS := 24
 const COLLAPSE_TIME := 1.18
 
+# A fragment's geometry and trajectory are fixed at impact. Only its outline
+# repeats the first vertex. Drawing it must never change the face or pivot.
+class Piece:
+	var face: PackedVector2Array
+	var outline: PackedVector2Array
+	var center := Vector2.ZERO
+	var offset: Vector2
+	var drift: Vector2
+	var spin: float
+
+	func _init(points: Array[Vector2], angle: float, axis: Vector2, i: int) -> void:
+		face = PackedVector2Array(points)
+		outline = face.duplicate()
+		outline.append(face[0])
+		for v in face: center += v
+		center /= face.size()
+		offset = center.rotated(angle)
+		drift = offset.normalized()*(46+i*23%63)-axis*22
+		spin = (1.8+i%3)*(1 if i%2==0 else -1)
+
 class Flash:
 	var kind: String
 	var origin: Vector2
@@ -20,13 +40,16 @@ class Flash:
 	var life: float
 	var seed_angle: float
 	var facets := 0
-	var pieces: Array[PackedVector2Array] = []
+	var pieces: Array[Piece] = []
 	var angle := 0.0
 	var encounter := ""
 	var radius := 0.0
 	var anchors := PackedVector2Array()
 	var bell_link := Vector2.ZERO
 	var reduced := false
+
+	func add_piece(points: Array[Vector2]) -> void:
+		pieces.append(Piece.new(points,angle,axis,pieces.size()))
 
 var pen := preload("VectorInk.gd").new()
 var blasts := MultiMeshInstance2D.new()
@@ -300,32 +323,29 @@ func shatter(d: Duel, heading: float) -> void:
 		fx.angle = d.aim.angle()
 		for sign_x: int in [-1,1]:
 			var w := Parts.wing_shape(sign_x,sign_x*Parts.spread(d))
-			fx.pieces.append(PackedVector2Array([w[0],w[1],w[5]]))
-			fx.pieces.append(PackedVector2Array([w[1],w[2],w[4],w[5]]))
-			fx.pieces.append(PackedVector2Array([w[2],w[3],w[4]]))
+			fx.add_piece([w[0],w[1],w[5]])
+			fx.add_piece([w[1],w[2],w[4],w[5]])
+			fx.add_piece([w[2],w[3],w[4]])
 		var gem := Parts.core_shape()
-		for i in 4: fx.pieces.append(PackedVector2Array([Vector2.ZERO,gem[i],gem[(i+1)%4]]))
+		for i in 4: fx.add_piece([Vector2.ZERO,gem[i],gem[(i+1)%4]])
 	else:
 		fx.angle = heading
 		for s: int in [-1,1]:
-			fx.pieces.append(PackedVector2Array([Vector2(12*s,-13),Vector2(39.5*s,13.5),Vector2(36.5*s,24.5),Vector2(13*s,15)]))
-			fx.pieces.append(PackedVector2Array([Vector2(0,-52),Vector2(13.5*s,-12.5),Vector2(0,-16)]))
-			fx.pieces.append(PackedVector2Array([Vector2(0,-16),Vector2(16.5*s,6),Vector2(12.8*s,24),Vector2(0,20.5)]))
+			fx.add_piece([Vector2(12*s,-13),Vector2(39.5*s,13.5),Vector2(36.5*s,24.5),Vector2(13*s,15)])
+			fx.add_piece([Vector2(0,-52),Vector2(13.5*s,-12.5),Vector2(0,-16)])
+			fx.add_piece([Vector2(0,-16),Vector2(16.5*s,6),Vector2(12.8*s,24),Vector2(0,20.5)])
 
 func _pieces(fx: Flash, a: float, travel: float) -> void:
-	for i in fx.pieces.size():
-		var poly := fx.pieces[i]
-		var center := Vector2.ZERO
-		for v in poly: center += v
-		center /= poly.size()
-		var dir := center.rotated(fx.angle).normalized()
-		var dest := fx.origin+center.rotated(fx.angle)+(dir*(46+i*23%63)-fx.axis*22)*travel
-		var rot := fx.angle+travel*(1.8+i%3)*(1 if i%2==0 else -1)
-		var size := Vector2.ONE*(0.45+0.55*a)
-		draw_set_transform(dest-(center*size).rotated(rot),rot,size)
-		draw_colored_polygon(poly,Color(fx.tint.lerp(Color("141632"),travel),a*0.85))
-		poly.append(poly[0])
-		draw_polyline(poly,Color(fx.tint.lerp(BRIGHT,a),a),1.9,true)
+	if fx.pieces.is_empty(): return
+	var size := Vector2.ONE*(0.45+0.55*a)
+	var fill := Color(fx.tint.lerp(Color("141632"),travel),a*0.85)
+	var rim := Color(fx.tint.lerp(BRIGHT,a),a)
+	for piece in fx.pieces:
+		var dest := fx.origin+piece.offset+piece.drift*travel
+		var rot := fx.angle+travel*piece.spin
+		draw_set_transform(dest-(piece.center*size).rotated(rot),rot,size)
+		draw_colored_polygon(piece.face,fill)
+		draw_polyline(piece.outline,rim,1.9,true)
 	draw_set_transform(Vector2.ZERO)
 
 func _shards(fx: Flash, a: float, travel: float) -> void:
