@@ -233,10 +233,20 @@ func play_stream() -> void:
 	advance(8.1)
 	flow.title()
 	check(ann.last_was_idle and ann.active!="","automatic story survives the handbook transition")
+	var story := ann.active
+	var held := true
 	for i in 20:
 		await create_timer(.05).timeout
+		# An offscreen runner may lose OS focus before its first mixer tick.
+		# A paused player still has a nonzero cursor. Check the interruption
+		# before sending the same focus-return signal as the lobby test.
+		if not ann.focused:
+			held = held and ann.active==story and ann.output.stream_paused and ann.visible
+			root.focus_entered.emit()
+			continue
 		ann.advance(.05)
 		if ann.output.get_playback_position()>.1: break
+	check(held and ann.active==story,"focus changes keep the original story")
 	check(ann.output.playing and ann.output.stream!=null,"playing a real story")
 	check(ann.output.get_playback_position()>0.,"the audio mixer consumed the story")
 

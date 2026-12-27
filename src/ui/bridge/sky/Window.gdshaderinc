@@ -1,14 +1,14 @@
-// Gentle angular drift, bounded so there is no jump during long stays.
+// Let the weather and the planet move against a steady distant field.
 vec3 space(vec2 p, float blur, float pixel) {
 	float seed=sky_id.y;
 	float t=time_s;
-	vec2 tide=sky_tide(t);
-	vec2 source=p+vec2(24.,14.)*tide;
+	vec2 registration=field_offset();
+	vec2 source=p+vec2(24.,14.)*registration;
 	vec3 light=vec3(0.);
 	vec3 cores=vec3(0.);
 	float density=0.;
 	float extinction=1.;
-	sky_plate(int(sky_id.x),source,t,blur,light,density,extinction,cores);
+	sky_plate(int(sky_id.x),source,t,blur,pixel,light,density,extinction,cores);
 
 	vec2 q=(source-vec2(940.,503.))/691.;
 	vec2 key=vec2(seed,seed*.739);
@@ -28,20 +28,25 @@ vec3 space(vec2 p, float blur, float pixel) {
 	float haze=galactic*stars*.53;
 	float field=clamp(haze+1.10*density+.023,.0,2.24);
 	vec2 distal=mat2(vec2(.8,.6),vec2(-.6,.8))*dust;
-	vec3 near_stars=grains(dust+tide*8.,27.3,blur,t*1.17,pixel)*2.62
-		+grains(distal+tide*15.,62.6,blur,t*.83,pixel)*3.32;
+	vec3 near_stars=grains(dust+registration*8.,27.3,blur,t*1.17,pixel)*2.62
+		+grains(distal+registration*15.,62.6,blur,t*.83,pixel)*3.32;
 	vec3 fine_stars=grains(dust,6.8,blur,t*.54,pixel)*(.50+1.21*field)
 		+grains(distal.yx-37.,13.93,blur,t*.67,pixel)*(1.38+1.48*field)
 		+grains(dust+34.,3.93,blur,t*.45,pixel)*(.135+1.08*field)
 		+grains(distal-47.,9.35,blur,t*.37,pixel)*(.35+.91*field);
+	// Resolve one extra level of faint stars where the grid has room.
+	float resolve=1.-smoothstep(.48,.94,pixel);
+	if(resolve>0.) {
+		fine_stars+=grains(distal+85.,2.86,blur,t*.32,pixel)*resolve*(.082+.34*field);
+	}
 	light+=vec3(.34,.43,.68)*haze*.068;
 	light+=fine_stars*extinction*(.87+.24*clumps)+near_stars*(.94+.38*field);
-	vec2 cell=(dust + tide*13.)/248.;
+	vec2 cell=(dust + registration*13.)/248.;
 	vec2 id=floor(cell);
 	vec2 local=(fract(cell)-.21-.58*vec2(hash(id+2.2),hash(id-19.2)))*248.;
 	float scale=.28+1.35*pow(hash(id-8.36),4.);
 	vec3 hue=mix(vec3(.30,.62,1.),vec3(1.,.65,.35),smoothstep(.54,.87,hash(id+2.24)));
-	cores+=spark(local,hue,scale*(.92+.09*sin(t*1.1+id.x)),blur)*(1.-smoothstep(28.,52.,length(local)));
+	cores+=spark(local,hue,scale*(.92+.024*sin(t*.21+6.28*hash(id+9.))),blur)*(1.-smoothstep(28.,52.,length(local)));
 	vec3 rgb=dim+light*(1.-.13*blur)+cores;
 	rgb=max(vec3(0.),rgb);
 	vec3 plate=1.-exp(-rgb*1.03);
@@ -57,19 +62,25 @@ vec3 latitude_map(vec2 uv, float light, float specular) {
 	float basin=fb(uv*.81+7.);
 	float crags=fb(uv*4.7+basin*2.4);
 	float land=basin+.29*(crags-.5);
-	vec2 flow=vec2(.18*sin(.022*time_s),.045*cos(.013*time_s));
+	float weather=local_time(time_s,.53);
+	vec2 flow=vec2(.18*sin(.022*weather),.045*cos(.013*weather));
 	// Wind bends the cloud deck independently of the coastline. The curl
 	// is local to one weather system and is identical in every view.
 	vec2 storm=uv-vec2(7.8,5.32);
 	float eye=dot(storm,storm);
-	float spin=4.23*exp(-eye*.51)+.26*cos(.041*time_s)*exp(-eye*.4);
+	float spin=4.23*exp(-eye*.51)+.26*cos(.041*weather)*exp(-eye*.4);
 	vec2 sky=mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin)))*storm+vec2(7.8,5.32);
 	vec2 coords=sky*vec2(.87,1.45)+1.64*basin+flow;
 	float air=fb(coords);
 	vec2 d=sky*vec2(2.3,4.75)+vec2(1.3*basin,air*1.7);
 	float fine=fb(d*2.4+air+flow*3.8);
-	float w=air*.61+fine*.39-.12*glow(eye,.061);
-	float cloud=smoothstep(.48,.732,w);
+	// Erode the cloud edges in their own moving coordinate system.
+	// Fade out tiny structure near the limb to avoid a sparkling rim.
+	float detail=smoothstep(.05,.32,uv.y*.1);
+	float wisps=n(sky*vec2(29.,57.)+vec2(air,fine)*2.6+flow*6.)-.5;
+	float tufts=n(sky*vec2(76.,103.)+wisps+fine*2.5+flow*8.)-.5;
+	float w=air*.61+fine*.39-.12*glow(eye,.061)+detail*(.078*wisps+.033*tufts);
+	float cloud=smoothstep(.49,.722,w);
 	float shade=sq(1.-smoothstep(.32,.68,w));
 	float city=pow(n(uv*12.)*.68+n(uv*34.)*.32,4.)*smoothstep(.48,.61,land);
 	float streets=smoothstep(.63,.91,n(uv*69.))+.10*smoothstep(.4,.75,n(uv*44.));
@@ -96,7 +107,7 @@ vec3 planet(vec2 p, float edge, float sun, vec2 bearing) {
 	float cosine=dot(normal,ray);
 	float day=smoothstep(-.17,.15,cosine)*(.143+.79*pow(max(.0,cosine),.71));
 	float specular=pow(max(0.,dot(normal,normalize(ray+vec3(.0,.0,1.)))),87.);
-	float shift=mod(atan(normal.x,-normal.y)+world_phase.x+time_s*.00056+1.5,TAU)-1.5;
+	float shift=mod(atan(normal.x,-normal.y)+world_phase.x+local_time(time_s,.55)*.00056+1.5,TAU)-1.5;
 	vec2 uv=vec2(shift*6.,asin(normal.z)*10.);
 	vec3 c=latitude_map(uv,day,specular);
 	// Blend across the wrap instead of introducing a map seam.
@@ -117,6 +128,7 @@ vec3 planet(vec2 p, float edge, float sun, vec2 bearing) {
 void fragment(){
 	vec2 frag=UV*vec2(1920,1080);
 	vec2 p=(frag-centre)/zoom;
+	float pixel=length(dFdx(p));
 	float edge=PLANET-length(p);
 	float blur=1.-focus;
 	vec2 bearing=light_bearing();
@@ -125,7 +137,7 @@ void fragment(){
 	float limb=abs(edge);
 	vec3 col;
 	if(edge>0.) col=planet(p,edge,sun,bearing);
-	else col=space(p+ANCHOR,blur*4.,SCREEN_PIXEL_SIZE.x*1920./zoom);
+	else col=space(p+ANCHOR,blur*4.,pixel);
 	float facing=max(.0,dot(normalize(p),bearing));
 	float high=.27+.49*facing+.16*world_phase.w;
 	high*=mix(.52,1.,smoothstep(-4.9,-.8,world_phase.y))+.35*world_phase.w;
@@ -136,6 +148,9 @@ void fragment(){
 	light+=vec3(1.,.75,.41)*glow(d.y,1.9)*glow(d.x,213.)*.34;
 	col+=light*world_phase.w;
 	col*=1.-.32*pow(length((UV-.5)*1.42),2.);
+	// Roll off glints and the bright limb without lifting the black sky.
+	vec3 excess=max(col-.72,vec3(0.));
+	col+=.248*(1.-exp(-excess/.248))-excess;
 	col+=(hash(frag)-.5)*.009;
 	COLOR=vec4(col,COLOR.a);
 }

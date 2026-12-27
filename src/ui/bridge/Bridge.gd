@@ -27,6 +27,7 @@ var flight := Passage.new()
 var sight := preload("sight.gd").new()
 var stage: ColorRect
 var sky_index := -1
+var sky_time := 5.
 var lens: ColorRect
 var glass: ColorRect
 var blackout: ColorRect
@@ -271,6 +272,11 @@ func handle(event:InputEvent) -> void:
 	sight.handle(e)
 	panel.handle(e)
 
+# The console and radio share one sky. Never seek when changing pages
+# or pausing motion, and do not catch up after a long focus loss.
+func advance_sky(dt:float) -> void:
+	if not panel.prefs.steady: sky_time+=clampf(dt,0.,.1)
+
 func advance(dt:float) -> void:
 	if not visible:return
 	if closing:
@@ -290,6 +296,7 @@ func advance(dt:float) -> void:
 		if elapsed>=WAKE: prompt.release()
 	else:
 		elapsed+=step
+	if elapsed>=WAKE:advance_sky(step)
 	if departing:
 		var previous:=age
 		age+=minf(.1,dt)
@@ -305,7 +312,8 @@ func advance(dt:float) -> void:
 func paint() -> void:
 	boot.present(elapsed)
 	var t := elapsed-7.23
-	var drift := exp(-maxf(0.,t-2.)*.88)
+	# The arrival settles once. Keep the horizon at rest while reading.
+	var drift := 0. if panel.prefs.steady else exp(-maxf(0.,t-2.)*.88)*(1.-smoothstep(7.,10.,t))
 	var k := smoothstep(0.,.16 if panel.prefs.steady else LOOK_TIME,elapsed-go) if go>=0. else 0.
 	if reverse:
 		k=return_from*(1.-k)
@@ -323,7 +331,7 @@ func paint() -> void:
 	ui.tilt=k
 	ui.t=t
 	ui.zoom=1.+.062*drift+.034*k
-	ui.origin=Vector2(1530.-3*k-78.*drift+9*sin(.24*t),1570.+140.*drift+6*cos(.33*t)-540*k)
+	ui.origin=Vector2(1530.-3*k-78.*drift,1570.+140.*drift-540*k)
 	if flight.visible:
 		var push:=smoothstep(.49,1.67,age)
 		var settle:=smoothstep(1.49,2.92,age)
@@ -334,15 +342,13 @@ func paint() -> void:
 		ui.origin=ui.origin.lerp(flight.GLOBE,lock)
 		ui.zoom=lerpf(ui.zoom,flight.RADIUS/1048.,lock)
 		flight.register_chart(ui.origin,ui.zoom)
-	if panel.prefs.steady and not departing:
-		ui.origin=Vector2(1530.,1570.-540*k)
 	# Prime the selected shader behind the closed lens, before Ann speaks.
 	# A fast or reduced-motion boot starts directly at the voice selector.
 	var prime := elapsed<.18 or (prompt.awaiting and prompt.time<.12)
 	stage.visible=t>1.91 or prime
 	lens.visible=t<4.04
 	stage.material.set_shader_parameter("centre",ui.origin)
-	stage.material.set_shader_parameter("time_s",t if not panel.prefs.steady else 5.)
+	stage.material.set_shader_parameter("time_s",sky_time)
 	stage.material.set_shader_parameter("zoom",ui.zoom)
 	stage.material.set_shader_parameter("focus",smoothstep(2.4,3.53,t))
 	lens.material.set_shader_parameter("t",t)

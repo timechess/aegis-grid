@@ -14,18 +14,19 @@ vec4 b_sample(vec2 ij) {
 
 // The projected stars of a resolved cluster. The far and near populations
 // have different luminosity functions, so a cluster thins out at its edge.
-vec3 b_members(vec2 p, float pitch, float width, float heat, float t) {
+vec3 b_members(vec2 p, float pitch, float width, float heat, float t, float pixel) {
 	vec2 cell = p / pitch;
 	vec4 h = b_sample(floor(cell));
 	vec2 d = (fract(cell) - .19 - .62*h.xy)*pitch;
 	float z = dot(d, d);
 	float bright = sq(h.z);
 	float radius = width * (.73 + .32*bright);
-	float f = z / sq(radius);
-	float psf = (exp(-f) + .118*exp(-.112*f)) * (1.-smoothstep(.005, .036, z/sq(pitch)));
+	float size = max(.38*pixel,radius*mix(.28,1.,core_scale(pixel)));
+	float f = z / sq(size);
+	float psf = (min(2.1,pow(radius/size,1.43))*exp(-f) + .086*exp(-.132*z/sq(radius))) * (1.-smoothstep(.005, .036, z/sq(pitch)));
 	vec3 hue = mix(vec3(.45,.64,1.), vec3(1.,.95,.92), smoothstep(heat-.38,heat+.26,h.w));
 	hue = mix(hue, vec3(1.,.57,.28), smoothstep(.69+.22*heat,1.,h.w));
-	float flicker = 1. + .074*sin(t*(.34 + h.y*.43) + 200.*h.x);
+	float flicker = 1. + .021*sin(t*(.092 + h.y*.121) + 200.*h.x);
 	return hue * (psf * bright * (.19 + 1.62 * bright) * flicker);
 }
 
@@ -105,10 +106,10 @@ vec3 b_beacon(vec2 p, vec3 hue, float mag, float blur) {
 	return spark(p,hue,mag,blur) + hue*k*(.14*glow(r,23.*mag)+.27*rays)/(1.+blur);
 }
 
-void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout float density, inout float extinction, inout vec3 cores) {
+void sky_plate(int id, vec2 p, float t, float blur, float pixel, inout vec3 light, inout float density, inout float extinction, inout vec3 cores) {
 	float seed = 11.63*float(id);
-	// Slow relative parallax of the much more distant exposure.
-	vec2 s = p + vec2(3.6*sin(.038*t+seed), 2.7*cos(.043*t-seed));
+	// Resolve cluster members at stable pixel positions.
+	vec2 s = p + vec2(3.6*sin(.76+seed), 2.7*cos(.86-seed));
 	float mottling = fb(s*.018 + seed)-.515;
 	float grain = n(s*.72+seed)-.5;
 	float fil = fb(s*.088 + 1.62*mottling - seed)-.515;
@@ -201,7 +202,7 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	float knots = max(.0,.46+2.37*(n(s*.097+5.)-.5)+2.43*fil);
 	float pink = min(1.56,knots*knots)*smoothstep(.0,.31,grit+.39*fil-.32*drift);
 	body += vec3(1.,.231,.335)*pink*formation*.67;
-	body += b_members(s,4.38,.57,.77,t)*formation*1.07;
+	body += b_members(s,4.38,.57,.77,t,pixel)*formation*1.07;
 	vec2 comp = at_angle(s-vec2(1047.,275.),vec2(.884,.467));
 	vec3 satellite = b_spheroid(comp,vec2(34.,23.),vec3(1.,.82,.611));
 	float tidal = comp.y+.0027*sq(comp.x+29.)+6.5*mottling+19.*drift;
@@ -282,7 +283,7 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	float spray = (burst+.52*bridge)*exp(-tau*.68);
 	light += (ice*.41+rose*.145)*nursery*spray;
 	light += rose*.37*pow(nursery,2.36)*spray;
-	light += b_members(s,4.33,.57,.83,t)*spray*nursery*1.25;
+	light += b_members(s,4.33,.57,.83,t,pixel)*spray*nursery*1.25;
 	light += ice*(.19*stream+.069*burst*knots)+pearl*.045*glow(h1,.91);
 	density += stream*1.19+(burst+bridge)*1.27*clots;
 	extinction *= exp(-tau*.68);
@@ -315,9 +316,9 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	light += mix(vec3(.50,.67,1.),vec3(.89,.88,.86),bar*.84) * body*.208;
 	light += vec3(.61,.72,.97)*.043*(oval+small+plume);
 	light += rose*hot*(.115+.38*sparks);
-	light += b_members(s,4.36,.55,.71,t)*body*1.69;
-	light += b_members(s.yx,2.77,.47,.73,t)*body*1.31;
-	light += b_members(at_angle(s,vec2(.6,.8)),8.73,.82,.77,t)*body*1.5;
+	light += b_members(s,4.36,.55,.71,t,pixel)*body*1.69;
+	light += b_members(s.yx,2.77,.47,.73,t,pixel)*body*1.31;
+	light += b_members(at_angle(s,vec2(.6,.8)),8.73,.82,.77,t,pixel)*body*1.5;
 	density += clamp(body*1.24+.21*oval+.20*small,.0,2.5);
 	extinction *= exp(-dust*oval*.53);
 	cores += spark(p-vec2(730.,462.),ice,1.07,blur);
@@ -361,7 +362,7 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	spiral += vec3(.92,.36,.48)*sparks*body*.73;
 	spiral += b_spheroid(at_angle(plane,vec2(.566,-.824)),vec2(34.,14.),pearl);
 	light += spiral*exp(-dust*vec3(.81,1.04,1.37))*(1.+grain*.23);
-	light += b_members(s,5.28,.62,.66,t)*body*.69;
+	light += b_members(s,5.28,.62,.66,t,pixel)*body*.69;
 	extinction *= .44;
 	cores += spark(p-vec2(788.,208.),ice,.91,blur);
 #elif PLATE == 6
@@ -377,13 +378,13 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	vec3 warmth = mix(vec3(1.,.812,.613),vec3(.709,.781,.894),smoothstep(31.,248.,r+65.*drift));
 	float dust = .8+.22*clots+.16*grain;
 	light += warmth*body*dust + vec3(.761,.86,1.)*2.71*glow(r,4.6);
-	light += b_members(s,12.78,.85,.285,t)*halo*2.31;
-	light += b_members(s.yx,22.6,1.13,.66,t)*halo*1.69;
+	light += b_members(s,12.78,.85,.285,t,pixel)*halo*2.31;
+	light += b_members(s.yx,22.6,1.13,.66,t,pixel)*halo*1.69;
 	density += halo*1.27;
 	vec2 jet = at_angle(q,vec2(-.922,-.387));
 	float x = jet.x;
 	float size = clamp(x/409.,0.,1.);
-	float tide = .117*t;
+	float tide = .117*local_time(t,.25);
 	float crosswind = fb(jet*vec2(.018,.093)+23.)-.51;
 	float y = jet.y + size*(6.2*drift+3.1*mottling+3.6*crosswind);
 	y += 18.*smoothstep(301.,445.,x);
@@ -420,12 +421,12 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	vec2 a = at_angle(s,vec2(.57,.822));
 	vec2 b = at_angle(s,vec2(-.924,.383));
 	vec2 c = at_angle(s,vec2(.309,.951));
-	vec3 fine = b_members(s,2.51,.42,.52,t) + b_members(a,3.26,.53,.53,t);
-	fine += b_members(b,4.13,.68,.57,t)*1.87;
-	vec3 stars = b_members(c,5.62,.72,.54,t)*2.49;
-	stars += b_members(s+16.19,8.51,.98,.31,t)*3.2;
-	stars += b_members(a+42.,15.36,1.32,.42,t)*3.61;
-	stars += b_members(c.yx+74.,31.18,1.76,.52,t)*3.01;
+	vec3 fine = b_members(s,2.51,.42,.52,t,pixel) + b_members(a,3.26,.53,.53,t,pixel);
+	fine += b_members(b,4.13,.68,.57,t,pixel)*1.87;
+	vec3 stars = b_members(c,5.62,.72,.54,t,pixel)*2.49;
+	stars += b_members(s+16.19,8.51,.98,.31,t,pixel)*3.2;
+	stars += b_members(a+42.,15.36,1.32,.42,t,pixel)*3.61;
+	stars += b_members(c.yx+74.,31.18,1.76,.52,t,pixel)*3.01;
 	vec3 hue = mix(vec3(.916,.946,1.),vec3(1.,.815,.642),smoothstep(17.,136.,r));
 	light += (hue*.72+fine*3.24)*center;
 	light += stars*1.79*outskirts + pearl*.091*outskirts;
@@ -458,10 +459,10 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	vec2 a = at_angle(s,vec2(.57,.822));
 	vec2 b = at_angle(s,vec2(-.924,.383));
 	light += ice*(.071*loose+.067*bright);
-	light += b_members(a,8.36,.81,.79,t)*loose*1.38;
-	light += b_members(b,14.61,1.13,.91,t)*loose*2.97;
-	light += b_members(s,22.74,1.58,.92,t)*bright*3.69;
-	light += b_members(b.yx,44.19,1.89,.88,t)*bright*3.71;
+	light += b_members(a,8.36,.81,.79,t,pixel)*loose*1.38;
+	light += b_members(b,14.61,1.13,.91,t,pixel)*loose*2.97;
+	light += b_members(s,22.74,1.58,.92,t,pixel)*bright*3.69;
+	light += b_members(b.yx,44.19,1.89,.88,t,pixel)*bright*3.71;
 	density += .86*loose+.59*bright;
 	vec3 azure = vec3(.306,.557,1.);
 	vec3 copper = vec3(1.,.454,.153);

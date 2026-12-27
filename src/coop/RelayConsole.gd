@@ -171,8 +171,8 @@ func present() -> bool:
 	if page=="link": bearing = 0.0
 	pointer_axis = lerpf(pointer_axis,bearing,1.0 if quiet else 1.0-exp(-dt*19))
 	var sweep := anim*0.82+relay_k*PI
-	var centre := Vector2(1527+sin(anim*0.24)*9,1030+cos(anim*0.33)*6) if not quiet else Vector2(1530,1030)
-	sky.material.set_shader_parameter("time_s",5.0 if quiet else anim)
+	var centre := Vector2(1527,1030)
+	sky.material.set_shader_parameter("time_s",c.flow.bridge.sky_time)
 	sky.material.set_shader_parameter("centre",centre)
 	glass.material.set_shader_parameter("sunlight",StarFields.sunlight(c.flow.bridge.sky_index,centre,1.034))
 	glass.material.set_shader_parameter("time",anim)

@@ -72,44 +72,49 @@ void d_arc(vec2 p,float t,float blur,inout vec3 light,inout float density,inout 
 	cores+=spark(p-vec2(1404.,348.),vec3(1.,.73,.43),.95,blur);
 }
 
-// 以固定辐射点构造流星的投影。飞行、尾迹扩散和熄灭分开计时。
+// 两道浅淡的长曝光余迹，方向都从同一辐射点向外。
+vec3 d_afterglow(vec2 p,vec2 axis,float start,float span,float strength,float blur) {
+	vec2 d=at_angle(p,axis);
+	float f=(d.x-start)/span;
+	float fade=smoothstep(.0,.56,f)*(1.-smoothstep(.67,1.,f));
+	vec3 tint=mix(vec3(.25,.67,.61),vec3(.82,.78,.69),fade);
+	return tint*strength*fade*exp(-sq(d.y/(1.17+blur)));
+}
+
+// 一道主流星偶尔带出一颗暗伴星。每轮都在下一轮前完全淡出，
+// 让视线有时间回到星野，也避免换随机种子时出现跳变。
 vec3 d_perseids(vec2 p,float t,float blur) {
 	vec2 origin=vec2(693.,321.);
-	vec3 emission=vec3(0.);
-	for(int i=0;i<32;i++) {
-		float index=float(i);
-		float phase=i<8?t/7.27+index*.125:t/(4.3+2.7*hash(vec2(index,3.)))+index*.618034;
-		float age=fract(phase);
-		if(age>.51) continue;
-		vec2 key=vec2(index+1.,mod(floor(phase),91.));
-		float angle=index*2.39996+1.71*hash(key*3.)-.48;
-		float offset=102.+510.*hash(key-.61);
-		float m=hash(key+.71);
-		float span=(62.+.26*offset)*(1.+.84*m);
-		float power=.32+2.36*m*m*m;
-		if(i<8) {
-			float side=mod(index,2.);
-			angle=mix(1.72+1.19*hash(key*3.),-.374+.738*hash(key*3.),side);
-			offset=178.+201.*hash(key-.61)+side*193.;
-			span=289.+196.*m+side*64.;
-			power=2.72+1.21*m;
-		}
+	vec3 emission=d_afterglow(p-origin,vec2(.971,.239),419.,416.,.19+.052*cos(.071*t),blur);
+	emission+=d_afterglow(p-origin,vec2(-.823,.568),247.,253.,.23+.073*sin(.081*t),blur);
+	float cycle=floor((t+2.)/16.);
+	vec2 key=vec2(mod(cycle,379.),15.6);
+	float elapsed=mod(t+2.,16.)-1.25-2.25*hash(key);
+	if(elapsed<=0. || elapsed>11.) return emission;
+	for(int i=0;i<2;i++) {
+		if(i==1 && hash(key+3.9)>.38) break;
+		vec2 trail=key+float(i)*13.36;
+		float age=elapsed-float(i)*1.36;
+		if(age<=0. || age>=9.5) continue;
+		float side=step(.64,hash(trail+.73));
+		float angle=mix(1.93+1.02*hash(trail*3.),-.39+.43*hash(trail*3.),side);
+		float offset=150.+197.*hash(trail-.61)+side*194.;
+		float span=(279.+126.*hash(trail+1.8)+side*63.)*(1.-.34*float(i));
 		vec2 q=at_angle(p-origin,vec2(cos(angle),sin(angle)));
 		float along=(q.x-offset)/span;
-		if(along<-.08 || along>1.07 || abs(q.y)>28.) continue;
-		float flight=age/.179;
-		float dt=flight-along;
-		float head=smoothstep(-.007,.012,dt);
-		float ink=smoothstep(.0,.55,along)*(1.-smoothstep(.64,1.,along));
-		float lag=max(0.,dt);
-		float drift=lag*lag*(.29*sin(.028*q.x+index)+.22);
-		float width=.46+blur+.18*power+lag*lag*.32;
-		float strength=head*ink*power*(1.-smoothstep(.22,.51,age));
+		if(along<0. || along>1. || abs(q.y)>22.) continue;
+		float flight=age/(2.36+.61*hash(trail-2.21));
+		float lag=flight-along;
+		float ink=smoothstep(.0,.41,along)*(1.-smoothstep(.61,1.,along));
+		float drift=sq(max(0.,lag))*(.22*sin(.027*q.x+float(i))+.18);
+		float width=1.14+blur+.22*sq(lag);
+		float envelope=smoothstep(-.09,.12,lag)*ink*(1.-smoothstep(3.4,9.5,age));
+		float power=(1.09+.28*hash(trail+3.4))*(1.-.59*float(i));
 		float core=exp(-sq((q.y-drift)/width));
-		float tail=(core+.17*glow(q.y-drift,3.2*width))*(.51*exp(-2.53*lag)+.58*exp(-.84*lag));
-		vec3 hue=mix(vec3(.30,1.,.77),vec3(1.,.93,.79),smoothstep(.05,.71,along));
+		float tail=(core+.10*glow(q.y-drift,3.*width))*exp(-1.38*max(0.,lag));
+		vec3 hue=mix(vec3(.30,.89,.77),vec3(1.,.87,.72),smoothstep(.05,.71,along));
 		hue=mix(hue,vec3(1.,.43,.23),smoothstep(.61,1.16,along+lag*.17));
-		emission+=strength*(hue*tail+vec3(.78,.90,1.)*glow(q.y,1.5)*glow(dt,.052)*.84);
+		emission+=power*envelope*(hue*tail+vec3(.69,.81,.94)*glow(q.y,1.68)*glow(lag,.12)*.31);
 	}
 	return emission;
 }
@@ -221,7 +226,7 @@ vec3 d_sprite_group(vec2 q,float t,float key,float scale) {
 	q/=scale;
 	if(abs(q.x)>257. || abs(q.y)>365.) return vec3(0.);
 	float beat=.5+.5*cos(.97*t+key);
-	float pulse=.1+.9*pow(beat,3.);
+	float pulse=.32+.52*pow(beat,2.);
 	float crown=halo2(q+vec2(2.,61.),vec2(106.,88.));
 	vec3 result=vec3(.128,.046,.081)*crown*(.42+.58*pulse);
 	for(int j=0;j<13;j++) {
@@ -240,7 +245,7 @@ vec3 d_sprite_group(vec2 q,float t,float key,float scale) {
 		if(abs(x)>72.) continue;
 		float path=wiggle*(n(seed+vec2(0.,.054*h))-.5)+3.2*(n(seed+vec2(1.,.175*h))-.5);
 		float reach=(1.-smoothstep(.13,1.,vent))*(1.-smoothstep(.21,1.09,cap));
-		float timing=.19+.81*pow(.5+.5*cos(t*.97+key+dx*.012+.48*vent),3.);
+		float timing=.32+.54*pow(.5+.5*cos(t*.97+key+dx*.012+.48*vent),2.);
 		float amp=(.26+.78*hash(seed*8.))*reach*timing;
 		float core=glow(x-path,.81+cap*2.38);
 		float plume=glow(x-.71*path,6.+12.*cap)*(.061+.13*cap);
@@ -254,13 +259,13 @@ vec3 d_sprite_group(vec2 q,float t,float key,float scale) {
 	return result;
 }
 
-// 行星边缘的天象锁定在地球上。抵消成像模块给远星的轻微漂移。
-vec2 d_horizon(vec2 p,float t) {
-	return p-vec2(24.,14.)*sky_tide(t)-ANCHOR;
+// 地平线附近的天象按行星坐标绘制。
+vec2 d_horizon(vec2 p) {
+	return p-vec2(24.,14.)*field_offset()-ANCHOR;
 }
 
 vec3 d_sprites(vec2 p,float t) {
-	vec2 v=d_horizon(p,t);
+	vec2 v=d_horizon(p);
 	float rim=length(v)-PLANET;
 	float x=(atan(v.x,-v.y)+.672)*1187.;
 	float cloud=fb(vec2(x*.006,rim*.023)+7.32);
@@ -343,7 +348,7 @@ vec3 d_shutter(float radius,float angle,float row_width,float cells,float key,fl
 vec3 d_pole(vec2 p,float t,float blur) {
 	vec2 q=p-vec2(599.,401.);
 	float radius=length(q);
-	float angle=atan(q.y,q.x)+.23-.0062*t;
+	float angle=atan(q.y,q.x)+.106-.000092*(t-20.);
 	vec3 traces=d_shutter(radius,angle,34.77,6.,2.96,blur)*1.94;
 	traces+=d_shutter(radius,angle,22.83,9.,22.1,blur)*.83;
 	traces*=.26+.74*glow(radius,678.);
@@ -372,7 +377,7 @@ float d_streamers(float r,float theta,float wind,float opening,float extent,floa
 
 vec3 d_corona(vec2 p,float t) {
 	vec2 bearing=light_bearing();
-	vec2 q=d_horizon(p,t)-PLANET*bearing;
+	vec2 q=d_horizon(p)-PLANET*bearing;
 	vec2 v=at_angle(q,bearing);
 	float r=length(v);
 	float theta=atan(v.y,v.x+68.);
@@ -416,9 +421,9 @@ vec3 d_night_ice(vec2 p,float t) {
 	return silver+blue;
 }
 
-void sky_plate(int id,vec2 p,float t,float blur,inout vec3 light,inout float density,inout float extinction,inout vec3 cores) {
+void sky_plate(int id,vec2 p,float t,float blur,float pixel,inout vec3 light,inout float density,inout float extinction,inout vec3 cores) {
 #if PLATE == 0
-	d_arc(p,t,blur,light,density,extinction,cores);
+	d_arc(p,local_time(t,.12),blur,light,density,extinction,cores);
 #elif PLATE == 1
 	float veil=glow(p.x-497.+.41*p.y,133.)*fb(p*.0066);
 	density+=.15+veil*1.16;
@@ -426,22 +431,22 @@ void sky_plate(int id,vec2 p,float t,float blur,inout vec3 light,inout float den
 	light+=d_perseids(p,t,blur);
 	cores+=spark(p-vec2(1010.,353.),vec3(.60,.78,1.),1.26,blur);
 #elif PLATE == 2
-	d_neowise(p,t,blur,light,cores);
+	d_neowise(p,local_time(t,.095),blur,light,cores);
 #elif PLATE == 3
-	d_crossing(p,t,blur,light,density,extinction,cores);
+	d_crossing(p,local_time(t,.14),blur,light,density,extinction,cores);
 #elif PLATE == 4
-	light+=d_aurora(p,t);
+	light+=d_aurora(p,local_time(t,.079));
 	extinction*=.76;
 	cores+=spark(p-vec2(1133.,181.),vec3(.77,.88,1.),1.3,blur);
 #elif PLATE == 5
-	light+=d_sprites(p,t);
+	light+=d_sprites(p,local_time(t,.14));
 	density+=.34*glow(p.x-515.+.36*p.y,231.);
-	cores+=spark(p-vec2(733.,239.),vec3(.58,.72,1.),1.40+.088*sin(t*.74),blur);
+	cores+=spark(p-vec2(733.,239.),vec3(.58,.72,1.),1.40+.019*sin(t*.14),blur);
 	cores+=spark(p-vec2(552.,306.),vec3(.98,.77,.53),1.04,blur);
 	cores+=spark(p-vec2(483.,455.),vec3(.78,.86,1.),1.27,blur);
-	cores+=spark(p-vec2(1088.,317.),vec3(.64,.82,1.),1.04+.11*cos(t*.51),blur);
+	cores+=spark(p-vec2(1088.,317.),vec3(.64,.82,1.),1.04+.017*cos(t*.12),blur);
 #elif PLATE == 6
-	light+=d_airglow(p,t,density);
+	light+=d_airglow(p,local_time(t,.098),density);
 	cores+=spark(p-vec2(1032.,194.),vec3(.72,.83,1.),1.39,blur);
 #elif PLATE == 7
 	float rime=fb(p*.006);
@@ -456,11 +461,11 @@ void sky_plate(int id,vec2 p,float t,float blur,inout vec3 light,inout float den
 	cores+=spark(p-vec2(464.,356.),vec3(.57,.73,1.),1.23,blur);
 	cores+=spark(p-vec2(1052.,257.),vec3(.94,.83,.67),1.16,blur);
 #elif PLATE == 8
-	light+=d_corona(p,t);
+	light+=d_corona(p,local_time(t,.095));
 	density+=.31*glow(p.y-269.+.304*p.x,128.);
 	cores+=spark(p-vec2(582.,247.),vec3(.71,.83,1.),1.22,blur);
 #elif PLATE == 9
-	vec3 ice=d_night_ice(p,t);
+	vec3 ice=d_night_ice(p,local_time(t,.086));
 	light+=ice;
 	extinction*=1.-min(.76,ice.b*1.27);
 	cores+=spark(p-vec2(710.,246.),vec3(.68,.81,1.),1.28,blur);

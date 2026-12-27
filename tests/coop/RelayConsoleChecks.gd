@@ -173,6 +173,14 @@ func run() -> void:
 		var relay := ui.console.sky.material as ShaderMaterial
 		var stage := lab.flow.bridge.stage.material as ShaderMaterial
 		check(relay.shader==stage.shader and relay.get_shader_parameter("sky_id")==stage.get_shader_parameter("sky_id") and relay.get_shader_parameter("world_phase")==stage.get_shader_parameter("world_phase"),"co-op keeps the cockpit field and lighting")
+		var sky_before := lab.flow.bridge.sky_time
+		check(relay.get_shader_parameter("time_s")==sky_before,"radio starts at the current orbital time")
+		lab.steady = false
+		lab.flow._process(.05)
+		refresh()
+		check(is_equal_approx(lab.flow.bridge.sky_time,sky_before+.05) and relay.get_shader_parameter("time_s")==lab.flow.bridge.sky_time,"radio advances that same clock once")
+		check(relay.get_shader_parameter("centre")==Vector2(1527,1030),"radio holds the horizon still")
+		lab.steady = true
 		if not auto_flight: search()
 		crew()
 		if not auto_flight: connection_lost()

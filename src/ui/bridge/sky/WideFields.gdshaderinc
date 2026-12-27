@@ -23,11 +23,11 @@ vec3 reflection(vec2 d, float strength, float filaments, float dust, float blur)
 	return velvet*(cloud*strength*.48)+flame;
 }
 
-void sky_plate(int id, vec2 p, float t, float blur,
+void sky_plate(int id, vec2 p, float t, float blur, float pixel,
 		inout vec3 light, inout float density, inout float extinction, inout vec3 cores) {
 	vec3 ice=vec3(.34,.61,1.);
 	vec3 amber=vec3(1.,.55,.18);
-	vec3 d=interstellar(p+vec2(670.,427.)*float(id),t);
+	vec3 d=interstellar(p+vec2(670.,427.)*float(id),local_time(t,.36));
 	vec2 v=p+d.xy*86.;
 	float grain=clamp(.56+1.29*d.z+.83*d.x,.04,1.35);
 	float fog=clamp(.50+1.36*d.y-.43*d.z,.03,1.24);
@@ -287,7 +287,7 @@ void sky_plate(int id, vec2 p, float t, float blur,
 	vec2 a=p-vec2(761.,354.);
 	float x=.833*a.x+.553*a.y;
 	float y=.833*a.y-.553*a.x;
-	float drift=sin(.071*t+2.)*1.6;
+	float drift=sin(.071*local_time(t,.18)+2.)*1.6;
 	float vtx=33.*sin(.009*y)+33.*d.z+drift;
 	vtx+=.051*abs(y)*sin(.019*y)+27.*d.x;
 	float z=x+159.-.00130*y*y+vtx;

@@ -112,6 +112,11 @@ func boot() -> void:
 	check(lab.preferences.last_sky==first,"remember the field once optics come online")
 	Driver.settle(lab,120)
 	check(bridge.cold and bridge.ui.hint_alpha()==0.,"unobstructed window after the prompt fades")
+	var anchored := bridge.ui.origin
+	var start_sky := bridge.sky_time
+	Driver.settle(lab,180)
+	check(bridge.ui.origin==anchored and bridge.ui.zoom==1.,"reading never rocks the horizon or zooms the field")
+	check(bridge.sky_time>start_sky+17. and bridge.stage.material.get_shader_parameter("time_s")==bridge.sky_time,"local sky motion continues against the fixed horizon")
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(7,2)
 	lab._input(motion)
@@ -136,13 +141,17 @@ func boot() -> void:
 	Driver.settle(lab,15)
 	check(bridge.cold and bridge.stage.visible and not bridge.panel.visible,"look up without power cycling")
 	check(bridge.sky_index==first and bridge.ui.hint_alpha()>0.,"look up restores the prompt and the same sky")
+	var before_pause := bridge.sky_time
 	lab.preferences.steady = true
 	Driver.settle(lab,2)
+	check(bridge.sky_time==before_pause and bridge.ui.origin==anchored,"stopping motion holds this frame instead of rewinding")
 	var origin: Vector2 = bridge.ui.origin
 	var still: float = bridge.stage.material.get_shader_parameter("time_s")
 	Driver.settle(lab,8)
 	check(bridge.ui.origin==origin and still==bridge.stage.material.get_shader_parameter("time_s"),"reduce motion freezes sky and globe")
 	lab.preferences.steady = false
+	bridge.advance(.05)
+	check(is_equal_approx(bridge.sky_time,before_pause+.05),"resuming motion skips the paused duration")
 	key(KEY_K)
 	Driver.settle(lab,16)
 	check(not bridge.cold and panel.visible and panel.page=="home","return to instruments")

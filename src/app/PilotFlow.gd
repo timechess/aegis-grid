@@ -319,6 +319,7 @@ func _focus_primary() -> void:
 
 func _process(dt: float) -> void:
 	if bridge.visible: bridge.advance(dt)
+	elif coop.visible and coop.console.visible and not lab.steady: bridge.advance_sky(dt)
 	assistant.advance(dt)
 	if settings.visible or coop.visible or builds.visible: return
 	if not lab.steady: clock += dt

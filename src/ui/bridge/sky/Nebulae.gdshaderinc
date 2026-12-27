@@ -29,9 +29,10 @@ float c_spire(vec2 p, float w) {
 	return length(vec2(max(0.,p.x)*.83,p.y))-width;
 }
 
-void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout float density,
+void sky_plate(int id, vec2 p, float t, float blur, float pixel, inout vec3 light, inout float density,
 		inout float extinction, inout vec3 cores) {
-	vec2 tide = vec2(sin(.031*t+float(id)),cos(.046*t-float(id)));
+	float age=local_time(t,.24);
+	vec2 tide = vec2(sin(.031*age+float(id)),cos(.046*age-float(id)));
 	vec3 gas = c_cloud(p + float(id)*vec2(193.,-226.),tide);
 	float grit = c_mottle(p,gas);
 	float scattered = clamp(.63+1.62*gas.z+.66*grit,.08,1.45);
@@ -318,8 +319,9 @@ void sky_plate(int id, vec2 p, float t, float blur, inout vec3 light, inout floa
 	cores += spark(p-vec2(530.,521.),icy,.97,blur);
 	cores += spark(p-vec2(1084.,252.),pearl,.91,blur);
 	cores += spark(p-vec2(1119.,177.),icy,1.11,blur);
-	cores += spark(p-vec2(832.,425.)-tide*6.,amber,1.61,blur);
-	cores += spark(p-vec2(327.,754.)-tide*11.,icy,1.47,blur);
+	vec2 alignment=vec2(sin(.62+float(id)),cos(.92-float(id)));
+	cores += spark(p-vec2(832.,425.)-alignment*6.,amber,1.61,blur);
+	cores += spark(p-vec2(327.,754.)-alignment*11.,icy,1.47,blur);
 #elif PLATE == 8
 	// Intersecting wind bubbles around a compact group of young stars.
 	// The exposed faces are brightest opposite the hot central cluster.
