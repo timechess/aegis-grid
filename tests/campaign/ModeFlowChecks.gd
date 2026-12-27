@@ -265,6 +265,13 @@ func survival() -> void:
 	var cards := r.survival.choices.duplicate(true)
 	check(flow.modes.visible and cards.size()==3 and r.ledger.awards.is_empty(),"one reward per wave, no campaign score")
 	var stock := r.stock_rng.state
+	var labels := flow.modes.descriptions.duplicate()
+	Lab.L.english = not Lab.L.english
+	flow.modes.advance(flow.clock)
+	check(labels!=flow.modes.descriptions and flow.modes.descriptions[0]==ModePanel.description(r,cards[0]),
+		"translate the current supply without waiting for another animation frame")
+	Lab.L.english = not Lab.L.english
+	flow.modes.advance(flow.clock)
 	key(KEY_RIGHT)
 	key(KEY_ESCAPE)
 	check(flow.builds.visible and flow.builds.factions.is_empty(),"inspect the empty starting ship")
@@ -279,6 +286,7 @@ func survival() -> void:
 	Console.choose(lab,"resume")
 	r = lab.campaign
 	check(flow.modes.visible and r.survival.choices==cards and r.stock_rng.state==stock,"restore the same three choices")
+	check(flow.modes.descriptions==labels,"reopen the supply with the original language and values")
 	key(KEY_1)
 	check(r.p.active(cards[0].id) and S.wave(r)==2 and not lab.tap,"a single action launches the new ship")
 	key(KEY_ESCAPE)
@@ -330,6 +338,7 @@ func survival() -> void:
 			check(flow.modes.page==flow.modes.SWAP and r.slots==gear,"full rack requires a choice")
 			key(KEY_ESCAPE)
 			check(r.slots==gear and flow.modes.page==flow.modes.REWARD,"back does not spend the card")
+			check(flow.modes.descriptions[2]==ModePanel.description(r,r.survival.choices[2]),"back restores the pending module description")
 			var id: int = r.survival.choices[2].id
 			key(KEY_3)
 			key(KEY_8)

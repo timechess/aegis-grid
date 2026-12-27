@@ -18,6 +18,7 @@ const Stats := Run.Voyage.Stats
 const Supply := preload("SupplyArt.gd")
 const Art := preload("RouteArt.gd")
 const VIEW := Vector2(1920,1080)
+const SETTLE_SECONDS := 0.65
 const WHITE := Chart.WHITE
 const MINT := Chart.MINT
 const GOLD := Chart.GOLD
@@ -42,6 +43,7 @@ var selected := 0
 var pending := -1
 var actions: Array[StringName] = []
 var pointer := Vector2.INF
+var highlights := preload("HoverRegions.gd").new()
 var art := preload("ModuleArt.gd").new()
 var scene := Art.new()
 var run: Run
@@ -49,6 +51,10 @@ var victory := false
 var defeated := ""
 var last_paint := -1.0
 var focused_at := 0.0
+var descriptions := PackedStringArray()
+var english := false
+var steady := false
+var warning := ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,17 +72,31 @@ func backdrop() -> int:
 	if page in [REWARD,SWAP]: return Mode.STANDARD
 	return kind
 
-func advance(clock: float,force := false) -> void:
+func advance(clock: float,opening := false) -> void:
 	if not visible: return
-	if not force and (flow.lab.steady or clock-last_paint<1.0/30.0 or (not scene.visible and (page==SWAP or clock-focused_at>1.0))): return
+	var notice: String = flow.session.warning()
+	var refresh := opening or english!=L.english
+	if refresh:
+		english = L.english
+		# A pick ends this deal. Hover and the read head never change its stats.
+		descriptions.clear()
+		if page==REWARD:
+			for card in run.survival.choices: descriptions.append(description(run,card))
+	if refresh or steady!=flow.lab.steady or warning!=notice:
+		steady = flow.lab.steady
+		warning = notice
+		queue_redraw()
+	else:
+		if steady or clock-last_paint<1.0/30.0: return
+		if not scene.visible:
+			if page!=REWARD or selected>=3 or last_paint>=focused_at+SETTLE_SECONDS: return
+			queue_redraw()
 	last_paint = clock
-	var boss := run.voyage.boss_key if page in [RESULT,INTERVAL] and run.rush else "O"
-	scene.visible = page not in [REWARD,SWAP]
-	if scene.visible: scene.present(backdrop(),boss,clock)
-	queue_redraw()
+	if scene.visible: scene.present(kind,run.voyage.boss_key if run.rush else "O",clock)
 
 func _screen(next: int,items: Array,focus := 0) -> void:
 	page = next
+	scene.visible = page in [RESULT,INTERVAL]
 	actions.assign(items)
 	selected = maxi(0,focus)
 	focused_at = flow.clock
@@ -199,6 +219,7 @@ func handle(event: InputEvent) -> void:
 		# A click can open another page before its release reaches us.
 		if event is InputEventMouseButton and not event.pressed: return
 		pointer = event.position-(size-VIEW)*0.5
+		if highlights.changed(pointer): queue_redraw()
 		var pressed: bool = event is InputEventMouseButton
 		if pressed and event.button_index==MOUSE_BUTTON_LEFT and page==REWARD and FACTIONS.has_point(pointer):
 			_roster()
@@ -214,6 +235,7 @@ func handle(event: InputEvent) -> void:
 			break
 	elif event is InputEventKey and event.pressed and not event.echo:
 		pointer = Vector2.INF
+		if highlights.changed(pointer): queue_redraw()
 		var key: Key = event.keycode
 		if key==KEY_ESCAPE and page==REWARD: _roster()
 		elif key in [KEY_ESCAPE,KEY_BACKSPACE]: back()
@@ -223,7 +245,6 @@ func handle(event: InputEvent) -> void:
 			var step := -1 if key in [KEY_UP,KEY_LEFT] else 1
 			if page==SWAP and key in [KEY_DOWN,KEY_UP]: step *= 4
 			_focus(posmod(selected+step,actions.size()))
-	queue_redraw()
 
 func _text(x: float,y: float,s: String,pt := 24,ink := WHITE,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var face := Port.Type.display() if pt>=27 else Port.Type.body()
@@ -239,7 +260,7 @@ func _body(p: Vector2,width: int,body: String,ink: Color,max_lines := 6,pt := 24
 		p.y += pt+9
 
 func _bar(rect: Rect2,caption: String,lit: bool,ink := MINT) -> void:
-	panel.key(rect,ink,lit,rect.has_point(pointer))
+	panel.key(rect,ink,lit,highlights.over(rect))
 	var width := Port.caption_width(rect.size.x,false)
 	_text(rect.get_center().x-width*0.5,rect.get_center().y+8,caption,25,ink if lit else WHITE,width,HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -273,7 +294,7 @@ func _buttons() -> void:
 		var b := box(i)
 		var p := b.position
 		var lit := selected==i
-		panel.key(b,Port.ACTIVE,lit,b.has_point(pointer))
+		panel.key(b,Port.ACTIVE,lit,highlights.over(b))
 		var tint := Port.FROST if lit else Port.SCALE
 		var caption: String = COMMANDS[command]
 		_text(p.x+38,p.y+54,caption,31,tint,230 if command==&"next" else b.size.x-141)
@@ -433,7 +454,7 @@ func _reward() -> void:
 		var center := pos+Vector2(261,161)
 		var category := Msg.mode_panel_combat_module if module else Msg.mode_panel_activate_faction
 		var title: String = Run.DATA[id].name if module else P.NAMES[id]
-		var settle := 1.0 if flow.lab.steady or selected!=i else smoothstep(0.0,0.65,flow.clock-focused_at)
+		var settle := 1.0 if steady or selected!=i else smoothstep(0.0,SETTLE_SECONDS,flow.clock-focused_at)
 		Supply.offer(self,rect,ink,selected==i,module,settle)
 		if option.kind==S.PROMOTE: category = Msg.mode_panel_promote_faction
 		var grow: bool = option.kind==S.GROW
@@ -448,7 +469,7 @@ func _reward() -> void:
 		else:
 			draw_texture_rect(Icons[id],Rect2(center-Vector2.ONE*96,Vector2.ONE*192),false,ink)
 		_text(pos.x+36,pos.y+351,title,39,WHITE,298 if grow else 447)
-		_body(pos+Vector2(37,399),449,description(run,option),Color("cee0e9"),5,25)
+		_body(pos+Vector2(37,399),449,descriptions[i],Color("cee0e9"),5,25)
 	_loadout()
 	for i in range(3,actions.size()): _bar(box(i),COMMANDS[actions[i]],selected==i,GOLD)
 
@@ -458,7 +479,7 @@ func _loadout() -> void:
 	for i in 8:
 		var n := run.at(i)
 		var rect := Rect2(139+98*i+21*(i/2),905,83,83)
-		var over := n>0 and rect.has_point(pointer)
+		var over := n>0 and highlights.over(rect)
 		if over: hover = n
 		Supply.mount(self,rect,n>0,over)
 		if n>0: art.paint(self,(size-VIEW)*0.5,n,rect.get_center(),73,[])
@@ -495,13 +516,14 @@ func _swap() -> void:
 		var p := b.position
 		var n := run.at(i)
 		var ink := Port.ACTIVE if selected==i else DIM
-		panel.key(b,Port.ACTIVE,selected==i,b.has_point(pointer))
+		panel.key(b,Port.ACTIVE,selected==i,highlights.over(b))
 		_text(p.x+39,p.y+43,"%02d   /   "%(i+1)+L.t(Run.PART[i/2]),22,ink,314)
 		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(69,112),87,[])
 		_text(p.x+133,p.y+121,Run.DATA[n].name,29,WHITE,224)
 
 func _draw() -> void:
 	if not visible: return
+	highlights.begin(pointer)
 	panel.c = self
 	draw_set_transform((size-VIEW)*0.5)
 	match page:
@@ -509,5 +531,5 @@ func _draw() -> void:
 		RESULT: _result()
 		REWARD: _reward()
 		SWAP: _swap()
-	if flow.session.warning()!="": _text(139,1032,flow.session.warning(),21,GOLD,1576)
+	if not warning.is_empty(): _text(139,1032,warning,21,GOLD,1576)
 	draw_set_transform(Vector2.ZERO)
