@@ -459,9 +459,11 @@ func priorities() -> void:
 	check(sound.alerts[1].stream==sound.cues.pin and is_equal_approx(sound.alerts[1].volume_db,initial),
 		"a separate lock after a gap plays both pulses")
 	sound.boss = "K"
+	sound.source_pos = origin
 	sound.deadlines["pin"] = Time.get_ticks_usec()-1000
 	sound.cue("pin")
-	check(sound.alerts[1].stream==sound.cues.pin and is_equal_approx(sound.alerts[1].volume_db,initial),
+	check(sound.alerts[1].global_position==origin and sound.alerts[1].stream==sound.cues.pin
+			and is_equal_approx(sound.alerts[1].volume_db,initial),
 		"boss lock retains its full attack")
 	sound.boss = ""
 	sound.deadlines["pin"] = 0

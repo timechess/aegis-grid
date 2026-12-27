@@ -55,9 +55,11 @@ func grade(id: int, card: Dictionary, rank: int) -> void:
 	check("倍" not in line and percentages(line)==percentages(english),label+" percentages")
 	if card.get("amount",0)>0:
 		var amount: int = card.amount if rank==1 else card.get("elite_amount",card.amount+1)
-		var awards := grant.search_all(line)
-		# 79 lists its departure bonus before its in-flight award.
-		check(not awards.is_empty() and awards[-1 if id==79 else 0].get_string(1).to_int()==amount,label+" grant")
+		for description: String in [line,english]:
+			var awards := grant.search_all(description)
+			# 79 lists its departure bonus before its in-flight award.
+			check(not awards.is_empty() and awards[-1 if id==79 else 0].get_string(1).to_int()==amount,
+					"%d rank %d expected a grant of %d / %s" % [id,rank,amount,description])
 	if id==71:
 		var seconds := float(card.cd)/60.0
 		check(card.per_target_cd and contains_unit(line,seconds," 秒") and contains_unit(english,seconds,"s"),label+" cooldown")
@@ -92,7 +94,7 @@ func catalog(zh: Variant, en: Variant, path: String) -> void:
 func _ready() -> void:
 	catalog(Text.Lex.ZH,Text.Lex.EN,"i18n")
 	check(Text.translate(Text.Msg.standard,true)==Text.Lex.EN.messages.standard,"module grade uses its own term")
-	grant.compile("[+]([0-9]+)")
+	grant.compile("(?i)(?:[+]|\\bgain )([0-9]+)")
 	percent.compile("([0-9]+(?:[.][0-9]+)?)%")
 	number.compile("[0-9]+(?:[.][0-9]+)?")
 	var names := {}

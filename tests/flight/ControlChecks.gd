@@ -316,9 +316,11 @@ func lesson_motion() -> void:
 			"steady mode softens the paused impact without advancing it")
 	check(lab.flow.coop.live.steady,"the spectator inherits the motion preference before subscribing")
 	lab._present("dash_hit",lab.ship.pos,Vector2.RIGHT)
+	var ram := lab.feedback.events.back() as Lab.Feedback.Flash
+	check(ram.kind=="dash_hit" and ram.reduced,"a paused ram starts in steady mode")
 	lab._display(1.0)
 	lab.set_steady(false)
-	check(not lab.feedback.suppress_ram_flash and not lab.feedback.events.back().reduced,
+	check(not lab.feedback.suppress_ram_flash and ram in lab.feedback.events and not ram.reduced,
 			"restoring full motion reveals the contact of an undamaged, paused ram")
 	check(lab.rings.alert>0 and not lab.hull.muted_vents,"the paused pose can resume its original warnings")
 	lab.set_halt(false)
