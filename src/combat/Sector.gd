@@ -42,6 +42,9 @@ var shared_damage := 0
 
 var ram_unit: Unit
 
+func ram_damage(strike_scale := 1.0) -> float:
+	return pacts.ram(shield,strike_scale,boss!=null and ram_unit==boss.core)
+
 func ram_target(amount: float) -> bool:
 	if not ram_unit: return false
 	var side := -style.normal

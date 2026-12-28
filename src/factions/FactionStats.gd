@@ -17,7 +17,7 @@ const VOLLEY_STEP := 30
 const VOLLEY_MAX := 4
 const RAM_SHIELD := 0.50
 const RAM_SHIELD_LIMIT := 150.0
-const RAM_SCALING_LIMIT := 300.0
+const RAM_CORE_SHIELD := 220.0
 const FOLD_RATIO := 0.10
 const FOLD_COST := 1.0
 const FOLD_FREE_BELOW := 0.50
@@ -172,11 +172,12 @@ func ram_repair(precise: bool) -> float:
 	if precise: return minf(shield*PRECISE_REPAIR,PRECISE_REPAIR_LIMIT)
 	return minf(shield*RAM_REPAIR,RAM_REPAIR_LIMIT)
 
-func ram_base(value: float) -> float:
+func ram_base(value: float, boss_core := false) -> float:
 	if not active(RAM) or value<=0 or shield<=0: return 0.0
-	# All shields contribute to base damage. Limit only the interaction
-	# between Vanguard stacks and the shield supplied by other protocols.
-	var bonus := 2.60*major_scale(RAM)*minf(1.0,RAM_SCALING_LIMIT/shield)
+	# Only direct core hits limit how much shield a stack multiplies.
+	# Keep the full base and current-shield ratio, even above the limit.
+	var bonus := 2.60*major_scale(RAM)
+	if boss_core and shield>RAM_CORE_SHIELD: bonus *= RAM_CORE_SHIELD/shield
 	return (shield*0.4+value*0.6)*(0.95+bonus)
 
 # The shard pays once per direct contact, after momentum and chain bonuses.

@@ -59,15 +59,20 @@ func vanguard() -> void:
 	p.compile_stats()
 	check(is_equal_approx(p.armor,548) and is_equal_approx(p.shield,444),"Vanguard grants at most 150 shields from armor")
 	check(is_equal_approx(p.ram_resistance(),0.70) and p.ram_repair(false)==10 and p.ram_repair(true)==16,"contact and repair limits")
-	var full := p.ram_base(p.shield)
-	check(is_equal_approx(full,0.95*444+4.16*300) and is_equal_approx(p.ram_base(p.shield/2),0.70*full),"stack bonus has a shield budget and still needs current shields")
+	var full := p.ram_base(p.shield,true)
+	check(is_equal_approx(p.ram_base(p.shield),5.11*444) and p.ram_base(0,true)==0,"ordinary hulls retain uncapped scaling and a broken shield cannot ram")
+	check(is_equal_approx(full,0.95*444+4.16*220) and is_equal_approx(p.ram_base(p.shield/2,true),0.70*full),"core bonus has a shield budget and still needs current shields")
 	p.layers[P.RAM] += 1
 	p.compile_stats()
-	check(is_equal_approx(p.ram_base(p.shield)-full,3.12),"Vanguard stacks still add damage past the shield budget")
-	full = p.ram_base(p.shield)
+	check(is_equal_approx(p.ram_base(p.shield,true)-full,2.288),"Vanguard stacks still add damage past the core shield budget")
+	full = p.ram_base(p.shield,true)
 	p.layers[P.WAVE] += 10
 	p.compile_stats()
-	check(is_equal_approx(p.ram_base(p.shield)-full,0.95*6),"Tides still adds base damage above the shield budget")
+	check(is_equal_approx(p.ram_base(p.shield,true)-full,0.95*6),"Tides still adds base damage above the core shield budget")
+	for total: float in [219.0,220.0,221.0]:
+		p.shield = total
+		var expected := 0.95*total+0.0104*401*minf(total,220)
+		check(is_equal_approx(p.ram_base(total,true),expected),"continuous core damage at the shield threshold")
 	p.pieces[P.RAM] = 0
 	p.compile_stats()
 	check(p.ram(p.shield)==0 and is_equal_approx(p.shield,300) and is_equal_approx(p.armor_regen,22.3) and is_equal_approx(p.immune,0.65),"unrelated Carapace and Tides builds keep their defensive stats")

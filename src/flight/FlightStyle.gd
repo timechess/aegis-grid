@@ -156,7 +156,7 @@ func impact(d: Variant, ship: Variant, id: int, axis: Vector2) -> bool:
 	perfect = d.ramming and now-ignition<9
 	var fresh := now-int(targets.get(id,-300))>CHAIN_GAP
 	var next := mini(CHAIN_LIMIT,chain+1) if d.ramming and (returning() or fresh) else 1
-	var damage: float = d.pacts.ram(d.shield,impact_scale(speed,perfect,next,bank>=now))
+	var damage: float = d.ram_damage(impact_scale(speed,perfect,next,bank>=now))
 	var extra: bool = perfect and d.mods!=null and bool(d.mods.terminal.is_salvage)
 	if not d.ram_target(damage*(1.5 if extra else 1.0)):
 		return_until = -1

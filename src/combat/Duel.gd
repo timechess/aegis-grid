@@ -65,6 +65,9 @@ func damage_target(amount: float, kind: int) -> void:
 	else:
 		health = maxi(0,health-maxi(1,roundi(amount)))
 
+func ram_damage(strike_scale := 1.0) -> float:
+	return pacts.ram(shield,strike_scale)
+
 func ram_target(amount: float) -> bool:
 	damage_target(amount,Source.IMPACT)
 	return true
@@ -457,7 +460,7 @@ func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 	if armor<=0 or (protected_ticks>0 and not (ramming and offensive)): return false
 	if offensive:
 		if craft and not style.can_hit(contact_id): return false
-		ram_ok = style.impact(self,craft,contact_id,direction) if craft else ram_target(pacts.ram(shield))
+		ram_ok = style.impact(self,craft,contact_id,direction) if craft else ram_target(ram_damage())
 		if ram_ok and ramming and style.now-style.last_repair>=48:
 			style.last_repair = style.now
 			shield = minf(pacts.shield,shield+pacts.ram_repair(style.perfect))

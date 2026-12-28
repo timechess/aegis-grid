@@ -57,7 +57,7 @@ static func describe(build: P,t: int) -> Array[String]:
 			second = [int(P.HEAT_DRAIN)]
 		P.RAM:
 			p.shield = build.shield
-			first = [points(p.ram_base(p.shield)),int(P.RAM_SCALING_LIMIT),pct(p.ram_resistance()),
+			first = [points(p.ram_base(p.shield)),points(p.ram_base(p.shield,true)),int(P.RAM_CORE_SHIELD),pct(p.ram_resistance()),
 				pct(P.RAM_REPAIR),int(P.RAM_REPAIR_LIMIT),pct(P.PRECISE_REPAIR),int(P.PRECISE_REPAIR_LIMIT)]
 			second = [points(build.ram_shield_bonus()),pct(P.RAM_SHIELD),int(P.RAM_SHIELD_LIMIT)]
 		P.TIME:

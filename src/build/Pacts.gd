@@ -54,8 +54,8 @@ func shot(rapid: bool, power := 0.0) -> float:
 	return super.shot(rapid,power)+(base*bridge_power() if rapid else 0.0)
 
 # The shard pays once per direct contact, after momentum and chain bonuses.
-func ram(value: float, strike_scale := 1.0) -> float:
-	var raw := ram_base(value)
+func ram(value: float, strike_scale := 1.0, boss_core := false) -> float:
+	var raw := ram_base(value,boss_core)
 	if raw<=0: return 0.0
 	var extra_hit := 0.0
 	if shard_rank:

@@ -322,7 +322,25 @@ func dragon() -> void:
 	var first: float = b.resistance(b.core,P.Source.IMPACT,side,false)
 	var same: float = b.resistance(b.core,P.Source.IMPACT,side,false)
 	var behind: float = b.resistance(b.core,P.Source.IMPACT,-side,false)
-	check(is_equal_approx(same,first*0.50) and is_equal_approx(first,behind),"flank to bypass impact armor")
+	check(is_equal_approx(same,first*0.60) and is_equal_approx(first,behind),"flank to bypass impact armor")
+	check(is_equal_approx(b.resistance(b.core,P.Source.IMPACT,-side,true),first),"splash bypasses directional plating")
+	b.core.exposed = 1
+	check(b.resistance(b.core,P.Source.IMPACT,-side,false)==1.0,"openings bypass directional plating")
+
+func ram_core() -> void:
+	arena(14)
+	var p := d.pacts
+	for t: int in [P.RAM,P.REPAIR,P.WAVE]:
+		p.pieces[t] = P.SECOND[t]
+		p.layers[t] = 400
+	p.compile_stats()
+	p.shard_rank = 1
+	d.shield = p.shield
+	d.ram_unit = b.core
+	var flat := 400.0+0.25*p.shield
+	check(is_equal_approx(d.ram_damage(2),1337.0*2+flat),"the core limits only shield times stacks, then adds one shard")
+	d.ram_unit = b.joints[0]
+	check(is_equal_approx(d.ram_damage(2),p.shield*5.11*2+flat),"boss parts still take normal impact damage")
 
 func moving_gate() -> void:
 	for heading: Vector2 in [R,-R,Vector2.UP,Vector2.DOWN]:
@@ -704,6 +722,7 @@ func clock_countdown() -> void:
 		check(not b.transition and not b.phase_field and d.zones.is_empty(),"recovery retires the dial")
 
 func _ready() -> void:
+	ram_core()
 	clock_countdown()
 	phase_fields()
 	zones()

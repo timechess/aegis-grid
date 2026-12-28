@@ -173,9 +173,9 @@ At full heat the gun locks for 3.1 seconds. **Frost Clip** shortens that cooldow
 
 **Vanguard** lets you chain rams while shielded and take up to 70% less collision damage. Dash rams cancel collision damage and restore **3%** of maximum shields (up to 10). Land a precision ram within 0.15 seconds of ignition for **5%** (up to 16). Both share a 0.8-second cooldown.
 
-Advanced Vanguard adds 50% of max armor to max shields, up to 150 extra shields. At full shields, base ram damage equals 95% of max shields plus 1.04% per Vanguard stack. Only the stack bonus uses a shield cap of 300. While shielded, keep 40% of this damage. The remaining 60% scales with the fraction of shields left. **Resonator** grants 8 Vanguard stacks on hits 2 and 4, plus 4 Carapace stacks if active. Elite doubles both awards.
+Advanced Vanguard adds 50% of max armor to max shields, up to 150 extra shields. At full shields, base ram damage equals 95% of max shields plus 1.04% of max shields per Vanguard stack. When ramming a boss core, only the stack bonus uses a shield cap of 220. While shielded, keep 40% of this damage. The remaining 60% scales with the fraction of shields left. **Resonator** grants 8 Vanguard stacks on hits 2 and 4, plus 4 Carapace stacks if active. Elite doubles both awards.
 
-Rapid repeat rams against the same side of a boss core deal half direct damage. Flank the boss or hit it while exposed or stunned to bypass this protection. Boss parts and reinforcements are unaffected.
+Rapid repeat rams against the same side of a boss core deal 40% less direct damage. Flank the boss or hit it while exposed or stunned to bypass this protection. Boss parts and reinforcements are unaffected.
 
 After a rebound, aim, release **Shift** and press it again within 0.6 seconds. The gold arc closes toward your aim. A press during the first 0.13 seconds stores that heading until the kickback ends. Ignition follows the same fuel rules, cancels sideways drift and launches at full speed. Hit again to repeat, even against the same target. The chain counts up to five. Holding the first boost will not retrigger it.
 

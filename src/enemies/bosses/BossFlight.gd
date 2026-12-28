@@ -420,7 +420,7 @@ func resistance(u: Unit, kind: int, side: Vector2, derived: bool) -> float:
 	# approach from behind, or a successful interruption, bypasses it.
 	var factor := 0.48 if sequence==1 and skill_tick<windup else 1.0
 	if kind==Duel.Source.IMPACT and not derived:
-		if deflect>0 and side.dot(deflect_at)>0.24: factor *= 0.50
+		if deflect>0 and side.dot(deflect_at)>0.24: factor *= 0.60
 		deflect_at = side
 		deflect = 40
 	return factor
