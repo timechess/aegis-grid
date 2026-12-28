@@ -1131,19 +1131,39 @@ func _contactable(u: Unit, breach: bool) -> bool:
 		if boss.transition>0 or boss.time==0 or (boss.exit_window>0 and not breach): return false
 	return true
 
-func _limit_rebound(ship: Model, pivot: Vector2, n: Vector2, breach: bool) -> void:
+# If two moving hulls close over the rebound point, projecting onto one
+# can push us inside the other. In that case use the nearer intersection
+# of the two contact circles, on the side the pilot came from.
+func _corner(pivot: Vector2, point: Vector2, u: Unit, reach: float) -> Vector2:
+	var side := u.p.direction_to(point)
+	if side.is_zero_approx(): side = ram_unit.p.direction_to(pivot)
+	var edge := u.p+side*reach
+	var radius_sq := ram_unit.p.distance_squared_to(pivot)
+	if edge.distance_squared_to(ram_unit.p)>=radius_sq: return edge
+	var axis := u.p-ram_unit.p
+	var span := axis.length()
+	if span<0.001: return pivot
+	axis /= span
+	var along := (radius_sq-reach*reach+span*span)/(2.0*span)
+	var mid := ram_unit.p+axis*along
+	var half := axis.orthogonal()*sqrt(maxf(0,radius_sq-along*along))
+	return mid+half if (pivot-mid).dot(half)>=0 else mid-half
+
+func _limit_rebound(ship: Model, pivot: Vector2, breach: bool) -> void:
 	# The return leg may run into a neighbour. Trim that leg instead of
 	# paying for a second hit or letting the kick cross the opposite wall.
 	for u in units:
 		if u==ram_unit or not u.solid or u.wait_for_gap or (breach and u.k in Light.TYPES): continue
 		var reach := u.radius+HIT_RADIUS
 		if ship.pos.distance_squared_to(u.p)>=reach*reach or not _contactable(u,breach): continue
-		var delta := ship.pos-pivot
-		if delta.dot(u.p-pivot)<=0: continue
-		var at := contact(pivot-u.p,delta,reach)
-		if at>1: continue
-		ship.pos = pivot+delta*at
-		ship.clip_rebound(ship.pos.direction_to(u.p),n)
+		if pivot.distance_squared_to(u.p)<reach*reach:
+			ship.pos = _corner(pivot,ship.pos,u,reach)
+		else:
+			var delta := ship.pos-pivot
+			var at := contact(pivot-u.p,delta,reach)
+			if at>1: continue
+			ship.pos = pivot+delta*at
+		ship.clip_rebound(ship.pos.direction_to(u.p),ship.pos.direction_to(ram_unit.p))
 
 func _resolve_hulls(ship: Model, start: Vector2) -> void:
 	var previous := _pushing
@@ -1189,9 +1209,9 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 			style.targets[contact_id] = style.now
 			hit_unit(u,u.p-n*u.radius,-n,true,pacts.ram_base(shield),Source.IMPACT,true)
 			continue
-		# A fast moving face can push the ship for several ticks. It is
-		# still the same contact unless a new ignition starts a return.
-		var pressed := previous==u and not ship.boosted
+		# Being carried by a fast hull is one contact. A sideways or
+		# retreating ignition must not earn a return hit while escaping.
+		var pressed := previous==u and (not ship.boosted or ship.boost_dir.dot(n)<=0)
 		if pressed: ram_ok = false
 		var accepted := not pressed and hurt(attack(u)*(1.25 if u.k=="C" else 0.55),Kind.CONTACT,n)
 		if not accepted and not u.solid: continue
@@ -1210,7 +1230,12 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 			tail -= n*into
 			if u.solid: _pushing = u
 		ship.pos = center-n*(u.radius+radius+0.01)+tail
-		if units.size()>1: _limit_rebound(ship,u.p-n*(u.radius+radius),n,breach)
+		if units.size()>1: _limit_rebound(ship,u.p-n*(u.radius+radius),breach)
+		if at==0 and start.distance_to(center)<u.radius+HIT_RADIUS:
+			# A phase change can restore a large hull around the ship.
+			# Let the kick finish the exit instead of teleporting to its rim.
+			var step := maxf(float(ship.tune.boost_speed)*Model.DT,u.p.distance_to(u.prev))
+			ship.pos = start.move_toward(ship.pos,step)
 		break
 	_hulls.clear()
 	_times.clear()

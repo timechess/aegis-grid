@@ -302,10 +302,51 @@ func fleet_order() -> void:
 			gap = minf(gap,minf(pilot.pos.distance_to(one.p),pilot.pos.distance_to(two.p))-96)
 		check(gap>=-0.001 and field.taken==1 and not pilot.rebound_left,"no repeated kick or penetration in a narrow gap or corner")
 
+func moving_hulls() -> void:
+	var field := fleet(false)
+	field.protected_ticks = 17
+	var pilot := field.craft
+	for angle: float in [-72,72]:
+		var axis := R.rotated(deg_to_rad(angle))
+		var u := field.make("S",axis*103.5,50000)
+		u.p = axis*88.5
+	field.resolve(pilot,Z)
+	for u in field.units:
+		check(pilot.pos.distance_to(u.p)>=u.radius+D.HIT_RADIUS-0.001,"converging corner clears both moving faces")
+	check(pilot.pos.x<0 and not field.taken,"corner opens on the incoming side")
+	field = fleet(false)
+	field.make("A",Z,50000)
+	pilot = field.craft
+	pilot.pos = -R*3
+	pilot.vel = R*810
+	fly(field)
+	check(pilot.vel.x<0 and pilot.pos.x>=-3-float(pilot.tune.boost_speed)*Model.DT-0.01,"a hull reforming over the pilot cannot teleport it to the far rim")
+
+	for heading: Vector2 in [U,-R,R]:
+		field = fleet(true)
+		pilot = field.craft
+		var u := field.make("S",Z,50000)
+		pilot.pos = -R*(u.radius+D.RAM_RADIUS+4)
+		pilot.vel = R*740
+		for i in 9:
+			u.prev = u.p
+			u.p -= R*30
+			var pre := pilot.pos
+			field._timers(pilot,false)
+			var push := field.style.begin(pilot,R if i==0 else (heading if i==1 else Z))
+			pilot.step(Z,R if i==0 else heading,false,push,false,false,INF,field.style.redirected)
+			field.style.move(pilot,false)
+			field.resolve(pilot,pre)
+		check(field.style.redirected and field.style.chain==(2 if heading==R else 1),"only an inward return hits a hull that is still pushing the pilot")
+		if heading!=R:
+			check(pilot.vel.is_equal_approx(heading*pilot.tune.boost_speed) and field.protected_ticks==16,"paid escape keeps its speed without refreshing guard")
+			check(pilot.pos.distance_to(u.p)>=u.radius+D.HIT_RADIUS,"a sideways escape cannot clip the advancing face")
+
 func _ready() -> void:
 	target_history()
 	fleet_contacts()
 	fleet_order()
+	moving_hulls()
 	add_child(lab)
 	lab.audio.muted = true
 	lab.manual = false
