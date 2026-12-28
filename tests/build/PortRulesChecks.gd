@@ -122,7 +122,7 @@ func relay_descriptions() -> void:
 			check(Forecast.L.t(Run.DATA[ids[1]].name) in text,"the paired berth still contributes to "+text)
 			var linked := Forecast.L.t(Run.DATA[ids[2]].name)
 			if ids==[125,1,3]:
-				check(linked not in text and r.trigger_limit(1)==4,"a launch effect cannot hide a working combat partner")
+				check(linked not in text and r.trigger_limit(1)==7,"a launch effect cannot hide a working combat partner")
 			else: check(linked in text,"show the second eligible module in "+text)
 	Forecast.L.english = english
 

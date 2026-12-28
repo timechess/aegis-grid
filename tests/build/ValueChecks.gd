@@ -211,7 +211,9 @@ func triggers(elite: bool) -> void:
 	check(run.uses[5]==2 and not run.uses.has(78),"5 perfect, 78 resource shortfall")
 	s.fuel = p.fuel*0.5
 	fx.drift(false)
-	check(run.uses[5]==2 and run.uses[78]==1 and run.gains[5]==(12 if elite else 6),"5 caps after two drifts, 78 still awards at half fuel")
+	check(run.uses[5]==3 and run.uses[78]==1 and run.gains[5]==(18 if elite else 9),"5 accepts a third drift, 78 still awards at half fuel")
+	fx.drift(false)
+	check(run.uses[5]==3 and run.gains[5]==(18 if elite else 9),"5 caps after three drifts")
 	equip([43,10,16,19],elite)
 	for j in 5: d.hit_unit(a,a.p,R,false,1,P.Source.MAIN)
 	check(not run.uses.has(43),"43 waits for six marks")

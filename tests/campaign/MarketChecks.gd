@@ -254,7 +254,7 @@ func docking() -> void:
 	r = build({0:1,1:85,2:85,3:1})
 	check(r.p.pieces[P.HEAT]==2 and r.owners.size()==2 and r.p.armor==100,"one model once, no placement power")
 	r.award(1,9)
-	check(r.p.layers[P.HEAT]==3 and r.gains[1]==3,"no partner multiplier")
+	check(r.p.layers[P.HEAT]==6 and r.gains[1]==6,"no partner multiplier")
 	r = build({0:1,1:85,2:5,3:105,4:86,5:18,6:19,7:92})
 	var stats := [r.p.armor,r.p.shield,r.p.trail,r.p.shot(false),r.p.duration]
 	for a in 8:

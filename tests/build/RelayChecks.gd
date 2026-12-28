@@ -81,10 +81,10 @@ func port_events(elite: bool) -> void:
 	r = port_with({0:1,1:125,2:1,3:125},4,false)
 	r.slots[2].elite = true
 	r.rebuild()
-	check(r.owners[1]==2 and r.partners(1).is_empty() and r.trigger_limit(1)==3,"inactive duplicate cannot act as partner")
+	check(r.owners[1]==2 and r.partners(1).is_empty() and r.trigger_limit(1)==6,"inactive duplicate cannot act as partner")
 	r.exchange(1,3)
 	r.exchange(1,8)
-	check(r.partners(1)==[3] and r.trigger_limit(1)==4,"only a live adjacent partner raises the cap")
+	check(r.partners(1)==[3] and r.trigger_limit(1)==7,"only a live adjacent partner raises the cap")
 
 func combat_events(elite: bool) -> void:
 	var q := 2 if elite else 1
@@ -92,10 +92,10 @@ func combat_events(elite: bool) -> void:
 	for i in 5: hit(a)
 	check(not run.uses.has(1),"no stack before the sixth primary hit")
 	for i in 45: hit(a)
-	check(p.layers[P.HEAT]==3*q and p.layers[P.AIM]==0 and run.uses[1]==3,"dial base cap, only Redline earns layers")
+	check(p.layers[P.HEAT]==6*q and p.layers[P.AIM]==0 and run.uses[1]==6,"dial base cap, only Redline earns layers")
 	equip([1,125],elite)
-	for i in 48: hit(a)
-	check(p.layers[P.HEAT]==q*(3+q) and not fx.growth.enabled(1),"partner bonus changes trigger count, not amount")
+	for i in 54: hit(a)
+	check(p.layers[P.HEAT]==q*(6+q) and not fx.growth.enabled(1),"partner bonus changes trigger count, not amount")
 	equip([126,122,15,46],elite)
 	p.layers[P.AIM] = 55
 	p.layers[P.VOLLEY] = 35
