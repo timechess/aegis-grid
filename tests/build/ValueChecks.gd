@@ -211,9 +211,23 @@ func triggers(elite: bool) -> void:
 	check(run.uses[5]==2 and not run.uses.has(78),"5 perfect, 78 resource shortfall")
 	s.fuel = p.fuel*0.5
 	fx.drift(false)
-	check(run.uses[5]==3 and run.uses[78]==1 and run.gains[5]==(18 if elite else 9),"5 accepts a third drift, 78 still awards at half fuel")
+	check(run.uses[5]==2 and run.uses[78]==1 and run.gains[5]==(12 if elite else 6),"5 caps after two drifts, 78 still awards at half fuel")
+	equip([5,44,35],elite)
 	fx.drift(false)
-	check(run.uses[5]==3 and run.gains[5]==(18 if elite else 9),"5 caps after three drifts")
+	check(not run.uses.has(44),"44 needs an existing trail")
+	for j in 4: fx.drift(true)
+	check(run.uses[44]==3 and p.layers[P.FLAME]==18*multiplier and p.layers[P.ASH]==12*multiplier,"44 pays for three overlaps while 5 still caps at two drifts")
+	equip([91,47,0,0,2],elite)
+	d.style.chain = 2
+	d.ram_ok = false
+	fx.hurt(d.shield,d.shield,a,true,R)
+	check(not run.uses.has(47),"physical contact without a successful ram cannot grow Resonator")
+	d.ram_ok = true
+	for step: Array in [[1,0],[2,1],[3,1],[4,2],[5,2],[2,2]]:
+		d.style.chain = step[0]
+		fx.hurt(d.shield,d.shield,a,true,R)
+		var triggers_paid: int = step[1]
+		check(p.layers[P.RAM]==6*multiplier*triggers_paid and p.layers[P.REPAIR]==4*multiplier*triggers_paid,"47 only pays at the second and fourth impact, twice per wave")
 	equip([43,10,16,19],elite)
 	for j in 5: d.hit_unit(a,a.p,R,false,1,P.Source.MAIN)
 	check(not run.uses.has(43),"43 waits for six marks")

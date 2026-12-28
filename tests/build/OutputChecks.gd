@@ -41,7 +41,8 @@ func supply_mix() -> void:
 	check(single_minors.size()>=6,"single-badge designs span multiple minor pacts")
 	check(widths==[1,84,62,1],"one dynamic credential, one model with three printed badges")
 	check(Run.DATA[87].tags==[P.FUEL,P.ASH],"ring scales with fuel and its trail can earn Ash")
-	check(pure==69 and early==11 and gain==[113,204],"supply curve")
+	# Tiers 1–3: dial +3, rangefinder -4. Tiers 4–6: trail overlap +4, resonator -4.
+	check(pure==69 and early==11 and gain==[112,204],"supply curve")
 	var supply := [[2,2,3,2,2,2],[2,2,3,2,2,2],[2,2,2,2,2,2],[2,2,3,3,2,2],[2,3,2,2,2,2],[2,4,1,2,2,2]]
 	for i in matrix.size():
 		check(matrix[i]==supply[i/6][i%6],"faction distribution includes the tier-four Recast")

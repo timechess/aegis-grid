@@ -621,10 +621,10 @@ func check_drift_awards(ui: Dock) -> void:
 	check(r.p.layers[4]==6,"ordinary drifts each grant three stacks")
 	lab.ship.perfect_turn = true
 	lab.fx.drift(false)
-	check(r.p.layers[4]==9 and r.p.layers[9]==0 and r.p.layers[11]==0,"perfect drift shares the three-drift cap and only Comet gains stacks")
+	check(r.p.layers[4]==6 and r.p.layers[9]==0 and r.p.layers[11]==0,"perfect drift shares the two-drift cap and only Comet gains stacks")
 	check(not r.p.active(4) and r.p.trail==10 and lab.fx.gains.size()==1,"stored layers do not activate stats")
 	for i in 3: lab.fx.drift(false)
-	check(lab.fx.gains[4].amount==9,"same tick gains merge at the cap")
+	check(lab.fx.gains[4].amount==6,"same tick gains merge at the cap")
 	lab.restart()
 	check(r.p.layers[4]==0 and lab.fx.gains.is_empty(),"no stale gain after restart")
 	r.p.layers[4] = 998
