@@ -138,16 +138,31 @@ func cancel_input() -> void:
 
 # The contact impulse is part of the observed velocity (aim prediction,
 # projectile inheritance and sweeps), but must not become a long reverse glide.
-func rebound_from_hull(inward: Vector2) -> void:
-	var closing := maxf(0.0,vel.dot(inward))
-	var incidence := closing/maxf(vel.length(),1.0)
+func rebound_from_hull(inward: Vector2, surface := Vector2.ZERO) -> void:
+	var relative := vel-surface
+	var closing := maxf(0.0,relative.dot(inward))
+	var incidence := closing/maxf(relative.length(),1.0)
 	var speed := minf(1060.0,580.0+0.32*closing)*smoothstep(0.0,0.72,incidence)
-	rebound = -inward*speed
+	# A faster hull can catch a ship already retreating. Preserve its
+	# outward flight and fade only the additional kick.
+	var normal := vel.dot(inward)
+	rebound = -inward*maxf(0.0,speed+minf(normal,0.0))
 	rebound_left = REBOUND_STEPS
-	vel = vel.slide(inward)+rebound
+	vel = vel-inward*maxf(normal,0.0)+rebound
 	cancel_input()
 	drift_left = 0
 	drift_ready = false
+
+func clip_rebound(inward: Vector2, first := Vector2.ZERO) -> void:
+	# Do not start a fresh kick while squeezed between two surfaces.
+	# Clip flight and decaying impulse separately so their sum stays valid
+	# after the next steering step subtracts the remaining impulse.
+	var flight := vel-rebound
+	flight -= inward*maxf(0.0,flight.dot(inward))
+	rebound -= inward*maxf(0.0,rebound.dot(inward))
+	if flight.dot(first)>0.001: flight = Vector2.ZERO
+	if rebound.dot(first)>0.001: rebound = Vector2.ZERO
+	vel = flight+rebound
 
 func _drive_axis(drive: Vector2) -> Vector2:
 	# Use one orthogonal frame when combining the bow and lateral jets.

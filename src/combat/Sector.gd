@@ -210,6 +210,7 @@ func _next() -> void:
 	mirror = false
 	zones.clear()
 	ram_unit = null
+	_pushing = null
 	units.clear()
 	active.clear()
 	incoming.clear()
@@ -1116,53 +1117,108 @@ func _retire_destroyed() -> void:
 	if write<units.size(): units.resize(write)
 	health = total
 
+# Only intersected hulls join the queue. Resolve from the front of the
+# actual sweep, preserving deployment order for simultaneous contacts.
+var _hulls: Array[Unit] = []
+var _times: Array[float] = []
+var _pushing: Unit
+
+func _contactable(u: Unit, breach: bool) -> bool:
+	if u.hp<=0 or u.entry_delay>0 or (not _main(u) and not u.parent and not u.owner): return false
+	# Floating objectives remain harmless outside an intentional ram.
+	if not u.solid and not (breach and boss and u.owner==boss.core and u.vulnerable): return false
+	if boss and (u==boss.core or u.owner==boss.core):
+		if boss.transition>0 or boss.time==0 or (boss.exit_window>0 and not breach): return false
+	return true
+
+func _limit_rebound(ship: Model, pivot: Vector2, n: Vector2, breach: bool) -> void:
+	# The return leg may run into a neighbour. Trim that leg instead of
+	# paying for a second hit or letting the kick cross the opposite wall.
+	for u in units:
+		if u==ram_unit or not u.solid or u.wait_for_gap or (breach and u.k in Light.TYPES): continue
+		var reach := u.radius+HIT_RADIUS
+		if ship.pos.distance_squared_to(u.p)>=reach*reach or not _contactable(u,breach): continue
+		var delta := ship.pos-pivot
+		if delta.dot(u.p-pivot)<=0: continue
+		var at := contact(pivot-u.p,delta,reach)
+		if at>1: continue
+		ship.pos = pivot+delta*at
+		ship.clip_rebound(ship.pos.direction_to(u.p),n)
+
+func _resolve_hulls(ship: Model, start: Vector2) -> void:
+	var previous := _pushing
+	_pushing = null
+	var rush := rushing(ship)
+	var breach := rush and shield>0 and pacts.active(Pacts.RAM)
+	var radius := contact_radius(rush)
+	var motion := ship.pos-start
+	if boss: sentry = boss.core.p
+	for u in units:
+		if not _contactable(u,breach): continue
+		if not boss: sentry = u.p
+		var offset := start-u.prev
+		var reach := u.radius+radius
+		if u.wait_for_gap:
+			if offset.length_squared()<=reach*reach: continue
+			u.wait_for_gap = false
+		var relative := motion-(u.p-u.prev)
+		var at := contact(offset,relative,reach)
+		if at>1: continue
+		# An overlap that is already opening is not a second hit.
+		if at==0 and offset.dot(relative)>=0:
+			if not breach or (u.k not in Light.TYPES and not relative.is_zero_approx()): continue
+		var j := _times.size()
+		while j and _times[j-1]>at: j -= 1
+		_times.insert(j,at)
+		_hulls.insert(j,u)
+
+	if _hulls.is_empty(): return
+	for i in _hulls.size():
+		var u := _hulls[i]
+		if u.hp<=0: continue
+		var at := _times[i]
+		var center := u.at(at)
+		var n := (start+motion*at).direction_to(center)
+		if n.is_zero_approx(): n = ship.heading if ship.boost_dir.is_zero_approx() else ship.boost_dir
+		ram_unit = u
+		contact_id = u.get_instance_id()
+		ramming = rush
+		# Light plating can be pierced up to the first solid contact.
+		if breach and u.k in Light.TYPES:
+			if style.now-int(style.targets.get(contact_id,-300))<24: continue
+			style.targets[contact_id] = style.now
+			hit_unit(u,u.p-n*u.radius,-n,true,pacts.ram_base(shield),Source.IMPACT,true)
+			continue
+		# A fast moving face can push the ship for several ticks. It is
+		# still the same contact unless a new ignition starts a return.
+		var pressed := previous==u and not ship.boosted
+		if pressed: ram_ok = false
+		var accepted := not pressed and hurt(attack(u)*(1.25 if u.k=="C" else 0.55),Kind.CONTACT,n)
+		if not accepted and not u.solid: continue
+		if accepted and u.k in ["C","V"]:
+			u.ray = 0
+			u.exposed = 45
+		# Immunity and the impact cooldown suppress rewards and damage only.
+		# A contacted hull still redirects the remaining part of this step.
+		if pressed or (not accepted and ship.rebound_left>0):
+			ship.clip_rebound(n)
+		else:
+			ship.rebound_from_hull(n,(u.p-u.prev)/Model.DT)
+		var tail := ship.vel*Model.DT*(1.0-at)
+		var into := (tail-(u.p-center)).dot(n)
+		if into>=0:
+			tail -= n*into
+			if u.solid: _pushing = u
+		ship.pos = center-n*(u.radius+radius+0.01)+tail
+		if units.size()>1: _limit_rebound(ship,u.p-n*(u.radius+radius),n,breach)
+		break
+	_hulls.clear()
+	_times.clear()
+
 func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	if intro==0:
 		resolve_zones(ship,start)
-		for u in units:
-			if u.hp<=0 or u.entry_delay>0 or (not _main(u) and not u.parent and not u.owner): continue
-			# Floating objectives are harmless on contact. A deliberate, shielded
-			# ram can intercept them on the same sweep used for a solid hull.
-			if not u.solid:
-				if not boss or u.owner!=boss.core or not u.vulnerable: continue
-				if shield<=0 or not pacts.active(Pacts.RAM) or not rushing(ship): continue
-			sentry = boss.core.p if boss else u.p
-			if boss and (u==boss.core or u.owner==boss.core):
-				if boss.transition>0 or boss.time==0: continue
-				if boss.exit_window>0 and not (shield>0 and pacts.active(Pacts.RAM) and rushing(ship)): continue
-			var approach := ship.pos-start-(u.p-u.prev)
-			var rush := rushing(ship)
-			var reach := u.radius+contact_radius(rush)
-			# Entry grace may end while the pilot is still crossing a new
-			# hull. Only a new contact can ram or damage either ship.
-			if u.wait_for_gap:
-				if start.distance_squared_to(u.prev)<=reach*reach: continue
-				u.wait_for_gap = false
-			var at := contact(start-u.prev,approach,reach)
-			if at==0 and style.returning() and (start-u.prev).dot(approach)>0: continue
-			if at<=1:
-				ram_unit = u
-				contact_id = u.get_instance_id()
-				ramming = rush
-				var n := start.lerp(ship.pos,at).direction_to(u.at(at))
-				if n.is_zero_approx(): n = approach.normalized()
-				# A shielded breach cuts through light plating. It must not
-				# consume the rebound window, score or repair before the lead.
-				if u.k in Light.TYPES and rush and shield>0 and pacts.active(Pacts.RAM):
-					if style.now-int(style.targets.get(contact_id,-300))<24: continue
-					style.targets[contact_id] = style.now
-					var side := -n
-					hit_unit(u,u.p+side*u.radius,side,true,pacts.ram_base(shield),Source.IMPACT,true)
-					continue
-				if hurt(attack(u)*(1.25 if u.k=="C" else 0.55),Kind.CONTACT,n):
-					ship.rebound_from_hull(n)
-					if ram_ok and at>0:
-						# Spend the remainder of the collision frame on the outward
-						# path. This matches single-hull impacts at high approach speed.
-						ship.pos = u.at(at)-n*(reach+0.01)+ship.vel*Model.DT*(1.0-at)
-					if u.k in ["C","V"]:
-						u.ray = 0
-						u.exposed = 45
+		_resolve_hulls(ship,start)
 		_retire_destroyed()
 		if health==left and armor>0 and not finished and not relay and not relief and (not stream or stream.remaining()==0):
 			if left>0: _next()

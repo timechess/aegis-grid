@@ -189,8 +189,123 @@ func target_history() -> void:
 		style.begin(pilot,Z)
 	check(style.targets.size()<=style.CHAIN_GAP,"old impact ids do not accumulate across endless encounters")
 
+func fleet(armed: bool) -> Lab.Sector:
+	var field := Lab.Sector.new()
+	field.single_hull = false
+	field.shot = 16
+	var build := Lab.Pacts.new()
+	if armed: build.pieces[Lab.Pacts.RAM] = Lab.Pacts.FIRST[Lab.Pacts.RAM]
+	build.compile_stats()
+	field.equip(build)
+	field.shield *= 0.5
+	field.style.now = 100
+	field.craft = Model.new()
+	field.craft.equip(build)
+	return field
+
+func fly(field: Lab.Sector, drive := Z) -> void:
+	var pilot := field.craft
+	var pre := pilot.pos
+	field._timers(pilot,false)
+	field.style.begin(pilot,Z)
+	pilot.step(drive,R,false,Z)
+	field.style.move(pilot,false)
+	field.resolve(pilot,pre)
+
+func fleet_contacts() -> void:
+	for kind: String in ["guard","passive","same","other"]:
+		var field := fleet(kind!="guard")
+		var pilot := field.craft
+		var u := field.make("V",Z,50000)
+		u.ray = 17
+		var s := field.style
+		if kind in ["same","other"]:
+			s.last_ram = 97
+			s.targets[u.get_instance_id() if kind=="same" else 0] = 97
+			pilot.burst = 1
+		var reach := u.radius+field.contact_radius(field.rushing(pilot))
+		var start := -R*(reach+4)
+		var before := field.shield
+		var last := s.last_ram
+		field.protected_ticks = 19
+		pilot.vel = R*1200
+		pilot.pos = start+pilot.vel*Model.DT
+		field.resolve(pilot,start)
+		check(pilot.pos.x<=-reach and pilot.vel.x<0,"protected fleet bounce "+kind)
+		check(field.shield==before and not field.taken and field.protected_ticks==19,"no damage, repair or extended guard "+kind)
+		check(s.last_ram==last and s.redirect<0 and u.hp==u.cap and u.ray==17,"no chain, damage or interrupt "+kind)
+	var field := fleet(true)
+	var u := field.make("S",Z,50000)
+	var pilot := field.craft
+	pilot.pos = -R*(u.radius+D.HIT_RADIUS-3)
+	pilot.vel = -R*120
+	fly(field)
+	check(not pilot.rebound_left and not field.taken and u.hp==u.cap,"leaving an overlap cannot trigger a hit")
+	field.protected_ticks = 12
+	pilot.pos = -R*(u.radius+D.HIT_RADIUS+4)
+	pilot.vel = R*980
+	for i in 18: fly(field,U)
+	check(pilot.pos.x< -u.radius-D.HIT_RADIUS-65 and u.hp==u.cap,"holding forward still opens a clean gap")
+	pilot.pos = -R*(u.radius+D.HIT_RADIUS+4)
+	pilot.vel = Z
+	pilot.rebound = Z
+	pilot.rebound_left = 0
+	field.protected_ticks = 12
+	var gap := INF
+	for i in 33:
+		u.prev = u.p
+		u.p -= R*22
+		fly(field)
+		gap = minf(gap,u.p.x-pilot.pos.x-u.radius-D.HIT_RADIUS)
+	check(gap>=0 and pilot.vel.x<=0,"fast hull pushes a stationary pilot without crossing")
+	check(not field.taken and not field.protected_ticks and not pilot.rebound_left and u.hp==u.cap,"continuous shove is one contact even after protection ends")
+
+	field = fleet(true)
+	u = field.make("S",Z,50000)
+	pilot = field.craft
+	field.resolve(pilot,Z)
+	check(pilot.pos==Z and not pilot.rebound_left and u.hp==u.cap,"a stationary overlap cannot manufacture a hit")
+	pilot.burst = 1
+	pilot.boost_dir = R
+	pilot.pos = -R*(u.radius+D.RAM_RADIUS-1)
+	field.resolve(pilot,pilot.pos)
+	check(pilot.pos.x<=-u.radius-D.RAM_RADIUS and u.hp<u.cap,"a deliberate point-blank ram still intercepts")
+
+func fleet_order() -> void:
+	var field := fleet(true)
+	var pilot := field.craft
+	pilot.burst = 1
+	pilot.vel = R*1200
+	pilot.pos = pilot.vel*Model.DT
+	var rear := field.make("S",R*115,50000)
+	var front := field.make("S",R*106,50000)
+	var behind := field.make("rank",Z,1000)
+	var first := field.make("rank",Z,1000)
+	for u: Lab.Sector.Unit in [behind,first]:
+		u.owner = front
+		u.p = R*(u.radius+D.RAM_RADIUS+(9 if u==behind else 1))
+		u.prev = u.p
+	field.resolve(pilot,Z)
+	check(first.hp<first.cap and behind.hp==behind.cap,"breach pierces only light hulls before the first solid face")
+	check(field.ram_unit==front and rear.hp==rear.cap and field.style.chain==1,"nearest hull wins regardless of spawn order")
+	check(pilot.vel.x<0 and field.style.targets.size()==2,"one rebound after piercing the escort")
+	for a: float in [0.0,72.0]:
+		field = fleet(false)
+		pilot = field.craft
+		var one := field.make("S",R.rotated(deg_to_rad(a))*96,50000)
+		var two := field.make("S",R.rotated(-deg_to_rad(a))*96 if a else -R*102,50000)
+		pilot.pos = -R
+		pilot.vel = R*1370
+		var gap := INF
+		for i in 30:
+			fly(field)
+			gap = minf(gap,minf(pilot.pos.distance_to(one.p),pilot.pos.distance_to(two.p))-96)
+		check(gap>=-0.001 and field.taken==1 and not pilot.rebound_left,"no repeated kick or penetration in a narrow gap or corner")
+
 func _ready() -> void:
 	target_history()
+	fleet_contacts()
+	fleet_order()
 	add_child(lab)
 	lab.audio.muted = true
 	lab.manual = false
