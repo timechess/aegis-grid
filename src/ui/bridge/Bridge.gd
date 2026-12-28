@@ -352,10 +352,12 @@ func paint() -> void:
 	stage.material.set_shader_parameter("zoom",ui.zoom)
 	stage.material.set_shader_parameter("focus",smoothstep(2.4,3.53,t))
 	lens.material.set_shader_parameter("t",t)
-	glass.visible=k>.001
+	# clock() leaves the deck transform untouched while the panel is hidden.
+	# Draw its shell only once this frame's transform is ready.
+	panel.clock(elapsed,k)
+	glass.visible=panel.visible
 	glass.material.set_shader_parameter("tilt",k)
 	glass.material.set_shader_parameter("time",panel.anim)
-	panel.clock(elapsed,k)
 	sight.acquire(panel,not departing and k>.981 and not closing)
 	glass.material.set_shader_parameter("deck_scale",panel.scale)
 	glass.material.set_shader_parameter("deck_offset",panel.position)

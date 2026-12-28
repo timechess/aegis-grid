@@ -154,6 +154,14 @@ func boot() -> void:
 	check(bridge.cold and bridge.ui.hint_alpha()>0.,"pointer restores the prompt without opening the console")
 	key(KEY_M)
 	check(not lab.audio.muted and not lab.preferences.muted,"wake key does not toggle audio")
+	# A 100 ms step skips the first two frames of the tilt at 60 Hz.
+	for i in range(1,4):
+		bridge.advance(1./60.)
+		await frame()
+		check(bridge.glass.visible==bridge.panel.visible,"console shell and instruments enter together on frame %d"%i)
+		if bridge.glass.visible:
+			var offset: Vector2 = bridge.glass.material.get_shader_parameter("deck_offset")
+			check(offset.y>bridge.size.y,"console starts below the window on frame %d"%i)
 	Driver.settle(lab,20)
 	var panel := bridge.panel
 	check(panel.page=="home" and panel.phase>0.98 and panel.visible,"instrument settles at the five route keys")
