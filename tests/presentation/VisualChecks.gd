@@ -299,6 +299,7 @@ func inlays() -> void:
 		check(not seen.has(key),"distinct silhouette %d"%n)
 		seen[key] = n
 	check(Art.fleet([6,11,3])==Color(Art.TONES[3]),"transferred major overrides minor backing")
+	check(Art.fleet([Faction.P.ETCH])==Faction.JADE,"Etch faction accent matches its combat tracer")
 
 func strip_geometry() -> void:
 	const Ink := preload("res://src/render/VectorInk.gd")

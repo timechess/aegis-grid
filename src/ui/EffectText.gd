@@ -11,7 +11,7 @@ const L := preload("res://src/ui/FlightText.gd")
 const P := preload("res://src/build/Pacts.gd")
 const FONT := preload("res://assets/fonts/Dock.otf")
 # Six fleets, then the independent guilds, in Pacts.NAMES order.
-const ACCENT := ["ff8266","7cbcff","ffda81","c19bff","ffac61","63e3e6","8ddfcb","efad86","b9dc8a","ff9276","94ddff","9eb9ff","8dddc2","efca84","7acfc7","f1b79c","c0b4ef","eba5d6"]
+const ACCENT := ["ff8266","7cbcff","ffda81","b5ec88","ffac61","63e3e6","8ddfcb","efad86","b9dc8a","ff9276","94ddff","9eb9ff","8dddc2","efca84","7acfc7","f1b79c","c0b4ef","eba5d6"]
 
 # Shared between the inspector, discoveries and the archive.
 # Keep measurements, faction names and short action terms on one line. A
