@@ -409,7 +409,7 @@ static func description(r: Run,choice: Dictionary) -> String:
 	if choice.kind==S.FIT: return L.effect(id)
 	if choice.kind==S.OPEN: return L.t(OPENING[id]) if id<6 else Effects.describe(r.p,id)[0]
 	if choice.kind==S.PROMOTE:
-		if id==P.RAM: return L.t(UPGRADE[id]).format([Effects.pct(P.RAM_SHIELD)])
+		if id==P.RAM: return L.t(UPGRADE[id]).format([Effects.pct(P.RAM_SHIELD),int(P.RAM_SHIELD_LIMIT)])
 		return L.t(UPGRADE[id]) if id<6 else Effects.describe(r.p,id)[1]
 	var p := r.p.snapshot()
 	var before := _stats(p,id)

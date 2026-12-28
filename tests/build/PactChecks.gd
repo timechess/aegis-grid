@@ -44,7 +44,36 @@ func graph() -> void:
 	for v in Report.samples(m): sum_+=v
 	check(is_equal_approx(sum_,m.window) and is_equal_approx(sum_/3,m.recent()),"display matches the full three-second meter")
 
+func vanguard() -> void:
+	var p := P.new()
+	p.pieces[P.RAM] = 3
+	p.layers[P.RAM] = 100
+	p.compile_stats()
+	check(is_equal_approx(p.ram(50),99.5) and is_equal_approx(p.ram_resistance(),0.52),"three-piece ram keeps its early slope")
+	p.pieces[P.RAM] = 6
+	p.compile_stats()
+	check(p.shield==100 and p.ram_repair(true)==5,"six pieces keep the base armor conversion")
+	for t: int in [P.RAM,P.REPAIR,P.WAVE]:
+		p.pieces[t] = P.SECOND[t]
+		p.layers[t] = 400
+	p.compile_stats()
+	check(is_equal_approx(p.armor,548) and is_equal_approx(p.shield,444),"Vanguard grants at most 150 shields from armor")
+	check(is_equal_approx(p.ram_resistance(),0.70) and p.ram_repair(false)==10 and p.ram_repair(true)==16,"contact and repair limits")
+	var full := p.ram_base(p.shield)
+	check(is_equal_approx(full,0.95*444+4.16*300) and is_equal_approx(p.ram_base(p.shield/2),0.70*full),"stack bonus has a shield budget and still needs current shields")
+	p.layers[P.RAM] += 1
+	p.compile_stats()
+	check(is_equal_approx(p.ram_base(p.shield)-full,3.12),"Vanguard stacks still add damage past the shield budget")
+	full = p.ram_base(p.shield)
+	p.layers[P.WAVE] += 10
+	p.compile_stats()
+	check(is_equal_approx(p.ram_base(p.shield)-full,0.95*6),"Tides still adds base damage above the shield budget")
+	p.pieces[P.RAM] = 0
+	p.compile_stats()
+	check(p.ram(p.shield)==0 and is_equal_approx(p.shield,300) and is_equal_approx(p.armor_regen,22.3) and is_equal_approx(p.immune,0.65),"unrelated Carapace and Tides builds keep their defensive stats")
+
 func _ready() -> void:
+	vanguard()
 	graph()
 	var mix := P.new()
 	for t: int in [P.TIME,P.AIM,P.VOLLEY,P.HEAT]:
@@ -244,7 +273,7 @@ func _ready() -> void:
 	lab.ship.pos = Vector2(213,0)
 	lab.advance(Z,R,false,R)
 	for i in 12: lab.advance(Z,R,false,R)
-	check(is_equal_approx(lab.duel.armor,383.0) and is_equal_approx(lab.duel.shield,241.5) and lab.duel.meter.sources[5]>0,"impact")
+	check(is_equal_approx(lab.duel.armor,383.0) and is_equal_approx(lab.duel.shield,200.0) and lab.duel.meter.sources[5]>0,"impact")
 	b.pieces[P.PAY] = 2
 	b.pieces[P.SHARE] = 2
 	b.layers[P.SHARE] = 25

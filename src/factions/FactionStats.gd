@@ -16,6 +16,8 @@ const SHARE_STEP := 25
 const VOLLEY_STEP := 30
 const VOLLEY_MAX := 4
 const RAM_SHIELD := 0.50
+const RAM_SHIELD_LIMIT := 150.0
+const RAM_SCALING_LIMIT := 300.0
 const FOLD_RATIO := 0.10
 const FOLD_COST := 1.0
 const FOLD_FREE_BELOW := 0.50
@@ -74,7 +76,10 @@ func active_layers(i: int) -> int:
 	return layers[i] if active(i) else 0
 
 func ram_resistance() -> float:
-	return minf(0.85,0.30+0.0022*layers[RAM])
+	return minf(0.70,0.30+0.0022*layers[RAM])
+
+func ram_shield_bonus() -> float:
+	return minf(RAM_SHIELD_LIMIT,armor*RAM_SHIELD)
 
 func cooling_bonus() -> float:
 	return 0.0025*active_layers(COOL)
@@ -99,7 +104,7 @@ func compile_stats() -> void:
 	immune = minf(0.65,0.03+0.0019*layers[WAVE]) if advanced(WAVE) else 0.0
 	armor += ARMOR*hull_bonus
 	shield += SHIELD*hull_bonus
-	if advanced(RAM): shield += armor*RAM_SHIELD
+	if advanced(RAM): shield += ram_shield_bonus()
 	if active(FOLD): shield += 5+0.225*layers[FOLD]
 	# The shield already grows with Fold. A flat layer bonus keeps its
 	# own contribution linear, even with auxiliary shield or armor bonuses.
@@ -160,10 +165,19 @@ func shot(rapid: bool, power := 0.0) -> float:
 
 const RAM_REPAIR := 0.03
 const PRECISE_REPAIR := 0.05
+const RAM_REPAIR_LIMIT := 10.0
+const PRECISE_REPAIR_LIMIT := 16.0
+
+func ram_repair(precise: bool) -> float:
+	if precise: return minf(shield*PRECISE_REPAIR,PRECISE_REPAIR_LIMIT)
+	return minf(shield*RAM_REPAIR,RAM_REPAIR_LIMIT)
 
 func ram_base(value: float) -> float:
-	if not active(RAM) or value<=0: return 0.0
-	return (shield*0.4+value*0.6)*(0.95+2.60*major_scale(RAM))
+	if not active(RAM) or value<=0 or shield<=0: return 0.0
+	# All shields contribute to base damage. Limit only the interaction
+	# between Vanguard stacks and the shield supplied by other protocols.
+	var bonus := 2.60*major_scale(RAM)*minf(1.0,RAM_SCALING_LIMIT/shield)
+	return (shield*0.4+value*0.6)*(0.95+bonus)
 
 # The shard pays once per direct contact, after momentum and chain bonuses.
 func roll(p: float) -> bool:

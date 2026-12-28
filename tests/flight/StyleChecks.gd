@@ -84,8 +84,10 @@ func _ready() -> void:
 	for t: int in [P.RAM,P.WAVE,P.REPAIR]:
 		build.pieces[t] = 6
 		build.layers[t] = 200
+	build.layers[P.WAVE] = 190
 	build.compile_stats()
-	check(is_equal_approx(build.ram(build.shield),build.shield*3.03) and is_equal_approx(build.ram(build.shield/2),build.shield*3.03*0.7) and build.ram(0)==0,"damage calibration")
+	var full_ram := build.shield*0.95+300*2.08
+	check(is_equal_approx(build.ram(build.shield),full_ram) and is_equal_approx(build.ram(build.shield/2),full_ram*0.7) and build.ram(0)==0,"damage calibration")
 	var ram := D.new()
 	ram.equip(build)
 	ram.shield = build.shield*0.5
@@ -98,6 +100,15 @@ func _ready() -> void:
 		ram.hurt(30,D.Kind.CONTACT,R)
 		var expected := 0.58 if tick==48 else 0.53
 		check(ram.ram_ok and is_equal_approx(ram.shield,build.shield*expected),"3%% ram, 5%% precise, shared 48-step cooldown at %d"%tick)
+	build.layers[P.WAVE] = 440
+	build.compile_stats()
+	ram.shield = 100.0
+	for tick: int in [96,120,144]:
+		ram.style.now = tick
+		ram.contact_id = tick
+		if tick>96: ram.style.ignition = tick
+		ram.hurt(30,D.Kind.CONTACT,R)
+		check(ram.ram_ok and ram.shield==(126.0 if tick==144 else 110.0),"large shields keep the shared repair cooldown and per-hit limits")
 	lab.flow._start(7,false)
 	for k in 85: lab.flow.school.play(lab)
 	s = lab.duel.style

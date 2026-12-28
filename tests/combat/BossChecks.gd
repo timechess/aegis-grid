@@ -322,7 +322,7 @@ func dragon() -> void:
 	var first: float = b.resistance(b.core,P.Source.IMPACT,side,false)
 	var same: float = b.resistance(b.core,P.Source.IMPACT,side,false)
 	var behind: float = b.resistance(b.core,P.Source.IMPACT,-side,false)
-	check(is_equal_approx(same,first*0.75) and is_equal_approx(first,behind),"flank to bypass impact armor")
+	check(is_equal_approx(same,first*0.50) and is_equal_approx(first,behind),"flank to bypass impact armor")
 
 func moving_gate() -> void:
 	for heading: Vector2 in [R,-R,Vector2.UP,Vector2.DOWN]:

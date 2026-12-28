@@ -1075,7 +1075,7 @@
 		"mode_panel_first_battle_lost": "首战失利",
 		"mode_panel_flame_damage": "焰流伤害",
 		"mode_panel_full_shield_ram": "满盾撞击",
-		"mode_panel_gain_max_shield_equal_to_of": "额外护盾上限等于护甲上限的 {0}%。",
+		"mode_panel_gain_max_shield_equal_to_of": "护甲上限的 {0}% 额外计入护盾上限，最多 {1} 点。",
 		"mode_panel_gun_damage_and_fire_rate_rise": "热量越高，主炮越强。75% 热量时火力全开。",
 		"mode_panel_gun_hits_add_a_mark_that": "主炮叠加刻痕，持续伤害 10 秒，最多 10 层。",
 		"mode_panel_gun_hits_give_charge_full_charge": "主炮命中充能 +3，满能量超频 8 秒。",
@@ -1149,7 +1149,7 @@
 		"pact_effects_every_stacks_grant_credits_at_stacks": "每满 10 层获得 2 点资金。达到 150 层后，所有插件降价 1 点，最低 1 点。货舱也计件。",
 		"pact_effects_every_volley_stacks_add_a_side": "每 {1} 层连珠多发 1 枚副弹，最多 {2} 枚，每枚造成本次主炮伤害的 {3}%。当前每炮附带 {0} 枚。",
 		"pact_effects_fire_rate": "主炮射速提高 {0}%。",
-		"pact_effects_gain_max_shields_equal_to_of": "护盾上限增加 {0} 点，相当于护甲上限的 {1}%。",
+		"pact_effects_gain_max_shields_equal_to_of": "护盾上限增加 {0} 点，按护甲上限的 {1}% 计算，最多 {2} 点。",
 		"pact_effects_gain_max_shields_spend_shield_per": "护盾上限 +{0}。主炮每发消耗 {2} 点护盾，命中附加 {1} 点伤害。超频期间免除消耗。",
 		"pact_effects_gun_damage": "主炮伤害提高 {0}%。",
 		"pact_effects_gun_hits_apply_a_mark_up": "主炮命中叠加 1 层刻痕，上限 {1} 层。每层每 0.5 秒造成 {0} 点伤害，再次命中刷新 10 秒持续时间。",
@@ -1166,7 +1166,7 @@
 		"pact_effects_on_launch_each_active_stackable_faction": "离港时，所有已激活的可叠层协议各 +{0}。每 {1} 层共研再多加 1 层。货舱也计件。",
 		"pact_effects_repair_armor_per_second_in_combat": "战斗中每秒修复 {0} 点护甲。",
 		"pact_effects_rerolls_have_a_chance_to_grant": "刷新后有 {0}% 的概率再获 1 次免费刷新，上限 75%。达到 100 层后，每次刷新至少上架 1 件与商店同阶的插件。货舱也计件。",
-		"pact_effects_shielded_rams_deal_max_current_shields": "带盾撞击造成（护盾上限 40% + 当前护盾 60%）× {0}% 伤害，自身撞伤降低 {1}%。冲刺撞击免受撞伤，回盾 {2}%，精准冲撞回盾 {3}%，冷却 0.8 秒。弹开后 0.6 秒内再按 {dash} 定向弹射，最多 5 连撞。",
+		"pact_effects_shielded_rams_deal_max_current_shields": "满盾基础撞伤 {0}，随盾量降低。叠层增伤最多计 {1} 点盾。带盾时自身撞伤降低 {2}%。冲刺免撞伤，回盾 {3}%（最多 {4} 点），精准 {5}%（最多 {6} 点），冷却 0.8 秒。弹开后 0.6 秒内按 {dash} 弹射，最多 5 连撞。",
 		"pact_effects_start_overdrive_at_charge_ending_early": "25 点能量即可超频，提前结束可返还剩余能量。能量耗尽后每秒消耗 {0} 点护盾续时，最多 3 秒。护盾不足则消耗护甲，保留最后 1 点。每次消耗暂停回盾 1 秒。",
 		"pact_effects_trail_damage_each_trail_gains_durability": "尾迹伤害提高 {0}%，每段尾迹的耐久增加 {1} 点。",
 		"pact_effects_trail_hits_also_apply_marks_mark": "尾迹命中也能叠加刻痕。刻痕伤害提高 30%，每层每 0.5 秒造成 {0} 点伤害。",
@@ -1724,7 +1724,7 @@
 		"training_desk_repair_s": "每秒修复 %.2f",
 		"training_desk_rerolls_can_grant_a_free_reroll": "刷新后有概率获得 1 次免费刷新，上限 75%。达到 100 层后，每次刷新至少出现 1 件与商店同阶的插件。",
 		"training_desk_shield_regen_s": "每秒回盾 %.2f    ",
-		"training_desk_shielded_dash_rams_restore_shields_or": "带盾冲刺撞击回盾 {0}%，精准冲撞回盾 {1}%。弹开后 0.6 秒内再按 {dash} 定向弹射，连撞每段增伤 20%，最多 5 段。",
+		"training_desk_shielded_dash_rams_restore_shields_or": "带盾冲刺撞击回盾 {0}%（最多 {1} 点），精准 {2}%（最多 {3} 点）。弹开后 0.6 秒内按 {dash} 弹射，每段增伤 20%，最多 5 段。",
 		"training_desk_shots_s": "每秒 %.2f 发    ",
 		"training_desk_side_shots": "每发附带 %d 枚副弹",
 		"training_desk_skip_heat": "免积热概率 %.1f%%",
@@ -2828,8 +2828,8 @@
 		],
 		[
 			"冲撞伤害",
-			"激活破阵舰团后，带盾撞击以护盾上限的 40% 加当前护盾的 60% 为基数，再乘破阵倍率。速度从 300 升至 1000 时，速度增伤从 0 平滑升至 20%。",
-			"精准冲撞再提高 20%。连撞从第二撞起每段增加 20%，第五撞达到 80%。速度、精准冲撞、连撞与完美漂移的倍率相乘。"
+			"满盾基础撞伤为护盾上限的 95%，每层破阵再加盾上限的 1.04%，叠层部分最多计 300 点盾。带盾时保留 40% 伤害，其余按剩余护盾比例计算。速度从 300 升至 1000 时，增伤从 0 升至 20%。",
+			"精准冲撞增伤 20%。连撞从第二撞起每段加 20%，最多加 80%。速度、精准、连撞与完美漂移的倍率相乘。短时间内连撞首领本体同一侧，后续直接撞伤减半。试着换边或趁破绽进攻。"
 		],
 		[
 			"精准冲撞",
@@ -2838,8 +2838,8 @@
 		],
 		[
 			"定向弹射",
-			"破阵带盾冲刺撞中后，获得 0.4 秒受击保护。弹开后 0.6 秒内朝新方向再次点火，可冲向另一艘敌舰，也可回撞原目标。每次点火都消耗燃料。",
-			"相隔不超过 1.75 秒的有效撞击可组成连撞，最多 5 段。回撞同一目标须重新定向弹射。冲刺撞击回盾 3%，精准冲撞回盾 5%，共用 0.8 秒冷却。"
+			"破阵带盾冲刺撞中后获得 0.4 秒受击保护，1.75 秒内再撞同一目标只提供 0.2 秒。受击保护期间仍会被舰体弹开。弹开后 0.6 秒内可再次点火，每次消耗燃料。",
+			"相隔不超过 1.75 秒的有效撞击可组成连撞，最多 5 段。同舰连撞须定向弹射。冲刺撞击回盾 3%（最多 10 点），精准冲撞回盾 5%（最多 16 点），共用 0.8 秒冷却。"
 		],
 		[
 			"透支点火",

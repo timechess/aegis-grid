@@ -75,6 +75,7 @@ func repeat_hull() -> void:
 	for j in range(2,8):
 		var prior := d.meter.sources[Lab.Pacts.Source.IMPACT]
 		var last := s.last_ram
+		var guard := d.protected_ticks
 		# Isolate the seven-hit chain cap from the five-ignition tank.
 		ship.fuel = 60
 		var fuel := ship.fuel
@@ -85,7 +86,7 @@ func repeat_hull() -> void:
 		hits.append(snappedf(damage,0.1))
 		check(s.last_ram>last and s.last_ram-last>=9 and s.last_ram-last<24,"deliberate return can hit same target before ordinary contact reset")
 		check(s.repeat_contact and ship.fuel<=fuel-Model.IGNITION+0.01,"returning to the same hull costs fuel")
-		check(d.protected_ticks==24,"same exit guard on every return")
+		check(d.protected_ticks==maxi(12,guard-(s.last_ram-last)),"returning grants a shorter guard without truncating the first")
 		check(s.chain==mini(j,5) and s.peak_chain==mini(j,5),"chain grows and caps at five")
 		check(damage>0 and damage<=d.pacts.ram(d.shield)*3.6+0.01,"bounded impact")
 		check(ship.vel.x<0 and ship.rebound_left>0,"each hit re-arms the physical bounce")

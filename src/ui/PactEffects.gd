@@ -43,7 +43,8 @@ static func etch_readout(build: P) -> String:
 	return L.msg("pact_effects_marks_per_tick_dps")%[limit,tick,tick*2]
 
 static func describe(build: P,t: int) -> Array[String]:
-	# Evaluate the two tiers separately so a promotion never changes the first line.
+	# Evaluate the two tiers separately. Base attacks can still depend on
+	# the ship's actual shields or cannon, excluding module hit effects.
 	var p := P.new()
 	p.layers[t] = build.layers[t]
 	p.pieces[t] = P.FIRST[t]
@@ -55,8 +56,10 @@ static func describe(build: P,t: int) -> Array[String]:
 			first = [pct(p.fire_rate(false,1.0)-1),pct(p.shot(false,1.0)/p.base-1),pct(P.heat_threshold(build.fuse_rank))]
 			second = [int(P.HEAT_DRAIN)]
 		P.RAM:
-			first = [pct(p.ram(p.shield)/p.shield),pct(p.ram_resistance()),pct(P.RAM_REPAIR),pct(P.PRECISE_REPAIR)]
-			second = [points(build.armor*P.RAM_SHIELD),pct(P.RAM_SHIELD)]
+			p.shield = build.shield
+			first = [points(p.ram_base(p.shield)),int(P.RAM_SCALING_LIMIT),pct(p.ram_resistance()),
+				pct(P.RAM_REPAIR),int(P.RAM_REPAIR_LIMIT),pct(P.PRECISE_REPAIR),int(P.PRECISE_REPAIR_LIMIT)]
+			second = [points(build.ram_shield_bonus()),pct(P.RAM_SHIELD),int(P.RAM_SHIELD_LIMIT)]
 		P.TIME:
 			first = [pct(p.time_rate_bonus()),pct(p.shot(true)/p.base-1)]
 			second = [int(P.TIME_DRAIN)]

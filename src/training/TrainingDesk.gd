@@ -351,7 +351,9 @@ func _equipment() -> void:
 	label(159,790,L.t(P.NAMES[focus])+"    /    "+limit,24,tone,566)
 	label(753,790,readout(),23,ICE,952,HORIZONTAL_ALIGNMENT_RIGHT)
 	var tip := L.t(TIPS[focus])
-	if focus==P.RAM: tip = tip.format([roundi(P.RAM_REPAIR*100),roundi(P.PRECISE_REPAIR*100)])
+	if focus==P.RAM:
+		tip = tip.format([roundi(P.RAM_REPAIR*100),int(P.RAM_REPAIR_LIMIT),
+			roundi(P.PRECISE_REPAIR*100),int(P.PRECISE_REPAIR_LIMIT)])
 	var lines := EffectText.effect_lines(tip,1550,23)
 	for i in lines.size():
 		label(159,832+i*ceili(font.get_height(23)),lines[i],23,ICE,1550)

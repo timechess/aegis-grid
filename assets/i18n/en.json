@@ -1075,7 +1075,7 @@
 		"mode_panel_first_battle_lost": "First battle lost",
 		"mode_panel_flame_damage": "Flame damage",
 		"mode_panel_full_shield_ram": "Full-shield ram",
-		"mode_panel_gain_max_shield_equal_to_of": "Gain max shield equal to {0}% of max armor.",
+		"mode_panel_gain_max_shield_equal_to_of": "Gain {0}% of max armor as max shields, up to {1}.",
 		"mode_panel_gun_damage_and_fire_rate_rise": "Gun damage and fire rate rise with heat, peaking at 75%.",
 		"mode_panel_gun_hits_add_a_mark_that": "Gun hits add a mark that deals damage for 10s. Stacks up to 10 times.",
 		"mode_panel_gun_hits_give_charge_full_charge": "Gun hits give 3 charge. Full charge grants 8s of Overdrive.",
@@ -1149,7 +1149,7 @@
 		"pact_effects_every_stacks_grant_credits_at_stacks": "Every 10 stacks grant 2 credits. At 150 stacks, all shop modules cost 1 less, minimum 1. Cargo counts.",
 		"pact_effects_every_volley_stacks_add_a_side": "Every {1} Volley stacks add a side shot, up to {2}. Each deals {3}% of that shot’s damage. Your gun now fires {0} extra per volley.",
 		"pact_effects_fire_rate": "Fire rate +{0}%.",
-		"pact_effects_gain_max_shields_equal_to_of": "Gain {0} max shields, equal to {1}% of max armor.",
+		"pact_effects_gain_max_shields_equal_to_of": "Gain {0} max shields from {1}% of max armor, capped at {2}.",
 		"pact_effects_gain_max_shields_spend_shield_per": "Gain {0} max shields. Spend {2} shield per shot to add {1} bonus damage. Overdrive waives the cost.",
 		"pact_effects_gun_damage": "Gun damage +{0}%.",
 		"pact_effects_gun_hits_apply_a_mark_up": "Gun hits apply a mark, up to {1}. Each deals {0} damage every 0.5s. Hits refresh the 10s duration.",
@@ -1166,7 +1166,7 @@
 		"pact_effects_on_launch_each_active_stackable_faction": "On launch, each active stackable protocol gains {0} stacks. Gain 1 more per {1} Research stacks. Cargo counts.",
 		"pact_effects_repair_armor_per_second_in_combat": "Repair {0} armor per second in combat.",
 		"pact_effects_rerolls_have_a_chance_to_grant": "Rerolls have a {0}% chance to grant a free reroll, capped at 75%. At 100 stacks, each reroll includes a module at the shop tier. Cargo counts.",
-		"pact_effects_shielded_rams_deal_max_current_shields": "Shielded rams deal (40% max + 60% current shields) × {0}% damage and reduce collision damage by {1}%. Dash rams prevent collision damage and restore {2}% shields, or {3}% on a precision ram. Cooldown 0.8s. Aim and press {dash} within 0.6s to chain up to 5 rams.",
+		"pact_effects_shielded_rams_deal_max_current_shields": "Base ram damage {0} at full shields, less as shields drop. Stacks scale with up to {1} shields. Take {2}% less collision damage while shielded. Dash rams negate it and restore {3}% (max {4}), precise {5}% (max {6}). 0.8s cooldown. Press {dash} within 0.6s to chain up to 5.",
 		"pact_effects_start_overdrive_at_charge_ending_early": "Start Overdrive at 25 charge. End early to keep unused charge. At zero, extend up to 3s for {0} shield or armor per second. Shields pay first. Keep at least 1 armor. Each payment pauses shield recovery for 1s.",
 		"pact_effects_trail_damage_each_trail_gains_durability": "Trail damage +{0}%. Each trail gains {1} durability.",
 		"pact_effects_trail_hits_also_apply_marks_mark": "Trail hits also apply marks. Mark damage rises by 30% to {0} per stack every 0.5s.",
@@ -1724,7 +1724,7 @@
 		"training_desk_repair_s": "Repair %.2f/s",
 		"training_desk_rerolls_can_grant_a_free_reroll": "Rerolls can grant a free reroll, capped at 75%. At 100 stacks, each reroll includes a module at the shop tier.",
 		"training_desk_shield_regen_s": "Shield regen %.2f/s    ",
-		"training_desk_shielded_dash_rams_restore_shields_or": "Shielded dash rams restore {0}% shields, or {1}% on a precision ram. Aim and press {dash} within 0.6s to relaunch. Chain up to 5 rams for +20% damage per link.",
+		"training_desk_shielded_dash_rams_restore_shields_or": "Shielded dash rams restore {0}% shields (max {1}), precision rams {2}% (max {3}). Press {dash} within 0.6s to relaunch. Chain up to 5 for +20% damage per link.",
 		"training_desk_shots_s": "%.2f shots/s    ",
 		"training_desk_side_shots": "Side shots  +%d",
 		"training_desk_skip_heat": "Skip heat %.1f%%",
@@ -2828,8 +2828,8 @@
 		],
 		[
 			"Ram damage",
-			"With Vanguard and shields up, start with 40% of maximum shield plus 60% of current shield. Apply the Vanguard multiplier. The speed bonus rises smoothly from 0 at 300 to 20% at 1000.",
-			"A precise ram adds 20%. Each hit after the first adds 20% to the chain bonus, up to 80% on hit five. Speed, precision, chain and perfect drift multiply together."
+			"At full shields, deal 95% of max shields plus 1.04% per Vanguard stack. Only the stack bonus caps shields at 300. While shielded, keep 40% of this damage. The rest scales with shields left. Speed adds 0% at 300 to 20% at 1000.",
+			"Precision adds 20%. Each hit after the first adds 20% to the chain bonus, up to 80%. Speed, precision, chain and perfect drift multiply. Rapid repeat rams on the same side of a boss core deal half direct damage. Flank it or hit an opening."
 		],
 		[
 			"Precise ram",
@@ -2838,8 +2838,8 @@
 		],
 		[
 			"Rebound",
-			"A successful shielded Vanguard dash ram grants 0.4s of protection. Ignite again within 0.6s of bouncing to change course. You can hit the same hull or a new one. Each ignition costs fuel.",
-			"Chain up to five hits within 1.75s of each other. Returning to the same hull requires a rebound. Dash rams restore 3% shield and precise rams restore 5%, sharing a 0.8s cooldown."
+			"A shielded Vanguard dash ram grants 0.4s of protection, or 0.2s on the same target within 1.75s. Solid hulls still deflect you during protection. Ignite again within 0.6s to relaunch. Each ignition costs fuel.",
+			"Chain up to five hits within 1.75s of each other. Relaunch to chain on the same hull. Dash rams restore 3% shields (max 10), precision rams 5% (max 16), sharing a 0.8s cooldown."
 		],
 		[
 			"Fuel reserve",

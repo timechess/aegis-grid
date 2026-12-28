@@ -460,11 +460,12 @@ func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 		ram_ok = style.impact(self,craft,contact_id,direction) if craft else ram_target(pacts.ram(shield))
 		if ram_ok and ramming and style.now-style.last_repair>=48:
 			style.last_repair = style.now
-			var repair := Pacts.PRECISE_REPAIR if style.perfect else Pacts.RAM_REPAIR
-			shield = minf(pacts.shield,shield+pacts.shield*repair)
+			shield = minf(pacts.shield,shield+pacts.ram_repair(style.perfect))
 		amount *= 0.0 if ramming else 1.0-pacts.ram_resistance()
 	if offensive and ramming:
-		if ram_ok: protected_ticks = maxi(protected_ticks,24)
+		# Changing hulls retains the full exit window. A quick return to
+		# the same hull cannot shorten an existing guard from another source.
+		if ram_ok: protected_ticks = maxi(protected_ticks,12 if style.repeat_contact else 24)
 		return true
 	if shield>0 and pacts.roll(pacts.immune): amount = 0
 	if mods and amount>0:

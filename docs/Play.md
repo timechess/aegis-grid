@@ -161,7 +161,7 @@ Pixel distances in this guide refer to the game world. Zooming out leaves them u
 - **Comet** can fight at range. With Comet Clip, gun hits splash for 4 seconds after a wrap, even if your trail never touches an enemy. For close combat, pair Loop Gate with Arc Lance. Land a shielded ram within 2 seconds of wrapping to build both Comet and Vanguard stacks.
 - With Comet, drifts restore 5 fuel, or 13 in total for a perfect drift. Three burns on one ship in two seconds trigger a burst for 240% trail damage. Nearby ships take half.
 - Volley and the drift engine fire side shots for 40% of gun damage at launch. Critical hits and Prism damage on impact do not increase that amount.
-- A shielded Vanguard dash ram protects the ship for 0.4 seconds, including repeat hits. A precise ram clears ordinary shots in the forward semicircle within 120 pixels. Fuel recovery on a precise ram requires a module.
+- A successful shielded Vanguard dash ram grants **0.4 seconds** of protection. Hitting the same target again within 1.75 seconds grants **0.2 seconds** and preserves any longer protection. Solid hulls still push you away during protection and impact cooldowns. A shielded Vanguard dash can pierce light wings. A precise ram clears ordinary shots in the forward semicircle within 120 pixels. Fuel recovery on a precise ram requires a module.
 
 ### Build around a maneuver
 
@@ -171,7 +171,13 @@ At full heat the gun locks for 3.1 seconds. **Frost Clip** shortens that cooldow
 
 **Chronos** earns 3 energy per gun hit outside overdrive. Full energy gives 8 seconds. At the higher rank, start at 25 energy or more for a proportional duration. Press **Space** again to bank the rest. After depletion, spend 8 shield or armor per second for up to 3 more seconds. Shield pays first. You keep at least 1 armor. Each extension pauses shield recovery for 1 second.
 
-**Vanguard** lets you chain rams while shielded. A dash ram restores **3%** of maximum shields. Land a precision ram within 0.15 seconds of ignition for **5%** instead. Both share a 0.8-second cooldown. After a rebound, aim, release **Shift** and press it again within 0.6 seconds. The gold arc closes toward your aim. A press during the first 0.13 seconds stores that heading until the kickback ends. Ignition follows the same fuel rules, cancels sideways drift and launches at full speed. Hit again to repeat, even against the same target. The chain counts up to five. Holding the first boost will not retrigger it.
+**Vanguard** lets you chain rams while shielded and take up to 70% less collision damage. Dash rams cancel collision damage and restore **3%** of maximum shields (up to 10). Land a precision ram within 0.15 seconds of ignition for **5%** (up to 16). Both share a 0.8-second cooldown.
+
+Advanced Vanguard adds 50% of max armor to max shields, up to 150 extra shields. At full shields, base ram damage equals 95% of max shields plus 1.04% per Vanguard stack. Only the stack bonus uses a shield cap of 300. While shielded, keep 40% of this damage. The remaining 60% scales with the fraction of shields left. **Resonator** grants 8 Vanguard stacks on hits 2 and 4, plus 4 Carapace stacks if active. Elite doubles both awards.
+
+Rapid repeat rams against the same side of a boss core deal half direct damage. Flank the boss or hit it while exposed or stunned to bypass this protection. Boss parts and reinforcements are unaffected.
+
+After a rebound, aim, release **Shift** and press it again within 0.6 seconds. The gold arc closes toward your aim. A press during the first 0.13 seconds stores that heading until the kickback ends. Ignition follows the same fuel rules, cancels sideways drift and launches at full speed. Hit again to repeat, even against the same target. The chain counts up to five. Holding the first boost will not retrigger it.
 
 ## The voyage
 
