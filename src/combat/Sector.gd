@@ -1125,6 +1125,8 @@ func _retire_destroyed() -> void:
 var _hulls: Array[Unit] = []
 var _times: Array[float] = []
 var _pushing: Unit
+var _seam_push := false
+const HULL_GAP := 0.01
 
 func _contactable(u: Unit, breach: bool) -> bool:
 	if u.hp<=0 or u.entry_delay>0 or (not _main(u) and not u.parent and not u.owner): return false
@@ -1220,6 +1222,7 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 		var center := u.at(at)
 		var n := (start+motion*at).direction_to(center)
 		if n.is_zero_approx(): n = ship.heading if ship.boost_dir.is_zero_approx() else ship.boost_dir
+		var last_hull := ram_unit
 		ram_unit = u
 		contact_id = u.get_instance_id()
 		ramming = rush
@@ -1240,16 +1243,23 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 			u.exposed = 45
 		# Immunity and the impact cooldown suppress rewards and damage only.
 		# A contacted hull still redirects the remaining part of this step.
-		if pressed or (not accepted and ship.rebound_left>0):
+		var clipped := pressed or (not accepted and ship.rebound_left>0)
+		if not pressed:
+			_seam_push = false
+			# An occupied wrap exit can catch the kick from the opposite
+			# hull. Sliding by less than the separation gap is one push.
+			if clipped and last_hull and last_hull!=u and not mirror and arena_size!=Vector2.ZERO:
+				var span := (u.p-last_hull.p).abs()
+				_seam_push = span.x>arena_size.x*0.5 or span.y>arena_size.y*0.5
+		if clipped:
 			ship.clip_rebound(n)
 		else:
 			ship.rebound_from_hull(n,(u.p-u.prev)/Model.DT)
 		var tail := ship.vel*Model.DT*(1.0-at)
 		var into := (tail-(u.p-center)).dot(n)
-		if into>=0:
-			tail -= n*into
-			if u.solid: _pushing = u
-		ship.pos = center-n*(u.radius+radius+0.01)+tail
+		tail -= n*maxf(0.0,into)
+		if u.solid and (into>=0 or (_seam_push and into>=-HULL_GAP)): _pushing = u
+		ship.pos = center-n*(u.radius+radius+HULL_GAP)+tail
 		if units.size()>1: _limit_rebound(ship,start,u.p-n*(u.radius+radius),breach)
 		if at==0 and start.distance_to(center)<u.radius+HIT_RADIUS:
 			# A phase change can restore a large hull around the ship.

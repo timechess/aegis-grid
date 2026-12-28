@@ -330,6 +330,26 @@ func overlap_exit() -> void:
 		for i in 26: fly(field,R)
 		check(pilot.pos.y>rear.radius+D.HIT_RADIUS and not field.taken,"lateral steering clears the overlap without a repeat hit")
 
+func seam_pressure() -> void:
+	var field := fleet(false)
+	field.arena_size = Vector2(2240,1260)
+	field.shield = 0
+	var pilot := field.craft
+	var half := field.arena_size.x*0.5
+	var enemy := field.make("S",Z,50000)
+	enemy.p = Vector2(-half+enemy.radius+90,1)
+	enemy.prev = enemy.p
+	field.make("S",-enemy.p,50000)
+	pilot.pos = R*(half-Model.Tuning.ENTRY-4)
+	pilot.vel = R*1200
+	var wraps := 0
+	for tick in 40:
+		fly(field,U if tick else Z)
+		var jump := field.crossing(pilot)
+		if jump!=Z: wraps += 1
+		pilot.pos -= jump
+	check(wraps>0 and wraps<=3 and field.taken==1,"a slight slide between occupied exits cannot re-kick when recoil expires")
+
 func moving_hulls() -> void:
 	var field := fleet(false)
 	field.protected_ticks = 17
@@ -375,6 +395,7 @@ func _ready() -> void:
 	fleet_contacts()
 	fleet_order()
 	overlap_exit()
+	seam_pressure()
 	moving_hulls()
 	add_child(lab)
 	lab.audio.muted = true
