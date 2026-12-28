@@ -2828,7 +2828,7 @@
 		],
 		[
 			"Ram damage",
-			"At full shields, deal 95% of max shields plus 1.04% per Vanguard stack. Only the stack bonus caps shields at 300. While shielded, keep 40% of this damage. The rest scales with shields left. Speed adds 0% at 300 to 20% at 1000.",
+			"At full shields, deal 95% of max shields plus 1.04% per Vanguard stack. Against boss cores, only the stack bonus caps shields at 220. Keep 40% while shielded. The rest scales with shields left. Speed adds 0% at 300 to 20% at 1000.",
 			"Precision adds 20%. Each hit after the first adds 20% to the chain bonus, up to 80%. Speed, precision, chain and perfect drift multiply. Rapid repeat rams on the same side of a boss core deal 40% less direct damage. Flank it or hit an opening."
 		],
 		[
