@@ -44,7 +44,7 @@ const NAMES := {
 	"log":Msg.instrument_changelog, "mission":Msg.instrument_preflight,
 	"profile":Msg.instrument_flight_data, "confirm":Msg.instrument_preflight,
 }
-const RELEASES := [[Note.VERSION,Msg.instrument_ann_comms,Msg.systems_ann_comms],["0.10.0",Msg.instrument_cockpit_redesign,""],["0.9.3",Msg.instrument_overall_improvements,""],["0.9.2",Msg.instrument_special_routes,""]]+Note.HISTORY
+const RELEASES := Note.RELEASES
 signal exit_requested
 signal route_selected(action: String)
 var flow: Control

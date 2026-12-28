@@ -597,6 +597,19 @@ func settings() -> void:
 	Driver.confirm(lab)
 	check(lab.preferences.keys[0]==KEY_K and lab.preferences.english and Game.L.english,"settings applied to live profile")
 	Driver.choose(lab,"log")
+	const Notes := preload("res://src/ui/ReleaseNotes.gd")
+	for entry: Array in Notes.RELEASES:
+		for english: bool in [false,true]:
+			var title:=Game.L.translate(entry[1],english)
+			check(Type.display().get_string_size(title,0,-1,40).x<=Notes.WIDTH,"log title fits "+title)
+			var sections:=Game.L.translate(entry[2],english).split("\n\n",false)
+			check(sections.size() in [2,3],"log sections "+title)
+			for section in sections:
+				var lines:=section.split("\n",false)
+				check(lines.size()==2,"log headline and sentence "+section)
+				for j in lines.size():
+					var width:=Type.body().get_string_size(lines[j],0,-1,28 if j==0 else 24).x
+					check(width<=Notes.WIDTH,"log line fits "+lines[j])
 	for i in p.RELEASES.size():
 		check(p.item==i,"revision "+str(i))
 		key(KEY_DOWN)

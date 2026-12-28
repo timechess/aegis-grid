@@ -109,7 +109,7 @@ func play_through() -> void:
 	const Notes := preload("res://src/ui/ReleaseNotes.gd")
 	check(f.bridge.panel.page=="log" and Notes.VERSION==ProjectSettings.get_setting("application/config/version"),"current release")
 	var bilingual := true
-	for item: Array in Notes.HISTORY:
+	for item: Array in Notes.RELEASES:
 		bilingual = bilingual and Lab.L.EN.has(item[1]) and Lab.L.EN.has(item[2])
 	check(bilingual,"all archived gameplay changes have English copy")
 	Console.key(lab,KEY_ESCAPE)

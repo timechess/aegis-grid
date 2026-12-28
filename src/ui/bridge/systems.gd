@@ -207,21 +207,14 @@ func notes() -> void:
 	draw_set_transform(Vector2(0,(1.-f)*19.))
 	var left:=1222.
 	side_title(entry[1],Lex.legend("ag_syslog")+str(entry[0]),left,290.)
-	if entry[0]=="0.10.0":
-		var y:=373.
-		for key: String in ["systems_cockpit","systems_formations","systems_protocols"]:
-			label(left,y,Lex.line(key,Copy.english),26,Ice)
-			y=paragraph(left,y+39,Lex.line(key+"_body",Copy.english),554,22)+12.
-	elif entry[0]=="0.9.2":
-		for j in range(1,4):
-			label(left,282+j*136,MODES[j][0],28,Ice)
-			paragraph(left,334+j*136,Copy.t(Modes.COPY[j]),554,24)
-	elif entry[0]=="0.9.3":
-		label(left,416,Lex.line("systems_strategy_and_difficulty",Copy.english),26,Ice)
-		paragraph(left,465,Lex.line("systems_review_the_available_factions_then_choose",Copy.english),550,24)
-		label(left,645,Lex.line("systems_loadout_and_fleet",Copy.english),26,Ice)
-		paragraph(left,694,Lex.line("systems_the_database_now_contains_modules_in",Copy.english),550,24)
-	else:paragraph(left,451,Copy.t(entry[2]),548,27)
+	# Keep each headline and sentence intact even when the export lacks CJK word breaks.
+	var sections:=Copy.t(entry[2]).split("\n\n",false)
+	var y:=412. if sections.size()==3 else 450.
+	for section in sections:
+		var lines:=section.split("\n",false)
+		label(left,y,lines[0],28,Ice,Note.WIDTH)
+		label(left,y+47.,lines[1],24,Pale,Note.WIDTH)
+		y+=148. if sections.size()==3 else 184.
 	tape_marks(left,908,245,item*19+3)
 	tag(left+265,908,Lex.legend("end_of_record"),15,Dim,274,2,mono)
 	draw_set_transform(Vector2.ZERO)
