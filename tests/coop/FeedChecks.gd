@@ -1237,6 +1237,33 @@ func drift_replay() -> void:
 	check(span.pilot(observer,4)==6,"anchor retains the fading flare")
 	check(b.controls.size()==4*logbook.STRIDE,"drift lights fit the existing input history")
 
+func rebound_replay() -> void:
+	for hit: int in [1,5,12]:
+		var history := Live.Span.Logbook.new()
+		var a := Live.Frame.new()
+		var b := Live.Frame.new()
+		b.tick = history.HISTORY
+		a.sector.arena_size = Vector2(2240,1260)
+		b.sector.arena_size = a.sector.arena_size
+		a.craft.vel = Vector2(950,180)
+		b.craft.vel = a.craft.vel
+		var track := PackedVector2Array([Z])
+		for step in range(1,b.tick+1):
+			b.craft.step(Vector2.UP,Vector2.RIGHT,false,Z)
+			history.command(b.craft,Vector2.UP,Vector2.RIGHT,false,Z,false,false,false,INF,false)
+			if step==hit:
+				# Contacts are resolved after recording input. A moving
+				# surface changes the kick and consumes part of this step.
+				b.craft.rebound_from_hull(Vector2.RIGHT,Vector2.RIGHT*310)
+				b.craft.pos.x -= 9
+			track.append(b.craft.pos)
+		b.controls = history.controls
+		var span := Live.Span.new(a,b)
+		var observer := Live.Frame.Model.new()
+		for step in track.size():
+			span.pilot(observer,step)
+			check(observer.pos.distance_to(track[step])<0.01,"spectator follows impact at %d, tick %d"%[hit,step])
+
 func lost_input_replay() -> void:
 	var observer := Live.Frame.Model.new()
 	for gap: int in [4,12,16,24]:
@@ -1274,6 +1301,7 @@ func _ready() -> void:
 	hunter_rounds()
 	projectile_history()
 	drift_replay()
+	rebound_replay()
 	lost_input_replay()
 	dock_packets()
 	market_quotes()

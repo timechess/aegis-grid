@@ -107,13 +107,23 @@ func _pilot() -> void:
 	# Simulate input only over the tiny interval being painted. Use the
 	# observed endpoints if a burst loss exceeded the redundant history.
 	if a!=b and advance>=0:
+		# Inputs alone cannot reproduce a hull collision. The remaining
+		# impulse tells us both the tick it began and its original magnitude.
+		var impact := ticks-(Model.REBOUND_STEPS-b.craft.rebound_left)
+		if b.craft.rebound_left<=0 or impact<1 or impact>ticks or b.craft.rebound.is_zero_approx(): impact = 0
 		for at in range(advance,b.controls.size(),Logbook.STRIDE):
 			Logbook.replay(model,b.controls,at)
+			if poses.size()==impact:
+				var kick := b.craft.rebound*(Model.REBOUND_STEPS/float(b.craft.rebound_left))
+				model.rebound_from_hull(-kick.normalized())
+				model.vel += kick-model.rebound
+				model.rebound = kick
 			poses.append(_pose(model,b.controls,at))
 			controls_used += 1
 		var miss := target-model.pos
-		for j in range(1,ticks):
-			poses[j][0] += miss*smoothstep(0,ticks,j)
+		# The swept correction belongs to the impact, not the run-up.
+		for j in range(maxi(1,impact),ticks):
+			poses[j][0] += miss if impact else miss*smoothstep(0,ticks,j)
 		poses.pop_back()
 	var final := _pose(b.craft,b.controls,b.controls.size()-Logbook.STRIDE)
 	final[0] = target
