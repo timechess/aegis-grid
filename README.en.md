@@ -7,7 +7,7 @@
 </h1>
 
 <p align="center">
-  <strong>Windows x64 · Linux x64 · Web</strong> · Solo / 2–4 player desktop co-op · English / 简体中文 · Demo 0.10.1
+  <strong>Windows x64 · Linux x64 · Web</strong> · Solo / 2–4 player desktop co-op · English / 简体中文 · Demo 0.10.2
 </p>
 
 <p align="center">
@@ -49,6 +49,8 @@ Fit your own ship and defend your lane. If a pilot goes down, watch the rest of 
 
 [Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/ageis-grid/releases)
 
+**[0.10.2 · Meet Ash](docs/releases/0.10.2.md)** · Choose Ann or Ash in Settings. Stay by the window to hear Ash’s stories.
+
 **[0.10.1 · Ann’s Comms](docs/releases/0.10.1.md)** · Watch 40 animated skies and hear Ann’s new stories, warnings and port reports. Later waves give you more room to dodge. All gapped wave rings have been removed.
 
 Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole desktop archive before launching.
@@ -61,7 +63,7 @@ Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole deskt
 
 If the Linux executable loses its permissions, run `chmod +x AegisGrid.x86_64`. For local Web play, run `python3 -m http.server 8000 --bind 127.0.0.1` inside the extracted Web folder and open [the local page](http://127.0.0.1:8000/) in a WebGL 2 browser. Click inside the game to enable input and audio.
 
-Hold **Space** or the left mouse button to speed through startup. Press **1** or **2** to choose Ann’s personality. At the link prompt, press any key to enter the console. Choose **Launch → Solo → Aegis Grid** or open **Tutorial** on the left of the Solo menu. See the [flight manual](docs/Play.md) for controls, builds and boss counters.
+Hold **Space** or the left mouse button to speed through startup. Press **1** or **2** to choose your assistant’s personality. At the link prompt, press any key to enter the console. Choose **Launch → Solo → Aegis Grid** or open **Tutorial** on the left of the Solo menu. See the [flight manual](docs/Play.md) for controls, builds and boss counters.
 
 ## A run through the fleet
 
@@ -129,7 +131,7 @@ Select a route under **Launch → Solo**. All three routes are available for sol
 | Co-op stickers | Tap <kbd>T</kbd> to open the tray, or hold, point and release to send |
 | Mute all audio or just the music | <kbd>M</kbd> or <kbd>B</kbd> |
 
-Open **Settings** from the console or pause menu. The game starts in Simplified Chinese on Chinese systems and in English elsewhere. Switch language, go fullscreen, reduce motion or adjust the audio mix. Ann’s voice and captions have separate controls. Desktop builds offer window sizes. The Web build fits the embedded player. You can rebind eight actions. Aim and pause stay fixed. Choose **Apply** to save or <kbd>Esc</kbd> to cancel.
+Open **Settings** from the console or pause menu. The game starts in Simplified Chinese on Chinese systems and in English elsewhere. Switch language, go fullscreen, reduce motion or adjust the audio mix. Choose Ann or Ash here. Assistant voice and captions have separate controls. Desktop builds offer window sizes. The Web build fits the embedded player. You can rebind eight actions. Aim and pause stay fixed. Choose **Apply** to save or <kbd>Esc</kbd> to cancel.
 
 <details>
 <summary>View settings</summary>
@@ -195,7 +197,7 @@ python tools/test_coop.py --godot Godot_v4.8-stable_win64_console.exe --players 
 Choose **Actions → Game Release → Run workflow** and select the branch. By default, the workflow reads the project version, runs the tests, builds all three ZIPs, checks the Web entry point and launches the desktop builds on Windows and Ubuntu. It then publishes all three ZIPs and `SHA256SUMS.txt` to GitHub Releases.
 
 - To test a build, uncheck **发布到 GitHub Releases**. The packages are available under **Artifacts** on the workflow run.
-- Pushing a matching version tag such as `v0.10.1` also publishes a release. Use a new build number such as `v0.10.1+1` to repackage the same version. The workflow leaves existing tags in place.
+- Pushing a matching version tag such as `v0.10.2` also publishes a release. Use a new build number such as `v0.10.2+1` to repackage the same version. The workflow leaves existing tags in place.
 
 [Release workflow](.github/workflows/release.yml) · [Flight manual](docs/Play.md)
 
