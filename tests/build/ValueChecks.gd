@@ -631,6 +631,9 @@ func transition_checks(elite: bool) -> void:
 	check(r.award(47,3)=={P.RAM:12*rank,P.REPAIR:8*rank} and r.award(47).is_empty(),"Resonator shares two triggers with separate Vanguard and Carapace awards")
 	r = port_with({0:32,1:47,4:2},5,elite)
 	check(r.award(47)=={P.RAM:6*rank} and r.p.layers[P.REPAIR]==0,"Resonator needs active Carapace to build armor")
+	r = port_with({0:24,1:30,2:67},5,elite)
+	check(r.award(24,4)=={P.FOLD:4*rank} and r.award(24).is_empty(),"24 pays for two focus streaks per wave")
+	check(r.award(67,4)=={P.FOLD:15*rank},"67 keeps all three shield-spending awards")
 
 func _ready() -> void:
 	start_lab()
