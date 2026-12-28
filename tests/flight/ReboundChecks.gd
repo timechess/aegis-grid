@@ -303,6 +303,33 @@ func fleet_order() -> void:
 			gap = minf(gap,minf(pilot.pos.distance_to(one.p),pilot.pos.distance_to(two.p))-96)
 		check(gap>=-0.001 and field.taken==1 and not pilot.rebound_left,"no repeated kick or penetration in a narrow gap or corner")
 
+func overlap_exit() -> void:
+	for armed: bool in [false,true]:
+		var field := fleet(armed)
+		if not armed: field.shield = 0
+		var pilot := field.craft
+		var u := field.make("S",-R*85,50000)
+		pilot.vel = -R*1200
+		pilot.pos = pilot.vel*Model.DT
+		pilot.burst = 1 if armed else 0
+		pilot.boost_dir = -R
+		u.p += pilot.pos
+		field.resolve(pilot,Z)
+		check(not pilot.rebound_left and not field.taken and u.hp==u.cap,"equal motion at different world positions is not a new hit")
+	for distance: float in [1,30]:
+		var field := fleet(false)
+		field.shield = 0
+		field.protected_ticks = 18
+		var pilot := field.craft
+		var rear := field.make("S",-R*distance,50000)
+		var front := field.make("S",R*100,50000)
+		pilot.vel = R*1200
+		pilot.pos = pilot.vel*Model.DT
+		field.resolve(pilot,Z)
+		check(field.ram_unit==front and pilot.pos.x>rear.p.x and pilot.pos.length()<23,"a kick cannot eject through a neighbour we were leaving")
+		for i in 26: fly(field,R)
+		check(pilot.pos.y>rear.radius+D.HIT_RADIUS and not field.taken,"lateral steering clears the overlap without a repeat hit")
+
 func moving_hulls() -> void:
 	var field := fleet(false)
 	field.protected_ticks = 17
@@ -347,6 +374,7 @@ func _ready() -> void:
 	target_history()
 	fleet_contacts()
 	fleet_order()
+	overlap_exit()
 	moving_hulls()
 	add_child(lab)
 	lab.audio.muted = true

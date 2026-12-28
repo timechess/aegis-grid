@@ -1152,7 +1152,7 @@ func _corner(pivot: Vector2, point: Vector2, u: Unit, reach: float) -> Vector2:
 	var half := axis.orthogonal()*sqrt(maxf(0,radius_sq-along*along))
 	return mid+half if (pivot-mid).dot(half)>=0 else mid-half
 
-func _limit_rebound(ship: Model, pivot: Vector2, breach: bool) -> void:
+func _limit_rebound(ship: Model, start: Vector2, pivot: Vector2, breach: bool) -> void:
 	# The return leg may run into a neighbour. Trim that leg instead of
 	# paying for a second hit or letting the kick cross the opposite wall.
 	for u in units:
@@ -1160,7 +1160,22 @@ func _limit_rebound(ship: Model, pivot: Vector2, breach: bool) -> void:
 		var reach := u.radius+HIT_RADIUS
 		if ship.pos.distance_squared_to(u.p)>=reach*reach or not _contactable(u,breach): continue
 		if pivot.distance_squared_to(u.p)<reach*reach:
-			ship.pos = _corner(pivot,ship.pos,u,reach)
+			var edge := _corner(pivot,ship.pos,u,reach)
+			# A hull already overlapping but absent from the incoming
+			# queue was moving apart. A full projection could jump through
+			# it. In that case just prevent a deeper return along its normal.
+			var prior := start-u.prev
+			if prior.length_squared()<reach*reach and not _hulls.has(u):
+				var step := maxf(float(ship.tune.boost_speed)*Model.DT,u.p.distance_to(u.prev))
+				var jump := start.distance_to(edge)>step and start.distance_to(ram_unit.prev)>=ram_unit.radius+HIT_RADIUS
+				if jump or prior.dot(edge-u.p)<=0:
+					var inward := -prior.normalized() if not prior.is_zero_approx() else pivot.direction_to(u.p)
+					var into := (ship.pos-u.p-prior).dot(inward)
+					if into<=0: continue
+					ship.pos -= inward*into
+					ship.clip_rebound(inward,ship.pos.direction_to(ram_unit.p))
+					continue
+			ship.pos = edge
 		else:
 			var delta := ship.pos-pivot
 			var at := contact(pivot-u.p,delta,reach)
@@ -1187,9 +1202,11 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 		var relative := motion-(u.p-u.prev)
 		var at := contact(offset,relative,reach)
 		if at>1: continue
-		# An overlap that is already opening is not a second hit.
-		if at==0 and offset.dot(relative)>=0:
-			if not breach or (u.k not in Light.TYPES and not relative.is_zero_approx()): continue
+		# Treat sub-pixel roundoff between matching displacements as
+		# rest, but keep a deliberate point-blank interception.
+		if at==0:
+			var intercept := breach and (u.k in Light.TYPES or (motion.is_zero_approx() and u.p==u.prev))
+			if not intercept and (offset.dot(relative)>=0 or relative.length_squared()<0.0000001): continue
 		var j := _times.size()
 		while j and _times[j-1]>at: j -= 1
 		_times.insert(j,at)
@@ -1233,7 +1250,7 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 			tail -= n*into
 			if u.solid: _pushing = u
 		ship.pos = center-n*(u.radius+radius+0.01)+tail
-		if units.size()>1: _limit_rebound(ship,u.p-n*(u.radius+radius),breach)
+		if units.size()>1: _limit_rebound(ship,start,u.p-n*(u.radius+radius),breach)
 		if at==0 and start.distance_to(center)<u.radius+HIT_RADIUS:
 			# A phase change can restore a large hull around the ship.
 			# Let the kick finish the exit instead of teleporting to its rim.
