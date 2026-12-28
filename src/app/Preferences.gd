@@ -26,6 +26,7 @@ const VOLUMES := [100,100,100,90]
 var levels := VOLUMES.duplicate()
 var captions_off := false
 var met_ann := false
+var met_ash := false
 var keys := DEFAULT.duplicate()
 
 func open(path := "user://settings.cfg",locale := OS.get_locale_language()) -> void:
@@ -40,6 +41,7 @@ func open(path := "user://settings.cfg",locale := OS.get_locale_language()) -> v
 	var level: Variant = cfg.get_value("voyage","difficulty",1)
 	difficulty = clampi(level,0,preload("res://src/campaign/Voyage.gd").HARD) if level is int else 1
 	met_ann = cfg.get_value("voyage","met_ann",false)==true
+	met_ash = cfg.get_value("voyage","met_ash",false)==true
 	tutorial_seen = cfg.get_value("voyage","tutorial_seen",false)==true
 	var sky: Variant = cfg.get_value("display","last_sky",-1)
 	last_sky = sky if sky is int else -1
@@ -64,6 +66,7 @@ func save() -> bool:
 	cfg.set_value("display","width",SIZES[resolution].x)
 	cfg.set_value("display","last_sky",last_sky)
 	cfg.set_value("voyage","met_ann",met_ann)
+	cfg.set_value("voyage","met_ash",met_ash)
 	cfg.set_value("voyage","tutorial_seen",tutorial_seen)
 	cfg.set_value("voyage","difficulty",difficulty)
 	for field: String in FLAGS:
@@ -81,6 +84,7 @@ func draft(defaults := false) -> RefCounted:
 	copy.last_sky = last_sky
 	copy.tutorial_seen = tutorial_seen
 	copy.met_ann = met_ann
+	copy.met_ash = met_ash
 	copy.difficulty = difficulty
 	if not defaults:
 		for field: String in FLAGS: copy.set(field,get(field))

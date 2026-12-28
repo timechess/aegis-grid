@@ -13,20 +13,29 @@ var ann: Ann
 func _initialize() -> void:
 	call_deferred("play")
 
-func catalog() -> void:
+func catalog(use_ash := false) -> void:
+	var clips := Ann.AshBank if use_ash else Ann.Bank
+	var english := Ann.AshEnglish if use_ash else Ann.English
+	var chinese := Ann.AshChinese if use_ash else Ann.Chinese
+	var speaker := "Ash" if use_ash else "Ann"
 	var han := RegEx.create_from_string("[一-龥]")
 	var missing := ""
 	var shared := 0
 	var stories := 0
-	check(Ann.Bank.size()==338 and Ann.Chinese.size()==338 and Ann.English.size()==338,"complete voice and caption catalogs")
+	check(clips.size()==338 and english.size()==338 and chinese.size()==338,speaker+" complete voice and caption catalogs")
 	for id: String in Ann.Bank:
-		if not Ann.English.has(id) or not Ann.Chinese.has(id):
+		check(clips.has(id),speaker+" covers "+id)
+	for id: String in clips:
+		if not english.has(id) or not chinese.has(id):
 			check(false,"missing caption key "+id)
 			continue
-		var item: Dictionary = Ann.Bank[id]
-		var en: Array = Ann.English[id]
-		var zh: Array = Ann.Chinese[id]
-		check(en.size()==zh.size() and en.size()==item.get("cuts",[]).size()+1,"matching caption cuts "+id)
+		var item: Dictionary = clips[id]
+		var en: Array = english[id]
+		var zh: Array = chinese[id]
+		if id.begins_with("ann2_hot_lock_"):
+			var lock_window := preload("res://src/flight/FlightModel.gd").LOCK_STEPS/60.
+			check(item.length+.1+.15<=lock_window,speaker+" can finish a warning before the guns unlock")
+		check(en.size()==zh.size() and en.size()==item.get("cuts",[]).size()+1,speaker+" matching caption cuts "+id)
 		var at := 0.
 		for t: float in item.get("cuts",[]):
 			check(t>at+.45 and t<item.length,"spoken pause "+id)
@@ -38,13 +47,15 @@ func catalog() -> void:
 			for ch in phrase:
 				var cp := ch.unicode_at(0)
 				if cp>32 and not FontSet.MEDIUM.has_char(cp) and not FontSet.FALLBACK.has_char(cp) and ch not in missing: missing+=ch
-		var stream := load(Ann.file(id)) as AudioStream
-		check(stream!=null and absf(stream.get_length()-item.length)<.12,"decodable complete line "+id)
+		var path := Ann.file(id,use_ash)
+		check(path.begins_with("res://assets/audio/ash/" if use_ash else "res://assets/audio/ann/"),speaker+" owns the recording "+id)
+		var stream := load(path) as AudioStream
+		check(stream!=null and absf(stream.get_length()-item.length)<.12,speaker+" decodable complete line "+id)
 		check(stream!=null and not stream.has_loop(),"non-looping voice "+id)
 		if "_sys_" in id:
 			shared += 1
-			check(Ann.Bank.has(id.replace("_sys_","_warm_")),"paired call "+id)
-		elif not Ann.Bank.has(id.replace("_warm_","_sys_")):
+			check(clips.has(id.replace("_sys_","_warm_")),"paired call "+id)
+		elif not clips.has(id.replace("_warm_","_sys_")):
 			stories += 1
 			check(id.get_slice("_warm_",0) in ["window","console","catalog","dock"],"warm-only line is a story "+id)
 	check(missing=="","missing subtitle characters "+missing)
@@ -156,6 +167,52 @@ func admission() -> void:
 	lab.preferences.levels[3]=90
 	lab.preview_mix(lab.preferences)
 	lab.preferences.english=false
+	Game.L.english=false
+	silence()
+
+func ash_admission() -> void:
+	check(lab.preferences.met_ann and not lab.preferences.met_ash,"meeting Ann does not skip Ash's introduction")
+	flow.bridge.cover()
+	flow.bridge.present(true,true)
+	Driver.settle(lab,5)
+	Driver.key(lab,KEY_4)
+	advance(.6)
+	check(ann.ash and ann.warm and ann.active=="first_link_warm_1","fourth prompt opens Ash's personal feed")
+	check(ann.caption==Ann.AshChinese["first_link_warm_1"][0],"Ash speaks with his own Chinese captions")
+	check(lab.preferences.met_ash and lab.preferences.met_ann,"each assistant saves its own first meeting")
+	check(lab.preferences.draft(true).met_ash,"resetting settings keeps the introduction")
+	if ann.active!="":
+		advance(float(ann.bank[ann.active].cuts[1])-ann.played+.03)
+		Game.L.english=true
+		advance(.025)
+		check(ann.caption==Ann.AshEnglish["first_link_warm_1"][2],"Ash's spoken name and English text change at Ash's cut")
+		advance(float(ann.bank[ann.active].length)-ann.played+.01)
+		check(ann.active=="" and absf(ann.quiet_until-ann.timer-8.)<.02,"eight seconds start when Ash finishes")
+		silence()
+	# The warm story uses the shared bridge pool and Ash's own minute-long timing.
+	check(ann.reserve("window",39,Ann.IDLE,ann._where(),0.,1.),"Ash story is available in the cockpit")
+	advance(1.)
+	check(ann.last_was_idle and ann.active=="window_warm_39","Ash speaks the requested story")
+	ann._focus(false)
+	var cursor := ann.played
+	advance(31.)
+	check(ann.played==cursor,"Ash story pauses on focus loss")
+	ann._focus(true)
+	advance(59.)
+	check(ann.active=="window_warm_39" and ann.line_index>0,"Ash's one minute recording is not cut to Ann's timeline")
+	if ann.active!="":
+		advance(float(ann.bank[ann.active].length)-ann.played+.1)
+	check(ann.idle_rest>=19.8 and ann.idle_rest<=30.,"Ash observes random rest after a story")
+	silence()
+	flow.bridge.cover()
+	flow.bridge.present(true,true)
+	Driver.settle(lab,5)
+	Driver.key(lab,KEY_3)
+	advance(.6)
+	check(ann.ash and not ann.warm and ann.active.begins_with("link_sys_"),"third prompt opens Ash's returning system feed")
+	if ann.active!="": check(ann.caption==Ann.AshEnglish[ann.active][0],"returning Ash has his own translation")
+	ann.select_voice(false)
+	check(not ann.ash and ann.active=="" and not ann.available(),"switching to Ann clears Ash and keeps his gap")
 	Game.L.english=false
 	silence()
 
@@ -491,7 +548,7 @@ func incidents() -> void:
 
 func autopilot() -> void:
 	silence()
-	ann.select_voice(true)
+	ann.select_voice(true,ann.ash)
 	lab.campaign = Run.new()
 	lab.campaign.mode = Run.Mode.AUTO
 	flow.rest()
@@ -511,7 +568,7 @@ func autopilot() -> void:
 	ann.in_flight(["break"])
 	advance(.18)
 	check(ann.active=="ann2_auto_break_warm_1","auto break reports an actual escape")
-	advance(Ann.Bank[ann.active].length)
+	advance(ann.bank[ann.active].length)
 	advance(ann.quiet_until-ann.timer-.001)
 	lab.duel.armor=lab.duel.pacts.armor*.2
 	ann.in_flight(["armor"])
@@ -578,7 +635,7 @@ func autopilot() -> void:
 	check(ann.active=="" and ann.next=="","no single-player voice in team or relief combat")
 	flow.coop.leave()
 	flow.title()
-	ann.select_voice(false)
+	ann.select_voice(false,ann.ash)
 	flow.begin_survival(Run.Voyage.NORMAL,true)
 	flow.bridge.finish_departure(true)
 	lab.duel.finished=true
@@ -625,12 +682,25 @@ func challenge_transitions() -> void:
 			check(ann.active==line and ann.visible and ann.played>.5,trial+" keeps the same line and subtitle")
 			if trial=="rush": modes.choose(0)
 			# Short lines retain their captions for at least 1.48 seconds.
-			var left := maxf(1.48,Ann.Bank[line].length)-ann.played
+			var left := maxf(1.48,ann.bank[line].length)-ann.played
 			advance(left-.04)
 			check(ann.active==line and ann.visible,trial+" reaches the final syllable")
 			advance(.05)
 			check(ann.active=="" and not ann.visible and absf(ann.quiet_until-ann.timer-Ann.HARD_GAP)<.03,trial+" gap starts at the natural end")
 		flow.title()
+
+func flight_checks(use_ash: bool) -> void:
+	ann.select_voice(false,use_ash)
+	dock_and_sortie()
+	payments()
+	lead()
+	priority_changes()
+	incidents()
+	late_changes()
+	autopilot()
+	challenge_transitions()
+	silence()
+	check(ann.ash==use_ash,"the chosen speaker survives manual flight, autopilot and challenges")
 
 func play() -> void:
 	root.add_child(lab)
@@ -643,15 +713,11 @@ func play() -> void:
 	flow.set_process(false)
 	check(lab.preferences.file.is_empty(),"isolated settings")
 	catalog()
+	catalog(true)
 	admission()
-	dock_and_sortie()
-	payments()
-	lead()
-	priority_changes()
-	incidents()
-	late_changes()
-	autopilot()
-	challenge_transitions()
+	flight_checks(false)
+	ash_admission()
+	flight_checks(true)
 	await lab.audio.shutdown()
 	lab.queue_free()
 	await process_frame

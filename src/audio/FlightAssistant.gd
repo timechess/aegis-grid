@@ -79,10 +79,11 @@ func dismiss_idle() -> void:
 	idle = 0.
 	idle_rest = -1.
 
-func select_voice(kind: bool) -> void:
+func select_voice(kind: bool, use_ash := false) -> void:
 	reset_channel()
 	enabled = true
 	warm = kind
+	ash = use_ash
 	recent.clear()
 	last.clear()
 	idle_played.clear()
@@ -91,10 +92,13 @@ func select_voice(kind: bool) -> void:
 	heard_intro = false
 	idle = 0.
 
+func _introduced() -> bool:
+	return lab.preferences.met_ash if ash else lab.preferences.met_ann
+
 func greet() -> void:
 	if not enabled or heard_intro: return
 	heard_intro = true
-	if lab.preferences.met_ann:
+	if _introduced():
 		reserve("link",variant("link",4,2),INTRO,"link",.34,1.8)
 	else:
 		reserve("first_link",1,INTRO,"link",.34,1.8)
@@ -125,8 +129,9 @@ func _start() -> void:
 		idle_rest = -1.
 		last_idle = active
 		idle_played[active] = true
-	if active.begins_with("first_link_") and not lab.preferences.met_ann:
-		lab.preferences.met_ann = true
+	if active.begins_with("first_link_") and not _introduced():
+		if ash: lab.preferences.met_ash = true
+		else: lab.preferences.met_ann = true
 		lab.preferences.save()
 
 func join_crew() -> void:
@@ -364,7 +369,7 @@ func port_change(run: Run, before: Array) -> void:
 
 func _valid_report(context: String) -> bool:
 	var d: RefCounted = lab.duel
-	var remaining: float = Bank[next].length+.15
+	var remaining: float = bank[next].length+.15
 	if d.finished or d.armor<=0: return false
 	if context=="critical":
 		return d.armor<=d.pacts.armor*LOW_ARMOR
@@ -431,7 +436,7 @@ func _idle_line(place: String) -> String:
 	var marker := "_warm_" if warm else "_sys_"
 	var candidates: Array[String] = []
 	var fresh: Array[String] = []
-	for id: String in Bank:
+	for id: String in bank:
 		var group := id.get_slice(marker,0)
 		if group not in ["window","console","catalog","dock"] or id==last_idle: continue
 		if not warm:

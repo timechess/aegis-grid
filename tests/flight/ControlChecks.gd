@@ -471,6 +471,15 @@ func preferences() -> void:
 	first.open(path,"zh")
 	check(first.last_sky==-1,"ignore invalid sky history")
 	check(first.levels==[100,100,72,90] and not first.captions_off and not first.met_ann,"upgrade three-channel settings")
+	legacy.set_value("voyage","met_ann",true)
+	legacy.save(path)
+	first.open(path,"zh")
+	check(first.met_ann and not first.met_ash,"meeting Ann on an old profile leaves Ash's introduction available")
+	first.met_ann = false
+	first.met_ash = true
+	check(first.save(),"save an Ash-only profile")
+	first.open(path,"zh")
+	check(first.met_ash and not first.met_ann,"Ash's introduction survives reload without marking Ann as met")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	first.open(path,"fr")
 	check(first.english,"English fallback on a new profile")
@@ -531,6 +540,7 @@ func preferences() -> void:
 	check(InputMap.action_get_events("move_up")[0].physical_keycode==KEY_E,"held controls use new key")
 	key(KEY_ESCAPE)
 	lab.preferences.met_ann = true
+	lab.preferences.met_ash = true
 	lab.preferences.last_sky = 37
 	lab.preferences.tutorial_seen = true
 	lab.preferences.difficulty = 2
@@ -542,7 +552,7 @@ func preferences() -> void:
 	settings_click(page.APPLY)
 	loaded.open(path)
 	check(loaded.last_sky==37,"defaults retain the last visible star field")
-	check(loaded.met_ann and not loaded.captions_off and loaded.levels==Prefs.VOLUMES,"reset audio settings without replaying introduction")
+	check(loaded.met_ann and loaded.met_ash and not loaded.captions_off and loaded.levels==Prefs.VOLUMES,"reset audio settings without replaying introduction")
 	check(loaded.difficulty==2 and loaded.tutorial_seen,"defaults keep difficulty and completed tutorial")
 	check(not lab.economy and not lab.flow.coop.live.economy,"defaults restore both views")
 	check(not lab.danger_art.signals.economy and not lab.fleet_art.contact_light.light.get_shader_parameter("economy"),"defaults restore phase lighting")

@@ -5,6 +5,9 @@ extends Control
 const Bank: Dictionary = preload("res://assets/audio/ann/bank.json").data
 const English: Dictionary = preload("res://assets/i18n/ann_en.json").data
 const Chinese: Dictionary = preload("res://assets/i18n/ann_zh_CN.json").data
+const AshBank: Dictionary = preload("res://assets/audio/ash/bank.json").data
+const AshEnglish: Dictionary = preload("res://assets/i18n/ash_en.json").data
+const AshChinese: Dictionary = preload("res://assets/i18n/ash_zh_CN.json").data
 const Text := preload("res://src/ui/FlightText.gd")
 const Faces := preload("res://src/ui/bridge/Type.gd")
 const DIR := "res://assets/audio/ann/"
@@ -22,6 +25,9 @@ var output := AudioStreamPlayer.new()
 var simulate := DisplayServer.get_name()=="headless"
 var enabled := false
 var warm := false
+var ash := false
+var bank: Dictionary:
+	get: return AshBank if ash else Bank
 var captions := true
 var audible := true
 var active := ""
@@ -51,7 +57,8 @@ func _ready() -> void:
 	rng.randomize()
 	hide()
 
-static func file(id: String) -> String:
+static func file(id: String, use_ash := false) -> String:
+	if use_ash: return "res://assets/audio/ash/"+String(AshBank[id].get("clip",id))+".mp3"
 	return DIR+id+(".ogg" if Bank[id].has("ogg") else ".mp3")
 
 func reset_channel() -> void:
@@ -59,7 +66,7 @@ func reset_channel() -> void:
 	_end()
 
 func dismiss_idle() -> void:
-	# Closing a menu can cut a story. Only _end decides when Ann may speak again.
+	# Closing a menu can cut a story. Only _end decides when the assistant may speak again.
 	if next_priority==IDLE: next = ""
 	if not last_was_idle: return
 	if active!="": _end()
@@ -91,7 +98,7 @@ func reserve(event: String, number: int, rank: int, context: String, delay: floa
 	return reserve_line(line_id(event,number),rank,context,delay,ttl,cooldown)
 
 func reserve_line(key: String, rank: int, context: String, delay: float, ttl: float, cooldown := 0.) -> bool:
-	if not available() or not Bank.has(key): return false
+	if not available() or not bank.has(key): return false
 	if next!="" and rank<=next_priority: return false
 	var event := key.get_slice("_warm_" if warm else "_sys_",0)
 	if float(recent.get(event,-1000.))+cooldown>timer: return false
@@ -118,8 +125,8 @@ func _start() -> void:
 func _play_audio() -> void:
 	audible_start = true
 	if simulate: return
-	output.stream = load(file(active)) as AudioStream
-	output.volume_db = Bank[active].gain_db
+	output.stream = load(file(active,ash)) as AudioStream
+	output.volume_db = bank[active].gain_db
 	output.play(played)
 
 func mix(delta: float) -> void:
@@ -129,7 +136,7 @@ func mix(delta: float) -> void:
 		if available(): _start()
 		else: next = ""
 	if active=="": return
-	var data: Dictionary = Bank[active]
+	var data: Dictionary = bank[active]
 	var length: float = data.length
 	# If a caption-only line is unmuted, join its timeline without replaying it.
 	if audible and not audible_start and played<length: _play_audio()
@@ -152,7 +159,8 @@ func mix(delta: float) -> void:
 	for t: float in data.get("cuts",[]):
 		if played>=t: part += 1
 	line_index = part
-	caption = (English if Text.english else Chinese)[active][part]
+	var lines := (AshEnglish if Text.english else AshChinese) if ash else (English if Text.english else Chinese)
+	caption = lines[active][part]
 	visible = true
 	alpha = minf(1.,played/.06)*clampf((maxf(1.48,length)-played)/.12,0.,1.)
 	queue_redraw()
@@ -168,6 +176,6 @@ func _draw() -> void:
 	draw_rect(band,Color(.009,.032,.056,.91*alpha))
 	var ice := Color(.45,.86,1.,alpha)
 	draw_line(p+Vector2(1,10),p+Vector2(1,44),ice,2.)
-	draw_string(Faces.display(),p+Vector2(7,36),Text.msg("ann_name"),HORIZONTAL_ALIGNMENT_CENTER,66,22,ice)
+	draw_string(Faces.display(),p+Vector2(7,36),Text.msg("ash_name" if ash else "ann_name"),HORIZONTAL_ALIGNMENT_CENTER,66,22,ice)
 	draw_line(p+Vector2(74,15),p+Vector2(74,39),Color(ice,alpha*.37))
 	draw_string(face,p+Vector2(92,27+pt*.33),caption,0,-1,pt,Color(.95,.99,1.,alpha))

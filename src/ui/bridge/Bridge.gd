@@ -21,7 +21,7 @@ var ui := Optical.Bridge.new()
 var boot := Optical.Boot.new()
 var prompt := Prompt.new()
 var quick_start := false
-signal assistant_chosen(warm: bool)
+signal assistant_chosen(warm: bool, ash: bool)
 signal optics_online
 var flight := Passage.new()
 var sight := preload("sight.gd").new()
@@ -245,7 +245,7 @@ func handle(event:InputEvent) -> void:
 			var cursor:=prompt.cursor
 			prompt.handle(event.xformed_by(Transform2D(0.,-position)) if event is InputEventMouse else event)
 			if was_waiting and not prompt.awaiting:
-				assistant_chosen.emit(prompt.answer==1)
+				assistant_chosen.emit(prompt.answer%2==1,prompt.answer>=2)
 				panel.sfx.play("lock",-4.)
 				if quick_start:
 					elapsed=16.5
@@ -342,7 +342,7 @@ func paint() -> void:
 		ui.origin=ui.origin.lerp(flight.GLOBE,lock)
 		ui.zoom=lerpf(ui.zoom,flight.RADIUS/1048.,lock)
 		flight.register_chart(ui.origin,ui.zoom)
-	# Prime the selected shader behind the closed lens, before Ann speaks.
+	# Prime the selected shader behind the closed lens, before the assistant speaks.
 	# A fast or reduced-motion boot starts directly at the voice selector.
 	var prime := elapsed<.18 or (prompt.awaiting and prompt.time<.12)
 	stage.visible=t>1.91 or prime

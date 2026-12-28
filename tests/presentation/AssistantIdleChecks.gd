@@ -27,7 +27,8 @@ func play() -> void:
 	ann.simulate = true
 	ann.rng.seed = 176
 	check(lab.preferences.file.is_empty(),"use an isolated cockpit")
-	rotation()
+	rotation(false)
+	rotation(true)
 	continuous_navigation()
 	menu_changes()
 	repeated_stays()
@@ -39,13 +40,14 @@ func play() -> void:
 	await process_frame
 	finish_suite()
 
-func rotation() -> void:
+func rotation(use_ash: bool) -> void:
+	ann.select_voice(true,use_ash)
+	ann.voyage_seen = false
 	var expected := {}
-	for id: String in Ann.Bank:
+	for id: String in ann.bank:
 		if id.get_slice("_warm_",0) in ["window","console","catalog","dock"]:
 			expected[id] = true
 	check(expected.size()==117,"all 108 stories and nine earlier warm observations")
-	ann.select_voice(true)
 	for key: String in ["catalog_warm_1","catalog_warm_2","catalog_warm_32"]:
 		ann.idle_played = expected.duplicate()
 		ann.idle_played.erase(key)
@@ -69,9 +71,9 @@ func rotation() -> void:
 			check(ann.last[id.get_slice("_warm_",0)]==id.get_slice("_warm_",1).to_int(),"whole variant number "+id)
 			seen[id] = true
 			previous = id
-			ann.mix(Ann.Bank[id].length+1.5)
+			ann.mix(ann.bank[id].length+1.5)
 		check(seen.size()==expected.size(),"full cycle in "+place)
-	ann.select_voice(false)
+	ann.select_voice(false,use_ash)
 	for place: String in ["window","home","mode","catalog"]:
 		for i in 12:
 			ann.mix(100.)
@@ -223,10 +225,10 @@ func port_and_flight() -> void:
 	flow.title()
 	ann.select_voice(true)
 
-func play_stream() -> void:
+func play_stream(use_ash := false) -> void:
 	# Use the actual stream even with the test runner's dummy audio driver.
 	ann.simulate = false
-	ann.select_voice(true)
+	ann.select_voice(true,use_ash)
 	ann.mix(100.)
 	advance(12.)
 	flow.book.open()
@@ -249,6 +251,8 @@ func play_stream() -> void:
 	check(held and ann.active==story,"focus changes keep the original story")
 	check(ann.output.playing and ann.output.stream!=null,"playing a real story")
 	check(ann.output.get_playback_position()>0.,"the audio mixer consumed the story")
+	if ann.output.stream!=null and story!="":
+		check(ann.output.stream.resource_path==Ann.file(story,use_ash),"the selected assistant owns the decoded story")
 
 func check_stopped(label: String) -> void:
 	check(not ann.output.playing and ann.output.stream==null and not ann.visible and ann.caption=="",label)
@@ -272,11 +276,11 @@ func playback_exit() -> void:
 	flow.rest()
 	await check_stopped("entering the port stops real speech before arrival")
 	flow.title()
-	await play_stream()
+	await play_stream(true)
 	flow.begin_survival(Run.Voyage.NORMAL,false)
 	await check_stopped("direct launch stops real speech before the first flight tick")
 	flow.title()
-	await play_stream()
+	await play_stream(true)
 	flow.open_radio(false)
 	await check_stopped("crew handoff stops the story immediately")
 	ann.simulate = false
@@ -293,6 +297,8 @@ func playback_exit() -> void:
 	await create_timer(.16).timeout
 	ann.advance(.16)
 	var greeting := ann.active
+	if ann.output.stream!=null and greeting!="":
+		check(ann.output.stream.resource_path==Ann.file(greeting,true),"Ash stays on the channel through the crew handoff")
 	var position := ann.played
 	root.focus_exited.emit()
 	advance(15.)

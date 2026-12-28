@@ -285,6 +285,34 @@ func boot() -> void:
 			JOY_BUTTON_DPAD_DOWN: check(panel.chosen==1,"one gamepad detent per press after startup")
 			JOY_BUTTON_A: check(panel.page=="db","gamepad opens the highlighted database")
 			JOY_BUTTON_B: check(panel.page=="home" and panel.chosen==1,"gamepad returns to the previous row")
+	# Moving across the columns changes the speaker, keeping the personality row.
+	bridge.present(true,true)
+	Driver.settle(lab)
+	button_press(JOY_BUTTON_DPAD_RIGHT)
+	check(bridge.prompt.cursor==2,"d-pad right reaches Ash's system voice")
+	button_press(JOY_BUTTON_DPAD_DOWN)
+	button_press(JOY_BUTTON_A)
+	check(bridge.prompt.answer==3 and flow.assistant.ash and flow.assistant.warm,"gamepad selects warm Ash")
+	bridge.present(true,true)
+	Driver.settle(lab)
+	for i in 4:
+		key(KEY_TAB)
+		check(bridge.prompt.cursor==i,"keyboard traverses every voice")
+	key(KEY_LEFT)
+	check(bridge.prompt.cursor==1,"left keeps the personal row")
+	press.position = bridge.position+bridge.prompt.row(2).get_center()
+	press.pressed = true
+	lab._input(press)
+	press.position = bridge.position+bridge.prompt.row(3).get_center()
+	press.pressed = false
+	lab._input(press)
+	check(bridge.prompt.awaiting,"dragging from one voice to another cannot pick either")
+	press.position = bridge.position+bridge.prompt.row(2).get_center()
+	press.pressed = true
+	lab._input(press)
+	press.pressed = false
+	lab._input(press)
+	check(bridge.prompt.answer==2 and flow.assistant.ash and not flow.assistant.warm,"mouse selects system Ash")
 	flow.title()
 
 func training_pad() -> void:
