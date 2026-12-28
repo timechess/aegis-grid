@@ -2058,8 +2058,8 @@
 		},
 		"m047": {
 			"name": "Resonator",
-			"normal": "Chain 2 or 4 rams for +8 Vanguard if active.",
-			"elite": "Chain 2 or 4 rams for +16 Vanguard if active.",
+			"normal": "Rams 2 and 4 in a Vanguard chain each grant +8 Vanguard and +4 Carapace if active.",
+			"elite": "Rams 2 and 4 in a Vanguard chain each grant +16 Vanguard and +8 Carapace if active.",
 			"note": "A single chain can trigger at both the second and fourth ram.",
 			"story": "On the second blow to the bow, an empty crate jumped in the stern."
 		},
