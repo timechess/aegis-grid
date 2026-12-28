@@ -628,9 +628,9 @@ func transition_checks(elite: bool) -> void:
 	check(grants=={P.TIME:5*rank,P.WAVE:5*rank} and r.p.active(P.WAVE),"Clock and pulse guard activate Tides")
 	r = port_with({0:91,1:47,4:2},5,elite)
 	check(r.p.active(P.RAM) and r.p.active(P.REPAIR) and P.REPAIR in r.stack_targets(47),"Ram pair can build Carapace without Honor")
-	check(r.award(47,3)=={P.RAM:16*rank,P.REPAIR:8*rank} and r.award(47).is_empty(),"Resonator shares two triggers and gives half as much Carapace")
+	check(r.award(47,3)=={P.RAM:12*rank,P.REPAIR:8*rank} and r.award(47).is_empty(),"Resonator shares two triggers with separate Vanguard and Carapace awards")
 	r = port_with({0:32,1:47,4:2},5,elite)
-	check(r.award(47)=={P.RAM:8*rank} and r.p.layers[P.REPAIR]==0,"Resonator needs active Carapace to build armor")
+	check(r.award(47)=={P.RAM:6*rank} and r.p.layers[P.REPAIR]==0,"Resonator needs active Carapace to build armor")
 
 func _ready() -> void:
 	start_lab()
