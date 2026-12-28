@@ -73,15 +73,8 @@ func advance(delta: float) -> float:
 	if visible: queue_redraw()
 	return delta*(1.+6.*smoothstep(.24,.54,held_for))
 
-const OPTIONS := ["boot_system","boot_warm","boot_ash_system","boot_ash_warm"]
-
 func row(i: int) -> Rect2:
-	return Rect2(300+690*(i>>1),493+101*(i%2),630,86)
-
-func _hover() -> int:
-	for i in OPTIONS.size():
-		if row(i).has_point(spot): return i
-	return -1
+	return Rect2(462,471+106*i,996,89)
 
 func _button(e: InputEvent) -> HoldSource:
 	if e is InputEventKey and (e.keycode==KEY_SPACE or e.physical_keycode==KEY_SPACE): return HoldSource.SPACE
@@ -111,7 +104,7 @@ func handle(e: InputEvent) -> void:
 	if e is InputEventMouse:
 		spot = e.position
 		pointing = true
-		cursor = _hover()
+		cursor = 0 if row(0).has_point(spot) else (1 if row(1).has_point(spot) else -1)
 		if b==HoldSource.POINTER:
 			if e.is_pressed():
 				pressed = cursor if time>=SETTLE else -1
@@ -129,13 +122,8 @@ func handle(e: InputEvent) -> void:
 	match key:
 		KEY_1,KEY_KP_1: choose(0)
 		KEY_2,KEY_KP_2: choose(1)
-		KEY_3,KEY_KP_3: choose(2)
-		KEY_4,KEY_KP_4: choose(3)
-		KEY_UP: cursor = 1 if cursor<0 else cursor^1
-		KEY_DOWN: cursor = 0 if cursor<0 else cursor^1
-		KEY_LEFT: cursor = 0 if cursor<0 else cursor^2
-		KEY_RIGHT: cursor = 2 if cursor<0 else cursor^2
-		KEY_TAB: cursor = (cursor+1)%OPTIONS.size()
+		KEY_UP,KEY_LEFT: cursor = 1 if cursor<0 else 1-cursor
+		KEY_DOWN,KEY_RIGHT,KEY_TAB: cursor = 0 if cursor<0 else 1-cursor
 		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: choose(cursor)
 	queue_redraw()
 
@@ -148,35 +136,27 @@ func _draw() -> void:
 	var face: Font = mono if L.english else Art.Faces.display()
 	var title := L.msg("boot_expectation")
 	var em := L.fitted(face,title,914,36 if L.english else 44)
-	var pt := Vector2(321,356)
+	var pt := Vector2(495,408)
 	var width := face.get_string_size(title,0,-1,em).x
 	draw_string(face,pt,title,0,-1,em,Color(Art.Pale,a))
 	var blink := .76 if steady else .65+.35*cos(time*5.1)
 	draw_rect(Rect2(pt.x+width+12,pt.y-4,18,4),Color(Art.Ice,a*blink))
-	for j in 2:
-		var p := row(j*2).position+Vector2(21,-34)
-		var name_ := L.msg("boot_ann" if j==0 else "boot_ash")
-		var head: Font = mono if L.english else Art.Faces.display()
-		var pt_ := 24 if L.english else 30
-		var w := head.get_string_size(name_,0,-1,pt_).x
-		draw_string(head,p,name_,0,-1,pt_,Color(Art.Lit,a))
-		draw_line(p+Vector2(w+24,-8),p+Vector2(588,-8),Color(Art.Line,.82*a),1.)
-	for i in OPTIONS.size():
+	for i in 2:
 		var r := row(i)
-		var k := 1. if steady else smoothstep(.08+.075*(i%2),.29+.075*(i%2),time)
+		var k := 1. if steady else smoothstep(.1+.08*i,.30+.08*i,time)
 		var hot := i==cursor
 		var ink := Art.Frost if hot else Color("b5d6e4")
 		var tint := Color(Art.Ice,k*(1. if hot else .56))
-		var p := r.position+Vector2(21,54+roundf(7.*(1.-k)))
+		var p := r.position+Vector2(33,56+roundf(7.*(1.-k)))
 		if hot:
 			draw_rect(r,Color(Art.Ice,.15 if pressed==i else .069))
 			draw_line(r.position+Vector2(0,9),r.position+Vector2(0,r.size.y-9),tint,3.)
 		draw_string(mono,p,"%02d"%(i+1),0,-1,27,tint)
 		draw_line(p+Vector2(68,-25),p+Vector2(68,4),Color(tint,k*.45),1.5)
-		var line := L.msg(OPTIONS[i])
+		var line := L.msg("boot_system" if i==0 else "boot_warm")
 		var body: Font = mono if L.english else Art.Faces.body()
-		var size_ := L.fitted(body,line,506,24 if L.english else 30)
-		draw_string(body,p+Vector2(95,1),line,0,-1,size_,Color(ink,k))
+		var size_ := L.fitted(body,line,822,30 if L.english else 35)
+		draw_string(body,p+Vector2(103,1),line,0,-1,size_,Color(ink,k))
 	if pointing:
 		var arrow := PackedVector2Array([spot,spot+Vector2(0,22),spot+Vector2(6,15),spot+Vector2(15,15),spot])
 		draw_colored_polygon(arrow,Art.Ink)

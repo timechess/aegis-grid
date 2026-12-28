@@ -171,7 +171,8 @@ func menu() -> Array:
 func to_polar(i:int,count:int) -> float:
 	return (i-(count-1)*.5)*([0.,0.,.53,.48,.41,.322][count] as float)
 static func option_angle(row: int, bindings: bool) -> float:
-	return (row-3.5)*.177 if bindings else (row-4.5)*.14
+	# Space A/V hit areas evenly down the outside of the dial.
+	return (row-3.5)*.177 if bindings else asin((row-5.)*.11-.031)
 
 func target_angle() -> float:
 	if page in NAV:return to_polar(chosen,menu().size())

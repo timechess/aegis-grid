@@ -15,7 +15,7 @@ const ACTIONS := [
 ]
 const FIELDS := [
 	"settings_language","settings_display_mode","settings_window_size","settings_motion","settings_graphics",
-	"settings_master","settings_music","settings_effects","settings_ann","settings_subtitles",
+	"settings_master","settings_music","settings_effects","settings_ann","settings_subtitles","settings_assistant",
 ]
 const GRAPHICS := 4
 const MASTER := 5
@@ -23,7 +23,8 @@ const MUSIC := 6
 const EFFECTS := 7
 const VOICE := EFFECTS+1
 const CAPTIONS := VOICE+1
-const BIND := CAPTIONS+1
+const ASSISTANT := CAPTIONS+1
+const BIND := ASSISTANT+1
 const RESET := BIND+8
 const CANCEL := RESET+1
 const APPLY := RESET+2
@@ -45,7 +46,8 @@ func _ready() -> void:
 	hide()
 
 # The rotary console and the in-flight panel edit one preference model.
-static func caption_state(d: Prefs) -> String:
+static func audio_option(i: int, d: Prefs) -> String:
+	if i==ASSISTANT: return Lex.line("ash_name" if d.use_ash else "ann_name",d.english)
 	return Lex.line("settings_subtitles_off" if d.captions_off else "settings_subtitles_on",d.english)
 
 # Both editors listen for a single physical key. Shift is the only
@@ -144,7 +146,7 @@ func finish(commit: bool) -> void:
 func rect(i: int) -> Rect2:
 	if web and i<MASTER: return Rect2(282,295+62*(i if i<2 else i-1),622,54)
 	if i<MASTER: return Rect2(282,292+50*i,622,47)
-	if i<BIND: return Rect2(282,588+51*(i-MASTER),622,48)
+	if i<BIND: return Rect2(282,586+43*(i-MASTER),622,41)
 	if i<RESET: return Rect2(1024,302+66*(i-BIND),612,59)
 	return Rect2([282,1122,1360][i-RESET],882,[235,215,276][i-RESET],66)
 
@@ -177,6 +179,7 @@ func adjust(i: int,direction: int) -> void:
 		3: edit.steady = not edit.steady
 		GRAPHICS: edit.economy = not edit.economy
 		CAPTIONS: edit.captions_off = not edit.captions_off
+		ASSISTANT: edit.use_ash = not edit.use_ash
 		MASTER,MUSIC,EFFECTS,VOICE: volume(i,edit.levels[i-MASTER]+direction*5)
 	flow.lab.audio.notify("ui_detent",1.05 if direction>0 else 0.95)
 	queue_redraw()
@@ -326,12 +329,12 @@ func _draw() -> void:
 		var name := Lex.line(FIELDS[i] if i<BIND else ACTIONS[i-BIND],edit.english)
 		var mid_y := b.size.y*.5
 		label(p+Vector2(18,mid_y+8),name,23,Color("607b91") if disabled else (WHITE if lit else DIM),163 if i>=MASTER and i<=VOICE else 270)
-		if i<MASTER or i==CAPTIONS:
+		if i<MASTER or i in [CAPTIONS,ASSISTANT]:
 			if not disabled:
 				for side: int in [-1,1]:
 					var mid := p+Vector2(438+side*152,mid_y)
 					draw_polyline(PackedVector2Array([mid+Vector2(-side*7,-8),mid,mid+Vector2(-side*7,8)]),MINT if lit else DIM,2.2,true)
-			var value: String = caption_state(edit) if i==CAPTIONS else values[i]
+			var value: String = values[i] if i<MASTER else audio_option(i,edit)
 			label(p+Vector2(312,mid_y+8),value,24,Color("607b91") if disabled else (MINT if lit else WHITE),252,HORIZONTAL_ALIGNMENT_CENTER)
 		elif i<BIND:
 			var muted := (i==MASTER and edit.muted) or (i==MUSIC and edit.music_off)

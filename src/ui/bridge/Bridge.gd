@@ -245,7 +245,7 @@ func handle(event:InputEvent) -> void:
 			var cursor:=prompt.cursor
 			prompt.handle(event.xformed_by(Transform2D(0.,-position)) if event is InputEventMouse else event)
 			if was_waiting and not prompt.awaiting:
-				assistant_chosen.emit(prompt.answer%2==1,prompt.answer>=2)
+				assistant_chosen.emit(prompt.answer==1,panel.prefs.use_ash)
 				panel.sfx.play("lock",-4.)
 				if quick_start:
 					elapsed=16.5

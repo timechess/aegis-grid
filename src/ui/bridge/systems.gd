@@ -70,7 +70,7 @@ func equipment() -> void:
 			var y0:=c.y-111.*dir_-22.
 			stroke([x0+dir_*44,y0,x0,y0,x0,y0+dir_*40],Lit,2.4)
 		tag(c.x-116,c.y,Lex.legend("captions"),78,Dim if d.captions_off else Frost,232,1,heavy)
-		label(c.x-171,c.y+58,Settings.caption_state(d),24,Ice,342,1)
+		label(c.x-171,c.y+58,Settings.audio_option(active_row,d),24,Ice,342,1)
 		label(c.x-171,c.y+192,title,24,Lit,342,1)
 	elif prefs_tab:
 		if active_row in [1,2]:
@@ -86,7 +86,8 @@ func equipment() -> void:
 		else:
 			hull(0,c-Vector2(0,19),2.41,1.,.0,0. if d.steady else .29+.24*sin(tick*3.))
 			reticle(c-Vector2(0,19),113.)
-		label(c.x-225,c.y+150,opts[active_row],33,Pale,450,1)
+		var value:String=Settings.audio_option(active_row,d) if active_row==Settings.ASSISTANT else opts[active_row]
+		label(c.x-225,c.y+150,value,33,Pale,450,1)
 		label(c.x-171,c.y+201,title,23,Lit,342,1)
 	else:
 		hull(0,c+Vector2(0,-54),2.6,1.,0,.0)
@@ -103,7 +104,7 @@ func equipment() -> void:
 		var p:=c+n*466.
 		var x:=p.x+33.
 		var y:=p.y+6.
-		var half:=26. if prefs_tab else 32.
+		var half:=25. if prefs_tab else 32.
 		var hit:=not disabled and area(Rect2(p.x-12.,p.y-half,1745.-p.x+12.,half*2.),id)
 		var col:=Pale if adv or hit else Color("9cb8cc")
 		if disabled: col=Dim
@@ -115,8 +116,8 @@ func equipment() -> void:
 			halo(p,27,27,Color(Ice,.53))
 		if not prefs_tab:
 			label(1436,y,Msg.systems_bind_a_new_key if capture.action==j else Pref.caption(d.keys[j],d.english),24,Ice if adv else Dim,298,2)
-		elif j<5 or j==Settings.CAPTIONS:
-			var value:String=Settings.caption_state(d) if j==Settings.CAPTIONS else opts[j]
+		elif j<Settings.MASTER or j in [Settings.CAPTIONS,Settings.ASSISTANT]:
+			var value:String=opts[j] if j<Settings.MASTER else Settings.audio_option(j,d)
 			if disabled:label(1440,y,value,23,Dim,295,2)
 			else:label(1440,y,"‹    "+value+"    ›",23,Ice if adv else Lit,295,2)
 		else:

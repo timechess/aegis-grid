@@ -8,7 +8,7 @@ Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
 ## First flight
 
-Hold **Space**, the left mouse button or **A** on a controller to speed through startup. Release to resume normal speed. At startup, choose a flight assistant and a personality. Release the control, then click an answer. Keys **1 / 2** select Ann and **3 / 4** select Ash. The top row gives concise system reports. Choose the bottom row for a companion who shares stories. You can also use the arrow keys or D-pad and confirm with **Enter** or **A**. Your choice lasts for the session. Each assistant introduces themselves on your first link with them.
+Hold **Space**, the left mouse button or **A** on a controller to speed through startup. Release the control before answering. Ann is your first flight assistant. Each time you start the game, choose **1** for system reports or **2** for a more personal voice. You can click an answer or use the arrow keys or D-pad and confirm with **Enter** or **A**.
 
 Each launch picks one of 40 animated skies. Stars twinkle independently in fixed positions. The same planet turns in the window, revealing different coastlines in daylight or shadow. Set Motion to Reduced to pause the sky where it is. On desktop, choose Fullscreen to render the view at your desktop resolution.
 
@@ -83,6 +83,7 @@ Open **Settings** from the console or pause menu. On the first launch, Chinese s
 - **Graphics** defaults to **Full detail**. If heavy firefights slow the game down, try **Performance**. It simplifies backgrounds, exhaust trails and impact sparks while preserving attack warnings, hitboxes and combat timing. It also applies when spectating. You can use it with reduced motion.
 - **Defaults** keeps your language, difficulty and tutorial progress.
 - Drag the Master, Music and Effects sliders to hear the mix. Click Master or press **M** to toggle all audio. Click Music or press **B** to mute just the score and keep sound effects. Both shortcuts can be rebound.
+- To switch to Ash, open **Settings** on the console or pause menu. Change **Flight assistant** to **ASH** and choose **Apply**. You keep your current personality choice. The game remembers the assistant next time you start. Ann and Ash each introduce themselves on your first link.
 - Ann and Ash both speak English. Set **Assistant voice** to zero to mute your assistant. **Voice captions** follow the interface language and work independently. Raising the volume during a captioned line brings the audio in at the current position.
 - About 20 seconds after the cockpit link comes online, your assistant begins sharing stories or giving brief status reports, depending on the personality you chose. Using the console, browsing the database or returning to the window keeps the same timer running. Each line is followed by 20 to 30 seconds of quiet. Chatter stops when you start solo or co-op play and stays off in port.
 - Both assistants leave at least 8 seconds after a line ends or is cut short. Combat events during that gap are skipped. Switching away from the cockpit or co-op lobby pauses speech and captions together. They resume when you return. During fleet operations, the channel belongs to your crew.

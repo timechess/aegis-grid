@@ -11,6 +11,7 @@ const IDLE_REST_MAX := 30.
 var flow: Control
 var lab: Node
 var heard_intro := false
+var greeting_pending := false
 var crew_handoff := false
 var focused := true
 var idle := 0.
@@ -80,16 +81,27 @@ func dismiss_idle() -> void:
 	idle_rest = -1.
 
 func select_voice(kind: bool, use_ash := false) -> void:
-	reset_channel()
 	enabled = true
 	warm = kind
-	ash = use_ash
 	recent.clear()
+	heard_intro = false
+	greeting_pending = false
+	_use_voice(use_ash)
+
+func switch_assistant(use_ash: bool) -> void:
+	if not enabled or ash==use_ash: return
+	# Preserve the pilot's personality choice, combat cooldowns and post-speech gap.
+	_use_voice(use_ash)
+	greeting_pending = _in_cockpit()
+
+func _use_voice(use_ash: bool) -> void:
+	reset_channel()
+	ash = use_ash
+	last_was_idle = false
 	last.clear()
 	idle_played.clear()
 	last_idle = ""
 	idle_rest = -1.
-	heard_intro = false
 	idle = 0.
 
 func _introduced() -> bool:
@@ -98,6 +110,9 @@ func _introduced() -> bool:
 func greet() -> void:
 	if not enabled or heard_intro: return
 	heard_intro = true
+	_reserve_greeting()
+
+func _reserve_greeting() -> void:
 	if _introduced():
 		reserve("link",variant("link",4,2),INTRO,"link",.34,1.8)
 	else:
@@ -119,7 +134,8 @@ func _current_line() -> String:
 func _start() -> void:
 	next = _current_line()
 	super._start()
-	if next_scope=="stock": stock_at = timer
+	if next_scope=="link": greeting_pending = false
+	elif next_scope=="stock": stock_at = timer
 	elif active.begins_with("ann2_") and next_scope!="port":
 		calls[next_scope] = int(calls.get(next_scope,0))+1
 		if next_scope=="edge": recent["edge"] = timer
@@ -474,7 +490,9 @@ func advance(delta: float) -> void:
 	var place := _where()
 	# A launch flyby also uses the bridge, but belongs to the active voyage.
 	var in_menu := _in_cockpit()
-	if not in_menu: dismiss_idle()
+	if not in_menu:
+		greeting_pending = false
+		dismiss_idle()
 	audible = not lab.audio.muted and lab.preferences.levels[0]>0 and lab.preferences.levels[3]>0
 	captions = not lab.preferences.captions_off
 	# Freeze both the reservation expiry and the audio/caption timeline.
@@ -494,8 +512,11 @@ func advance(delta: float) -> void:
 	else: departure_line = ""
 	if place=="port" and _alone(): _shop()
 	if in_menu and focused and not lab.exiting and not lab.halted and not flow.bridge.silent and (audible or captions):
-		var topic := "catalog" if flow.book.visible else place
-		_idle_call("bridge" if topic=="" else topic,delta)
+		if greeting_pending:
+			if _valid("link",place) and next=="" and available(): _reserve_greeting()
+		else:
+			var topic := "catalog" if flow.book.visible else place
+			_idle_call("bridge" if topic=="" else topic,delta)
 	if place=="window": caption_y = 810.
 	elif place=="flight": caption_y = 130.
 	else: caption_y = 1014.

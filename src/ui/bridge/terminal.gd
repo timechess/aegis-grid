@@ -586,6 +586,8 @@ func _menu_key(key:Key) -> void:
 				draft.levels[digit-5]=clampi(draft.levels[digit-5]+5*step,0,100)
 				sfx.play("tune")
 				preview_levels(digit)
+			elif page=="settings" and pad_focus=="" and digit==Settings.ASSISTANT:
+				act("opt"+str(digit))
 			else:roll(step)
 		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
 			var rows:=menu()
@@ -684,6 +686,7 @@ func act(id:String,from_press:=false) -> void:
 					flow.lab.preview_mix(draft)
 					return
 			Settings.CAPTIONS:draft.captions_off=not draft.captions_off
+			Settings.ASSISTANT:draft.use_ash=not draft.use_ash
 			_:
 				release()
 				capture.action=k-Settings.BIND

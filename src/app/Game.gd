@@ -584,11 +584,13 @@ func preview_mix(prefs: Preferences) -> void:
 
 func apply_preferences(prefs: Preferences,initial := false) -> void:
 	var resize := initial or prefs.fullscreen!=preferences.fullscreen or prefs.resolution!=preferences.resolution
+	var change_assistant := prefs.use_ash!=preferences.use_ash
 	preferences = prefs
 	L.english = prefs.english
 	flow.book.last_view = -1
 	prefs.apply_controls()
 	preview_mix(prefs)
+	if change_assistant: flow.assistant.switch_assistant(prefs.use_ash)
 	if steady!=prefs.steady: set_steady(prefs.steady)
 	if economy!=prefs.economy: set_economy(prefs.economy)
 	if get_tree().current_scene==self:

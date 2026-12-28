@@ -175,9 +175,29 @@ func ash_admission() -> void:
 	flow.bridge.cover()
 	flow.bridge.present(true,true)
 	Driver.settle(lab,5)
-	Driver.key(lab,KEY_4)
+	Driver.key(lab,KEY_2)
+	Driver.settle(lab)
 	advance(.6)
-	check(ann.ash and ann.warm and ann.active=="first_link_warm_1","fourth prompt opens Ash's personal feed")
+	check(not ann.ash and ann.warm and ann.active.begins_with("link_warm_"),"Ann welcomes the returning pilot")
+	var panel := flow.bridge.panel
+	check(Driver.choose(lab,"settings"),"open assistant settings")
+	panel.act("opt"+str(panel.Settings.ASSISTANT))
+	check(not ann.ash and ann.active!="" and ann.visible,"draft change preserves speech and captions")
+	panel.act("apply")
+	Driver.settle(lab)
+	check(ann.ash and ann.warm and ann.active=="" and ann.next=="" and not ann.visible,"Apply discards the old voice and caption")
+	check(not lab.preferences.met_ash and ann.greeting_pending,"a pending welcome does not mark Ash as met")
+	advance(Ann.HARD_GAP-.01)
+	check(ann.active=="" and ann.next=="" and not ann.available(),"the entire eight-second gap survives a speaker change")
+	advance(.15)
+	check(ann.next=="first_link_warm_1" and not lab.preferences.met_ash,"Ash waits for a clear channel")
+	Driver.choose(lab,"settings")
+	advance(.6)
+	check(ann.next=="" and ann.active=="" and not lab.preferences.met_ash,"a canceled introduction is not consumed")
+	panel.act("back")
+	Driver.settle(lab)
+	advance(.6)
+	check(ann.ash and ann.warm and ann.active=="first_link_warm_1","Ash introduces himself on return to the cockpit")
 	check(ann.caption==Ann.AshChinese["first_link_warm_1"][0],"Ash speaks with his own Chinese captions")
 	check(lab.preferences.met_ash and lab.preferences.met_ann,"each assistant saves its own first meeting")
 	check(lab.preferences.draft(true).met_ash,"resetting settings keeps the introduction")
@@ -207,14 +227,54 @@ func ash_admission() -> void:
 	flow.bridge.cover()
 	flow.bridge.present(true,true)
 	Driver.settle(lab,5)
-	Driver.key(lab,KEY_3)
+	check(lab.preferences.use_ash,"the saved assistant owns the next startup")
+	Driver.key(lab,KEY_1)
 	advance(.6)
-	check(ann.ash and not ann.warm and ann.active.begins_with("link_sys_"),"third prompt opens Ash's returning system feed")
+	check(ann.ash and not ann.warm and ann.active.begins_with("link_sys_"),"first answer opens Ash's returning system feed")
 	if ann.active!="": check(ann.caption==Ann.AshEnglish[ann.active][0],"returning Ash has his own translation")
-	ann.select_voice(false)
+	var same: Game.Preferences = lab.preferences.draft()
+	lab.apply_preferences(same)
+	check(ann.active.begins_with("link_sys_") and not ann.greeting_pending,"unchanged settings preserve a live greeting")
+	var changed: Game.Preferences = lab.preferences.draft()
+	changed.use_ash = false
+	lab.apply_preferences(changed)
 	check(not ann.ash and ann.active=="" and not ann.available(),"switching to Ann clears Ash and keeps his gap")
+	lab.campaign = Run.new()
+	advance(.1)
+	check(not ann.greeting_pending,"no late greetings during a sortie")
+	lab.campaign = null
 	Game.L.english=false
 	silence()
+
+class UnsavedPreferences extends Game.Preferences:
+	func save() -> bool: return false
+
+func paused_switch() -> void:
+	var sheet := flow.settings
+	var pending := UnsavedPreferences.new()
+	pending.use_ash = true
+	var line := ann.active
+	var recent := ann.recent.duplicate()
+	var calls := ann.calls.duplicate()
+	check(not sheet.commit_preferences(lab,root,pending) and ann.active==line and not ann.ash,"failed save preserves the current speaker")
+	Driver.key(lab,KEY_ESCAPE)
+	check(lab.halted,"pause during a report")
+	sheet.open()
+	sheet.choose(sheet.ASSISTANT)
+	sheet.choose(sheet.APPLY)
+	check(ann.ash and not ann.warm and not ann.greeting_pending and lab.halted,"pause can switch to system Ash silently")
+	check(ann.active=="" and not ann.visible and not ann.available(),"switch stops the outgoing report and clears its captions")
+	check(ann.calls==calls and ann.recent==recent,"switch does not reset alert budgets or cooldowns")
+	Driver.key(lab,KEY_ESCAPE)
+	advance(Ann.HARD_GAP+.1)
+	check(ann._where()=="flight" and ann.active=="" and ann.next=="","no link after unpausing")
+	check(ann.reserve("ann2_drive",1,Ann.NOTICE,"flight",0.,1.),"Ash accepts the next in-flight event")
+	advance(.1)
+	check(ann.active=="ann2_drive_sys_1" and ann.caption==Ann.AshChinese[ann.active][0],"the next flight call uses Ash's voice and captions")
+	var restored: Game.Preferences = lab.preferences.draft()
+	restored.use_ash = false
+	lab.apply_preferences(restored)
+	check(not ann.ash and not ann.greeting_pending and not lab.preferences.met_ash,"flight calls never consume the first introduction")
 
 func dock_and_sortie() -> void:
 	lab.campaign = Run.new()
@@ -277,6 +337,7 @@ func dock_and_sortie() -> void:
 	check(ann.next=="" and ann.departure_line=="","no extra handoff during a report")
 	if flow.bridge.departing: flow.bridge.finish_departure(true)
 	check(lab.sector!=null,"voyage reaches live combat")
+	if not ann.ash: paused_switch()
 
 func late_changes() -> void:
 	silence()
