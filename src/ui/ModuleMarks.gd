@@ -4,6 +4,8 @@ extends RefCounted
 # authored on a 100-unit square. Empty space is transparent at every scale.
 const Glyphs := preload("ModuleGlyphs.gd")
 const SIZES := [32,40,48,56,64,80,96,112,144,176,224,288,384]
+const ARCHIVE_SIZES := [144,176,224,288,384]
+const ARCHIVE_DIR := "res://assets/module_marks"
 static var cache := {}
 
 # A frame identifies the shop tier. The gold outline of an entire fitted
@@ -79,9 +81,21 @@ static func paint(canvas: Control, n: int, center: Vector2, side: float, frame :
 			break
 	var key := Vector3i(n,size,int(frame))
 	if not cache.has(key):
-		var image := raster(n,size,frame)
+		var image := load_archive_icon(n,size) if not frame and size in ARCHIVE_SIZES else null
+		if image==null: image = raster(n,size,frame)
 		cache[key] = ImageTexture.create_from_image(image)
 	canvas.draw_texture_rect(cache[key],Rect2(center-Vector2.ONE*side*0.5,Vector2.ONE*side),false)
+
+static func archive_path(n: int, size: int) -> String:
+	return ARCHIVE_DIR+"/%d-%d.mark"%[n,size]
+
+static func load_archive_icon(n: int, size: int) -> Image:
+	# Only the release staging area contains the lossless WebP files.
+	var path := archive_path(n,size)
+	if not FileAccess.file_exists(path): return null
+	var image := Image.new()
+	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path))!=OK: return null
+	return image if image.get_size()==Vector2i(size,size) else null
 
 static func raster(n: int, size: int, frame := false) -> Image:
 	var img := Image.new()

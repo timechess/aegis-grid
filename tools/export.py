@@ -265,6 +265,7 @@ def stage_game(args, stage, desktop):
     check_presets(stage, args.platforms, version)
     engine = [args.godot, "--headless", "--path", str(stage)]
     run("Godot import", *engine, "--import")
+    run("Bake module icons", *engine, "--script", str(ROOT / "tools/BakeModuleMarks.gd"))
     return engine, version
 
 
