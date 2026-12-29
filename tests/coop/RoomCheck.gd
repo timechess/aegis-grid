@@ -907,6 +907,46 @@ func captain_timeout() -> void:
 		else:
 			check(link.promoted and link.captain==2 and link.relocated==[2,3],"host timeout transfers signaling only to the remaining seats")
 
+# The last captain broadcast can reach just one of the other two seats.
+# Exercise the wire exchange, including a result already visible to seat 3.
+func recover_publication() -> void:
+	for result: bool in [false,true]:
+		start(3)
+		battle(15)
+		if result:
+			hit(3,ids(3))
+			while room.shell_left()<room.s.core.hp:
+				hit(3,[],false,room.shell_left())
+		var next := replica(2)
+		var link := next.radio as TestLink
+		link.links[3] = {"open":true,"heard":next.now}
+		if result: hit(3,[],false,room.s.core.hp)
+		else: hit(3,[],true)
+		var witness := replica(3)
+		var peer := witness.radio as TestLink
+		next._connection()
+		check(link.last.size()==4 and link.last[0]=="catch_up","request the last publication from the surviving crew")
+		witness._message(2,link.last)
+		check(peer.last.size()==5 and peer.last[0]=="recovery","send the missing captain publication to the next captain")
+		var outage := next.paused
+		var rev: int = next.room.s.rev
+		next.now += 600
+		next._message(4,peer.last)
+		next._message(3,["state",room.s,room.remaining(),0,0])
+		check(next.room.s.rev==rev,"a stranger cannot relay and a witness cannot act as captain")
+		next._message(3,peer.last)
+		check(next.room.s.rev==room.s.rev and next.room.s.pilots[3].ack==room.s.pilots[3].ack,"keep acknowledged input")
+		if result:
+			check(next.room.s.stage=="end" and next.room.s.win and not next.paused,"winning snapshot ends the freeze")
+			continue
+		check(not next.room.playing(3) and next.paused==outage,"lost seat remains down without extending the grace period")
+		next.now = outage+Party.GRACE
+		link.links[3].heard = next.now
+		next.pump(next.now)
+		check(next.captain() and not next.paused and not next.room.playing(3),"no resurrection on captain change")
+		next.room.step(next.room.now+30000)
+		check(next.room.playing(3) and next.room.s.pilots[3].get("returns",0)==1,"normal timed revival after migration")
+
 func frozen_handoff() -> void:
 	start(3)
 	battle(1)
@@ -1483,6 +1523,7 @@ func _initialize() -> void:
 	bounded_pause()
 	signal_deadline()
 	captain_timeout()
+	recover_publication()
 	frozen_handoff()
 	simultaneous_departures()
 	slow_peer()

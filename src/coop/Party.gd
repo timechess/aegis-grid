@@ -228,14 +228,23 @@ func _change_captain() -> void:
 func _state(k: int, msg: Array) -> void:
 	if msg.size()!=5 or not msg[1] is Dictionary or not msg[2] is int or not msg[3] is int or not msg[4] is int: return
 	var next: Dictionary = msg[1]
+	var recovery: bool = msg[0]=="recovery"
+	if recovery and (not paused or closing or not joined() or missing!=room.s.host or not _silent(missing)): return
 	if not Room.readable(next,self_id) or next.get("auto",false)!=automatic: return
 	var handoff := false
 	if room.s.is_empty():
 		if k!=radio.captain or k!=next.host or next.stage!="lobby": return
 	else:
-		if k!=room.s.host or next.id!=room.s.id or next.rev<room.s.rev or next.seq<room.s.seq: return
-		handoff = next.term==room.s.term+1 and not next.pilots.has(k)
-		if not handoff and (next.term!=room.s.term or next.host!=k): return
+		if next.id!=room.s.id or next.rev<room.s.rev or next.seq<room.s.seq: return
+		if recovery:
+			# A peer can relay a newer publication from this same captain.
+			# It cannot transfer authority, unfreeze play or reset the timer.
+			if k==self_id or k==missing or not room.s.pilots.has(k) or not next.pilots.has(k): return
+			if next.rev==room.s.rev or next.term!=room.s.term or next.host!=missing: return
+		else:
+			if k!=room.s.host: return
+			handoff = next.term==room.s.term+1 and not next.pilots.has(k)
+			if not handoff and (next.term!=room.s.term or next.host!=k): return
 	var was_paused := paused!=0
 	if not room.s.is_empty():
 		for member: int in room.s.order:
@@ -245,15 +254,16 @@ func _state(k: int, msg: Array) -> void:
 	var left := clampi(msg[2],0,Room.LONGEST_MS)
 	# A delayed heartbeat cannot reopen a closed shop. Pausing the room
 	# moves the deadline, but does not roll the last second back.
-	if room.port_locked() and next.seq==room.s.seq: left = mini(left,room.remaining())
+	if (recovery or room.port_locked()) and next.seq==room.s.seq: left = mini(left,room.remaining())
 	room.restore(next,left,now)
 	if room.s.stage!="lobby": radio.locked = true
 	if room.s.stage=="end": radio.stop_signaling()
-	if msg[3] and next.stage!="end":
+	if next.stage=="end" or (not recovery and not msg[3]):
+		_clear_pause()
+	elif not recovery:
 		missing = msg[3]
 		rejoin_left = msg[4]
 		paused = now
-	else: _clear_pause()
 	if handoff:
 		_send(k,["handoff",next.term])
 		_change_captain()
@@ -312,7 +322,12 @@ func _message(k: int, msg: Array) -> void:
 			if not room.s.pilots.has(k) or room.s.pilots[k].life<=0: return
 			if msg.size()==3 and msg[1] is int and msg[1]==room.s.seq and msg[2] is Array and dock_inbox.size()<8:
 				dock_inbox.append([k,msg[2]])
-		"state": _state(k,msg)
+		"state","recovery": _state(k,msg)
+		"catch_up":
+			# A final result still travels over the existing data channels.
+			if not joined() or captain() or k==self_id or k==room.s.host or not room.s.pilots.has(k): return
+			if msg.size()==4 and msg[1]==room.s.id and msg[2]==room.s.term and msg[3] is int and msg[3]<room.s.rev:
+				_send(k,["recovery",room.s,room.remaining(),0,0])
 		"relocate":
 			if joined() and k==room.s.host and room.s.stage!="end" and msg.size()==4 and msg[1]==room.s.term and msg[2] is String and msg[3] is String:
 				radio.follow(msg[2],msg[3],now)
@@ -391,6 +406,12 @@ func _connection() -> void:
 		paused = now
 		missing = lost
 	rejoin_left = maxi(0,paused+GRACE-now)
+	# A captain can disconnect halfway through a broadcast. Before electing
+	# a replacement, recover the last acknowledged choices, deaths or result.
+	if lost==s.host and (paused==now or now-last_beat>=HEARTBEAT):
+		for k: int in s.order:
+			if k!=self_id and k!=lost and not _silent(k):
+				_send(k,["catch_up",s.id,s.term,s.rev])
 	if rejoin_left==0:
 		# Full mesh is already live between survivors. Seat order breaks ties.
 		var was_captain: bool = lost==s.host
