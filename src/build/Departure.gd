@@ -99,5 +99,6 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 	result.payment = charge*qty
 	for t: int in targets:
 		var amount_for := (8 if rank else 4) if n==157 and t>=6 else amount
+		if spec.has("also_amount") and t==spec.also: amount_for = r.stack_value(n,t)
 		result.grants[t] = mini(amount_for*qty,ceiling) if ceiling>0 else amount_for*qty
 	return result

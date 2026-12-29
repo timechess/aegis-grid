@@ -29,11 +29,13 @@ func obtain() -> void:
 		r.replace_offer(1,10)
 		r.buy(1)
 		r.sell(8)
-		check(r.p.layers[P.ETCH]==9*(j+1) and r.p.layers[P.ASH]==3*(j+1),"repeat purchase %d"%j)
+		check(r.p.layers[P.ETCH]==9*(j+1) and r.p.layers[P.ASH]==3*(j+1)
+				and r.p.layers[P.REPAIR]==2*(j+1),"new model after selling the only copy %d"%j)
 	check(r.uses.get(34)==6 and r.uses.get(77)==6 and r.uses.get(10)==6,"no model or port cap")
 	r = sample([34])
 	for j in 3: r.reward(10)
-	check(r.at(8)==10 and r.slots[8].elite and r.uses[34]==1 and r.p.layers[P.ETCH]==14 and r.p.layers[P.ASH]==12,"third copy resolves once at elite rank")
+	check(r.at(8)==10 and r.slots[8].elite and r.uses[34]==1 and r.p.layers[P.ETCH]==14
+			and r.p.layers[P.ASH]==12 and r.p.layers[P.REPAIR]==2,"third copy resolves once at elite rank")
 	if r.pending.size():
 		r.choose(0)
 		check(r.uses[34]==2,"discovery is a separate acquisition")
@@ -52,7 +54,61 @@ func obtain() -> void:
 	check(r.burden.offer(r),"offer a fourth-wave reward")
 	var choice := 1 if r.burden.choices[0].id==34 else 0
 	check(r.burden.accept(r,choice) and not r.burden.accept(r,choice),"commit one reward before opening the hold")
-	check(r.uses.get(34)==1 and r.p.layers[P.ETCH]==2,"receiving a new model from a boss counts once")
+	check(r.uses.get(34)==1 and r.p.layers[P.ETCH]==2 and r.p.layers[P.REPAIR]==2,"receiving a new model from a boss counts once")
+
+func survival_growth() -> void:
+	# The native pairs work even when those stand-alone minor cards are banned.
+	var r := Run.new()
+	r.set_bans([P.RAM,P.TIME,P.FOLD,P.REPAIR,P.WAVE,P.COOL,P.SHARE])
+	for i in 6:
+		var n: int = [19,128,34,166,39,129][i]
+		check(n not in r.blocked,"an open major retains its printed minor "+str(n))
+		r.slots[i] = r.card(n)
+		r.pool[n] -= 1
+	r.slots[0].added = [P.REPAIR] # a badge applied before the new print
+	r.rebuild()
+	check(r.p.pieces[P.REPAIR]==4 and r.p.pieces[P.WAVE]==2 and r.p.pieces[P.COOL]==1,
+			"the earlier Carapace transfer counts once and cooling stays on 19")
+	check(86 in r.blocked and 144 in r.blocked and 6 in r.blocked and 3 in r.blocked,
+			"no bypass of banned majors or pure minors")
+	r = sample([19])
+	check(r.award(19)=={P.HEAT:5,P.REPAIR:4} and r.uses[19]==1,"a cooling cycle banks both printed rewards")
+	check(not r.p.active(P.REPAIR) and r.p.armor==P.ARMOR,"banked armor needs a second model")
+	r.slots[1] = r.card(128)
+	r.rebuild()
+	check(r.p.active(P.REPAIR) and is_equal_approx(r.p.armor,112.4),"128 activates the exact banked amount")
+	r.exchange(1,8)
+	check(not r.p.active(P.REPAIR) and r.p.layers[P.REPAIR]==4 and r.p.armor==P.ARMOR,"cargo cannot spend or erase the bank")
+	r.p.layers[P.HEAT] = P.LAYER_CAP
+	r.p.layers[P.REPAIR] = P.LAYER_CAP-1
+	check(r.award(19)=={P.REPAIR:1} and r.uses[19]==2 and r.gains[19]==10,"the per-recipient cap cannot erase the last armor grant")
+	check(r.award(19).is_empty(),"no third trigger")
+
+	r = sample([6,124,106,0,89,89])
+	check(Run.Port.Departure.quote(r,6).grants.is_empty(),"one shield model twice is not two working sockets")
+	r = sample([6,124,106,0,89,51])
+	r.events.temporary = [0]
+	r.rebuild()
+	var offer := Run.Port.Departure.quote(r,6)
+	check(offer.grants=={P.FOLD:8,P.WAVE:2} and r.uses.is_empty(),"preview is per recipient and does not spend a launch")
+	r.leave()
+	check(r.p.layers[P.FOLD]==16 and r.p.layers[P.WAVE]==4 and r.uses.get(6)==1
+			and r.events.repeats.get(6)==1,"124 repeats exactly the two quoted amounts")
+	var layers := r.p.layers.duplicate()
+	r.reset_battle()
+	check(r.p.layers==layers and r.p.active(P.WAVE),"restarting the wave cannot repeat a launch")
+
+	r = sample([39,129,5])
+	r.p.free = 2
+	check(r.refresh() and r.refresh(),"use two free refreshes")
+	check(r.p.layers[P.WAVE]==4 and r.p.layers[P.FLAME]==8 and r.uses[39]==2
+			and not r.flight_growth(39),"preflight grants spend the same two chances as combat")
+	r = sample([34,166,110])
+	r.reward(10)
+	r.reward(10)
+	check(r.uses.get(34)==1 and r.p.layers[P.REPAIR]==2 and r.p.advanced(P.REPAIR),
+			"keeping a duplicate does not refresh model discovery")
+	check(r.p.layers[P.ETCH]==8 and r.p.layers[P.ASH]==6,"the original purchase grants are preserved")
 
 func layout() -> void:
 	var r := sample([3,33,48,103,64,52,38,99],S.RELAUNCH,14)
@@ -90,7 +146,7 @@ func layout() -> void:
 	check(not r.actions.available() and not r.actions.battle(S.PRISM),"dropping a tier cannot farm both faces")
 	r.exchange(0,8)
 	r.leave()
-	check(r.gains.get(45)==8 and r.gains.get(6)==4,"held shield slots and full bays")
+	check(r.gains.get(45)==8 and r.gains.get(6)==5 and r.uses.get(6)==1,"held shield slots, one launch for both Prism and Tides")
 	r = sample([6,0,0,0,1,2],S.PRISM,3)
 	check(not r.use_strategy([4]) and r.p.funds==40 and r.at(4)==1,"odd docks cannot swap")
 	r = sample([6,0,0,0,1,2],S.PRISM,4)
@@ -304,6 +360,7 @@ func _ready() -> void:
 	layers_of_rules()
 	layers_and_costs()
 	obtain()
+	survival_growth()
 	layout()
 	relay_descriptions()
 	shops()

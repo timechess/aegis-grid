@@ -250,7 +250,8 @@ func triggers(elite: bool) -> void:
 	fx.recovery()
 	check(run.uses.get(79)==1 and not run.uses.has(6),"79 only pays once per fight")
 	equip([6,79,0,0,51,30,89],elite)
-	check(run.gains.get(6)==(8 if elite else 4),"6 rewards the filled shield pair before combat")
+	check(run.gains.get(6)==(10 if elite else 5) and p.layers[P.WAVE]==(2 if elite else 1)
+			and not p.active(P.WAVE),"6 banks Tides from the same filled shield pair before combat")
 	equip([79],elite)
 	d.shield = 0
 	fx.paid(1,true)

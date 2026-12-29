@@ -148,7 +148,8 @@ func full_heat_combo() -> void:
 		heat_step(false)
 		fx.recovery()
 		if s.heat<=s.VENT_AT: break
-	check(fx.heat.anneal_end>lab.tick and run.gains.get(68,0)==5 and run.gains.get(19,0)==5,"a natural cooldown through 60% and 45 heat pays 19 and primes 101 once")
+	check(fx.heat.anneal_end>lab.tick and run.gains.get(68,0)==5 and run.gains.get(19,0)==9
+			and p.layers[P.REPAIR]==4 and run.uses.get(19)==1,"one natural cooling cycle banks Carapace, pays Redline and primes 101")
 	fx.laser(fx.fire(Z,R,false,true,false,10))
 	check(a.hp<3000 and b.hp<3000 and fx.heat.anneal_end<0,"101 pierces after a natural cooling cycle")
 	var cuts := PackedVector2Array()
@@ -293,9 +294,11 @@ func ribbons() -> void:
 	for i in 2:
 		fx.block(Z,2,R,true)
 		fx.block(Z,3,R,true)
-	check(p.layers[P.FLAME]==7 and not run.uses.has(66),"66 separates consecutive drifts")
+	check(p.layers[P.FLAME]==7 and p.layers[P.WAVE]==2 and run.uses.get(39)==1
+			and not run.uses.has(66),"39 pays once while 66 separates consecutive drifts")
 	fx.block(Z,3,R,true)
-	check(p.layers[P.FLAME]==7 and p.layers[P.REPAIR]==4 and p.layers[P.WAVE]==4 and run.gains[66]==8 and run.uses[66]==1,"66 pays for the third interception from one drift")
+	check(p.layers[P.FLAME]==7 and p.layers[P.REPAIR]==4 and p.layers[P.WAVE]==6
+			and run.gains[66]==8 and run.uses[66]==1 and run.uses[39]==1,"66 adds four Tides on the third interception, no repeat of 39")
 	equip([96,85,19,1])
 	p.layers[P.AIM] = 40
 	p.compile_stats()

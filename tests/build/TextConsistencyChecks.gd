@@ -60,6 +60,9 @@ func grade(id: int, card: Dictionary, rank: int) -> void:
 			# 79 lists its departure bonus before its in-flight award.
 			check(not awards.is_empty() and awards[-1 if id==79 else 0].get_string(1).to_int()==amount,
 					"%d rank %d expected a grant of %d / %s" % [id,rank,amount,description])
+			if card.has("also_amount"):
+				check(awards.size()==2 and awards[1].get_string(1).to_int()==card.also_amount*rank,
+						"%d rank %d secondary grant / %s" % [id,rank,description])
 	if id==71:
 		var seconds := float(card.cd)/60.0
 		check(card.per_target_cd and contains_unit(line,seconds," 秒") and contains_unit(english,seconds,"s"),label+" cooldown")

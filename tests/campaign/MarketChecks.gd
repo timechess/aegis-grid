@@ -35,7 +35,8 @@ func distribution() -> void:
 			check(limit>0 and d.amount>0 and (d.target<0 or d.target in tags),"valid award "+str(n))
 		if n!=Run.TRANSFER and not tags.is_empty():
 			if tags[0]<6:
-				check((P.REPAIR in tags)==(n in [20,47,91,110]) and (P.WAVE in tags)==(n in [2,3,60,95,106,108,109]),"limited shield bridges only")
+				check((P.REPAIR in tags)==(n in [19,20,34,47,91,110,128,166])
+						and (P.WAVE in tags)==(n in [2,3,6,39,60,95,106,108,109,129]),"defensive badges on the designated major models only")
 			elif P.REPAIR in tags or P.WAVE in tags:
 				check((P.AIM in tags or P.VOLLEY in tags or P.ASH in tags)==(n in [157,161]),"dedicated bridges between offensive and defensive small factions")
 

@@ -39,7 +39,7 @@ func supply_mix() -> void:
 		else: pure += 1
 	check(finishers==[6,6,6,7,6,5],"combat-only supply after retirement")
 	check(single_minors.size()>=6,"single-badge designs span multiple minor pacts")
-	check(widths==[1,84,62,1],"one dynamic credential, one model with three printed badges")
+	check(widths==[1,78,67,2] and Run.DATA[19].tags==[P.HEAT,P.COOL,P.REPAIR] and Run.DATA[90].tags==[P.ETCH,P.ASH,P.VOLLEY],"only the cooling and mark models have three printed badges")
 	check(Run.DATA[87].tags==[P.FUEL,P.ASH],"ring scales with fuel and its trail can earn Ash")
 	# Tiers 1–3: dial +3, rangefinder -4. Tiers 4–6: trail overlap +4, resonator -4.
 	check(pure==69 and early==11 and gain==[112,204],"supply curve")

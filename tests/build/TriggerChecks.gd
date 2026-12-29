@@ -152,7 +152,8 @@ func thermal() -> void:
 	s.cooled = 2
 	fx.growth.thermometer(false)
 	fx.growth.thermometer(false)
-	check(run.gains.get(19,0)==5 and not run.gains.has(68),"19 pays once at 60%, no lock required")
+	check(run.gains.get(19,0)==9 and p.layers[P.HEAT]==5 and p.layers[P.REPAIR]==4
+			and not run.gains.has(68),"19 pays both recipients once at 60% without locking")
 
 func graze() -> void:
 	equip([0,0,117,84,92,112])
@@ -1308,6 +1309,29 @@ func boss_transition() -> void:
 		sector.resolve(lab.ship,lab.ship.pos)
 		check(sector.boss!=null and sector.shield==10 and sector.armor==20 and lab.ship.fuel==25,"no free boss supplies at wave %d"%stage)
 
+func defensive_rewards() -> void:
+	equip([19,125,128,1],true)
+	check(p.advanced(P.REPAIR) and run.trigger_limit(19)==4,"one model per badge, two extra cooling cycles")
+	for i in 5: fx.growth.record(Run.Catalog.Event.DEEP_COOL)
+	check(run.uses.get(19)==4 and p.layers[P.HEAT]==40 and p.layers[P.REPAIR]==32,
+			"extra cooling cycles retain distinct elite amounts and share one cap")
+	equip([39,125,129,97],true)
+	run.port.refresh(false)
+	check(run.trigger_limit(39)==2 and run.uses[39]==1 and p.layers[P.WAVE]==4,
+			"hybrid growth gets no extra flight charge from the socket")
+	p.lock_layers = true
+	fx.drift(false)
+	fx.block(Z,1,R,true)
+	check(run.uses[39]==1 and p.layers[P.WAVE]==4 and p.layers[P.FLAME]==8,
+			"joint defense never spends the remaining hybrid charge")
+	p.lock_layers = false
+	fx.drift(false)
+	fx.block(Z,2,R,true)
+	fx.drift(false)
+	fx.block(Z,3,R,true)
+	check(run.uses[39]==2 and p.layers[P.WAVE]==8 and p.layers[P.FLAME]==16,
+			"one free refresh and the first real intercept share the elite payout")
+
 func event_rewards() -> void:
 	equip([5,78])
 	s.perfect_turn = true
@@ -1435,6 +1459,7 @@ func simultaneous_returns() -> void:
 
 func _ready() -> void:
 	start_lab()
+	defensive_rewards()
 	event_rewards()
 	boss_transition()
 	entry_lance()

@@ -1820,8 +1820,8 @@
 		},
 		"m006": {
 			"name": "Tide Gauge",
-			"normal": "Launch with both shield slots full for +4 Prism.",
-			"elite": "Launch with both shield slots full for +8 Prism.",
+			"normal": "Launch with both shield slots full for +4 Prism and +1 Tides.",
+			"elite": "Launch with both shield slots full for +8 Prism and +2 Tides.",
 			"note": "Each shield slot needs a different active module.",
 			"story": "When the shield halves meet, a ripple runs down the seam from bow to stern."
 		},
@@ -1883,8 +1883,8 @@
 		},
 		"m019": {
 			"name": "Melt Pact",
-			"normal": "At 90% heat, stop firing and cool naturally to 60% for +5 Redline.",
-			"elite": "At 90% heat, stop firing and cool naturally to 60% for +10 Redline.",
+			"normal": "Cool naturally from 90% heat to 60% for +5 Redline and +4 Carapace.",
+			"elite": "Cool naturally from 90% heat to 60% for +10 Redline and +8 Carapace.",
 			"note": "Overheating resets progress. Overdrive pauses it.",
 			"story": "Only when the walls glowed like daylight did the rival labs compare thermometers."
 		},
@@ -1967,8 +1967,8 @@
 		},
 		"m034": {
 			"name": "Overprint",
-			"normal": "Gain +2 Etch whenever you acquire a model you do not already own.",
-			"elite": "Gain +4 Etch whenever you acquire a model you do not already own.",
+			"normal": "Acquire a model you don't own for +2 Etch and Carapace.",
+			"elite": "Acquire a model you don't own for +4 Etch and Carapace.",
 			"note": "Cargo counts. Selling the last copy makes the model eligible again.",
 			"story": "Write twice in the same furrow and the thickest plate becomes a sheet of paper."
 		},
@@ -2002,8 +2002,8 @@
 		},
 		"m039": {
 			"name": "Deflector",
-			"normal": "Free rerolls and drift trail blocks give +4 Comet.",
-			"elite": "Free rerolls and drift trail blocks give +8 Comet.",
+			"normal": "Free rerolls and drift trail blocks give +4 Comet and +2 Tides.",
+			"elite": "Free rerolls and drift trail blocks give +8 Comet and +4 Tides.",
 			"note": "Free rerolls and blocks share 2 uses. Only one block per wave counts.",
 			"story": "Some flames stayed outside the shield. They met the enemy light before the alarm could sound."
 		},
