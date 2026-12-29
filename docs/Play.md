@@ -57,7 +57,7 @@ You choose a strategy and manage purchases, fittings and Ordeals. In flight, the
 
 During a phase change, Autopilot reads each warning and turns, coasts or brakes to avoid the next strike. It keeps steering while the boss is invulnerable. Your speed and remaining fuel affect which gaps the ship can reach.
 
-With advanced Vanguard, Autopilot leads a moving boss, closes under shield and ignites just before contact. After a rebound it can line up a second ram if there’s enough fuel and time. It can also aim for the dragon’s exposed gold segments.
+Autopilot starts attempting rams as soon as Vanguard activates. If Comet is also active, it favors jets until Vanguard advances. For a ram, it leads a moving boss, closes under shield and ignites just before contact. After a rebound it can line up a second ram if there’s enough fuel and time. It can also aim for the dragon’s exposed gold segments.
 
 Solo pilots have unlimited time in port. Regular waves last two minutes. Boss waves allow three minutes, including the guards. Esc pauses the fight and the clock.
 
@@ -114,7 +114,7 @@ Direct joins also work on networks that block multicast. If the host has multipl
 
 ## Solo saves and reference
 
-In a solo voyage or solo Autopilot run, the large **Combat stacks** number shows what you actually gained during the fight, after caps. Launch bonuses appear separately. The list on the right shows gains by protocol. Click **By module** or press **Tab** to see which modules contributed when that breakdown is available. On waves 1–14, the panel flags gains lost on defeat. A wave 15 defeat omits the stack panel.
+In a solo voyage or solo Autopilot run, the large **Combat stacks** number shows what you actually gained during the fight, after caps. Launch bonuses appear separately. The list on the right shows gains by protocol. Click **By module** or press **Tab** to see which modules contributed when that breakdown is available. On waves 1–14 you keep earned stacks after destruction or timeout if you have Defense left. Regrouping on wave 15 restores your ship to its state before launch. Launch bonuses are calculated again and stacks from that failed fight do not carry over. A wave 15 defeat omits the stack panel.
 
 After a win, press **Enter** to take the highlighted action on the right, such as returning to the dock or collecting a reward. Use the arrow keys to select **Save & Exit to Title** on the left. In co-op, the waiting screen, wave result and boss standings show your own gains. A final defeat shows the reason and damage standings only. The protocol and module columns break down the same total. Joint defense adds no stacks.
 
@@ -161,13 +161,13 @@ Pixel distances in this guide refer to the game world. Zooming out leaves them u
 - **Comet** can fight at range. With Comet Clip, gun hits splash for 4 seconds after a wrap, even if your trail never touches an enemy. For close combat, pair Loop Gate with Arc Lance. Land a shielded ram within 2 seconds of wrapping to build both Comet and Vanguard stacks.
 - With Comet, drifts restore 5 fuel, or 13 in total for a perfect drift. Three burns on one ship in two seconds trigger a burst for 240% trail damage. Nearby ships take half.
 - Volley and the drift engine fire side shots for 40% of gun damage at launch. Critical hits and Prism damage on impact do not increase that amount.
-- A successful shielded Vanguard dash ram grants **0.4 seconds** of protection. Hitting the same target again within 1.75 seconds grants **0.2 seconds** and preserves any longer protection. Solid hulls still push you away during protection and impact cooldowns. A shielded Vanguard dash can pierce light wings. A precise ram clears ordinary shots in the forward semicircle within 120 pixels. Fuel recovery on a precise ram requires a module.
+- A successful shielded Vanguard dash ram grants **0.4 seconds** of protection. Hitting the same target again within 1.75 seconds grants **0.2 seconds** and preserves any longer protection. Solid hulls still push you away during protection and impact cooldowns. A fast deflection without damage shows a pale blue arc. Impact cooldowns leave your gun free to deal damage. A shielded Vanguard dash can pierce light wings. A precise ram clears ordinary shots in the forward semicircle within 120 pixels. Fuel recovery on a precise ram requires a module.
 
 ### Build around a maneuver
 
-**Redline** raises gun damage and fire rate as heat builds. Each shot adds 4 heat, except during overdrive or when a shot is heat-free. Gold wing edges mark peak power at 75% heat. Cold Fuse lowers that threshold to 50% or 30% at elite rank. Overdrive holds the current heat level, so you can stay in Overload.
+**Redline** raises gun damage and fire rate as heat builds. Each shot adds 4 heat, except during overdrive or when a shot is heat-free. Gold wing edges mark peak power at 75% heat. Cold Fuse lowers that threshold to 50% or 25% at elite rank. Overdrive holds the current heat level, so you can stay in Overload.
 
-At full heat the gun locks for 3.1 seconds. **Frost Clip** shortens that cooldown by 30% or 50% at elite rank. With advanced Redline, keep holding fire to spend 4 shield per second, then armor down to 1. Firing through overheat resets shield recovery and blocks overdrive. Release the trigger to stop paying and start the cooldown.
+At full heat the gun locks for 3.1 seconds. **Frost Clip** shortens that cooldown by 30% or 60% at elite rank. With advanced Redline, keep holding fire to spend 4 shield per second, then armor down to 1. Firing through overheat resets shield recovery and blocks overdrive. Release the trigger to stop paying and start the cooldown.
 
 **Chronos** earns 3 energy per gun hit outside overdrive. Full energy gives 8 seconds. At the higher rank, start at 25 energy or more for a proportional duration. Press **Space** again to bank the rest. After depletion, spend 8 shield or armor per second for up to 3 more seconds. Shield pays first. You keep at least 1 armor. Each extension pauses shield recovery for 1 second.
 
@@ -176,6 +176,8 @@ At full heat the gun locks for 3.1 seconds. **Frost Clip** shortens that cooldow
 Advanced Vanguard adds 50% of max armor to max shields, up to 150 extra shields. At full shields, base ram damage equals 95% of max shields plus 1.04% of max shields per Vanguard stack. When ramming a boss core, only the stack bonus uses a shield cap of 220. While shielded, keep 40% of this damage. The remaining 60% scales with the fraction of shields left. **Resonator** grants 6 Vanguard stacks on hits 2 and 4, plus 4 Carapace stacks if active. Elite doubles both awards.
 
 Rapid repeat rams against the same side of a boss core deal 40% less direct damage. Flank the boss or hit it while exposed or stunned to bypass this protection. Boss parts and reinforcements are unaffected.
+
+If a formation pins you, aim for the opening and hold **W** to slide along the hull. A sustained squeeze that nearly stops you prompts a short slide. This costs no fuel and adds no hits to a chain.
 
 After a rebound, aim, release **Shift** and press it again within 0.6 seconds. The gold arc closes toward your aim. A press during the first 0.13 seconds stores that heading until the kickback ends. Ignition follows the same fuel rules, cancels sideways drift and launches at full speed. Hit again to repeat, even against the same target. The chain counts up to five. Holding the first boost will not retrigger it.
 
@@ -212,6 +214,17 @@ Press **Tab** on the opening pool screen to see exclusions and **Enter** to pick
 - Solo waves allow two minutes, or three for bosses. Defeat or timeout costs one Defense per surviving enemy or ten for a boss wave. If Defense remains, advance to the next dock without a clear reward. On wave 15, each point buys one extra second. If you lose your ship with Defense to spare, regroup at the same dock.
 
 With **Crosslink**, pair Brass Rivet with Tenth Mark in a different mount. When Volley and Ember are both active, each gains 5 stacks on launch. Fit Duet beside Brass Rivet to repeat that gain. Replace growth modules before the final boss while keeping the protocols you need active.
+
+### Keeping a defensive protocol active
+
+Carapace and Tides each need two badges. A third Carapace badge lets you repair armor in combat. A third Tides badge gives you a chance to ignore a hit while shielded. Count badges before swapping growth modules for weapons. These examples use standard modules.
+
+- **Redline** — Frost Clip and Cold Fuse activate Carapace. Add Melt Pact, release fire at 90% heat and cool naturally to 60% for 5 Redline and 4 Carapace stacks. Overheating breaks the cycle. Frost Clip shortens lockout and Cold Fuse lowers the overload threshold. The Pact's thresholds stay the same. If you remove the Pact and keep only two Carapace badges, your armor bonus stays active and repairs stop.
+- **Vanguard** — Fit Wave Spike and Bow Wave for Carapace, then add Resonator. Charge dense groups to earn stacks on rams 2 and 4 of a chain. Against a boss core, the shield value used for the stack bonus is capped.
+- **Chronos** — Fit Twin Clock and Quiet Zone for Tides. Twin Clock gives 3 stacks of each protocol on launch, or 5 with a Chronos partner. Late Bell also needs a Chronos partner and can build active Volley at the next dock.
+- **Etch** — Fit Primer and Overprint for Carapace. With Overprint fitted, acquire another model you don't own for 2 Etch and 2 Carapace stacks. Sell the last copy on your ship or in cargo and you can earn both rewards again by buying it back at the same dock.
+- **Comet** — Fit Everflame and Deflector for Tides. Free rerolls and drift trail blocks give 4 Comet and 2 Tides stacks. They share two uses. Only one block per wave counts.
+- **Prism** — Fit Tide Gauge and Far Lens for Tides. Both shield slots must count. Only the priority copy of each model on the ship counts, even in a mismatched slot. Launch for 4 Prism and 1 Tides stack. Use Overdrive to fire without paying shields.
 
 ### Special orders
 
