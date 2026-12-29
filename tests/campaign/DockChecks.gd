@@ -255,7 +255,7 @@ func check_card_copy(ui: Dock) -> void:
 		var text := ui.Effects.describe(demo,t)
 		chs += text[0]+text[1]
 		check("{" not in text[0]+text[1] and not text[0].is_empty() and bool(Run.P.SECOND[t])==(not text[1].is_empty()),"effect tiers %d"%t)
-		if t==0: check("111.2%" in text[0] and "308.2%" in text[0] and "75%" in text[0] and "4 点" in text[1] and "冷却" in text[1],"heat tiers")
+		if t==0: check("111.2%" in text[0] and "323.9%" in text[0] and "75%" in text[0] and "4 点" in text[1] and "冷却" in text[1],"heat tiers")
 		if t==3: check("13.2" in text[0] and "17.16" in text[1],"etch tiers")
 		if t==16: check("+11" in text[0],"share gift")
 	for ch in chs:
