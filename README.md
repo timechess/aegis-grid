@@ -18,9 +18,9 @@
 
 ## 下载试玩
 
-[在 itch.io 玩单人版](https://timechess.itch.io/aegis-grid) · [查看已发布版本](https://github.com/timechess/ageis-grid/releases)
+[在 itch.io 玩单人版](https://timechess.itch.io/aegis-grid) · [查看已发布版本](https://github.com/timechess/aegis-grid/releases)
 
-**[0.10.2 新的飞行助手「灰」](docs/releases/0.10.2.md)** · 在设置中选择安或灰。启航前，听灰讲讲他的故事。
+**[0.10.2 飞行助手「灰」与终战共享](docs/releases/0.10.2.md)** · 启航前听灰讲故事。联机第 15 波前，每人可共享一项次要协议。终战阵亡后可观战，队友守住 30 秒即可返场。
 
 **[0.10.1 安的通讯频道](docs/releases/0.10.1.md)** · 透过舷窗看 40 幅动态星空，听安讲故事。交火与休整时有了新的语音，后半程战场更宽，缺口波环已移除。
 

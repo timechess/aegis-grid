@@ -47,9 +47,9 @@ Fit your own ship and defend your lane. If a pilot goes down, watch the rest of 
 
 ## Play the demo
 
-[Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/ageis-grid/releases)
+[Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/aegis-grid/releases)
 
-**[0.10.2 · Meet Ash](docs/releases/0.10.2.md)** · Choose Ann or Ash in Settings. Stay by the window to hear Ash’s stories.
+**[0.10.2 · Ash and the Final Link](docs/releases/0.10.2.md)** · Hear Ash’s stories before launch. In co-op, share a minor protocol before wave 15. If you fall in the final battle, watch a teammate and return after 30 seconds if the crew holds out.
 
 **[0.10.1 · Ann’s Comms](docs/releases/0.10.1.md)** · Watch 40 animated skies and hear Ann’s new stories, warnings and port reports. Later waves give you more room to dodge. All gapped wave rings have been removed.
 
