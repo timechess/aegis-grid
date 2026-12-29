@@ -1820,9 +1820,9 @@
 		},
 		"m006": {
 			"name": "Tide Gauge",
-			"normal": "Launch with both shield slots full for +4 Prism and +1 Tides.",
-			"elite": "Launch with both shield slots full for +8 Prism and +2 Tides.",
-			"note": "Each shield slot needs a different active module.",
+			"normal": "Launch with two different modules in the shield slots for +4 Prism and +1 Tides.",
+			"elite": "Launch with two different modules in the shield slots for +8 Prism and +2 Tides.",
+			"note": "Only one copy per model counts. A misplaced module still counts, but its slot effect stays off.",
 			"story": "When the shield halves meet, a ripple runs down the seam from bow to stern."
 		},
 		"m007": {

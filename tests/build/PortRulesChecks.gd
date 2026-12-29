@@ -32,6 +32,19 @@ func obtain() -> void:
 		check(r.p.layers[P.ETCH]==9*(j+1) and r.p.layers[P.ASH]==3*(j+1)
 				and r.p.layers[P.REPAIR]==2*(j+1),"new model after selling the only copy %d"%j)
 	check(r.uses.get(34)==6 and r.uses.get(77)==6 and r.uses.get(10)==6,"no model or port cap")
+	# Reproduce the 46 same-port trades that earned 184 layers with an elite 34.
+	r = sample([34,166,14,50])
+	r.slots[0] = r.card(34,true)
+	r.pool[34] -= 2
+	r.p.layers[P.PAY] = 150
+	r.rebuild()
+	var funds := r.p.funds
+	for j in 46:
+		r.replace_offer(1,5)
+		check(r.price(1)==1 and r.buy(1) and r.sell(8)!=null and r.p.funds==funds,
+				"Dividend can fund another sale and repurchase %d"%j)
+	check(r.uses.get(34)==46 and r.p.layers[P.REPAIR]==184 and r.p.layers[P.ETCH]==184,
+			"each reacquisition after selling the last copy is worth the full elite reward")
 	r = sample([34])
 	for j in 3: r.reward(10)
 	check(r.at(8)==10 and r.slots[8].elite and r.uses[34]==1 and r.p.layers[P.ETCH]==14
@@ -84,8 +97,27 @@ func survival_growth() -> void:
 	check(r.award(19)=={P.REPAIR:1} and r.uses[19]==2 and r.gains[19]==10,"the per-recipient cap cannot erase the last armor grant")
 	check(r.award(19).is_empty(),"no third trigger")
 
+	r = sample([128,92,19,1,85,107,0,0,46])
+	r.slots[1].added = [P.REPAIR] # A transferred badge on an earlier save.
+	r.p.layers[P.REPAIR] = 50
+	r.rebuild()
+	check(r.p.advanced(P.HEAT) and r.p.pieces[P.REPAIR]==3 and r.p.armor_regen>0,
+			"Frost Clip keeps its original tags and counts once toward repairs")
+	check(r.exchange(2,8) and r.p.advanced(P.HEAT) and r.p.pieces[P.REPAIR]==2
+			and is_equal_approx(r.p.armor,163.0) and r.p.armor_regen==0,
+			"trading Melt Pact for Hot Belt keeps earned armor but gives up repair")
+	check(r.exchange(1,9) and not r.p.active(P.REPAIR) and r.p.layers[P.REPAIR]==50,
+			"one Cold Fuse alone cannot keep the bank active")
+
 	r = sample([6,124,106,0,89,89])
 	check(Run.Port.Departure.quote(r,6).grants.is_empty(),"one shield model twice is not two working sockets")
+	r = sample([6,124,106,0,41,51])
+	check(r.owns_slot(4) and not r.effect_enabled(41)
+			and Run.Port.Departure.quote(r,6).grants=={P.FOLD:4,P.WAVE:1},
+			"the engine supplies its badges even when the shield slot disables its extra shots")
+	r = sample([6,41,106,0,41,51])
+	check(not r.owns_slot(4) and Run.Port.Departure.quote(r,6).grants.is_empty(),
+			"a second copy in the shield slot loses priority to the first")
 	r = sample([6,124,106,0,89,51])
 	r.events.temporary = [0]
 	r.rebuild()

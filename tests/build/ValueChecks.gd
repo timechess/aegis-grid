@@ -171,6 +171,10 @@ func market_items(elite: bool) -> void:
 	r = port_with({6:83,7:118,0:1,1:85,2:19,3:92,4:31,5:2},6,elite)
 	r.p.layers[P.AIM] = 10
 	r.p.layers[P.SHARE] = 8
+	check(Run.Port.Departure.recipients(r,83)==[P.REPAIR,P.COOL],
+			"the second armor badge makes Carapace one of the two lowest active protocols")
+	r.p.layers[P.REPAIR] = 12
+	check(Run.Port.Departure.recipients(r,83)==[P.COOL,P.SHARE],"established armor leaves Research in the bottom pair")
 	r.leave()
 	check(r.p.layers[P.SHARE]>10 and r.gains[118]==(32 if elite else 16),"83 enhances actual settlement on this departure")
 
