@@ -31,7 +31,9 @@ func _init(run: Run,tune: Dictionary,start: Vector2) -> void:
 	rhythm.seed_value = run.stock_rng.seed if run.cooperative else run.run_id.hash()
 	rhythm.start = run.pilot_since
 	brain.setup(run,tune)
-	if not run.cooperative and (brain.profile_ram or brain.pact.active(Brain.P.FLAME)):
+	# A Vanguard must clear its own lane before it can relieve a teammate.
+	# Use the same shield and rebound decisions, with the room's input clock.
+	if brain.profile_ram or (not run.cooperative and brain.pact.active(Brain.P.FLAME)):
 		maneuver = preload("Specialist.gd").new()
 	cursor = start
 

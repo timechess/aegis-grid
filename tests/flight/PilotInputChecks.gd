@@ -304,6 +304,32 @@ func trick_flight() -> void:
 	check(earned==performed.size() and earned>=2 and earned<=4 and run.p.layers[Lab.Pacts.REPAIR]==4*earned,"pilot earns partner stacks only for distinct tricks")
 	lab.flow.title()
 
+func cooperative_ram(view_sample: Sight,hand: Vector2) -> void:
+	var run := Run.new()
+	run.cooperative = true
+	run.mode = Run.Mode.AUTO
+	run.stock_rng.seed = 2361
+	run.pilot_since = 90
+	var kit := [20,32,2,91,63,114]
+	for i in kit.size():
+		run.slots[i] = run.card(kit[i])
+		run.rebuild()
+		var pilot := Auto.new(run,lab.ship.tune,hand)
+		check(pilot.rhythm.seed_value==2361 and pilot.rhythm.start==90,"keep the shared input clock")
+		if i<2:
+			check(pilot.maneuver==null,"no dedicated ramming before activation")
+			continue
+		pilot.observations.append(view_sample)
+		var keys := pilot._think(view_sample.frame+Auto.DELAY,Vector2.ZERO,lab.sector)
+		check(pilot.brain.choice=="contact" and (keys & Keys.DASH)!=0,
+				"co-op ram at %d pieces, choice %s, keys %d"%[i+1,pilot.brain.choice,keys])
+	var comet := Fixture.loadout(0,Run.P.FLAME,0)
+	comet.cooperative = true
+	check(comet.p.active(Run.P.FLAME) and Auto.new(comet,lab.ship.tune,hand).maneuver==null,
+			"other co-op lanes keep their ordinary steering")
+	comet.cooperative = false
+	check(Auto.new(comet,lab.ship.tune,hand).maneuver!=null,"solo Comet keeps its drift pilot")
+
 func ram_run() -> void:
 	# Put a shielded ram build on course for a visible hull. The target
 	# will intersect a long projection, but there is time to ignite.
@@ -337,6 +363,8 @@ func ram_run() -> void:
 	hull.point = Vector2(206,0)
 	brain.decide(v,v.frame+Auto.DELAY,[],hand,pilot,v)
 	check(brain.ignite and brain.direction.x>0.95,"ignite when the target enters the collision window")
+	hull.point = Vector2.RIGHT*(hull.radius+Lab.Sector.RAM_RADIUS+8.0)
+	cooperative_ram(v,hand)
 	v.frame += 24
 	v.last_impact = v.frame-5
 	v.velocity = Vector2.LEFT*390
