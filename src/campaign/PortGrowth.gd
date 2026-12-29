@@ -59,7 +59,11 @@ func arrive() -> void:
 
 	if r.has(33) and old.get("chronos",false):
 		var gifts := {P.TIME:value(33)}
-		if r.p.active(P.VOLLEY): gifts[P.VOLLEY] = rank(33,5,10)
+		if r.p.active(P.VOLLEY):
+			# Pay the base in full. Only the top-up stops at two extra shots.
+			var base := rank(33,5,10)
+			var room := 2*P.VOLLEY_STEP-int(r.p.layers[P.VOLLEY])-base
+			gifts[P.VOLLEY] = base+clampi(room,0,base)
 		r.distribute(33,gifts)
 	r.award(61)
 	for slot: int in r.partners(123):

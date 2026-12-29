@@ -1960,8 +1960,8 @@
 		},
 		"m033": {
 			"name": "Late Bell",
-			"normal": "Launch with a Chronos partner. Next dock, +6 Chronos and +5 Volley if active.",
-			"elite": "Launch with a Chronos partner. Next dock, +12 Chronos and +10 Volley if active.",
+			"normal": "Launch with Chronos as partner. Next dock, +6 Chronos. Active Volley gains 5, then up to 5 more toward 60.",
+			"elite": "Launch with Chronos as partner. Next dock, +12 Chronos. Active Volley gains 10, then up to 10 more toward 60.",
 			"note": "Uses the launch partner. You can swap it out on arrival. Requires a next dock.",
 			"story": "Long after Overdrive ended, the station received every letter we had sent in those few seconds."
 		},

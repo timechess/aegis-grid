@@ -110,6 +110,33 @@ func survival_growth() -> void:
 			"keeping a duplicate does not refresh model discovery")
 	check(r.p.layers[P.ETCH]==8 and r.p.layers[P.ASH]==6,"the original purchase grants are preserved")
 
+func late_bell() -> void:
+	# The extra payout flattens near 60. A larger prior balance must never
+	# leave a smaller one after arrival. Base grants still work above 60.
+	for elite: bool in [false,true]:
+		for case: Array in [[0,10,20],[40,50,60],[50,60,60],[51,60,61],
+				[54,60,64],[55,60,65],[59,64,69],[60,65,70],[120,125,130],[998,999,999]]:
+			var r := sample([33,88])
+			if elite:
+				r.slots[0] = r.card(33,true)
+				r.pool[33] -= 2
+				r.rebuild()
+			r.p.layers[P.VOLLEY] = case[0]
+			r.leave()
+			check(r.p.layers[P.VOLLEY]==case[0],"Late Bell waits for arrival")
+			r.enter()
+			check(r.p.layers[P.TIME]==(12 if elite else 6) and r.uses.get(33)==1
+					and r.p.layers[P.VOLLEY]==case[2 if elite else 1],
+					"Late Bell at %d, elite %s"%[case[0],elite])
+	var solo := sample([33,103])
+	solo.leave()
+	solo.enter()
+	check(solo.p.layers[P.TIME]==6 and solo.p.layers[P.VOLLEY]==0,"inactive Volley cannot collect either grant")
+	var other := sample([33,41])
+	other.leave()
+	other.enter()
+	check(not other.uses.has(33) and other.p.layers[P.VOLLEY]==0,"must launch with a Chronos partner")
+
 func layout() -> void:
 	var r := sample([3,33,48,103,64,52,38,99],S.RELAUNCH,14)
 	r.leave()
@@ -117,7 +144,7 @@ func layout() -> void:
 	var prior := r.p.layers[P.TIME]
 	check(r.use_strategy([6]),"mark clock for replay")
 	r.leave()
-	check(r.p.layers[P.TIME]==prior+50 and r.gains.get(33)==11,"five clocks and replay")
+	check(r.p.layers[P.TIME]==prior+50 and r.gains.get(33)==16,"five clocks and replay")
 	check(r.gains.get(38)==24 and r.gains.get(48)==9 and r.gains.get(64)==12,"clock model and bay caps")
 	var saved := r.p.layers.duplicate()
 	r.reset_battle()
@@ -361,6 +388,7 @@ func _ready() -> void:
 	layers_and_costs()
 	obtain()
 	survival_growth()
+	late_bell()
 	layout()
 	relay_descriptions()
 	shops()
