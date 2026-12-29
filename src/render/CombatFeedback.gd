@@ -450,7 +450,8 @@ func _seam(fx: Flash, t: float) -> void:
 		for j in 4:
 			var tail := spoke+wing*j*10
 			var head := tail+fx.axis*(26+(106-18*j)*arc)
-			draw_polygon(PackedVector2Array([tail-wing*3*a,head,tail+wing*3*a]),PackedColorArray([Color(ink,0.9*a),fade,Color(BRIGHT,a)]))
+			# Submit the triangle directly. Its base can vanish on the last fade frame.
+			pen.tri(tail-wing*3*a,head,tail+wing*3*a,Color(ink,0.9*a),fade,Color(BRIGHT,a))
 			pen.disc(head,1.9*a,Color(BRIGHT,a))
 
 # Keep the contact flash on the target and eject metal along its tangent.

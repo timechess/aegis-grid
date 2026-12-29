@@ -154,6 +154,21 @@ func zoom_response() -> void:
 		check(fx.bump==0 and fx.waves[0]==Vector4.ZERO and fx.contrast==0,kind+" settles completely")
 	fx.free()
 
+func wrap_fade() -> void:
+	# Render at the edge of the sector just before the seam expires.
+	# At this scale a fading triangle's endpoints can round to one point.
+	var fx := preload("res://src/render/CombatFeedback.gd").new()
+	add_child(fx)
+	for kind: String in ["depart","emerge"]:
+		fx.receive(kind,Vector2(932,378),Vector2.LEFT,2,{"kick":true,"hitstop":false},false)
+		fx.advance_fx(fx.events.back().life-0.000001,Vector2.ZERO)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(fx.events.size()==1,kind+" still active for its last frame")
+		fx.advance_fx(0.000002,Vector2.ZERO)
+		check(fx.events.is_empty(),kind+" expires on time")
+	fx.free()
+
 func hud_clearance() -> void:
 	var view := preload("res://src/ui/Instruments.gd")
 	var band := Rect2(804,926,312,64)
@@ -500,6 +515,7 @@ func _ready() -> void:
 	hud_clearance()
 	part_feedback()
 	zoom_response()
+	await wrap_fade()
 	end_trail()
 	ribbon(PackedVector2Array([Vector2.ZERO]))
 	ribbon(PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]))
