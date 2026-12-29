@@ -214,6 +214,8 @@ func _next() -> void:
 	zones.clear()
 	ram_unit = null
 	_pushing = null
+	_pin_steps = 0
+	_yielding = null
 	units.clear()
 	active.clear()
 	incoming.clear()
@@ -1158,7 +1160,7 @@ func _limit_rebound(ship: Model, start: Vector2, pivot: Vector2, breach: bool) -
 	# The return leg may run into a neighbour. Trim that leg instead of
 	# paying for a second hit or letting the kick cross the opposite wall.
 	for u in units:
-		if u==ram_unit or not u.solid or u.wait_for_gap or (breach and u.k in Light.TYPES): continue
+		if u==ram_unit or not u.solid or u.wait_for_gap or u==_yielding or (breach and u.k in Light.TYPES): continue
 		var reach := u.radius+HIT_RADIUS
 		if ship.pos.distance_squared_to(u.p)>=reach*reach or not _contactable(u,breach): continue
 		if pivot.distance_squared_to(u.p)<reach*reach:
@@ -1185,13 +1187,74 @@ func _limit_rebound(ship: Model, start: Vector2, pivot: Vector2, breach: bool) -
 			ship.pos = pivot+delta*at
 		ship.clip_rebound(ship.pos.direction_to(u.p),ship.pos.direction_to(ram_unit.p))
 
+# A moving formation can surround the pilot and clip both the initial
+# rebound and new thrust. Slide out between opposed surfaces. If a third
+# surface seals this exit, only a light escort can give way.
+const SLIDE_STEPS := 12
+var _pin_steps := 0
+var _yielding: Unit
+
+func _ease_pinch(ship: Model, held: int) -> void:
+	var faces: Array[Unit] = []
+	var anchor: Unit
+	var nearest := INF
+	for u in units:
+		if u==_yielding or not u.solid or u.wait_for_gap: continue
+		var gap := ship.pos.distance_to(u.p)-HIT_RADIUS-u.radius
+		if gap>0.75 or not _contactable(u,false): continue
+		faces.append(u)
+		if u.k not in Light.TYPES and gap<nearest:
+			anchor = u
+			nearest = gap
+	if faces.size()<2: return
+	if not anchor: anchor = faces[0]
+	var away := anchor.p.direction_to(ship.pos)
+	var opposite: Unit
+	var limit := -0.25
+	for u in faces:
+		var alignment := away.dot(u.p.direction_to(ship.pos))
+		if alignment<limit:
+			limit = alignment
+			opposite = u
+	if not opposite: return
+	_pin_steps = held+1
+	if _pin_steps<8: return
+	var exit := (away+opposite.p.direction_to(ship.pos)).normalized()
+	if exit.is_zero_approx():
+		exit = away.orthogonal()
+		if exit.dot(ship.thrust)<0: exit = -exit
+	var speed := 2.0*HIT_RADIUS/((SLIDE_STEPS+1)*Model.DT)
+	if not _yielding and opposite.k in Light.TYPES:
+		# A third wing can be outside the skin yet seal the very first
+		# step of the slide. Only check ahead once pressure is sustained.
+		var next := ship.pos+exit*speed*Model.DT*((SLIDE_STEPS-1.0)/SLIDE_STEPS)
+		for u in units:
+			if u==anchor or u==opposite or not u.solid or u.wait_for_gap: continue
+			if not _contactable(u,false): continue
+			if next.distance_to(u.p)<HIT_RADIUS+u.radius and exit.dot(u.p.direction_to(ship.pos))<-0.05:
+				_yielding = opposite
+				exit = (away+u.p.direction_to(ship.pos)).normalized()
+				if exit.is_zero_approx(): exit = away.orthogonal()
+				break
+	# Replace only the spent impulse. The next step already starts
+	# decaying, so the slide covers just under one radius.
+	ship.vel -= ship.rebound
+	ship.rebound_left = SLIDE_STEPS
+	ship.rebound = exit*speed
+	ship.vel += ship.rebound
+	_pin_steps = 0
+
 func _resolve_hulls(ship: Model, start: Vector2) -> void:
+	var held := _pin_steps
+	_pin_steps = 0
 	var previous := _pushing
 	_pushing = null
 	var rush := rushing(ship)
 	var breach := rush and shield>0 and pacts.active(Pacts.RAM)
 	var radius := contact_radius(rush)
 	var motion := ship.pos-start
+	if _yielding and (not _contactable(_yielding,false) or not units.has(_yielding)):
+		_yielding = null
 	if boss: sentry = boss.core.p
 	for u in units:
 		if not _contactable(u,breach): continue
@@ -1201,6 +1264,10 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 		if u.wait_for_gap:
 			if offset.length_squared()<=reach*reach: continue
 			u.wait_for_gap = false
+		if u==_yielding:
+			# A shielded dash still hits the escort through the normal pierce path.
+			if not breach and offset.length_squared()<=reach*reach: continue
+			_yielding = null
 		var relative := motion-(u.p-u.prev)
 		var at := contact(offset,relative,reach)
 		if at>1: continue
@@ -1238,6 +1305,10 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 		if pressed: ram_ok = false
 		var accepted := not pressed and hurt(attack(u)*(1.25 if u.k=="C" else 0.55),Kind.CONTACT,n)
 		if not accepted and not u.solid: continue
+		# A fast deflection during a guard or a re-hit cooldown is still
+		# physical. Reuse the quiet guard arc, never a damage or hitstop cue.
+		if not accepted and armor>0 and not pressed and at>0 and (motion-(u.p-u.prev)).dot(n)>300.0*Model.DT:
+			style.visual.emit("blocked",u.p-n*u.radius,-n)
 		if accepted and u.k in ["C","V"]:
 			u.ray = 0
 			u.exposed = 45
@@ -1266,6 +1337,8 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 			# Let the kick finish the exit instead of teleporting to its rim.
 			var step := maxf(float(ship.tune.boost_speed)*Model.DT,u.p.distance_to(u.prev))
 			ship.pos = start.move_toward(ship.pos,step)
+		if not breach and units.size()>1 and ship.vel.length_squared()<150.0*150.0:
+			_ease_pinch(ship,held)
 		break
 	_hulls.clear()
 	_times.clear()

@@ -228,11 +228,14 @@ func fleet_contacts() -> void:
 		var start := -R*(reach+4)
 		var before := field.shield
 		var last := s.last_ram
+		var arcs := []
+		s.visual.connect(func(k: String,p: Vector2,n: Vector2) -> void: arcs.append([k,p,n]))
 		field.protected_ticks = 19
 		pilot.vel = R*1200
 		pilot.pos = start+pilot.vel*Model.DT
 		field.resolve(pilot,start)
 		check(pilot.pos.x<=-reach and pilot.vel.x<0,"protected fleet bounce "+kind)
+		check(arcs==[["blocked",u.p-R*u.radius,-R]],"one quiet mark on the deflecting surface "+kind)
 		check(field.shield==before and not field.taken and field.protected_ticks==19,"no damage, repair or extended guard "+kind)
 		check(s.last_ram==last and s.redirect<0 and u.hp==u.cap and u.ray==17,"no chain, damage or interrupt "+kind)
 	var field := fleet(true)
@@ -260,6 +263,7 @@ func fleet_contacts() -> void:
 		gap = minf(gap,u.p.x-pilot.pos.x-u.radius-D.HIT_RADIUS)
 	check(gap>=0 and pilot.vel.x<=0,"fast hull pushes a stationary pilot without crossing")
 	check(not field.taken and not field.protected_ticks and not pilot.rebound_left and u.hp==u.cap,"continuous shove is one contact even after protection ends")
+	check(not field._pin_steps,"being carried by a single hull cannot trigger the squeeze release")
 
 	field = fleet(true)
 	u = field.make("S",Z,50000)
@@ -271,6 +275,29 @@ func fleet_contacts() -> void:
 	pilot.pos = -R*(u.radius+D.RAM_RADIUS-1)
 	field.resolve(pilot,pilot.pos)
 	check(pilot.pos.x<=-u.radius-D.RAM_RADIUS and u.hp<u.cap,"a deliberate point-blank ram still intercepts")
+
+func quiet_contact() -> void:
+	for case: String in ["slow","carried","incoming","overlap"]:
+		var field := fleet(false)
+		var pilot := field.craft
+		var u := field.make("S",Z,50000)
+		var cues := []
+		field.style.visual.connect(func(k: String,_p: Vector2,_n: Vector2) -> void: cues.append(k))
+		field.protected_ticks = 15
+		var start := -R*(u.radius+D.HIT_RADIUS+(-1 if case=="overlap" else 1))
+		match case:
+			"slow": pilot.vel = R*285
+			"carried":
+				pilot.vel = R*1050
+				u.p = R*14
+			"incoming": u.p = -R*9
+			"overlap": pilot.vel = R*720
+		pilot.pos = start+pilot.vel*Model.DT
+		field.resolve(pilot,start)
+		check(field.ram_unit==u and not field.taken and pilot.pos.distance_to(u.p)>=D.HIT_RADIUS+u.radius-0.001,
+				"protected contact keeps the solid edge "+case)
+		check(cues==(["blocked"] if case=="incoming" else []),
+				"only fast relative approach from outside flashes "+case)
 
 func fleet_order() -> void:
 	var field := fleet(true)
@@ -329,6 +356,103 @@ func overlap_exit() -> void:
 		check(field.ram_unit==front and pilot.pos.x>rear.p.x and pilot.pos.length()<23,"a kick cannot eject through a neighbour we were leaving")
 		for i in 26: fly(field,R)
 		check(pilot.pos.y>rear.radius+D.HIT_RADIUS and not field.taken,"lateral steering clears the overlap without a repeat hit")
+
+func pressure_release() -> void:
+	var field := fleet(false)
+	field.protected_ticks = 20
+	var pilot := field.craft
+	pilot.fuel = 0
+	var fore := field.make("S",Z,5000)
+	var aft := field.make("K",Z,5000)
+	fore.p = R*(fore.radius+D.HIT_RADIUS)
+	aft.p = -R*(aft.radius+D.HIT_RADIUS)
+	fore.prev = fore.p
+	aft.prev = aft.p
+	field.ram_unit = fore
+	# A slow contact with just one ship does not count. Nor does an
+	# interrupted squeeze carry over the missing steps into a new one.
+	aft.entry_delay = 1
+	field._ease_pinch(pilot,0)
+	check(field._pin_steps==0,"ignore incoming ships")
+	aft.entry_delay = 0
+	for i in 7: field._ease_pinch(pilot,i)
+	check(field._pin_steps==7 and pilot.vel==Z,"short pressure leaves normal rebound alone")
+	pilot.thrust = U
+	field.resolve(pilot,Z)
+	check(not field._pin_steps and not pilot.rebound_left,"one free step cancels the counter")
+	field.ram_unit = fore
+	for i in 8: field._ease_pinch(pilot,i)
+	check(pilot.vel.dot(U)>0 and pilot.vel.x==0 and pilot.rebound==pilot.vel,"closed faces slide in the steered direction")
+	var contact_guard := field.protected_ticks
+	for t in 24:
+		fly(field)
+		for u in field.units:
+			check(pilot.pos.distance_to(u.p)>=u.radius+D.HIT_RADIUS-0.001,"slide stays outside both surfaces")
+	check(is_equal_approx(pilot.pos.y,-44.0) and not pilot.rebound_left and pilot.vel.length()<1.0,"release decays without thrust")
+	check(not pilot.boosted and pilot.fuel_spent==0 and field.taken==0 and not field.protected_ticks and contact_guard==20,
+			"no extra ignition, hit or protection")
+	check(not field.style.chain and field.style.targets.is_empty() and fore.hp==fore.cap and aft.hp==aft.cap,
+			"a release is not an attack")
+
+	field = fleet(true)
+	pilot = field.craft
+	var anchor := field.make("E",Z,5000)
+	anchor.p = -R*(anchor.radius+D.HIT_RADIUS)
+	anchor.prev = anchor.p
+	field.ram_unit = anchor
+	for tilt: float in [-51,51]:
+		var wing := field.make("orbit",Z,5000)
+		wing.owner = anchor
+		wing.p = R.rotated(deg_to_rad(tilt))*(wing.radius+D.HIT_RADIUS-1)
+		wing.prev = wing.p
+	# A light wing just out of touch can still seal the first slide step.
+	var blocking := field.units[2]
+	var normal := blocking.p.normalized()
+	blocking.p = normal*(blocking.radius+D.HIT_RADIUS+10)
+	blocking.prev = blocking.p
+	field._ease_pinch(pilot,7)
+	check(not field._yielding and pilot.vel.x>0,"an open first step never phases an escort")
+	pilot.vel = Z
+	pilot.rebound = Z
+	pilot.rebound_left = 0
+	blocking.p = normal*(blocking.radius+D.HIT_RADIUS+5.4)
+	blocking.prev = blocking.p
+	field._ease_pinch(pilot,7)
+	var light := field._yielding
+	check(light and light.owner==anchor and pilot.vel.x>0,"only a sealing light escort can yield")
+	if not light: return
+	var other := field.units[1] if field.units[2]==light else field.units[2]
+	other.entry_delay = 1
+	# A real ignition may still pierce the yielding escort.
+	pilot.boost_dir = light.p.normalized()
+	pilot.burst = 1
+	pilot.vel = pilot.boost_dir*900
+	pilot.pos = pilot.vel*Model.DT
+	field.resolve(pilot,Z)
+	check(not field._yielding and light.hp<light.cap and other.hp==other.cap
+			and anchor.cap-anchor.hp==light.cap-light.hp and field.style.targets.size()==1,
+			"a pierce debits the escort's share of its carrier health exactly once")
+	check(not field.style.chain and not field.taken,"light wings pay no extra combo or contact damage")
+	# Revisit the other two exits from the temporary exception.
+	pilot.burst = 0
+	pilot.pos = R*800
+	field._yielding = light
+	field._resolve_hulls(pilot,pilot.pos)
+	check(not field._yielding,"clear the exception when the pilot leaves the wing")
+	field._yielding = light
+	field.units.erase(light)
+	field._resolve_hulls(pilot,pilot.pos)
+	check(not field._yielding,"a wing removed during a transition cannot retain the exception")
+
+	field = fleet(false)
+	pilot = field.craft
+	for degrees: int in [0,120,240]:
+		var u := field.make("S",Z,5000)
+		u.p = R.rotated(deg_to_rad(degrees))*(u.radius+D.HIT_RADIUS-1)
+		u.prev = u.p
+	field.ram_unit = field.units[0]
+	field._ease_pinch(pilot,7)
+	check(not field._yielding,"a sealed triangle of main hulls cannot grant passage")
 
 func seam_pressure() -> void:
 	var field := fleet(false)
@@ -393,7 +517,9 @@ func moving_hulls() -> void:
 func _ready() -> void:
 	target_history()
 	fleet_contacts()
+	quiet_contact()
 	fleet_order()
+	pressure_release()
 	overlap_exit()
 	seam_pressure()
 	moving_hulls()
