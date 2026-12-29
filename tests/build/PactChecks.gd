@@ -87,8 +87,8 @@ func _ready() -> void:
 	mix.compile_stats()
 	check(is_equal_approx(mix.fire_rate(true)*6,15.16),"volley plus overdrive rate")
 	check(is_equal_approx(mix.shot(true),30.08),"main, aim and time damage")
-	check(is_equal_approx(mix.fire_rate(true,1.0)*6,20.66) and is_equal_approx(mix.shot(true,1.0),46.704),"heat additive")
-	check(is_equal_approx(mix.fire_rate(true,0.5)*6,17.91) and is_equal_approx(mix.shot(true,0.5),38.392),"half heat bonus stacks additively with overdrive")
+	check(is_equal_approx(mix.fire_rate(true,1.0)*6,20.66) and is_equal_approx(mix.shot(true,1.0),47.728),"heat additive")
+	check(is_equal_approx(mix.fire_rate(true,0.5)*6,17.91) and is_equal_approx(mix.shot(true,0.5),38.904),"half heat bonus stacks additively with overdrive")
 	check(mix.duration==480 and P.new().duration==360,"8s and 6s")
 	var pair := P.new()
 	pair.pieces[P.HEAT] = P.FIRST[P.HEAT]
@@ -97,8 +97,11 @@ func _ready() -> void:
 		pair.layers[P.HEAT] = count
 		pair.layers[P.TIME] = count
 		pair.compile_stats()
+		var peak := 1.35*pair.shot(true)
 		check(is_equal_approx(pair.fire_rate(false,1.0),pair.fire_rate(true)) and
-			is_equal_approx(pair.shot(false,1.0),1.30*pair.shot(true)),"redline peak vs chronos at %d stacks"%count)
+			is_equal_approx(pair.shot(false,1.0),peak),"redline peak vs chronos at %d stacks"%count)
+		check(is_equal_approx(pair.shot(false),pair.base) and
+			is_equal_approx(pair.shot(false,0.5),(pair.base+peak)*0.5),"redline scales from a cold cannon at %d stacks"%count)
 	for capacity: int in [100,315,613]:
 		var model := preload("res://src/flight/FlightModel.gd").new()
 		var build := P.new()
@@ -191,7 +194,7 @@ func _ready() -> void:
 	b.pieces[P.SEAT] = 2
 	key(KEY_R)
 	p = lab.duel.pacts
-	check(p.advanced(P.HEAT) and is_equal_approx(p.shot(false,1.0),55.016),"seat")
+	check(p.advanced(P.HEAT) and is_equal_approx(p.shot(false,1.0),57.132),"seat advances 400-stack redline without changing peak damage")
 	for i in 253: lab.advance(Z,R,true,Z)
 	check(lab.duel.shield<50 and not lab.ship.locked,"overheat payment")
 	check(lab.duel.safe_ticks==0 and lab.duel.draw_ticks>0,"redline costs reset shield recovery")
