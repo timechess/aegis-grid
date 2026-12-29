@@ -96,7 +96,13 @@ func skill_sounds() -> void:
 		if record.key=="Y" and record.has("visuals"):
 			check(not sounds.has("warp") and not sounds.has("pin"),stamp+" no ship boost or false lock")
 			if record.skill=="swap":
-				check(record.visuals.size()==2 and sounds.count("mirror_wake")==1,stamp+" two images one wake")
+				# The passing hull reaches the protected ship before the twin flares.
+				var contact := int(record.windup)+19
+				var flare := int(record.windup)+28
+				check(record.visuals==[[contact,"blocked"],[flare,"warp"],[flare,"warp"]],stamp+" one deflection then two images")
+				check(sounds==["invoke","cast","mirror_wake"] and record.events[2][0]==flare,stamp+" one wake on the twin flare")
+				for cue: Array in record.events:
+					check(cue[0]!=contact,stamp+" protected deflection is silent")
 		if record.skill=="midnight":
 			check(tolls==range(1,13) and not sounds.has("cast"),stamp+" clock counts each toll once")
 		if record.key=="O" and record.skill=="echo" and record.phase>=2:
