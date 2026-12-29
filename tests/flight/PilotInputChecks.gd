@@ -304,7 +304,7 @@ func trick_flight() -> void:
 	check(earned==performed.size() and earned>=2 and earned<=4 and run.p.layers[Lab.Pacts.REPAIR]==4*earned,"pilot earns partner stacks only for distinct tricks")
 	lab.flow.title()
 
-func cooperative_ram(view_sample: Sight,hand: Vector2) -> void:
+func cooperative_ram(view_sample: Sight,hand: Vector2,should_dash: bool) -> void:
 	var run := Run.new()
 	run.cooperative = true
 	run.mode = Run.Mode.AUTO
@@ -321,7 +321,7 @@ func cooperative_ram(view_sample: Sight,hand: Vector2) -> void:
 			continue
 		pilot.observations.append(view_sample)
 		var keys := pilot._think(view_sample.frame+Auto.DELAY,Vector2.ZERO,lab.sector)
-		check(pilot.brain.choice=="contact" and (keys & Keys.DASH)!=0,
+		check(pilot.brain.choice=="contact" and bool(keys & Keys.DASH)==should_dash,
 				"co-op ram at %d pieces, choice %s, keys %d"%[i+1,pilot.brain.choice,keys])
 	var comet := Fixture.loadout(0,Run.P.FLAME,0)
 	comet.cooperative = true
@@ -363,8 +363,10 @@ func ram_run() -> void:
 	hull.point = Vector2(206,0)
 	brain.decide(v,v.frame+Auto.DELAY,[],hand,pilot,v)
 	check(brain.ignite and brain.direction.x>0.95,"ignite when the target enters the collision window")
-	hull.point = Vector2.RIGHT*(hull.radius+Lab.Sector.RAM_RADIUS+8.0)
-	cooperative_ram(v,hand)
+	# The same closing approach must coast at range and boost before overlap.
+	cooperative_ram(v,hand,true)
+	hull.point = Vector2(430,0)
+	cooperative_ram(v,hand,false)
 	v.frame += 24
 	v.last_impact = v.frame-5
 	v.velocity = Vector2.LEFT*390

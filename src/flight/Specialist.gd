@@ -92,7 +92,8 @@ func _charge(b: Brain,v: Sight,g: Sight,now: int,history: Array[Dictionary]) -> 
 	elif prepared and now-dash_at>=Model.COOLDOWN:
 		var horizon := maxf(0,closing+float(r.tune.impulse))*0.117+16
 		var lift := r.velocity+aim*float(r.tune.impulse)-c.speed
-		var near := Brain.Route.nearest(delta,lift*0.14)
+		# delta points to the target. Our approach shortens this offset.
+		var near := Brain.Route.nearest(delta,-lift*0.14)
 		dash = distance<=horizon and near<pow(reach+18,2) and turn<0.55
 	var pulling := not rebound or (not fuel and age>10)
 	if rebound and not fuel and age>10: aim = (q-r.velocity*minf(0.2,travel)).normalized()
