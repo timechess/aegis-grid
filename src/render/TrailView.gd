@@ -24,8 +24,8 @@ signal exhausted
 var fragments := PackedVector2Array()
 var fragment_age := 0
 
-func clear() -> void:
-	super.clear()
+func clear(completed_drifts := 0) -> void:
+	super.clear(completed_drifts)
 	fragments.clear()
 
 func rebase(delta: Vector2) -> void:

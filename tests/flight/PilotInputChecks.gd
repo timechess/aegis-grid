@@ -323,12 +323,24 @@ func cooperative_ram(view_sample: Sight,hand: Vector2,should_dash: bool) -> void
 		var keys := pilot._think(view_sample.frame+Auto.DELAY,Vector2.ZERO,lab.sector)
 		check(pilot.brain.choice=="contact" and bool(keys & Keys.DASH)==should_dash,
 				"co-op ram at %d pieces, choice %s, keys %d"%[i+1,pilot.brain.choice,keys])
-	var comet := Fixture.loadout(0,Run.P.FLAME,0)
-	comet.cooperative = true
-	check(comet.p.active(Run.P.FLAME) and Auto.new(comet,lab.ship.tune,hand).maneuver==null,
-			"other co-op lanes keep their ordinary steering")
-	comet.cooperative = false
-	check(Auto.new(comet,lab.ship.tune,hand).maneuver!=null,"solo Comet keeps its drift pilot")
+
+func pilot_parity(view_sample: Sight,hand: Vector2) -> void:
+	for faction in 6:
+		for power: int in [0,3]:
+			var run := Fixture.loadout(0,faction,power)
+			var solo := Auto.new(run,lab.ship.tune,hand)
+			run.cooperative = true
+			run.stock_rng.seed = solo.rhythm.seed_value
+			var crew := Auto.new(run,lab.ship.tune,hand)
+			var special := run.p.active(Run.P.RAM) or run.p.active(Run.P.FLAME)
+			check((solo.maneuver!=null)==special and (crew.maneuver!=null)==special,
+					"same solo and co-op flight profile for %d at %d"%[faction,power])
+			solo.observations.append(view_sample)
+			crew.observations.append(view_sample)
+			var frame := view_sample.frame+Auto.DELAY
+			check(solo._think(frame,Vector2.ZERO,lab.sector)==crew._think(frame,Vector2.ZERO,lab.sector)
+					and solo.brain.choice==crew.brain.choice and solo.course==crew.course,
+					"same heading and inputs with the same sight and rhythm for %d at %d"%[faction,power])
 
 func ram_run() -> void:
 	# Put a shielded ram build on course for a visible hull. The target
@@ -365,8 +377,10 @@ func ram_run() -> void:
 	check(brain.ignite and brain.direction.x>0.95,"ignite when the target enters the collision window")
 	# The same closing approach must coast at range and boost before overlap.
 	cooperative_ram(v,hand,true)
+	pilot_parity(v,hand)
 	hull.point = Vector2(430,0)
 	cooperative_ram(v,hand,false)
+	pilot_parity(v,hand)
 	v.frame += 24
 	v.last_impact = v.frame-5
 	v.velocity = Vector2.LEFT*390

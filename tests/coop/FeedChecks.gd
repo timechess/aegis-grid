@@ -556,7 +556,22 @@ func relay_exit() -> void:
 	room.step(room.due)
 	lab.flow.launch(Voyage.new(s.wave,room.rng,"",null,0,0,s.lanes[1]))
 	var d := lab.sector
+	# Changing fields keeps the pilot's drift total. Consumed drifts must
+	# not create free flames on the first tick in the relief lane.
+	var pact := lab.ship.pacts
+	pact.pieces[Game.Model.Pacts.FLAME] = 6
+	lab.ship.drift_count = 3
 	enter_after_volley()
+	lab.trail.advance(lab.ship,d,lab.tick+1)
+	check(lab.trail.flame_ticks==0 and lab.trail.segments.is_empty(),
+			"taking over a field does not replay a previous drift")
+	lab.ship.drift_count += 1
+	lab.trail.advance(lab.ship,d,lab.tick+2)
+	check(lab.trail.flame_ticks==39 and lab.trail.segments.size()==1,
+			"the first real drift still creates one new flame jet")
+	lab.trail.clear()
+	lab.ship.drift_count = 0
+	pact.pieces[Game.Model.Pacts.FLAME] = 0
 	for tick in range(1,Game.Sector.Light.FLIGHT+1):
 		d.begin(lab.ship,tick,false)
 		d.resolve(lab.ship,lab.ship.pos)

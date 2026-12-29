@@ -347,7 +347,7 @@ func _resume() -> void:
 	lab.feedback.clear()
 	lab.threat_layer.layer = 2
 	lab.clear_rounds()
-	lab.trail.clear()
+	lab.trail.clear(lab.ship.drift_count)
 	lab.wake.clear()
 	lab.hull.show()
 	lab.rings.show()

@@ -56,8 +56,9 @@ const FLASH_TICKS := 10
 var flashes: Array[Vector2] = []
 var ages: Array[int] = []
 
-func clear() -> void:
-	prior_count = 0
+func clear(completed_drifts := 0) -> void:
+	# A returning pilot retains their drift counter across fields.
+	prior_count = completed_drifts
 	clouds.clear()
 	segments.clear()
 	last_drift = -1
