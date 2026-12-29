@@ -27,6 +27,8 @@ var lab: Variant
 var party: Party
 var front := Front.new()
 var live := Live.new()
+var sharing := preload("ShareDial.gd").new()
+var share_offered := false
 const PortView := preload("PortView.gd")
 var port_view: PortView
 var next_port_sync := 0
@@ -41,6 +43,7 @@ var input_ip := LineEdit.new()
 var join_port := LineEdit.new()
 var serial := -1
 var local_done := false
+var flight_returns := 0
 var confirm_leave := false
 var observer := false
 var chosen_camera := 0
@@ -78,6 +81,10 @@ func _ready() -> void:
 	set_process(false)
 	live.show_behind_parent = true
 	add_child(live)
+	sharing.show_behind_parent = true
+	add_child(sharing)
+	sharing.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	sharing.hide()
 	# A paused feed has no packets to carry a change in the room's aspect.
 	resized.connect(func() -> void: live.viewport_size = size)
 	console.c = self
@@ -241,6 +248,7 @@ func leave() -> void:
 
 func _return_title() -> void:
 	bounty_cue.finish()
+	sharing.close()
 	fallen_at.clear()
 	if port_view: port_view.clear_view()
 	flow.comms.finish()
@@ -319,16 +327,32 @@ func _port() -> void:
 	if delivery: run.reward(delivery,false)
 	flow.dock.queue_redraw()
 
+func _share_panel() -> void:
+	var draft: Dictionary = state.draft
+	# A private market may still be completing a forced choice at timeout.
+	# Publish only the resulting active minors, once the market is sealed.
+	if not party.paused and not share_offered and party.room.current_pick() and state.pilots[me].life>0:
+		if not draft.offers.has(me) and not draft.picks.has(me):
+			var run: Run = lab.campaign
+			run.finish_orders()
+			share_offered = party.action("share_offer",[Room.Share.offer(run.p)])
+	sharing.present(party.room,me,0.0 if lab.steady else clock,focus,pick_sent or party.paused!=0)
+
 func _launch() -> void:
 	var run: Run = lab.campaign
 	flow.bans.hide()
 	flow.dock.arrival.finish()
 	flow.dock.hide()
 	run.finish_orders()
+	# Apply after private orders, before the one departure settlement.
+	# Support is a battle effect, never an inventory or stack transaction.
+	run.p.team_support = state.core.get("support",{}).duplicate(true)
+	if not run.p.team_support.is_empty(): run.p.compile_stats()
 	run.lane = state.lanes[me]
 	run.voyage = Run.Voyage.new(state.wave,run.fleet_rng,party.room.head(),null,0,0,run.lane,state.difficulty,run.mode)
 	run.leave()
 	front = Front.new()
+	flight_returns = 0
 	local_done = false
 	flow.launch(run.voyage,true)
 	last_frame = -1
@@ -339,9 +363,35 @@ func _resume() -> void:
 	flow.wave_cue.finish()
 	lab.restore_fire()
 	front.enter(lab.sector,lab.ship,state)
+	if lab.fx: lab.fx.enter_relay()
+	_show_flight()
+
+func _return_if_due() -> void:
+	if state.stage!="boss" or state.wave!=15 or not party.room.playing(me): return
+	var count: int = state.pilots[me].get("returns",0)
+	if count<=flight_returns: return
+	flight_returns = count
+	party.watching = 0
+	live.reset(0)
+	party.radio.frames.clear()
+	last_frame = -1
+	flow.builds.close()
+	flow.wave_cue.finish()
+	flow.last_report = null
+	receipt = null
+	confirm_leave = false
+	clearing = false
+	lab.restore_fire()
+	Front.revive(lab.sector,lab.ship,state.core)
+	if lab.fx:
+		lab.fx.rays.clear()
+		lab.fx.flight.owed = 0.0
+		lab.fx.flight.deferred = 0.0
+	_show_flight()
+
+func _show_flight() -> void:
 	if automatic: lab.begin_auto_flight()
 	if lab.clock_show: lab.clock_show.reset()
-	if lab.fx: lab.fx.enter_relay()
 	lab.ship.shot = false
 	lab.hull.clear_flash()
 	lab.feedback.clear()
@@ -409,6 +459,8 @@ func _announce_pick() -> void:
 
 func _transition() -> void:
 	bounty_cue.finish()
+	sharing.close()
+	share_offered = false
 	panel_rev = -1
 	if port_view: port_view.clear_view()
 	next_port_sync = 0
@@ -470,6 +522,17 @@ func _transition() -> void:
 		live.reset(0)
 		party.watching = 0
 	if state.stage=="lobby": return
+	if state.stage=="share":
+		flow.dock.arrival.finish()
+		flow.dock.hide()
+		flow.bans.hide()
+		flow.comms.cancel()
+		lab.waiting = true
+		lab.audio.stop_engines()
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		_share_panel()
+		lab.audio.notify("ui_discovery" if party.room.current_pick()==me else "ui_clasp")
+		return
 	if state.stage=="strategy":
 		if not flow.bans.visible or not flow.bans.team or (not flow.bans.selecting and party.room.strategy_turn()==me):
 			flow.dissolve(0.18)
@@ -659,14 +722,17 @@ func _process(dt: float) -> void:
 	if port_view and (party.problem!="" or party.closing or party.paused or not party.joined()): port_view.hide()
 	if party.problem!="" or party.closing or not party.joined():
 		bounty_cue.finish()
+		sharing.close()
 		flow.gate.port(-1,lab.steady)
 		flow.builds.close()
 		flow.approach.finish()
 		return
 	if serial!=state.seq: _transition()
+	elif state.stage=="share": _share_panel()
 	_port_clock()
 	for id: int in state.order:
-		if state.pilots[id].get("fallen",false) and not fallen_at.has(id): fallen_at[id] = clock
+		if not state.pilots[id].get("fallen",false): fallen_at.erase(id)
+		elif not fallen_at.has(id): fallen_at[id] = clock
 	if party.paused:
 		bounty_cue.finish()
 		flow.builds.close()
@@ -685,6 +751,7 @@ func _process(dt: float) -> void:
 		flow.dissolve()
 	if state.stage=="relay": relay_left = party.room.remaining()
 	_refresh_panel()
+	if not party.paused: _return_if_due()
 	var flying := party.room.playing(me) and not local_done
 	material = lab.instruments.material if flying and not confirm_leave and not party.paused else null
 	var pause: bool = party.paused!=0
@@ -707,7 +774,7 @@ func _key_at(pos: Vector2) -> String:
 	return ""
 
 func awaiting_watch() -> bool:
-	return not observer and state.pilots[me].life==0 and (state.stage=="dock" or state.stage in Room.BATTLES or state.stage in Room.PICKS)
+	return not observer and state.pilots[me].life==0 and (state.stage in ["dock","share"] or state.stage in Room.BATTLES or state.stage in Room.PICKS)
 
 # Several screens reuse "exit". Never carry that selection into a different
 # decision, even if two input events arrive before the next canvas redraw.
@@ -767,6 +834,14 @@ func execute(key: String) -> void:
 			if party and party.captain() and party.action("difficulty",[index]): serial = state.seq
 		"ready": toggle_ready()
 		"start": party.action("start")
+		"share","send_share":
+			if not in_session() or state.stage!="share" or serial!=state.seq or prompt!="": return
+			if pick_sent or party.paused or party.room.remaining()<=0 or not sharing.visible: return
+			if key=="send_share":
+				if not sharing.can_confirm() or party.room.current_pick()!=me: return
+				var tag := sharing.selected if sharing.can_share else Room.Share.PASS
+				pick_sent = party.action("share",[tag])
+			else: sharing.choose(index)
 		"pick","inspect":
 			if not party or not party.joined() or state.stage not in Room.PICKS or serial!=state.seq: return
 			if pick_sent or party.paused or party.room.remaining()<=0 or index<0 or index>=state.draft.cards.size(): return
@@ -827,6 +902,20 @@ func handle(event: InputEvent) -> bool:
 	var active := in_room and prompt==""
 	if active and state.stage=="strategy":
 		flow.bans.handle(event)
+		return true
+	if active and state.stage=="share":
+		if key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			if sharing.can_confirm(): execute("send_share")
+			return true
+		if key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_TAB]:
+			focus = ""
+			sharing.cycle(-1 if key in [KEY_LEFT,KEY_UP] else 1)
+			return true
+	if active and state.stage=="boss" and party.watching and key in [KEY_LEFT,KEY_RIGHT,KEY_TAB]:
+		var cameras: Array = state.order.filter(party.room.playing)
+		if not cameras.is_empty():
+			var step := -1 if key==KEY_LEFT else 1
+			chosen_camera = cameras[posmod(cameras.find(party.watching)+step,cameras.size())]
 		return true
 	if active and state.stage=="dock" and state.pilots[me].life>0:
 		if flow.bans.visible:

@@ -109,7 +109,7 @@ func button() -> Rect2:
 	if crew.flow.builds.visible: return Rect2(165,900,238,68)
 	if party.room.s.stage=="lobby": return Deck.LOBBY_CHAT
 	if party.room.s.stage=="strategy": return Rect2(1016,34,224,58)
-	if party.room.s.stage in Party.Room.PICKS: return Deck.DRAFT_CHAT
+	if party.room.s.stage=="share" or party.room.s.stage in Party.Room.PICKS: return Deck.DRAFT_CHAT
 	if _market(): return Hangar.CREW_CHAT
 	return Rect2(50,979,216,60)
 
@@ -253,7 +253,8 @@ func _inbox() -> void:
 	var intro: bool = crew.flow.approach.visible
 	var covered: bool = crew.hands_off() or party.paused or intro or crew.flow.gate.visible
 	var row := _market() and not board
-	var draft: bool = party.room.s.stage in Party.Room.PICKS and not board
+	var sharing: bool = party.room.s.stage=="share"
+	var draft: bool = (sharing or party.room.s.stage in Party.Room.PICKS) and not board
 	var index := 0
 	for id: int in party.room.s.order:
 		if not party.emotes.has(id) or (not covered and id in crew.art.sticker_seats): continue
@@ -264,7 +265,7 @@ func _inbox() -> void:
 			index += 1
 			continue
 		var pt := Vector2(48,824-118*index) if board else Vector2(99,854-148*index)
-		if draft: pt = Vector2(551+145*index,51)
+		if draft: pt = Vector2((1040 if sharing else 551)+145*index,51)
 		var a := 0.17 if pointer.distance_squared_to(pt)<105*105 and not picking else 1.0
 		var fade := a*_opacity(id)
 		var ink := Color(crew.art.COLORS[id-1],fade)

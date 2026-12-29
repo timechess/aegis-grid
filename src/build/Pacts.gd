@@ -23,6 +23,7 @@ func snapshot() -> RefCounted:
 	result.hull_bonus = hull_bonus
 	result.honor_mask = honor_mask
 	result.pieces = pieces.duplicate()
+	result.team_support = team_support.duplicate(true)
 	result.promoted = promoted
 	result.lock_layers = lock_layers
 	for key: String in MODIFIERS: result.set(key,get(key))

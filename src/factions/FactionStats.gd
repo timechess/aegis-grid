@@ -38,6 +38,9 @@ const TIME_LIMIT := 3*60
 const HEAT_DRAIN := 4.0
 const REDLINE_PEAK := 1.35
 var funds := 0
+# Final co-op sortie only. Do not change ownership, grant eligibility,
+# unused stacks, receipts, or an equipped module's printed prerequisites.
+var team_support := {}
 var free := 0
 var cannon_bonus := 0.0
 var hull_bonus := 0.0
@@ -75,6 +78,17 @@ func major_scale(i: int) -> float:
 func active_layers(i: int) -> int:
 	return layers[i] if active(i) else 0
 
+func effect_active(i: int) -> bool:
+	return active(i) or team_support.has(i)
+
+func effect_advanced(i: int) -> bool:
+	return advanced(i) or (team_support.has(i) and SECOND[i]>0 and team_support[i][0]>=SECOND[i])
+
+func effect_layers(i: int) -> int:
+	if not team_support.has(i): return active_layers(i)
+	# A dormant personal stack is never unlocked by a teammate's badge.
+	return maxi(active_layers(i),team_support[i][1])
+
 func ram_resistance() -> float:
 	return minf(0.70,0.30+0.0022*layers[RAM])
 
@@ -82,10 +96,10 @@ func ram_shield_bonus() -> float:
 	return minf(RAM_SHIELD_LIMIT,armor*RAM_SHIELD)
 
 func cooling_bonus() -> float:
-	return 0.0025*active_layers(COOL)
+	return 0.0025*effect_layers(COOL)
 
 func spark_ratio() -> float:
-	return 0.12+0.0025*active_layers(COOL)
+	return 0.12+0.0025*effect_layers(COOL)
 
 func etch_limit() -> int:
 	return ETCH_LIMIT
@@ -97,11 +111,13 @@ func compile_stats() -> void:
 	for i in NAMES.size():
 		pieces[i] = clampi(pieces[i],0,8)
 		layers[i] = 0 if i in [SEAT,SOLO] else clampi(layers[i],0,LAYER_CAP)
-	armor = ARMOR*(1.08+0.011*layers[REPAIR]) if active(REPAIR) else ARMOR
-	armor_regen = 0.3+0.055*layers[REPAIR] if advanced(REPAIR) else 0.0
-	shield = SHIELD*(1.08+0.012*layers[WAVE]) if active(WAVE) else SHIELD
-	shield_regen = REGEN+1+0.12*layers[WAVE] if active(WAVE) else REGEN
-	immune = minf(0.65,0.03+0.0019*layers[WAVE]) if advanced(WAVE) else 0.0
+	var plating := effect_layers(REPAIR)
+	var tide := effect_layers(WAVE)
+	armor = ARMOR*(1.08+0.011*plating) if effect_active(REPAIR) else ARMOR
+	armor_regen = 0.3+0.055*plating if effect_advanced(REPAIR) else 0.0
+	shield = SHIELD*(1.08+0.012*tide) if effect_active(WAVE) else SHIELD
+	shield_regen = REGEN+1+0.12*tide if effect_active(WAVE) else REGEN
+	immune = minf(0.65,0.03+0.0019*tide) if effect_advanced(WAVE) else 0.0
 	armor += ARMOR*hull_bonus
 	shield += SHIELD*hull_bonus
 	if advanced(RAM): shield += ram_shield_bonus()
@@ -110,32 +126,39 @@ func compile_stats() -> void:
 	# own contribution linear, even with auxiliary shield or armor bonuses.
 	attached = shield*FOLD_RATIO+0.65*layers[FOLD] if active(FOLD) else 0.0
 	var old_heat := heat
-	heat = HEAT_CAPACITY*(1.08+0.008*layers[COOL]) if active(COOL) else HEAT_CAPACITY
+	var coolant := effect_layers(COOL)
+	heat = HEAT_CAPACITY*(1.08+0.008*coolant) if effect_active(COOL) else HEAT_CAPACITY
 	if old_heat!=heat: heat_resized.emit(old_heat,heat)
-	no_heat = minf(0.85,0.05+0.0032*layers[COOL]) if advanced(COOL) else 0.0
-	fuel = TANK*(1.08+0.007*layers[FUEL]) if active(FUEL) else TANK
-	cost = maxf(0.60,0.95-0.002*layers[FUEL]) if advanced(FUEL) else 1.0
+	no_heat = minf(0.85,0.05+0.0032*coolant) if effect_advanced(COOL) else 0.0
+	var tank := effect_layers(FUEL)
+	fuel = TANK*(1.08+0.007*tank) if effect_active(FUEL) else TANK
+	cost = maxf(0.60,0.95-0.002*tank) if effect_advanced(FUEL) else 1.0
 	var neutral := CANNON*(1.4 if active(SOLO) else 1.0)
 	base = neutral+CANNON*cannon_bonus
-	bonus = 0.06+0.009*layers[AIM] if active(AIM) else 0.0
-	crit = minf(1.0,0.04+0.0032*layers[AIM]) if advanced(AIM) else 0.0
-	rate = 1.06+0.0055*layers[VOLLEY] if active(VOLLEY) else 1.0
-	extra = mini(VOLLEY_MAX,layers[VOLLEY]/VOLLEY_STEP) if advanced(VOLLEY) else 0
+	var aim := effect_layers(AIM)
+	var volley := effect_layers(VOLLEY)
+	bonus = 0.06+0.009*aim if effect_active(AIM) else 0.0
+	crit = minf(1.0,0.04+0.0032*aim) if effect_advanced(AIM) else 0.0
+	rate = 1.06+0.0055*volley if effect_active(VOLLEY) else 1.0
+	extra = mini(VOLLEY_MAX,volley/VOLLEY_STEP) if effect_advanced(VOLLEY) else 0
 	duration = TIME_PULSE if active(TIME) else BASE_PULSE
-	trail = neutral*(1.06+0.009*layers[ASH]) if active(ASH) else neutral
-	durability = roundi(65+0.65*layers[ASH]) if active(ASH) else TRAIL_HP
+	var ash := effect_layers(ASH)
+	trail = neutral*(1.06+0.009*ash) if effect_active(ASH) else neutral
+	durability = roundi(65+0.65*ash) if effect_active(ASH) else TRAIL_HP
 	life = TRAIL_TICKS
 	if active(FLAME):
 		trail *= (1.40+2.45*major_scale(FLAME))*(1.30 if advanced(FLAME) else 1.0)
 
 func free_ignition(rapid: bool) -> bool:
-	return rapid and advanced(ASH)
+	return rapid and effect_advanced(ASH)
 
 func refresh_chance() -> float:
 	return minf(0.75,0.1+0.003*layers[LUCK])
 
 func gift_layers() -> int:
-	return 1+layers[SHARE]/SHARE_STEP
+	# Training can preview the personal count before the protocol is fitted.
+	var stacks := effect_layers(SHARE) if team_support.has(SHARE) else layers[SHARE]
+	return 1+stacks/SHARE_STEP
 
 static func heat_power(fraction: float,cap: float) -> float:
 	if cap<=0.0: return 0.0

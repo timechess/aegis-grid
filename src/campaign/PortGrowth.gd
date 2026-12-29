@@ -161,7 +161,7 @@ func settle() -> void:
 	r.events.balance = balance
 	r.events.payments = {}
 	r.actions.prepare()
-	if r.p.active(P.SHARE): r.strategy_layers(range(P.NAMES.size()),r.p.gift_layers())
+	if r.p.effect_active(P.SHARE): r.strategy_layers(range(P.NAMES.size()),r.p.gift_layers())
 	var prior := int(r.gains.get(118,0))
 	for n: int in Departure.ORDER:
 		if n==118: r.yard_target = r.stack_target(118)

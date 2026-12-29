@@ -55,6 +55,7 @@ var score_rate := 1.0
 var cooperative := false
 var seat := 0
 var core_hp := 0
+var boss_hit := 0.0
 var part_basis := 0
 var bounty := 0
 var extra := 0
@@ -98,7 +99,8 @@ func hp(k: String) -> int:
 	return scaled(Stats.row(k)[Stats.HP])
 
 func damage(k: String) -> float:
-	return Stats.row(k)[Stats.DAMAGE]*hit_scale*bonus_damage
+	var scale := boss_hit if k==boss_key and boss_hit>0 else hit_scale
+	return Stats.row(k)[Stats.DAMAGE]*scale*bonus_damage
 
 func strength(group: String) -> int:
 	var result := 0
@@ -127,6 +129,7 @@ func _init(stage: int, rng: RandomNumberGenerator, head := "", burden: Ordeals=n
 		enhanced = stage==15
 		hull_scale = lane.hull
 		hit_scale = lane.hit
+		if enhanced: boss_hit = lane.get("boss_hit",0.0)
 		core_hp = lane.cap
 		part_basis = lane.basis
 		bounty = lane.get("bounty",0)

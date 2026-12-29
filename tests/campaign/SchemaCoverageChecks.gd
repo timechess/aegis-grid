@@ -71,13 +71,16 @@ func _ready() -> void:
 	saved.plan.hit_scale = r.voyage.hit_scale
 	var restored := Save.restore(bytes_to_var(var_to_bytes(saved)))
 	check(restored!=null and Save.capture(restored,"dock")==saved,"Checkpoint round trip")
+	r.p.team_support = {Run.P.REPAIR:[3,125]}
+	r.voyage.boss_hit = 4.5
+	check(Save.capture(r,"dock")==saved,"cooperative benefits and boss scaling never enter a solo checkpoint")
 	check(Run.FORECAST_STATE==Schema.PORT+["mode","cooperative","strategy","events","tactics","bounty","waiting","bans","blocked"],"Forecast scope")
 	var other := Run.new()
 	verify(r.port,other.port,[],["_host","r"])
-	verify(r.p,other.p,Schema.FACTIONS,DERIVED+["rng","cannon_bonus","hull_bonus"])
+	verify(r.p,other.p,Schema.FACTIONS,DERIVED+["rng","cannon_bonus","hull_bonus","team_support"])
 	verify(r.burden,other.burden,Schema.CONTRACT,[])
 	verify(r.ledger,other.ledger,Schema.LOGBOOK,["audit"])
 	verify(r.voyage,Save.Plan.new(1,rng),Schema.FORMATION,
-		["mode","difficulty","cooperative","seat","core_hp","part_basis","bounty","extra"])
+		["mode","difficulty","cooperative","seat","core_hp","boss_hit","part_basis","bounty","extra"])
 	verify(r,other,Run.FORECAST_STATE,SPECIAL+TRANSIENT)
 	finish_suite()

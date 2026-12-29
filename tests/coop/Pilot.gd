@@ -458,6 +458,10 @@ func _play_stage(s: Dictionary, age: int, now: int) -> void:
 				click_at(panel.plans.cell(plan).get_center()+panel.offset)
 				press(KEY_ENTER)
 		"dock": _take_dock_turn(s,p,age,now)
+		"share":
+			if age<(450 if visual else 40) or not ui.sharing.synced: return
+			snap("final-share")
+			if ui.sharing.can_confirm() and ui.party.pending.is_empty(): press(KEY_ENTER)
 		"battle","relay","boss":
 			if visual and stage=="battle" and s.wave==1 and age>=520: snap("launch")
 			if ui.party.room.playing(index) and not ui.local_done: combat(s,age,now)

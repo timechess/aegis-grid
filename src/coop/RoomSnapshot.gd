@@ -3,12 +3,13 @@ extends RefCounted
 # Room is the captain's writer. Validate a complete snapshot here before
 # replacing the state and deadline of a replica or a future captain.
 const Rules := preload("Routes.gd")
+const Share := preload("FinalShare.gd")
 const Stats := Rules.Stats
 const Parts := preload("res://src/enemies/BossParts.gd")
 const Plans := preload("res://src/build/Strategies.gd")
 const Voyage := Rules.Voyage
 const PICKS := ["module","bounty"]
-const STAGES := ["lobby","strategy","dock","battle","boss","relay_intro","relay","report","module","bounty","end"]
+const STAGES := ["lobby","strategy","dock","share","battle","boss","relay_intro","relay","report","module","bounty","end"]
 
 static func member(p: Dictionary) -> Dictionary:
 	return {"name":p.name,"strategy":p.strategy,"frame":p.frame,"life":p.life}
@@ -49,7 +50,8 @@ static func readable(state: Dictionary, me: int) -> bool:
 		if key is not String or key not in Stats.BOSSES: return false
 	if state.stage=="strategy": return true
 	if state.wave==0: return false
-	if state.wave==15 and state.stage not in ["dock","boss","end"]: return false
+	if state.wave==15 and state.stage not in ["dock","share","boss","end"]: return false
+	if state.stage=="share" and (state.wave!=15 or not Share.readable(state)): return false
 	if state.stage in ["relay_intro","relay"] and state.pilot not in state.order: return false
 	if state.stage in PICKS and not _picks(state): return false
 	if state.stage=="dock" or state.stage=="bounty":
@@ -72,6 +74,12 @@ static func _pilots(state: Dictionary) -> bool:
 		if not p.get("fallen",false) is bool: return false
 		for key: String in ["life","strategy","frame","ribbons","earned","pay","damage","ack"]:
 			if not p.get(key) is int: return false
+		if p.has("returns") or p.has("revive_at"):
+			if state.wave!=15 or state.crew<2 or state.stage not in ["boss","end"]: return false
+			if p.get("returns",0) is not int or p.get("returns",0)<0: return false
+			if p.has("revive_at"):
+				if state.stage!="boss" or p.status!="down" or p.life<=0 or not p.get("fallen",false): return false
+				if p.revive_at is not int or p.revive_at<1 or p.revive_at>Rules.BOSS_MS+1000*Rules.CAPACITY*Plans.MAX_DEFENSE: return false
 		if p.frame<0 or p.frame>3 or not Plans.valid_ribbons(p.ribbons): return false
 		if p.strategy==0:
 			if state.stage not in ["lobby","strategy"] or p.life!=0 or p.frame!=0: return false
@@ -98,10 +106,13 @@ static func _core(state: Dictionary) -> bool:
 	if state.wave not in Rules.WAVE or state.bosses[Rules.WAVE.find(state.wave)]!=core.key: return false
 	if state.crew<1 or state.crew>Rules.CAPACITY: return false
 	var basis := Rules.boss_hp(core.key,state.wave,1,state.difficulty)
-	if core.cap!=basis*state.crew or not Parts.readable(core,basis): return false
+	if core.cap!=Rules.boss_hp(core.key,state.wave,state.crew,state.difficulty) or not Parts.readable(core,basis): return false
 	var final := int(state.wave)==15
 	if final and (not core.get("reserve") is Dictionary or core.reserve.size()!=state.crew): return false
-	if not final and core.has("reserve"): return false
+	if final:
+		if not Share.valid(core.get("support")) or core.support.size()>state.crew: return false
+		if state.crew==1 and not core.support.is_empty(): return false
+	elif core.has("reserve") or core.has("support"): return false
 	if not core.get("plans") is Dictionary or core.plans.size()!=state.crew: return false
 	if not core.get("frames") is Dictionary or core.frames.size()!=state.crew: return false
 	if not core.names is Dictionary or core.names.size()!=state.crew or core.damage.size()!=state.crew: return false
@@ -169,6 +180,9 @@ static func _lanes(state: Dictionary) -> bool:
 		if lane is not Dictionary or lane.get("seat") is not int or lane.seat!=id: return false
 		if lane.get("difficulty") is not int or lane.difficulty!=state.difficulty: return false
 		if lane.get("cap") is not int or lane.get("basis") is not int: return false
+		if state.wave==15 and state.core.get("names",{}).has(id):
+			if lane.get("boss_hit") is not float or not is_equal_approx(lane.boss_hit,Rules.final_damage(state.crew,state.difficulty)): return false
+		elif lane.has("boss_hit"): return false
 		if lane.get("hull") is not float or lane.hull<=0 or lane.get("hit") is not float or lane.hit<=0: return false
 		if lane.get("extra") is not int or lane.extra<0 or lane.extra>2: return false
 		if lane.get("bounty") is not int or lane.bounty<0 or lane.bounty>3: return false

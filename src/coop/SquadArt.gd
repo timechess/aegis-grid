@@ -489,6 +489,7 @@ func _relay_tally(now: int) -> PackedByteArray:
 func _status(id: int,counts := PackedByteArray()) -> String:
 	var p: Dictionary = s.pilots[id]
 	if p.life==0: return Lex.line("squad_art_out",Lex.english)
+	if p.has("revive_at"): return L.msg("squad_art_revive_in")%ceili(c.party.room.revive_left(id)/1000.0)
 	if s.stage=="dock": return Lex.line("relay_console_ready",Lex.english) if p.ready else Lex.line("squad_art_at_port",Lex.english)
 	if not counts.is_empty():
 		if id==s.pilot: return Lex.line("squad_art_defending",Lex.english)
@@ -566,6 +567,7 @@ func _wait() -> void:
 	var lost: bool = s.pilots[me].status=="down"
 	var title := Lex.line("squad_art_lane_breached",Lex.english) if lost else L.msg("coop_session_lane_clear")
 	var detail := Lex.line("squad_art_waiting_for_the_crew",Lex.english)
+	if lost and s.pilots[me].has("revive_at"): detail = _status(me)
 	if out:
 		title = Lex.line("squad_art_spectating",Lex.english)
 		if s.stage=="dock": detail = Lex.line("squad_art_crew_at_port",Lex.english)
@@ -597,7 +599,9 @@ func _bar(finished := false) -> void:
 		var stalled: bool = c.live.visible and now-c.live.received>STALE_FEED_MS
 		var tag := Lex.line("squad_art_restoring_feed",Lex.english) if stalled else Lex.line("squad_art_live",Lex.english)
 		_text(57,62,tag%_name(c.party.watching),25,GOLD if stalled else MINT,450)
-		_text(57,94,Lex.line("squad_art_hull_shield",Lex.english)%[c.live.armor,c.live.shield],20,WHITE,450)
+		var returning: bool = s.pilots[me].has("revive_at")
+		_text(57,94,Lex.line("squad_art_hull_shield",Lex.english)%[c.live.armor,c.live.shield],20,WHITE,252 if returning else 450)
+		if returning: _text(317,94,_status(me),22,GOLD,191,RIGHT)
 	if finished and c.clock-c.since>=1.25: return
 	if boss and (finished or watching or not c.lab.sector or not c.lab.sector.boss):
 		var fraction: float = c.party.published_hp()/float(s.core.cap)
@@ -779,6 +783,7 @@ func draw() -> void:
 		if s.get("stage","")=="lobby": sticker_seats.assign(s.order)
 	elif s.stage=="strategy": pass # BanPanel underneath draws the shared selector.
 	elif c.awaiting_watch(): _sky()
+	elif s.stage=="share": c.zones.merge(c.sharing.zones)
 	elif c.defeating: _bar(true)
 	elif c.clearing and s.stage in ["battle","relay","relay_intro","report"]: pass
 	elif s.stage in ["report","end"] and s.report.get("result","") in ["boss_won","boss_lost"]: _ranking()

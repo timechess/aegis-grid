@@ -39,6 +39,10 @@ func battle(w: int) -> void:
 		room._port()
 	if room.approach_left(): room.step(room.due-R.PORT_MS)
 	for id: int in room.active(): send(id,"ready",[true])
+	if room.s.stage=="share":
+		for id: int in room.active(): send(id,"share_offer",[{}])
+		for _i in room.active().size(): send(room.current_pick(),"share",[Room.Share.PASS])
+		timeout()
 	check(room.s.stage in ["battle","boss"],"launch")
 
 func ids(id: int, bounty_only := false) -> Array:
@@ -1451,7 +1455,9 @@ func difficulty_checks() -> void:
 			var plan := Run.Voyage.new(15,room.rng,room.head(),null,0,0,lane)
 			var solo := Run.Voyage.new(15,room.rng,room.head(),null,0,0,{},level)
 			check(is_equal_approx(plan.hit_scale,solo.hit_scale*1.03) and plan.interval(214)==solo.interval(214),"final lane damage and cadence")
-			check(plan.difficulty==level and plan.core_hp==solo.hp(room.head())*4 and plan.part_basis==solo.hp(room.head()),"shared HP and parts scale once")
+			check(plan.difficulty==level and plan.core_hp==solo.hp(room.head())*8 and plan.part_basis==solo.hp(room.head()),"final hull scales independently of sockets")
+			check(is_equal_approx(plan.damage(room.head()),solo.damage(room.head())*2),"four-pilot boss damage")
+			check(is_equal_approx(plan.damage("S"),solo.damage("S")*1.03),"ordinary escorts keep their own multiplier")
 			check(plan.hp("S")==R.ordinary_hp("S",15,level),"relay HP bound matches combat")
 			check(not room.apply(1,room.s.seq,999,"difficulty",[(level+1)%3]),"cannot change difficulty in combat")
 	for level in Run.Voyage.LEVELS.size():
@@ -1459,7 +1465,8 @@ func difficulty_checks() -> void:
 			for boss: String in R.Stats.BOSSES:
 				var solo := Run.Voyage.new(wave,room.rng,boss,null,0,0,{},level)
 				for pilots in range(1,5):
-					check(R.boss_hp(boss,wave,pilots,level)==solo.hp(boss)*pilots,"exact solo HP per pilot")
+					var multiple: float = [0,1,2.5,4,8][pilots] if wave==15 else pilots
+					check(R.boss_hp(boss,wave,pilots,level)==roundi(solo.hp(boss)*multiple),"shared boss HP by launch roster")
 
 func _initialize() -> void:
 	lobby_votes()

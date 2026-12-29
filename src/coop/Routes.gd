@@ -23,6 +23,10 @@ const WAVE := Voyage.BOSS
 const TIER := {4:3,8:5,14:6}
 const CREW_HULL := 1.08
 const CREW_DAMAGE := 1.03
+# Absolute multiples of a solo finale at the selected difficulty.
+# Lock them to the launch roster, independently of escorts and sockets.
+const FINAL_HULL := {1:1.0,2:2.5,3:4.0,4:8.0}
+const FINAL_DAMAGE := {1:1.0,2:1.2,3:1.5,4:2.0}
 const GROUPS := Voyage.SIZES
 
 static func shuffled(items: Array, rng: RandomNumberGenerator) -> Array:
@@ -41,9 +45,13 @@ static func lane_damage(wave: int, level: int) -> float:
 	return Voyage.HIT_CURVE[wave]*Voyage.wave_damage(level,wave)*CREW_DAMAGE
 
 static func boss_hp(key: String, wave: int, count: int, level := Voyage.HARD) -> int:
-	# Round the solo pool first so every pilot contributes exactly one copy.
 	var scale: float = Voyage.HULL_CURVE[wave]*Voyage.wave_strength(level,wave)
-	return count*roundi(Stats.ROWS[key][Stats.HP]*scale)
+	var basis := roundi(Stats.ROWS[key][Stats.HP]*scale)
+	if wave==15 and FINAL_HULL.has(count): return roundi(basis*FINAL_HULL[count])
+	return count*basis
+
+static func final_damage(count: int,level: int) -> float:
+	return Voyage.HIT_CURVE[15]*Voyage.wave_damage(level,15)*FINAL_DAMAGE[count]
 
 static func ordinary_hp(key: String, wave: int, level := Voyage.HARD) -> int:
 	return roundi(Stats.ROWS[key][Stats.HP]*lane_hull(wave,level))

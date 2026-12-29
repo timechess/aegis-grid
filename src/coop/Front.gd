@@ -1,7 +1,7 @@
 extends RefCounted
 
-# A pilot keeps the Sector and loadout they cleared with. Replace enemies
-# only. No new battle, new hull, free fuel, per-port triggers or batch heal.
+# Keep the existing Sector and loadout across relay handoffs and revivals.
+# Neither path starts a new voyage or repeats departure triggers.
 const Sector := preload("res://src/combat/Sector.gd")
 const Unit := Sector.Unit
 const Model := Sector.Model
@@ -38,7 +38,42 @@ static func spawn(d: Sector, pos: Vector2) -> Vector2:
 			gap = room
 	return best
 
+# A final-battle return repairs the pilot, never the approach or the boss.
+# Keep enemy HP, the flight clock, module cooldowns and all earned stacks.
+static func revive(d: Sector, ship: Model, core: Dictionary) -> void:
+	shared(d,core)
+	d.finished = false
+	d.equip(d.pacts)
+	d.protected_ticks = 90
+	d.safe_ticks = 0
+	d.draw_ticks = 0
+	d.hit_fx = 0
+	d.pulse = 0
+	d.sustaining_time = false
+	d.ram_unit = null
+	d.ramming = false
+	d.ram_ok = false
+	d.active.clear()
+	d.explosions.clear()
+	d.cues.clear()
+	d.impacts.clear()
+	ship.pos = spawn(d,ship.pos)
+	ship.cancel_input()
+	ship.vel = Vector2.ZERO
+	ship.rebound = Vector2.ZERO
+	ship.rebound_left = 0
+	ship.yaw = 0
+	ship.thrust = Vector2.ZERO
+	ship.boosted = false
+	ship.boost_cd = 0
+	ship.fuel = d.pacts.fuel
+	ship.fuel_delay = 0
+	ship.fuel_debt = 0.0
+	ship.fire_cd = 0
+	ship.restore_heat(1.0,false,0)
+
 func enter(d: Sector, ship: Model, s: Dictionary) -> void:
+	# The relief pilot does not receive a repair or entry grace.
 	epoch = s.seq
 	sent.clear()
 	d.relay = true

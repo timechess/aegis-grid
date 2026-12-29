@@ -207,8 +207,9 @@ func _connect(now: int) -> void:
 	socket = WebSocketPeer.new()
 	socket.heartbeat_interval = 5.0
 	announced = false
-	if not locked and not until: until = now+SIGNAL_MS
-	# Keep the ag10-3 greeting for older captains. A LAN-only route makes
+	if locked: until = now+Beacon.HANDSHAKE_MS
+	elif not until: until = now+SIGNAL_MS
+	# Keep the normal greeting on reconnect. A LAN-only route makes
 	# a missing reservation fail closed on a listener that reuses a port.
 	var path := Beacon.RESUME_PATH if id and token.is_empty() else ""
 	if socket.connect_to_url(address+path)!=OK:
@@ -216,6 +217,7 @@ func _connect(now: int) -> void:
 
 func _disconnected(now: int,reason: String) -> void:
 	socket = null
+	if locked: until = 0
 	# An adopted seat is reserved until its first welcome. A later
 	# disconnect from an open lobby releases it and must be reported.
 	if locked or (promoted and until and reason=="network"):
@@ -261,16 +263,28 @@ func _candidate(mid: String, index: int, line: String, k: int) -> void:
 	if links.has(k): _signal(["signal",k,["ice",mid,index,line]])
 
 func repair(k: int, now: int) -> void:
-	# Only the original offerer may restart the ICE pair. Signaling can go
-	# away after launch without disturbing any established data channels.
-	if id>=k or not links.has(k) or not socket or socket.get_ready_state()!=WebSocketPeer.STATE_OPEN: return
-	if not locked and (links[k].open or links[k].retried): return
+	if not links.has(k) or not socket or socket.get_ready_state()!=WebSocketPeer.STATE_OPEN: return
+	if not locked and (id>=k or links[k].open or links[k].retried): return
 	if now-links[k].heard<RETRY_MS or now-links[k].since<RETRY_MS: return
+	# On a one-way outage the offerer may still hear our heartbeats.
+	# Ask it to rebuild the pair over signaling. Only it can send an offer.
+	if id>k:
+		if now<links[k].get("ask_after",0): return
+		links[k]["ask_after"] = now+RETRY_MS
+		_signal(["signal",k,["repair",id]])
+		return
+	_restart(k,now)
+
+func _restart(k: int, now: int) -> void:
 	_signal(["signal",k,["retry",id]])
 	_new_peer(k,names[k],now,true)
 
 func _receive_ice(k: int, msg: Array, now: int) -> void:
 	if not links.has(k) or msg.size()<2: return
+	if msg[0]=="repair":
+		if locked and id<k and not retired.has(k) and now-links[k].since>=RETRY_MS:
+			_restart(k,now)
+		return
 	if msg[0]=="retry" and k<id and now-links[k].since>=RETRY_MS/2:
 		if locked or not links[k].retried: _new_peer(k,names[k],now,true)
 		return
@@ -364,7 +378,7 @@ func _poll_peer(k: int, now: int) -> void:
 	pc.poll()
 	var ctrl: WebRTCDataChannel = l.control
 	var view: WebRTCDataChannel = l.view
-	l.open = ctrl.get_ready_state()==OPEN and view.get_ready_state()==OPEN
+	l.open = pc.get_connection_state()==WebRTCPeerConnection.STATE_CONNECTED and ctrl.get_ready_state()==OPEN and view.get_ready_state()==OPEN
 	if not l.open:
 		if retired.has(k) or (not locked and l.offline):
 			_drop(k)
@@ -410,7 +424,13 @@ func poll(now: int) -> void:
 			if socket.get_close_code()!=1008 or reason not in ["closed","invalid","in_use","version","missing"]:
 				reason = "network"
 			_disconnected(now,reason)
-	if not locked and until and now>=until and not error: error = "timeout"
+	if until and now>=until and not error:
+		# A half-open signaling connection must not consume the whole grace
+		# period. Leave working WebRTC channels alone during the retry.
+		if not locked: error = "timeout"
+		elif socket:
+			socket.close()
+			_disconnected(now,"network")
 	for k: int in links.keys(): _poll_peer(k,now)
 
 func stop_signaling() -> void:

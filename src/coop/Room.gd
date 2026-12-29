@@ -3,6 +3,7 @@ extends RefCounted
 # The captain is the only writer. All input (including the captain's own)
 # passes through apply(). No Node, file, clock or transport lives in a snapshot.
 const Snapshot := preload("RoomSnapshot.gd")
+const Share := Snapshot.Share
 const Rules := Snapshot.Rules
 const Stats := Rules.Stats
 const Parts := Snapshot.Parts
@@ -19,6 +20,7 @@ const RANK_MS := 5000
 const DAMAGE_MS := 250
 const SEND_LEAD_MS := 55
 const REVEAL_MS := 1250
+const REVIVE_MS := 30000
 var rng := RandomNumberGenerator.new()
 var s := {}
 var now := 0
@@ -62,6 +64,10 @@ func ready() -> bool:
 func remaining() -> int:
 	return maxi(0,due-now)
 
+func revive_left(id: int) -> int:
+	if s.stage!="boss" or not s.pilots[id].has("revive_at"): return 0
+	return maxi(0,remaining()-s.pilots[id].revive_at)
+
 func port_locked() -> bool:
 	return s.get("stage","")=="dock" and remaining()<=Rules.PORT_LOCK_MS
 
@@ -104,7 +110,7 @@ func playing(id: int) -> bool:
 	return s.stage in ["battle","boss"] and s.pilots[id].status in ["fly","core"]
 
 func current_pick() -> int:
-	if not s.stage in PICKS or s.draft.cursor>=s.draft.turns.size(): return 0
+	if (s.stage not in PICKS and s.stage!="share") or s.draft.cursor>=s.draft.turns.size(): return 0
 	return s.draft.turns[s.draft.cursor]
 
 func head() -> String:
@@ -174,7 +180,20 @@ func apply(id: int, seq: int, serial: int, kind: String, data: Array = []) -> bo
 				p.ribbons = data[1]
 			elif data.size()!=1: return false
 			p.ready = data[0]
-			if s.stage=="dock" and ready(): _launch()
+			if s.stage=="dock" and ready(): _depart()
+		"share_offer":
+			if s.stage!="share" or not current_pick() or s.draft.offers.has(id): return false
+			if id in s.draft.picks or data.size()!=1 or not Share.valid(data[0]): return false
+			s.draft.offers[id] = data[0].duplicate(true)
+		"share":
+			if s.stage!="share" or id!=current_pick() or data.size()!=1 or data[0] is not int: return false
+			if not s.draft.offers.has(id): return false
+			var bank: Dictionary = s.draft.offers[id]
+			var best := Share.combined(s.draft)
+			if data[0]==Share.PASS:
+				if Share.automatic(bank,best)!=Share.PASS: return false
+			elif not Share.available(bank,best,data[0]): return false
+			_share(data[0])
 		"start":
 			if id!=s.host or s.stage!="lobby" or active().size()<2 or not ready(): return false
 			s.bosses = Voyage.draw_bosses(rng)
@@ -266,8 +285,40 @@ func _port() -> void:
 	var approach := Rules.APPROACH_MS if s.wave==15 else 0
 	_stage("dock",Rules.PORT_MS+approach)
 
+func _depart() -> void:
+	var crew := active()
+	if s.wave!=15 or crew.size()<2:
+		_launch()
+		return
+	s.draft = {"turns":Rules.shuffled(crew,rng),"cursor":0,"offers":{},"picks":{}}
+	_stage("share",Share.TURN_MS)
+
+func _share(tag: int) -> void:
+	s.draft.picks[current_pick()] = tag
+	s.draft.cursor += 1
+	_stage("share",Share.TURN_MS if current_pick() else REVEAL_MS)
+
+func _remove_share(id: int) -> void:
+	var pos: int = s.draft.turns.find(id)
+	if pos<0: return
+	var cursor: int = s.draft.cursor
+	s.draft.turns.remove_at(pos)
+	s.draft.offers.erase(id)
+	s.draft.picks.erase(id)
+	if pos<cursor: s.draft.cursor -= 1
+	if s.draft.turns.size()<2:
+		_launch()
+	elif pos==cursor:
+		_stage("share",Share.TURN_MS if current_pick() else REVEAL_MS)
+	elif pos<cursor:
+		# Reject a confirmation made against a withdrawn contribution.
+		# Keep the current player's original deadline.
+		s.seq += 1
+
 func _launch() -> void:
 	var crew := active()
+	var support := Share.combined(s.draft) if s.stage=="share" and crew.size()>1 else {}
+	if s.stage=="share": s.draft.clear()
 	s.crew = crew.size()
 	s.gifts.clear()
 	s.contracts.clear()
@@ -279,7 +330,9 @@ func _launch() -> void:
 		return
 	var hp := Rules.boss_hp(head(),s.wave,s.crew,s.difficulty)
 	s.core = {"key":head(),"cap":hp,"hp":hp,"phase":1,"parts":{},"damage":{},"names":{},"plans":{},"frames":{}}
-	if s.wave==15: s.core["reserve"] = {}
+	if s.wave==15:
+		s.core["reserve"] = {}
+		s.core["support"] = support
 	for id: int in crew:
 		if s.wave==15: s.core.reserve[id] = s.pilots[id].life
 		s.core.names[id] = s.pilots[id].name
@@ -288,6 +341,7 @@ func _launch() -> void:
 		s.core.damage[id] = 0
 		s.lanes[id].cap = hp
 		s.lanes[id].basis = Rules.boss_hp(head(),s.wave,1,s.difficulty)
+		if s.wave==15: s.lanes[id]["boss_hit"] = Rules.final_damage(s.crew,s.difficulty)
 	_stage("boss",Rules.BOSS_MS+START_MS+reserve()*1000)
 
 # The same atomic report can include the last kills, a shell hit and the
@@ -339,7 +393,12 @@ func _combat(id: int, data: Array) -> bool:
 					_resolve("boss_won")
 					return true
 			if lost:
-				_withdraw(id)
+				if s.wave==15 and s.crew>1 and remaining()>REVIVE_MS:
+					# Use remaining battle time, never a host's wall clock. A
+					# reconnect or a captain change preserves this countdown.
+					# Keep the unfinished approach so death cannot skip it.
+					p["revive_at"] = remaining()-REVIVE_MS
+				else: _withdraw(id)
 				p.status = "down"
 				_check_boss()
 	return true
@@ -368,6 +427,21 @@ func _check_boss() -> void:
 	for id: int in active():
 		if playing(id): return
 	_resolve("boss_lost")
+
+func _revive() -> void:
+	# The last death or departure resolves immediately in _check_boss.
+	# Advance the seat alone. Changing the room sequence here would reset
+	# every other pilot's battle and invalidate outstanding hit reports.
+	var changed := false
+	for id: int in s.order:
+		var p: Dictionary = s.pilots[id]
+		if not p.has("revive_at") or remaining()>p.revive_at: continue
+		p.erase("revive_at")
+		p["returns"] = p.get("returns",0)+1
+		p.fallen = false
+		p.status = "fly" if count(id) else "core"
+		changed = true
+	if changed: _commit()
 
 func _check_battle() -> void:
 	for id: int in active():
@@ -440,6 +514,7 @@ func _resolve(result: String) -> void:
 		report.loss[id] = mini(p.life,loss)
 		report.remaining[id] = left
 		report.earned[id] = p.earned
+		p.erase("revive_at")
 		p.life = maxi(0,p.life-loss)
 		if p.life==0: p.status = "out"
 	# Both crew modes spend the final reserve on overtime only. A wipe is final.
@@ -520,7 +595,8 @@ func leave(id: int) -> void:
 				if s.draft.turns.is_empty(): _port()
 				elif was_turn: _stage("strategy",Plans.DRAFT_MS)
 			"dock":
-				if ready(): _launch()
+				if ready(): _depart()
+			"share": _remove_share(id)
 			"battle": _check_battle()
 			"boss": _check_boss()
 			"relay_intro","relay":
@@ -536,10 +612,15 @@ func leave(id: int) -> void:
 
 func step(at: int) -> void:
 	now = at
+	if now<due and s.stage=="boss" and s.wave==15: _revive()
 	if due==0 or now<due: return
 	match s.stage:
 		"strategy": _random_strategy()
-		"dock": _launch()
+		"dock": _depart()
+		"share":
+			var id := current_pick()
+			if id: _share(Share.automatic(s.draft.offers.get(id,{}),Share.combined(s.draft)))
+			else: _launch()
 		"battle":
 			for id: int in active():
 				if playing(id): s.pilots[id].status = "down"
