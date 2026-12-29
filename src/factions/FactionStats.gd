@@ -99,7 +99,8 @@ func cooling_bonus() -> float:
 	return 0.0025*effect_layers(COOL)
 
 func spark_ratio() -> float:
-	return 0.12+0.0025*effect_layers(COOL)
+	# Module 72, like other modules, scales with the pilot's own stacks.
+	return 0.12+0.0025*active_layers(COOL)
 
 func etch_limit() -> int:
 	return ETCH_LIMIT

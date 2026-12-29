@@ -338,7 +338,7 @@ func _share_panel() -> void:
 			share_offered = party.action("share_offer",[Room.Share.offer(run.p)])
 	sharing.present(party.room,me,0.0 if lab.steady else clock,focus,pick_sent or party.paused!=0)
 
-func _launch() -> void:
+func _launch(from_dock: bool) -> void:
 	var run: Run = lab.campaign
 	flow.bans.hide()
 	flow.dock.arrival.finish()
@@ -354,7 +354,7 @@ func _launch() -> void:
 	front = Front.new()
 	flight_returns = 0
 	local_done = false
-	flow.launch(run.voyage,true)
+	flow.launch(run.voyage,from_dock)
 	last_frame = -1
 
 func _resume() -> void:
@@ -384,6 +384,11 @@ func _return_if_due() -> void:
 	lab.restore_fire()
 	Front.revive(lab.sector,lab.ship,state.core)
 	if lab.fx:
+		# Cut position-bound effects before the first step at the new spawn.
+		# Keep per-battle counters, cooldowns and the original enemy roster.
+		lab.fx.hull.reset_batch()
+		lab.fx.exhaust.reset_batch()
+		lab.fx.live_fire = false
 		lab.fx.rays.clear()
 		lab.fx.flight.owed = 0.0
 		lab.fx.flight.deferred = 0.0
@@ -459,6 +464,8 @@ func _announce_pick() -> void:
 
 func _transition() -> void:
 	bounty_cue.finish()
+	# A launch from the dial has no dock model to animate into the field.
+	var from_dial := sharing.visible
 	sharing.close()
 	share_offered = false
 	panel_rev = -1
@@ -551,7 +558,7 @@ func _transition() -> void:
 	if state.pilots[me].life>0:
 		match state.stage:
 			"dock": _port()
-			"battle","boss": _launch()
+			"battle","boss": _launch(not from_dial)
 			"relay":
 				if state.pilot==me: _resume()
 	else:
@@ -886,6 +893,11 @@ func _escape() -> void:
 		return
 	elif state.stage in ["lobby","end"]: leave()
 	elif lab.campaign and state.pilots[me].life>0 and not confirm_leave:
+		# These overlays sit above the manifest. Retire an opening cue
+		# without interrupting a lane-clear or the port lock countdown.
+		if party.room.playing(me) and not local_done:
+			flow.gate.finish()
+			if not flow.wave_cue.clearing: flow.wave_cue.finish()
 		flow.builds.open()
 	else:
 		_confirm_leave(not confirm_leave)

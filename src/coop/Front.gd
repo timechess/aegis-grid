@@ -53,17 +53,34 @@ static func revive(d: Sector, ship: Model, core: Dictionary) -> void:
 	d.ram_unit = null
 	d.ramming = false
 	d.ram_ok = false
+	# Spectating stops the local flight clock. A fatal impact or turn
+	# must not reserve a launch, ram chain or drift at the new position.
+	d.style.cancel_redirect()
+	d.style.last_ram = -300
+	d.style.last_drift = -300
+	d.style.ignition = -100
+	d.style.chain = 0
+	d.style.bank = -1
+	d.style.targets.clear()
+	d.style.perfect = false
+	d.style.dash_echo = 0
+	d.style.speed_fx = 0.0
 	d.active.clear()
 	d.explosions.clear()
 	d.cues.clear()
 	d.impacts.clear()
 	ship.pos = spawn(d,ship.pos)
 	ship.cancel_input()
+	ship.drift_left = 0
+	ship.drift_ready = false
+	ship.perfect_turn = false
 	ship.vel = Vector2.ZERO
 	ship.rebound = Vector2.ZERO
 	ship.rebound_left = 0
 	ship.yaw = 0
 	ship.thrust = Vector2.ZERO
+	ship.reversing = false
+	ship.boost_dir = Vector2.ZERO
 	ship.boosted = false
 	ship.boost_cd = 0
 	ship.fuel = d.pacts.fuel

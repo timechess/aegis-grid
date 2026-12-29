@@ -426,10 +426,12 @@ func _damage(id: int, amount: int) -> void:
 func _check_boss() -> void:
 	for id: int in active():
 		if playing(id): return
+	# A death or departure can arrive after the return deadline but before
+	# step() on the same frame. The enclosing action commits both changes.
+	if s.wave==15 and now<due and _revive(): return
 	_resolve("boss_lost")
 
-func _revive() -> void:
-	# The last death or departure resolves immediately in _check_boss.
+func _revive() -> bool:
 	# Advance the seat alone. Changing the room sequence here would reset
 	# every other pilot's battle and invalidate outstanding hit reports.
 	var changed := false
@@ -441,7 +443,7 @@ func _revive() -> void:
 		p.fallen = false
 		p.status = "fly" if count(id) else "core"
 		changed = true
-	if changed: _commit()
+	return changed
 
 func _check_battle() -> void:
 	for id: int in active():
@@ -612,7 +614,7 @@ func leave(id: int) -> void:
 
 func step(at: int) -> void:
 	now = at
-	if now<due and s.stage=="boss" and s.wave==15: _revive()
+	if now<due and s.stage=="boss" and s.wave==15 and _revive(): _commit()
 	if due==0 or now<due: return
 	match s.stage:
 		"strategy": _random_strategy()

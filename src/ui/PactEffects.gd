@@ -46,7 +46,8 @@ static func describe(build: P,t: int) -> Array[String]:
 	# Evaluate the two tiers separately. Base attacks can still depend on
 	# the ship's actual shields or cannon, excluding module hit effects.
 	var p := P.new()
-	p.layers[t] = build.layers[t]
+	# Keep previews of inactive personal stacks outside the final link.
+	p.layers[t] = build.effect_layers(t) if build.team_support.has(t) else build.layers[t]
 	p.pieces[t] = P.FIRST[t]
 	p.compile_stats()
 	var first := []

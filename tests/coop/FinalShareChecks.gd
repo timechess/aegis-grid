@@ -8,6 +8,7 @@ const Run := preload("res://src/campaign/DockRun.gd")
 const V := Rules.Voyage
 const Share := Room.Share
 const P := Share.P
+const Effects := preload("res://src/ui/PactEffects.gd")
 
 func act(r: Room,id: int,op: String,payload := []) -> bool:
 	return r.apply(id,r.s.seq,r.s.pilots[id].ack+1,op,payload)
@@ -176,10 +177,20 @@ func effects() -> void:
 			guest.team_support = {tag:[count,135]}
 			guest.compile_stats()
 			check(guest.effect_advanced(tag)==personal.advanced(tag),"tier %d"%tag)
+			check(Effects.describe(guest,tag)==Effects.describe(personal,tag),"shared protocol description %d"%tag)
 			for key: String in ["armor","armor_regen","shield","shield_regen","immune","heat","no_heat","fuel","cost",
 					"bonus","crit","rate","extra","trail","durability"]:
 				check(guest.get(key)==personal.get(key),"shared %d %d %s"%[tag,count,key])
 			check(guest.free_ignition(true)==personal.free_ignition(true) and guest.cooling_bonus()==personal.cooling_bonus(),"real combat effects")
+	var redline := P.new()
+	redline.pieces[P.HEAT] = 3
+	redline.team_support = {P.COOL:[3,100]}
+	redline.compile_stats()
+	check(is_equal_approx(redline.cooling_bonus(),0.25) and is_equal_approx(redline.spark_ratio(),0.12),"shared cooling benefits the reactor without lending stacks to module 72")
+	redline.pieces[P.COOL] = 2
+	redline.layers[P.COOL] = 20
+	redline.compile_stats()
+	check(is_equal_approx(redline.cooling_bonus(),0.25) and is_equal_approx(redline.spark_ratio(),0.17),"module 72 keeps the pilot's active coolant stacks")
 	var training := P.new()
 	training.layers[P.SHARE] = 75
 	check(training.gift_layers()==4,"unfitted training preview retains its own count")
@@ -243,6 +254,24 @@ func respawns() -> void:
 	check(act(r,1,"combat",[[],true,0,0,{}]) and not r.revive_left(1),"no fictitious return after final timeout")
 	r.step(r.due)
 	check(r.s.stage=="end" and not r.s.win,"no overtime added")
+
+func simultaneous_return() -> void:
+	# Party stamps the new clock before processing the frame's messages.
+	# The same timestamp must give the same outcome in either arrival order.
+	for offset: int in [-1,0,7]:
+		for departing: bool in [false,true]:
+			for tick_first: bool in [false,true]:
+				var r := flying(2)
+				check(act(r,1,"combat",[[],true,0,0,{}]),"first death")
+				var at := r.now+Room.REVIVE_MS+offset
+				if tick_first: r.step(at)
+				else: r.now = at
+				if departing: r.leave(2)
+				else: check(act(r,2,"combat",[[],true,0,0,{}]),"last survivor falls")
+				r.step(at)
+				var back := offset>=0
+				check(r.playing(1)==back and r.s.pilots[1].get("returns",0)==int(back),"time decides whether the first pilot returns")
+				check(r.s.stage==("boss" if back else "end") and Room.readable(r.s,1),"return before wipe on the same tick")
 
 func multipliers() -> void:
 	for n in range(1,5):
@@ -355,10 +384,30 @@ func interface() -> void:
 	check(not dial.visible and not lab.flow.dock.visible and lab.sector!=null,"battle resumes on existing HUD")
 	check(lab.sector.pacts.extra==4 and lab.sector.pacts.immune>0,"live combat uses both shared tiers")
 	check(lab.campaign.p.layers[P.VOLLEY]==99 and lab.campaign.p.layers[P.WAVE]==15,"no personal stack replacement")
+	var panel := lab.flow.builds
+	lab.flow.wave_cue.enter(lab.sector.voyage,false)
+	event.keycode = KEY_ESCAPE
+	ui.handle(event)
+	check(panel.visible and not lab.flow.wave_cue.visible and not lab.flow.gate.visible,"opening the manifest clears launch overlays")
+	check(P.WAVE in panel.factions and P.VOLLEY in panel.factions and panel.p.effect_layers(P.VOLLEY)==125,"in-flight loadout includes shared stacks")
+	check(panel.p.effect_advanced(P.WAVE) and panel.p.effect_layers(P.WAVE)==129 and panel.p.layers[P.WAVE]==15,"shared tier does not change the personal bank")
+	panel.close()
 	var field := lab.sector
 	var remaining := r.remaining()
 	var hp: int = r.s.core.hp
 	var saved := lab.campaign.p.layers.duplicate()
+	var craft := lab.ship
+	craft.vel = Vector2.RIGHT*600
+	craft.step(Vector2.ZERO,Vector2.UP,false,Vector2.UP)
+	check(craft.drift_ready and craft.perfect_turn,"fatal drift in progress")
+	var drift_count := craft.drift_count
+	field.style.last_ram = field.style.now
+	field.style.redirect = field.style.now+field.style.RETURN_WINDOW
+	field.style.chain = 2
+	field.style.waiting_dir = Vector2.RIGHT
+	lab.fx.hull.anchor_until = lab.tick+88
+	lab.fx.hull.ignition_point = craft.pos
+	lab.fx.flight.cooldown[108] = lab.tick+120
 	field.armor = 0
 	field.shield = 0
 	field.finished = true
@@ -383,6 +432,9 @@ func interface() -> void:
 	check(field==lab.sector and field.armor==field.pacts.armor and field.shield==field.pacts.shield and field.protected_ticks>0,"full resources on the existing field")
 	check(not field.finished and field.pacts.extra==4 and lab.campaign.p.layers==saved,"no repeat launch or stack loss")
 	check(r.remaining()==remaining-30000 and r.s.core.hp==hp,"no new battle budget")
+	check(not craft.drift_ready and not craft.perfect_turn and not craft.drift_left and craft.drift_count==drift_count,"return keeps drift history without emitting a trail")
+	check(field.style.chain==0 and field.style.waiting_dir==Vector2.ZERO and field.style.begin(craft,Vector2.UP)==Vector2.UP,"first ignition belongs to the new flight")
+	check(lab.fx.hull.anchor_until<0 and not lab.fx.hull.ignition_point.is_finite() and lab.fx.flight.cooldown[108]==lab.tick+120,"no tether crosses the respawn jump or refunds its cooldown")
 	field.armor -= 1
 	ui._return_if_due()
 	check(field.armor==field.pacts.armor-1,"same snapshot cannot heal twice")
@@ -392,6 +444,7 @@ func _ready() -> void:
 	turns()
 	deadlines()
 	respawns()
+	simultaneous_return()
 	effects()
 	multipliers()
 	dial_icons()

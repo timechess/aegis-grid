@@ -76,7 +76,7 @@ func open() -> void:
 				cargo.append(i)
 			entries.append(i)
 	for t in P.NAMES.size():
-		if p.active(t):
+		if p.effect_active(t):
 			factions.append(t)
 			entries.append(PACT+t)
 	focus = PACT+factions.front() if factions else (-1 if entries.is_empty() else entries.front())
@@ -343,7 +343,7 @@ func _factions() -> void:
 		_icon(t,a+R*(28 if compact else 38),41 if compact else 49,ink)
 		var start := 55 if compact else 83
 		_label(a.x+start,a.y+9,P.NAMES[t],23 if compact else 26,WHITE,153 if compact else 271)
-		if p.advanced(t):
+		if p.effect_advanced(t):
 			var pin := a+R*(216 if compact else 363)
 			for shift: int in [-4,4]:
 				var peak := pin+D*(shift-3)
@@ -351,7 +351,8 @@ func _factions() -> void:
 			if not compact: _label(pin.x+22,a.y+8,Msg.training_desk_upgraded,22,GOLD,154)
 		if t not in [P.SEAT,P.SOLO]:
 			var w := 98 if compact else 146
-			var value := str(p.layers[t]) if compact and L.english else L.msg("build_panel_stacks")%p.layers[t]
+			var stacks := p.effect_layers(t)
+			var value := str(stacks) if compact and L.english else L.msg("build_panel_stacks")%stacks
 			_label(box.end.x-15-w,a.y+9,value,24 if compact else 27,ink,w,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _details() -> void:
@@ -377,11 +378,12 @@ func _details() -> void:
 	if pact:
 		_icon(t,icon,92,ink)
 		title = P.NAMES[t]
-		rank = L.t(Msg.training_desk_upgraded if p.advanced(t) else Msg.training_desk_active)
-		if t not in [P.SEAT,P.SOLO]: rank += "     "+L.msg("build_panel_stacks")%p.layers[t]
+		rank = L.t(Msg.training_desk_upgraded if p.effect_advanced(t) else Msg.training_desk_active)
+		if t not in [P.SEAT,P.SOLO]: rank += "     "+L.msg("build_panel_stacks")%p.effect_layers(t)
+		if p.team_support.has(t): rank += "     "+L.msg("build_panel_shared")
 		var tiers := Effects.describe(p,t)
 		body = tiers[0]
-		if p.advanced(t): body += "\n"+tiers[1]
+		if p.effect_advanced(t): body += "\n"+tiers[1]
 	else:
 		var n := run.at(focus)
 		var card: Dictionary = Run.DATA[n]
