@@ -522,6 +522,9 @@ func catalogue_checks() -> void:
 		check(not Run.DATA.has(n) and not retained.pool.has(n),"no retired model in live inventory %d"%n)
 		check(Reports.report_card(n,false,true).name!="","historic records still have a label")
 	check(Reports.report_card(103,false,true).tags==[2,7,10] and Run.DATA[103].tags==[2,16],"old records preserve their badge set")
+	var printed: Array = Reports.report_card(92,false).tags
+	check(P.REPAIR in printed and Reports.report_badges(printed,[P.REPAIR])==printed,"old added badge now printed on the card appears only once")
+	check(Reports.report_badges(printed,[P.REPAIR,P.AIM])==printed+[P.AIM] and P.AIM not in printed,"distinct added badges retain their order without changing the card")
 	for kind: int in Run.Mode.values():
 		var older := Archive.new()
 		older.version = stamp+"-expiry"

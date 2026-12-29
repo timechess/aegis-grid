@@ -96,6 +96,14 @@ static func report_pacts(build: Dictionary, legacy: bool) -> P:
 	p.honor_mask = build.get("honor_mask",0x3f)
 	return p
 
+static func report_badges(printed: Array, added: Array) -> Array:
+	# A later card revision may already include a badge that was added
+	# manually in the recorded voyage. Keep the printed order and one icon.
+	var badges := printed.duplicate()
+	for tag: int in added:
+		if tag not in badges: badges.append(tag)
+	return badges
+
 static func report_card(n: int, legacy: bool,prior := false) -> Dictionary:
 	var source: Dictionary = RETIRED[n] if RETIRED.has(n) else D[n]
 	if not legacy and not prior: return source
@@ -398,8 +406,7 @@ func modules(build: Dictionary, legacy: bool, prior: bool) -> void:
 		var tone := art.fleet(card.tags,art.NEUTRAL)
 		Plate.bevel(self,b,tone,card.tier,false,slot.elite)
 		art.paint(self,offset,slot.id,Vector2(x+60,y+50),72,card.tags,card.tier)
-		var badges: Array = card.tags.duplicate()
-		badges.append_array(slot.get("added",[]))
+		var badges := report_badges(card.tags,slot.get("added",[]))
 		var hovered := b.has_point(pointer)
 		var words := PackedStringArray()
 		var layout := {}
