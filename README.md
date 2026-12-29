@@ -163,7 +163,9 @@ Linux      ~/.local/share/godot/app_userdata/星轨协议 · 试玩版
 
 在 PowerShell 7 中进入项目根目录。将 Godot 控制台程序加入 PATH，或给脚本传入 `-Godot` 和程序的完整路径。打包需要 Python 3.9 或更高版本，以及所选平台的 Godot 4.8 导出模板。
 
-桌面发布统一使用 Godot 4.8 stable 和 GDNC。Windows x64 构建机首次打包前运行 `python tools/install_gdnc.py`，再用下方脚本导出。脚本在临时工程内编译游戏和联机脚本，检查原生库及 WebRTC 依赖。解压时保留整个目录，不能只复制可执行文件。Web 版继续使用 4.8 单线程模板。
+桌面发布统一使用 Godot 4.8 stable 和 GDNC。Windows x64 构建机首次打包或更新编译器后，运行 `python tools/install_gdnc.py`，再用下方脚本导出。脚本在临时工程内编译游戏和联机脚本，检查原生库及 WebRTC 依赖。解压时保留整个目录，不能只复制可执行文件。Web 版继续使用 4.8 单线程模板。
+
+安装器会把四个原始压缩包保存在 `.local/gdnc-archives/`，每次使用前逐个核验 SHA-256。上游可能替换同名文件。校验不符时可将已备份的原包放回该目录，或核实新版插件、编译器和两端运行库后一起更新固定值。在 `main` 上运行发布工作流可供后续标签构建复用缓存。
 
 ```powershell
 # 查看分组，日常回归运行 Core、Coop 和 AI

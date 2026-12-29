@@ -163,7 +163,9 @@ Import [project.godot](project.godot) in the standard edition of **Godot 4.8**. 
 
 Run these commands in PowerShell 7 at the repository root. Put the Godot console executable on PATH, or pass its full path with `-Godot`. Packaging needs Python 3.9 or later and the matching Godot 4.8 export templates.
 
-Desktop releases use Godot 4.8 stable with GDNC. Run `python tools/install_gdnc.py` once on a Windows x64 build host before using the export script. The script compiles the game and co-op code in a staging project and checks the native library and WebRTC dependencies. Extract the complete archive, including the PCK and shared libraries. Web uses the single-threaded 4.8 template.
+Desktop releases use Godot 4.8 stable with GDNC. Run `python tools/install_gdnc.py` on the Windows x64 build host before the first export and after compiler updates. The export script compiles the game and co-op code in a staging project and checks the native library and WebRTC dependencies. Extract the complete archive, including the PCK and shared libraries. Web uses the single-threaded 4.8 template.
+
+The installer keeps the four original archives in `.local/gdnc-archives/` and checks each SHA-256 digest before every use. Upstream can replace files under the same names. If a digest changes, restore the pinned ZIPs from a backup or review the new add-on, host and both runtimes together before updating the pins. Running the release workflow on `main` lets later tag builds reuse its cache.
 
 ```powershell
 # List groups and run the regular headless checks
