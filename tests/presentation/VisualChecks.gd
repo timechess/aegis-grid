@@ -394,6 +394,13 @@ func part_advice() -> void:
 	lyre.stun = 103
 	check("失衡" in lyre.hint(),"opening takes priority after a break")
 
+func collect_glyphs(value: Variant,needed: Dictionary) -> void:
+	if value is String:
+		for ch: String in value: needed[ch] = true
+	elif value is Array or value is Dictionary:
+		var values: Array = value.values() if value is Dictionary else value
+		for item: Variant in values: collect_glyphs(item,needed)
+
 # Bound the actual text runs, including the narrowest six-offer shelf.
 func language() -> void:
 	const L := preload("res://src/ui/FlightText.gd")
@@ -422,13 +429,16 @@ func language() -> void:
 	var format := RegEx.create_from_string(r"%[\d.]*[dfs%]|\{\w+\}")
 	var errors := PackedStringArray()
 	# Desktop fallback can hide characters missing from the Web export.
+	const Voice := preload("res://src/audio/AnnChannel.gd")
+	var needed := {}
+	for book: Dictionary in [L.Lex.ZH,L.Lex.EN,Voice.Chinese,Voice.English,Voice.AshChinese,Voice.AshEnglish]:
+		collect_glyphs(book,needed)
 	var bundled := Text.FONT.get_supported_chars()
 	var missing := ""
+	for ch: String in needed:
+		if ch not in bundled and not ch.strip_edges().is_empty(): missing += ch
 	for original: String in L.EN:
 		var translated: String = L.EN[original]
-		for ch in original+translated:
-			if ch not in bundled and not ch.strip_edges().is_empty() and ch not in missing:
-				missing += ch
 		if format.search_all(original).map(token)!=format.search_all(translated).map(token) or translated.is_empty():
 			errors.append(original)
 	check(missing.is_empty(),"missing bundled UI glyphs: "+missing)
