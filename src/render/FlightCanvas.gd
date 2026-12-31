@@ -25,6 +25,7 @@ var steady := false:
 		# Refresh the current artwork without replaying cues or sampling time.
 		for flash in feedback.events: flash.reduced = value
 		if clock_show: clock_show.set_reduced(value)
+		if feedback.hurt_layer: feedback.hurt_layer.queue_redraw()
 		trail.reduced = value
 		rings.reduced = value
 		(incoming.material as ShaderMaterial).set_shader_parameter("steady",value)
@@ -66,7 +67,12 @@ func _ensure_clock(spectator: bool) -> void:
 	clock_show.lab = self
 	clock_show.spectator = spectator
 	# Spectator shots share the ship's clipped arena, not the room overlay.
-	hull.get_parent().add_child(clock_show)
+	var world := hull.get_parent()
+	world.add_child(clock_show)
+	# Local threats have a separate canvas. The room draws into a single
+	# clipped field, so insert its volley below the hazards there as well.
+	if spectator and danger_art.get_parent()==world:
+		world.move_child(clock_show,danger_art.get_index())
 
 func mount_flight(world: Node, threats: Node) -> void:
 	sky.shader = preload("res://assets/shaders/Space.gdshader")
@@ -83,6 +89,7 @@ func mount_flight(world: Node, threats: Node) -> void:
 	# Cables and beams pass behind the ship, fire control in front.
 	for layer: Node2D in [fleet_art,trail,wake,discharge,hull,rings,effects,feedback,ordnance]:
 		world.add_child(layer)
+	feedback.mount_hurt(world)
 	threats.add_child(danger_art)
 	threats.add_child(incoming)
 
@@ -135,6 +142,7 @@ func sync_flight_materials(zone: Sector, damage: Duel, frame_tick: float) -> voi
 		if damage.hit_fx>0:
 			hurt = smoothstep(0,17,damage.hit_fx)*(-1.0 if damage.armor_struck else 1.0)
 			if steady: hurt *= 0.44
+	_glints(damage,frame_tick)
 	sky.set_shader_parameter("status",Vector3(hurt,feedback.surge,alarm))
 	sky.set_shader_parameter("reactor",rings.reactor(tick) if damage else 0.0)
 	hull.skin.set_shader_parameter("alarm",alarm)
@@ -156,5 +164,89 @@ func set_economy(value: bool) -> void:
 	trail.economy = value
 	wake.economy = value
 	feedback.economy = value
+	if feedback.hurt_layer: feedback.hurt_layer.queue_redraw()
 	for layer: Node2D in [fleet_art,danger_art,trail,wake,hull,feedback,ordnance,discharge]:
 		layer.queue_redraw()
+
+# Light follows the visible part of the shot and never samples new
+# targets. The materials read one bounded set of sources per view.
+const MAX_SOURCES := 8
+var sources := PackedVector4Array()
+var energy := PackedVector4Array()
+var intensities := PackedFloat32Array()
+var lit_count := 0
+var damage_axis := Vector2.ZERO
+
+func _light_rays() -> Array:
+	return []
+
+func _light(a: Vector2,b: Vector2,width: float,tone: Color,intensity: float) -> void:
+	if lit_count>=MAX_SOURCES or intensity<0.003: return
+	sources[lit_count] = Vector4(a.x,a.y,b.x,b.y)
+	energy[lit_count] = Vector4(tone.r,tone.g,tone.b,width)
+	intensities[lit_count] = intensity
+	lit_count += 1
+
+func _glints(damage: Duel,frame_tick: float) -> void:
+	if not damage and lit_count==0 and damage_axis==Vector2.ZERO: return
+	if sources.is_empty():
+		sources.resize(MAX_SOURCES)
+		energy.resize(MAX_SOURCES)
+		intensities.resize(MAX_SOURCES)
+	lit_count = 0
+	var less := 0.42 if steady else 1.0
+	var armor_impact := Vector3.ZERO
+	if damage:
+		var flame := Color("ff6018")
+		if clock_show and clock_show.stage.visible:
+			for gun in clock_show.stage.rays:
+				var t := clock_show.stage.clock-gun.delay
+				if t<=0.0 or t>0.221 or not gun.surface.visible: continue
+				var tip := gun.src.lerp(gun.dst,clampf(t/0.085,0.0,1.0))
+				var glow := (1.0-smoothstep(0.092,0.221,t))*less
+				_light(gun.src,tip,203.0+67.0*clock_show.stage.power,Color("3182ff"),glow*0.92)
+		for ray: Dictionary in _light_rays():
+			if ray.kind!=93: continue
+			var age: float = (ray.life-maxf(0.0,ray.end-frame_tick))/60.0
+			if age<0.0 or frame_tick>=ray.end: continue
+			if ray.radius>0.0:
+				_light(ray.a,ray.a,194.0,flame,smoothstep(0.0,0.18,age)*less)
+			elif ray.get("first",false) and age<0.56:
+				var p: Vector2 = ray.a.lerp(ray.b,smoothstep(0.0,0.05,age))
+				_light(ray.a,p,178.0+0.34*ray.layers,flame,(1.0-smoothstep(0.094,0.484,age))*0.88*less)
+		# Use the actual event normal. Spectators receive it alongside
+		# the flash, so no extra copy of the pilot's hit angle is needed.
+		if damage.hit_fx<=0: damage_axis = Vector2.ZERO
+		for i in range(feedback.events.size()-1,-1,-1):
+			var event := feedback.events[i]
+			if event.age>0.208: continue
+			var p := event.origin
+			var flash := (1.0-smoothstep(0.018,0.184,event.age))*less
+			match event.kind:
+				"shield","armor","break":
+					damage_axis = event.axis
+					var spot := p+event.axis*Duel.HIT_RADIUS
+					if event.kind=="shield":
+						_light(spot,spot,57.0,Color("439ccd"),0.69*flash)
+					elif event.kind=="break":
+						_light(spot,spot,86.0,Color("ccdae9"),flash*(0.92 if event.age<=Feedback.BREAK_FLASH else 0.22))
+					else:
+						var peak := (1.0-smoothstep(0.025,0.1,event.age))*less
+						armor_impact = Vector3(event.axis.x,event.axis.y,peak)
+				"crack": _light(p,p,205.0,flame,flash)
+				"hit","weak":
+					if event.age<0.107: _light(p,p,142.0,Color("7be0ff") if event.tint.b>event.tint.r else flame,0.68*flash)
+	else:
+		damage_axis = Vector2.ZERO
+	var pose := fleet_art.global_transform
+	var arena_pose := Vector3(pose.origin.x,pose.origin.y,1.0/maxf(0.0001,pose.x.length()))
+	for mat: ShaderMaterial in [sky,fleet_art.reflections,hull.skin]:
+		if not mat: continue
+		mat.set_shader_parameter("local_count",lit_count)
+		if mat!=sky: mat.set_shader_parameter("arena_pose",arena_pose)
+		if lit_count:
+			mat.set_shader_parameter("local_axis",sources)
+			mat.set_shader_parameter("local_tint",energy)
+			mat.set_shader_parameter("local_power",intensities)
+	hull.skin.set_shader_parameter("armor_impact",armor_impact)
+	sky.set_shader_parameter("wound",damage_axis)

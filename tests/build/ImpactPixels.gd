@@ -32,6 +32,8 @@ func sample() -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
 	await exhaust()
+	await shield_contact()
+	await clock_width()
 	view.size = Vector2i(384,384)
 	await shatter()
 	await hull_lights()
@@ -54,6 +56,95 @@ func exhaust() -> void:
 		var valid := pixels==0 if age==LIFE else pixels>=(10 if age==34 else 100)
 		check(valid,"Unexpected impact coverage at length %d age %d: %d pixels"%[length,age,pixels])
 	canvas.queue_free()
+
+func shield_contact() -> void:
+	var fx := Feedback.new()
+	view.add_child(fx)
+	fx.mount_hurt(view)
+	var p := Vector2(view.size)*0.5
+	var tuning := {"kick":true,"hitstop":false}
+	for dir: Vector2 in [Vector2.DOWN,Vector2.RIGHT.rotated(1.2),Vector2.LEFT]:
+		fx.clear()
+		fx.receive("shield",p,dir,1,tuning,false)
+		fx.advance_fx(0.05,p)
+		var img := await frame()
+		var bounds := img.get_used_rect()
+		var worst := 0.0
+		var reach := 0.0
+		for y in range(bounds.position.y,bounds.end.y):
+			for x in range(bounds.position.x,bounds.end.x):
+				if img.get_pixel(x,y).a<0.12: continue
+				var offset := Vector2(x+0.5,y+0.5)-p
+				reach = maxf(reach,offset.length())
+				worst = maxf(worst,absf(offset.angle_to(dir)))
+		check(reach>=51.0 and reach<56.0 and worst<=PI/4.0,"contact stays on the inner gauge and follows the hit normal")
+	fx.clear()
+	fx.receive("break",p,Vector2.RIGHT,60,tuning,false,true)
+	for tick in 20:
+		fx.advance_fx(1.0/60,p)
+		if not tick in [0,1,4,19]: continue
+		var img := await frame()
+		var white := 0
+		var blue := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x,y)
+				if c.a<0.5: continue
+				if minf(c.r,minf(c.g,c.b))>0.87: white += 1
+				if c.b-c.r>0.39: blue += 1
+		check(blue==0,"no saturated shield activation on break")
+		if tick<2: check(white>40,"first two frames show silver fractures")
+		if tick==4: check(white==0 and img.get_used_rect().has_area(),"dim plates after the flash")
+		if tick==19: check(fx.events.is_empty() and not img.get_used_rect().has_area(),"no break residue after twenty ticks")
+	fx.hurt_layer.queue_free()
+	fx.queue_free()
+
+func clock_width() -> void:
+	var ray := ColorRect.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/ClockRay.gdshader")
+	ray.material = mat
+	ray.position = Vector2(0,-4)
+	ray.size = Vector2(320,200)
+	mat.set_shader_parameter("span",320.0)
+	mat.set_shader_parameter("shot",1.0)
+	mat.set_shader_parameter("age",0.073)
+	view.add_child(ray)
+	var incoming := preload("res://src/render/DuelEffects.gd").Incoming.new()
+	incoming.duel = Feedback.Duel.new()
+	view.add_child(incoming)
+	for radius: float in [6.0,10.5,15.0,19.5,24.0]:
+		mat.set_shader_parameter("half_width",radius)
+		mat.set_shader_parameter("force",(radius-6.0)/18.0)
+		var img := await frame()
+		var core := 0
+		for y in range(64,128):
+			var c := img.get_pixel(150,y)
+			if c.a>0.75 and c.r>0.66 and c.g>0.76: core += 1
+		check(core>=10 and core<=14,"lance retains one thin white core at radius "+str(radius))
+		if radius==6: continue
+		for sign_: int in [-1,1]:
+			var y := 95 if sign_>0 else 96
+			var rail := y+roundi(radius)*sign_
+			var rim := maxf(img.get_pixel(150,rail).a,img.get_pixel(150,rail-sign_).a)
+			check(rim>0.59 and img.get_pixel(150,rail+3*sign_).a<0.27,"visible rails end at the collision radius")
+			if radius>=15:
+				check(img.get_pixel(150,y+10*sign_).a<0.58,"see through the wide band")
+	for center: Vector2 in [Vector2(85,96),Vector2(155,81),Vector2(226,120)]:
+		var shot := Feedback.Duel.Threat.new()
+		shot.radius = 8.0
+		shot.kind = Feedback.Duel.Kind.DIRECT
+		shot.pos = center
+		shot.previous = center
+		shot.velocity = Vector2.DOWN*700.0
+		incoming.duel.active.append(shot)
+	incoming.sync(Vector2(view.size)*0.5,Vector2(view.size))
+	var result := await frame()
+	for shot in incoming.duel.active:
+		var rim := result.get_pixelv(Vector2i(shot.pos)+Vector2i(6,0))
+		check(rim.r>0.75 and rim.b<0.5,"hostile projectile clear over the core, translucent band and outer rail")
+	incoming.queue_free()
+	ray.queue_free()
 
 func shatter() -> void:
 	var fx := Feedback.new()
@@ -218,6 +309,8 @@ func relay_stop(lab: Game) -> void:
 		return
 	live.clock_show.present(0.26)
 	live.sync_flight_materials(live.sector,live.sector,live.play_tick)
+	check(live.clock_show.get_index()<live.incoming.get_index(),"spectator keeps incoming rounds above the lance")
+	check(live.lit_count==1,"the relay illuminates the arena from the pilot's shot")
 	# A room button at the center must remain above both beam and post-process.
 	var button := ColorRect.new()
 	button.position = Vector2(840,480)
@@ -232,3 +325,4 @@ func relay_stop(lab: Game) -> void:
 	var origin: Vector2 = live.clock_show.post.get_shader_parameter("origin")
 	check(origin.is_equal_approx(live.hull.get_global_transform_with_canvas().origin*0.5),"the frozen wave is recentered with the arena")
 	live.reset(0)
+	check(live.lit_count==0 and live.damage_axis==Vector2.ZERO,"pilot handoff clears all previous lighting")

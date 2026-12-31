@@ -23,27 +23,45 @@ static func shot_color(p: P) -> Color:
 	if p.active(P.ETCH): return Color("b5ec88")
 	return ICE
 
-func bolt(p: Vector2,v: Vector2,tone: Color,factor: float) -> void:
-	var n := v.orthogonal()*factor
-	var tip := p+v*10*factor
-	var back := p-v*factor*54
-	var end := Color(tone,0)
-	if economy:
-		tri(p-n*7,p+n*7,back,tone,tone.darkened(0.27),end)
-		tri(tip,p+n*5,p-n*5,WHITE,WHITE,WHITE)
-		return
-	halo(p,27*factor,Color(tone,0.73))
-	# A short blue-black rim preserves the point over brass hulls, without
-	# making the fading wake look solid or extending the collision nose.
-	if factor>0.9:
-		var rim := Color(INK,0.80)
-		tri(tip+v*3,p+n*9,p-n*9,rim,rim,rim)
-		tri(p-n*9,p+n*9,back,rim,rim,Color(INK,0))
-	tri(p-n*10,p+n*10,back-v*7,Color(tone,0.49),Color(tone,0.49),end)
-	tri(tip,p+n*7,p-n*7,tone,tone,tone)
-	tri(p-n*7,p+n*7,back,tone,tone.darkened(0.27),end)
-	tri(tip,p+n*3.7,p-n*3.7,WHITE,WHITE,WHITE)
-	tri(p-n*3.7,p+n*3.7,back+v*14*factor,WHITE,WHITE,Color(WHITE,0.07))
+func bolt(p:Vector2,v:Vector2,tone:Color,factor:float)->void:
+	var hot:=tone.r>tone.b
+	var blue:=Color("ff7e21") if hot else Color("1a76ff").lerp(tone,.27)
+	var cool:=Color("ffc272") if hot else Color("42dfff").lerp(tone,.45)
+	needle(p,v,factor,blue,cool,false)
+
+func needle(p:Vector2,v:Vector2,s:float,blue:Color,cool:Color,pulsing:bool)->void:
+	var n:=v.orthogonal()*s
+	var d:=v*s
+	var head:=p+d*(14. if pulsing else 10.)
+	var aft:=p-d*(105. if pulsing else 93.)
+	var w:=10. if pulsing else 7.6
+	var steel:=Color("0a1632",.98)
+	# Dark leading edge, liquid core and open tail. An uninterrupted
+	# axial stroke survives downsampling without a larger collision tip.
+	if not economy:
+		halo(p-d*22.,58.*s,Color(blue,.49))
+		halo(p-d*7.,31.*s,Color(cool,.48))
+		tri(p+n*w*2.13,p-n*w*2.13,aft,Color(blue,.23),Color(blue,.23),Color(blue,0.))
+	tri(head+d*2.9,p+n*(w+2.2),p-n*(w+2.2),steel,steel,steel)
+	tri(p-n*(w+2.2),p+n*(w+2.2),p-d*40.,steel,steel,Color(blue,.04))
+	for side:int in [-1,1]:
+		var y:=n*side
+		var shoulder:=p+y*w
+		var fin:=p-d*38.+y*(w*.57)
+		var face:=cool.lerp(WHITE,.41 if side<0 else .08)
+		tri(head,p-d*7.,shoulder,WHITE,cool,face)
+		tri(p,shoulder,fin,WHITE,face,Color(blue,.41))
+		tri(p,fin,aft,cool,Color(blue,.91),Color(blue,0.))
+		tri(shoulder,fin,aft,Color(cool,.74),Color(blue,.52),Color(blue,0.))
+		if not economy:
+			var lip:=p+y*(w-.46)
+			edge(head,lip,face,1.85*s)
+			tri(lip,lip-y*1.83,fin-d*28.,Color(cool,.94),Color(WHITE,.74),Color(blue,0.))
+			if pulsing:edge(lip,fin,Color(cool,.83),2.15*s)
+	var tip:=p+d*6.
+	tri(tip,p+n*3.4,p-n*3.4,WHITE,WHITE,WHITE)
+	tri(p+n*3.4,p-n*3.4,p-d*64.,WHITE,WHITE,Color(cool,.0))
+	edge(tip,p-d*31.,WHITE,2.56*s)
 
 func casing(p: Vector2,v: Vector2,info: Dictionary,growth := 0.0,age := 0.0,reduced := false) -> void:
 	var n := v.orthogonal()
@@ -89,16 +107,8 @@ func casing(p: Vector2,v: Vector2,info: Dictionary,growth := 0.0,age := 0.0,redu
 			edge(p+w*5+v*5,p+w*10-v*8,ICE,3.3)
 			edge(p+w*10-v*8,p+w*6-v*26,WHITE,2.2)
 
-func pulse(p: Vector2,v: Vector2) -> void:
-	var tint := Color("baa1ff")
-	var n := v.orthogonal()
-	for s: int in [-1,1]:
-		var tip := p+n*4.8*s
-		var trail := tip-v*60+n*1.3*s
-		tri(tip-n*6,tip+n*6,trail,tint,tint,Color(tint,0.0))
-		edge(tip+v*6,tip-v*28,WHITE,2.9)
-	halo(p,28,Color(tint,0.8))
-	tri(p+v*14,p+n*7,p-n*7,WHITE,WHITE,WHITE)
+func pulse(p:Vector2,v:Vector2)->void:
+	needle(p,v,1.,Color("4e4cff"),Color("a498ff"),true)
 
 func spark_round(p: Vector2,v: Vector2) -> void:
 	var n := v.orthogonal()

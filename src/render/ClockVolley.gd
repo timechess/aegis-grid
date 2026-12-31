@@ -148,44 +148,122 @@ class Stage:
 				shard(point, (p - center).normalized(), 6, 1.6, Color(ICE, ready))
 
 	func fire(r: Gun) -> void:
-		var t := clock - r.delay
-		var d := r.axis
-		var n := d.orthogonal()
-		if t < -.068 or t > TAIL:
-			return
-		var focus := smoothstep(-.065, 0, t) * (1. - smoothstep(0, .041, t))
-		for side: int in [-1, 1]:
-			var q := r.src + n * side * (30. - focus * 22.)
-			line(q - d * 35, q + d * (16 + focus * 33), Color(ICE, focus), 2.5)
-		if t < 0:
-			return
-		var speed := clampf(t / .085, 0, 1)
-		var tip := r.src.lerp(r.dst, speed)
-		if t < .085:
-			line(r.src.lerp(tip, maxf(0., 1. - .014 / maxf(t, .001))), tip, Color(FROST, .84), 2.15)
-		flare(tip, d, (36 + power * 37) * (1. - smoothstep(.074, .115, t)), FROST)
-		var hit := 1. - smoothstep(.003, .092, t)
-		flare(r.src, d, (40 + power * 53) * hit, FROST)
-		sparks.flush()
-		for j in 3:
-			var f := clampf((t - .016 * j) / .128, 0, 1)
-			if f <= 0 or f >= 1:
-				continue
-			var p := r.src + d * (12 + 92 * f)
-			draw_set_transform(p, d.angle(), Vector2(.28, 1.0))
-			draw_arc(Vector2.ZERO, 14 + f * 57, 0, TAU, 40, Color(ICE, (1. - f) * .8), 2.8, true)
-			draw_set_transform(Vector2.ZERO)
-		for j in 12 if reduce else 30:
-			var age := t - j * .002
-			if age <= 0:
-				continue
-			if age >= .157:
-				continue
-			var f := age / .157
-			var x := r.src.lerp(r.dst, minf(speed, f * (.34 + .66 * fposmod(j * .618, 1.))))
-			var side := 1 if j % 2 else -1
-			x += n * side * (10 + f * (j % 7 + 2) * 8)
-			shard(x, d, 16 + j % 9 * 4, 1.45, Color(ICE, (1. - f) * .89))
+		var t:=clock-r.delay
+		if t<-.068 or t>TAIL:return
+		var d:=r.axis
+		var n:=d.orthogonal()
+		var less:=.43 if reduce else 1.
+		var lock:=smoothstep(-.065,0.,t)*(1.-smoothstep(0.,.051,t))
+		var width:=6.+18.*power
+		for j:int in [-1,1]:
+			var rail:=r.src+n*j*(width+23.-lock*20.)
+			line(rail-d*26.,rail+d*(15.+lock*31.),Color(ICE,lock*less),2.36)
+		if t<0.:return
+		var run:=clampf(t/.085,0.,1.)
+		var p:=r.src.lerp(r.dst,run)
+		var peak:=(1.-smoothstep(.071,.099,t))*less
+		var kick:=(1.-smoothstep(.013,.11,t))*less
+		var blue:=Color("248fff")
+		# Thin fan of light at the muzzle, along the two moving lugs.
+		sparks.halo(r.src,133.+52.*power,Color(blue,.86*kick))
+		sparks.halo(r.src,52.+width,Color(ICE,.73*kick))
+		for j:int in [-1,1]:
+			var o:=n*j
+			var lip:=r.src+o*(width+5.)
+			var exit:=lip+o*(24.+12.*power)*kick-d*22.
+			sparks.tri(lip+d*16.,lip-d*12.,exit,Color(ICE,kick),Color(blue,kick),Color(blue,0))
+			line(lip,exit,Color(ICE,kick),1.6)
+			var length:=minf(r.length*run,156.+113.*power)
+			var focus:=r.src+d*length
+			sparks.tri(lip,r.src+o*34.,focus,Color(FROST,.77*kick),Color(blue,0.),Color(blue,0.))
+			line(lip,lip.lerp(focus,.43),Color(ICE,.89*kick),1.7)
+		if peak>.001 and run>.001:
+			# The forward diffraction spike joins the arriving core.
+			var focus:=r.src.lerp(r.dst,clampf((t-.008)/.085,0.,1.))
+			var length:=p.distance_to(focus)
+			var tip:=minf(r.length*run,33.+32.*power)
+			var root:=r.src.lerp(r.dst,clampf((t-.017)/.085,0.,1.))
+			sparks.halo(focus,73.+width,Color(blue,peak*.53))
+			sparks.tri(focus+n*2.7,focus-n*2.7,p,Color(ICE,peak),Color(FROST,peak),Color(FROST,peak*.46))
+			line(root,p,Color(FROST,.86*peak),1.91)
+			for j:int in [-1,1]:
+				var flare_:=(p+focus)*.5+n*tip*j
+				sparks.tri(focus+d*4.4,focus-d*2.5,flare_,Color(ICE,peak),Color(FROST,peak),Color(blue,0.))
+			if length>1.2:
+				sparks.disc(focus,4.,Color(FROST,.89*peak))
+		# The discharge travels down the outside of one bundle.
+		for j in (4 if reduce else 13):
+			var a:=t-.0035*j
+			if a<=0. or a>.145:continue
+			var f:=a/.145
+			var at:=r.src.lerp(r.dst,minf(run,f*(.63+.33*absf(cos(j*2.37)))))
+			var sign_:=1. if j%2==0 else -1.
+			var y:=width+4.+(1.-f)*float(14+j%7*6)
+			var finish:=at+n*sign_*y
+			var origin:=finish-d*(16.+(j%5)*9.)+n*sign_*(1.-f)*3.
+			sparks.tri(finish+n,finish-n,origin,Color(ICE,(1.-f)*less),Color(ICE,(1.-f)*less),Color(blue,0.))
+			line(finish,finish.lerp(origin,.25),Color(ICE,(1.-f)*less),.92)
+
+	func cut(h:Scar,age:float)->void:
+		if age<0. or age>.237:return
+		var g:=h.d
+		var v:=g.orthogonal()
+		var p:=h.p
+		var less:=.38 if reduce else 1.
+		var shock:=(1.-smoothstep(.005,.063,age))*less
+		var emit:=(1.-smoothstep(.026,.175,age))*less
+		var q:=1.-exp(-age*21.)
+		var pressure:=.82+.54*power
+		var blue:=Color("37b4ff")
+		var copper:=Color("ff9752")
+		# When the same beam rakes adjacent plates the metal burns along
+		# the seam. Show one tear at the leading edge, then smaller,
+		# irregular ejections at each real crossing.
+		var dense:=false
+		var front:=true
+		for other:Scar in scars:
+			if other==h or other.d.dot(g)<.998 or absf(other.at-h.at)>.019:continue
+			var gap:=other.p-p
+			if absf(gap.dot(v))>4. or gap.length_squared()>130.*130.:continue
+			dense=true
+			if gap.dot(g)>0.:front=false
+		if dense:
+			var phase:=p.x*.044+p.y*.19
+			var spray:=.5+.5*sin(phase)
+			var normal:=v*(1. if sin(phase*1.734)>0. else -1.)
+			var pos:=p+normal*(7.+17.*power)
+			var span:=(31.+96.*spray)*(.72+power*.51)
+			var lip:=pos+normal*span*(.15+.72*q)-g*(26.+38.*q)
+			sparks.tri(pos-g*6.,pos+g*7.,lip,Color(blue,.58*emit),Color(FROST,.86*shock),Color(blue,0.))
+			line(pos,pos.lerp(lip,.58),Color(ICE,.86*shock),1.56)
+			sparks.halo(pos+normal*7.,59.,Color(blue,.33*shock))
+			for i in (2 if reduce else 5):
+				var a:=float(i)*4.13+phase
+				var dir:=(-g*.62+v*sin(a)*1.27).normalized()
+				var head:=p+dir*(9.+q*(63.+49.*cos(a*1.17)))
+				var width:=dir.orthogonal()*(.73+.75*shock)
+				var hue:=ICE if i%2==0 else copper
+				sparks.tri(head-width,head+width,head-dir*(27.+23.*spray)*q,Color(hue,emit),Color(hue,emit),Color(hue,0.))
+			if not front:return
+		# A narrow shear across the contact plane. Side light only. No
+		# additive disc over either the victim or the exit flash.
+		for j:int in [-1,1]:
+			var y:=v*j
+			var tip:=p+y*(36.+shock*73.)*pressure*(.93+.28*sin(p.x*.1+j*1.87))
+			var base:=p+y*(9.+18.*power)
+			sparks.tri(base-g*5.8,base+g*5.8,tip-g*11.,Color(blue,.9*shock),Color(FROST,.82*shock),Color(blue,0))
+			line(base,base.lerp(tip-g*11.,.46),Color(FROST,.94*shock),2.17)
+			sparks.halo(base+y*18.,49.,Color(blue,.29*shock))
+			for i in (2 if reduce else 6):
+				var k:=i*1.91+j*.74+p.x*.17
+				var axis:=(y-g*(.19+.93*sin(k))).normalized()
+				var length:=(31.+36.*(1.+cos(k*1.4)))*pressure
+				var point:=p+axis*(14.+q*length)
+				var tail:=point-axis*minf(38.,q*length*.92)*(1.-q*.45)
+				var heat:=copper if i%3!=1 else ICE
+				var wide:=axis.orthogonal()*(1.26+1.08*shock)
+				sparks.tri(point+wide,point-wide,tail,Color(heat,emit),Color(FROST,emit),Color(heat,0.))
+				line(point,point.lerp(tail,.31),Color(heat,emit),1.72)
 
 	func scar(h: Scar) -> void:
 		var age := clock - h.at
@@ -205,13 +283,16 @@ class Stage:
 				shard(pos, axis, 3 + peak * 15, 1.1, Color(ICE, .78))
 			line(p - n * 18, p + n * 24, Color(FROST, .81), 1.3)
 			return
-		var t := clock - release if full else age
+		if not full:
+			cut(h,age)
+			return
+		var t := clock - release
 		var u := 1. - exp(-t * 6)
 		var fade := 1. - smoothstep(.032, .46, t)
 		if fade <= 0:
 			return
 		var size := (.69 + power * .36) * minf(1.2, 1. + h.multiple * .055)
-		var pop := size * (.3 if reduce else (1.0 if full else .43)) * (1. - smoothstep(.005, .168, t))
+		var pop := size * (.3 if reduce else 1.0) * (1. - smoothstep(.005, .168, t))
 		flare(p, n, 106 * pop, FROST)
 		sparks.flush()
 		for j in 5:
@@ -219,7 +300,7 @@ class Stage:
 			draw_arc(
 				p, 12 + u * 153 * size, a, a + .47 + .12 * j, 24, Color(ICE, fade * .62), 1 + 3 * pop, true
 			)
-		for j in 29 if full else 8:
+		for j in 29:
 			var f := fposmod(j * .618 + .007 * p.x, 1.)
 			var axis := d.rotated(j * 2.4)
 			var pos := p + (axis * (65 + f * 170) + d * (33 + f * 122)) * u * size
@@ -351,6 +432,7 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 	r.mat.set_shader_parameter("span", r.length)
 	r.mat.set_shader_parameter("shot", float(index))
 	r.mat.set_shader_parameter("half_width", info.radius)
+	r.mat.set_shader_parameter("mild", 0.48 if stage.reduce else 1.0)
 	r.surface.position = r.src - Vector2.DOWN.rotated(r.axis.angle()) * 100
 	r.surface.size = Vector2(r.length, 200)
 	r.surface.rotation = r.axis.angle()
@@ -375,6 +457,8 @@ func launch(info: Dictionary, index: int, total: int) -> void:
 
 func set_reduced(value: bool) -> void:
 	stage.reduce = value
+	for ray in stage.rays:
+		ray.mat.set_shader_parameter("mild", 0.48 if value else 1.0)
 	post.set_shader_parameter("weak", motion)
 	sync_pose()
 	if value:

@@ -95,5 +95,36 @@ void fragment() {
 	float glow = 0.45*(1.0-smoothstep(0.92,1.95,d));
 	vec3 tint = mix(alloy,vec3(1.0,1.0,0.93),core);
 	tint = mix(tint,vec3(0.045,0.016,0.066),rim*(1.0-body));
-	COLOR = vec4(tint,max(max(rim,glow),ornament)*opacity);
+	// The swept contact is a single radius. The outer edge in shadow
+	// protects the hot core on a wing, another round or an impact.
+	if (source==0) {
+		float alive=1.-cast.z;
+		float len=mix(5.92,4.85,row);
+		float f=1.-smoothstep(.8,len,x);
+		float sp=smoothstep(.4,1.31,x)*alive;
+		vec3 red=mix(vec3(1.,.019,.069),vec3(1.,.282,.015),row);
+		vec3 amber=mix(vec3(1.,.235,.15),vec3(1.,.828,.24),row);
+		vec3 warm=mix(vec3(1.,.906,.85),vec3(1.,1.,.84),row);
+		float wake=exp(-y*y/(.019+f*f*.082))*f*sp;
+		float barb=exp(-abs(y-.57*f)*9.9)*f*f*sp*row;
+		float haze=exp(-d*d*.47)*(1.-smoothstep(1.53,1.99,d))*(steady?.205:.39);
+		vec3 rgb=mix(red,amber,clamp(.86*wake+barb,.0,1.));
+		float alpha=max(haze,max(wake*.89,barb*.75));
+		float border=1.0-smoothstep(1.43-aa,1.43+aa,d);
+		rgb=mix(rgb,vec3(.049,.008,.053),border);
+		alpha=mix(alpha,1.,border);
+		float side=clamp(.5-.42*p.y+.12*p.x,0.,1.);
+		float bevel=1.-smoothstep(.0,.21,abs(d-.82));
+		float brand=abs(p.y)+abs(p.x-.066)*.77;
+		float hotcore=mix(length(p*vec2(.97,1.)),brand,.75*row);
+		float core=1.-smoothstep(.625-aa,.625+aa,hotcore);
+		vec3 plate=mix(red,amber,side*.64+bevel*.19);
+		plate=mix(plate,vec3(1.,.95,.71),bevel*clamp(-p.y-.1,.0,.64));
+		vec3 heart=mix(warm,vec3(1.),1.-smoothstep(.21,.57,hotcore));
+		rgb=mix(rgb,mix(plate,heart,core),body);
+		COLOR=vec4(rgb,max(body,alpha)*opacity);
+	} else {
+		COLOR=vec4(tint,max(max(rim,glow),ornament)*opacity);
+	}
+
 }

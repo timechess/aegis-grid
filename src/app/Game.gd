@@ -724,6 +724,9 @@ func _short_clock() -> bool:
 		return room.remaining()<=20000+room.reserve()*1000
 	return campaign.clock_left(tick)<=20000+campaign.final_reserve*1000
 
+func _light_rays() -> Array:
+	return fx.rays if fx else []
+
 func _sky() -> void:
 	if menu and flow:
 		if field.material != horizon: field.material = horizon

@@ -132,6 +132,7 @@ func clear() -> void:
 	next_hurt_kick = 0
 	reset_motion()
 	queue_redraw()
+	if hurt_layer: hurt_layer.queue_redraw()
 
 func reset_motion() -> void:
 	phase = 0
@@ -261,6 +262,7 @@ func receive(kind: String, origin: Vector2, axis: Vector2, tick: int, tuning: Di
 	fx.reduced = not tuning.kick
 	events.append(fx)
 	queue_redraw()
+	if hurt_layer: hurt_layer.queue_redraw()
 
 func last_pose(boss: Variant, reduced: bool) -> void:
 	if events.is_empty() or events.back().kind not in ["collapse","sever","stagger"]: return
@@ -346,6 +348,7 @@ func _advance_events(dt: float, player: Vector2) -> void:
 			slot += 1
 			if fx.kind!="boost": contrast = maxf(contrast,1.0-smoothstep(0.02,0.072,fx.age))
 	queue_redraw()
+	if hurt_layer: hurt_layer.queue_redraw()
 
 func shatter(d: Duel, heading: float) -> void:
 	var fx: Flash = events.back()
@@ -378,25 +381,14 @@ func _pieces(fx: Flash, a: float, travel: float) -> void:
 		draw_polyline(piece.outline,rim,1.9,true)
 	draw_set_transform(Vector2.ZERO)
 
-func _shards(fx: Flash, a: float, travel: float) -> void:
-	for i in 16:
-		var n := fx.axis.rotated(i*TAU/16)
-		var center := fx.origin+n*(Duel.HIT_RADIUS+(26+i%4*13)*travel)-fx.axis*travel*21
-		var hex := PackedVector2Array()
-		for j in 6:
-			hex.append(center+Vector2.from_angle(j*TAU/6+travel*(i%5-2))*(4+8*a))
-		draw_colored_polygon(hex,Color(ICE,0.26*a))
-		hex.append(hex[0])
-		draw_polyline(hex,Color(ICE.lerp(BRIGHT,a),0.9*a),1.7,true)
-
 # A small faceted burst, tightly confined to the contact normal. Impact
 # speed decays while the bright nose and longer trailing edge separate.
-func _sparks(fx: Flash,t: float,heavy: bool) -> void:
+func _sparks(fx: Flash,t: float) -> void:
 	var normal := fx.axis.normalized()
 	if normal.is_zero_approx(): normal = Vector2.from_angle(fx.seed_angle)
 	var a := 1.0-t
 	var root := fx.origin
-	var power := 1.45 if heavy else 1.0
+	var power := 1.45
 	if fx.reduced: power *= 0.72
 	var spread := 1.0-a*a*a
 	var peak := 1.0-smoothstep(0.0,0.45,t)
@@ -409,8 +401,8 @@ func _sparks(fx: Flash,t: float,heavy: bool) -> void:
 		pen.edge(root-side*width,root+side*width,Color(BRIGHT,peak),2.8)
 		pen.edge(root-normal*12,root+normal*23,Color(BRIGHT,peak),2.6)
 	if a<0.025: return
-	var count := 7 if heavy else 4
-	if economy: count = 4 if heavy else 2
+	var count := 7
+	if economy: count = 4
 	for j in count:
 		var z := sin(fx.seed_angle+j*2.4)
 		var angle := lerpf(-1.28,1.28,float(j)/(count-1))+0.21*z
@@ -589,7 +581,7 @@ func _draw() -> void:
 					pen.edge(root.lerp(end,0.28),end,Color("fff3cd",a),1.1+1.2*a)
 			"slam","dash_hit":
 				var r := 17+spread*(154 if fx.kind=="slam" else 99)
-				_sparks(fx,t,true)
+				_sparks(fx,t)
 				if not fx.reduced and not suppress_ram_flash: _ram_contact(fx,t)
 				# A pair of swept pressure fronts with a gap on the ship side.
 				for side: int in [-1,1]:
@@ -629,9 +621,8 @@ func _draw() -> void:
 						pen.tri(p-edge,p+edge,p+ray*reach,light,light,flare)
 						pen.arc(p,6+spread*28,flare,1.8,ray.angle()-0.47,ray.angle()+0.47)
 				if fx.facets and not fx.reduced: _round_impact(fx,t)
-				_sparks(fx,t,false)
-				pen.disc(p,8*a,Color(BRIGHT,a))
-				pen.arc(p,6+spread*19,Color(c,a),1.6,angle-1.18,angle+1.18)
+				_spall(fx,t)
+
 			"drift":
 				for side: int in [-1,1]:
 					var arc := angle+side*PI/2
@@ -641,23 +632,6 @@ func _draw() -> void:
 				for side: int in [-1,1]:
 					var from := angle+side*2.1
 					pen.arc(p,32+spread*62,Color(c,a*0.78),1+2*a,from-arc*0.45,from+arc*0.45)
-			"shield","armor","break":
-				var r := Duel.HIT_RADIUS
-				var wave := 0.20+spread*1.55
-				for side: int in [-1,1]:
-					var center := angle+wave*side
-					pen.arc(p,r,Color(c,a),2+3*a,center-0.4*a,center+0.4*a)
-				pen.arc(p,r-1,Color(c,0.29*a),11*a,angle-0.85,angle+0.85)
-				var contact := p+dir*r
-				if not fx.reduced and not economy: pen.halo(contact,44*a,Color(c,0.83*a))
-				pen.arc(p,r,Color(BRIGHT,0.94*a),2.4,angle-0.27*a,angle+0.27*a)
-				pen.disc(contact,6*a,Color(BRIGHT,a))
-				if fx.kind=="break":
-					pen.flush()
-					_shards(fx,a,spread)
-				if fx.kind=="armor":
-					pen.disc(p,26,Color(c,0.40*a))
-					_fracture(fx,a,spread,7,13)
 			"ready":
 				for i in 8:
 					var dir_in := Vector2.from_angle(angle+i*TAU/8)
@@ -694,3 +668,226 @@ func _fracture(fx: Flash, a: float, spread: float, count: int, radius: float) ->
 			pen.tri(p-edge,p+edge,p+shard*(10*a),Color(fx.tint,0.55*a),Color(fx.tint,0.55*a),Color(fx.tint,0.55*a))
 		pen.edge(p-edge,p+edge,Color(fx.tint,a),1.2+1.5*a)
 		if i%2==0: pen.edge(p+edge,p+edge-shard*9,Color(BRIGHT,a*0.8),1.6)
+
+# Put the brief loss cue above the pilot's own salvo and below incoming
+# rounds. It has the same event list, pause behaviour and lifetime as the
+# rear layer; it cannot replay a hit or advance a second clock.
+var hurt_layer: Node2D
+
+func mount_hurt(world: Node) -> void:
+	hurt_layer = Node2D.new()
+	world.add_child(hurt_layer)
+	hurt_layer.draw.connect(_draw_hurt)
+
+func _draw_hurt() -> void:
+	pen.c = hurt_layer
+	pen.pixel = clampf(1.0/maxf(0.01,hurt_layer.get_screen_transform().x.length()),0.8,2.4)
+	for fx in events:
+		if fx.kind in ["shield","armor","break"]:
+			_pressure(fx,fx.age/fx.life)
+	pen.flush()
+	pen.c = self
+
+# Only live shields can carry an unbroken arc. Keep it inside the same
+# physical ring as DiegeticHUD. Fuel and heat sit nine units farther out.
+const BLOCK_HALF_ANGLE := deg_to_rad(41.0)
+const BREAK_FLASH := 2.0 / 60.0
+
+func _pressure(fx: Flash, t: float) -> void:
+	var dir := fx.axis.normalized()
+	if dir.is_zero_approx(): return
+	var reduced := fx.reduced or economy
+	var less := 0.53 if reduced else 1.0
+	match fx.kind:
+		"armor": _armor_hit(fx, dir, t, less, reduced)
+		"break": _shield_break(fx, t, dir, Duel.HIT_RADIUS, less, reduced)
+		"shield": _shield_hit(fx, dir, t, less)
+
+func _shield_hit(fx: Flash, dir: Vector2, t: float, less: float) -> void:
+	var fade := (1.0-smoothstep(0.23, 0.98, t))*less
+	var peak := (1.0-smoothstep(0.1, 0.64, t))*less
+	var crest := lerpf(0.06, 0.61, 1.0-exp(-t*5.3))
+	var tint := Color("1cadfa")
+	var glass := Color("72fff7")
+	var count := 12 if economy else 22
+	for side: int in [-1, 1]:
+		var prev := Vector2.ZERO
+		var prior_light := Color.TRANSPARENT
+		var prior_inset := Vector2.ZERO
+		for i in count+1:
+			var u := float(i)/count
+			var angle := BLOCK_HALF_ANGLE*u
+			var n := dir.rotated(side*angle)
+			var lip := fx.origin+n*(Duel.HIT_RADIUS-0.9)
+			var wave := exp(-absf(angle-crest)*12.0)
+			var fall := (1.0-smoothstep(0.68,1.0,u))*(1.0-smoothstep(crest+0.04,crest+0.33,angle))
+			var contact := (1.0-smoothstep(0.0,0.39,angle))*peak
+			var depth := 5.0+9.0*contact+4.0*wave
+			var inset := lip-n*depth
+			var light := Color(glass,fade*fall*(0.73+0.27*wave))
+			if i>0:
+				var dark := Color(tint,0.0)
+				pen.tri(prev,lip,inset,prior_light,light,dark)
+				pen.tri(prev,inset,prior_inset,prior_light,dark,dark)
+				var line := Color(glass.lerp(BRIGHT,0.31+0.62*contact),fade*fall)
+				pen.edge(prev,lip,line,3.6+2.1*contact+1.3*wave)
+				if contact>0.03: pen.edge(prev-n*4.6,lip-n*4.6,Color(BRIGHT,contact),1.6)
+			prev = lip
+			prior_light = light
+			prior_inset = inset
+
+# Flash only the struck plates. The bank shader catches the highlights on
+# the actual wing geometry. These three broken red strokes sit below it.
+func _armor_hit(fx: Flash, dir: Vector2, t: float, less: float, reduced: bool) -> void:
+	var p := fx.origin
+	var at := p+dir*(Duel.HIT_RADIUS-11.0)
+	var fade := (1.0-smoothstep(0.23,0.98,t))*less
+	var peak := (1.0-smoothstep(0.09,0.52,t))*less
+	var progress := 1.0-exp(-t*4.3)
+	var white := Color("f0f8ff")
+	var steel := Color("8eabce")
+	var alarm := Color("e82049")
+	for j in range(-1,2):
+		var angle := dir.angle()+j*0.53
+		var span := 0.195 if j!=0 else 0.221
+		pen.arc(p,37.0,Color("280a19",0.96*fade),10.0,angle-span,angle+span)
+		pen.arc(p,37.0,Color(alarm,fade),7.2,angle-span,angle+span)
+		pen.arc(p,34.8,Color("ff8087",0.96*fade),2.0,angle-span,angle+span)
+		var v := Vector2.from_angle(angle+span)
+		pen.edge(p+v*33.1,p+v*39.0,Color("ef4966",fade),1.9)
+	pen.halo(at,42.0,Color(white,0.56*peak))
+	for side: int in [-1,1]:
+		var knee := at+dir*3.0+dir.orthogonal()*side*12.0
+		var end := at-dir*9.0+dir.orthogonal()*side*(25.0 if side==1 else 20.0)
+		pen.edge(at+dir*6.0,knee,Color(white,peak),3.3)
+		pen.edge(knee,end,Color(steel,peak),2.5)
+	for i in (4 if reduced else 9):
+		var tilt := sin(i*5.67+fx.seed_angle)
+		var axis := dir.rotated((1.0 if i%2 else -1.0)*(0.49+0.66*tilt+0.07*(i%4)))
+		var distance := (40.0+24.0*sin(2.31*i)+4.7*i)*progress
+		var head := at+axis*distance
+		var tail := head-axis*minf(distance,8.0+3.3*(i%5))
+		var across := axis.orthogonal()*(1.01+1.04*peak)
+		pen.tri(head-across,head+across,tail,Color(white,fade),Color(steel,fade),Color(steel,0.0))
+		pen.edge(head,head.lerp(tail,0.52),Color(white,fade),2.17)
+
+func _shield_break(fx:Flash,t:float,dir:Vector2,r:float,less:float,reduced:bool)->void:
+	var p:=fx.origin
+	var fresh := fx.age<=BREAK_FLASH+0.000001
+	var fade := (1.0-smoothstep(0.18,0.87,t))*less
+	if fade<0.001: return
+	var release := 1.0-exp(-maxf(0.0,t-0.062)*9.6)
+	var ice := Color("ffffff") if fresh else Color("c2ceda")
+	var silver := Color("e4f0ff") if fresh else Color("93a0b3")
+	var slate := Color("738294") if fresh else Color("455368")
+	var deep := Color("222839")
+	# The opening stays black. A pair of small red failure marks follows
+	# the two broken ends instead of drawing a new ring around the pilot.
+	for sign_: int in [-1,1]:
+		var n := dir.rotated(0.43*sign_)
+		var angle := n.angle()
+		var gap := Color("c22543",fade*0.98)
+		pen.arc(p,r-2.0,gap,4.7,angle-0.16,angle+0.16)
+		pen.edge(p+n*(r-9.0),p+n*(r+2.0),gap,3.1)
+		# Connect each peeling plate to a crack at the old shield radius.
+		# Once separated, the origin goes completely dark.
+		var foot := p+n*(r-2.0)
+		for i in 8:
+			var sweep := (0.55+0.134*i)*sign_
+			var tooth := dir.rotated(sweep)
+			var nick := p+tooth*(r+float((i*7)%5)-2.0)
+			var strength := 1.0 if fresh else 0.86*(1.0-smoothstep(0.10,0.33,t))
+			pen.edge(foot,nick,Color(ice,strength*less),4.5 if i<5 else 2.1)
+			foot = nick
+		if fresh:
+			var crack := p+dir*(r-10.0)
+			var kink := p+dir.rotated(sign_*0.16)*(r+3.5)
+			var cap := p+n*(r-2.0)
+			pen.edge(crack,kink,Color(ice,less),3.45)
+			pen.edge(kink,cap,Color(ice,less),2.65)
+	# Tear the longer, rolled plate from the side without an engine lug.
+	# A short top edge, a turned side fragment and a heel travel separately.
+	for j in 4:
+		var angular:float=[-.65,-1.36,.88,1.88][j]
+		var span:float=[.94,.45,.71,.93][j]
+		var turn:float=[.42,-1.34,-.91,1.29][j]
+		var n:=dir.rotated(angular)
+		var side:=n.rotated(.5*PI)
+		var travel:=release*(.61+.39*less)
+		var dist:float=[77.,95.,101.,63.][j]
+		var skid:float=[-14.,-19.,-41.,23.][j]
+		var pivot:=p+n*(r+travel*dist)+side*travel*skid
+		# Keep a clear corridor through the wound and outside the barrels.
+		if j==2:pivot+=dir*36.*travel
+		if j==0:pivot-=dir*10.*travel
+		var normal:=n.rotated(turn*(.81*travel+t*1.93))
+		var tangent:=normal.rotated(PI*.5)
+		var w:=r*span*.5*(1.-.30*t)
+		var depth:float=[12.,8.,11.,7.][j]
+		var thick:=normal*depth*(1.-.63*t)
+		var a:=pivot-tangent*w-normal*(w*.21)
+		var b:=pivot+normal*(w*.19)
+		var c:=pivot+tangent*(w*1.07)-normal*(w*.22)
+		var d:=pivot+tangent*(w*.34)-thick*1.27
+		var e:=a-thick*1.87+tangent*(.64*w)
+		var g:=pivot-tangent*(w*.3)-thick*.52
+		var cold:=Color(ice,fade)
+		var rim:=Color(silver,fade*.92)
+		var glass:=Color(slate,.77*fade)
+		var edge:=Color(deep,.45*fade)
+		if fresh: pen.halo(pivot,42.,Color(ice,0.41*less))
+		pen.tri(a,b,g,cold,rim,glass)
+		pen.tri(b,c,d,cold,rim,edge)
+		pen.tri(b,g,d,rim,glass,edge)
+		pen.tri(a,e,g,rim,Color(deep,.18*fade),glass)
+		pen.edge(a,b,cold,4.55)
+		pen.edge(b,c,rim,3.8)
+		pen.edge(c,d,cold,2.05)
+		pen.edge(a,e,rim,1.89)
+		pen.edge(d,g,Color(slate,fade),1.83)
+		if j==0 or j==2:
+			var chip:=c+tangent*(12.+6.*travel)-thick*.61
+			pen.tri(c+thick*.3,d+tangent*w*.65,chip,Color(silver,.0),Color(slate,.47*fade),cold)
+			var cut := Color("b81e3a",fade)
+			pen.edge(b,g,cut,2.67)
+			pen.edge(g,e,cut,2.1)
+		if not reduced:
+			for i in 3:
+				var v:=n.rotated((i-1)*.33+sin(j+i*2.72)*.21)
+				var center:=p+v*(r+travel*(114.+55.*sin(i*4.13+j)))
+				var strut:=v.orthogonal()*(2.+(i%4)*2.13)*(1.-t)
+				var tail:=center-v*(29.+17.*cos(i*1.37))*release
+				pen.tri(center-strut,center+strut,tail,Color(ice,fade),Color(silver,fade),Color(slate,0.))
+				pen.edge(center-strut,center+strut,Color(ice,.92*fade),2.2)
+	# A through-hit costs armour as well. Keep the marker inside the
+	# struck side. A clean shield break never gets this extra mark.
+	if fx.tint.r>0.8:
+		pen.arc(p,r-15.0,Color("ba1738",fade),4.0,dir.angle()-0.29,dir.angle()+0.29)
+
+func _spall(fx:Flash,t:float)->void:
+	var p:=fx.origin
+	var dir:=fx.axis.normalized()
+	if dir.is_zero_approx():return
+	var n:=dir.orthogonal()
+	var less:=.39 if fx.reduced else 1.
+	var cold:=fx.tint.b>fx.tint.r
+	var hue:=Color("89faff") if cold else Color("ffb04f")
+	var tone:=Color("409adf") if cold else Color("ff5923")
+	var fade:=(1.-smoothstep(.14,.99,t))*less
+	var peak:=(1.-smoothstep(.05,.51,t))*less
+	var shift:=1.-pow(1.-t,3.)
+	var bright:=Color("fff5c5")
+	pen.halo(p,75.,Color(tone,.65*peak))
+	for j:int in [-1,1]:
+		var end:=p+n*j*(15.+24.*shift)+dir*5.
+		pen.tri(p-dir*4.2,p+dir*7.,end,Color(hue,peak),Color(BRIGHT,peak),Color(hue,.0))
+		pen.edge(p,p.lerp(end,.63),Color(hue,peak),1.68)
+	for i in (3 if fx.reduced else 10):
+		var k:=sin(6.681*i+fx.seed_angle*41.)
+		var axis:=dir.rotated((1. if i%2 else -1.)*(.22+.145*i+k*.17))
+		var tail:=p+axis*shift*(3.+i*.85)
+		var q:=p+axis*shift*(38.+15.*k+i*3.61)
+		var w:=axis.orthogonal()*(1.4+peak*.89)*(1.-.47*t)
+		var flare:=bright if i%3==0 else hue
+		pen.tri(q-w*.26,q+w*.26,tail,Color(flare,fade),Color(flare,fade),Color(tone,.0))
+		pen.edge(q,q.lerp(tail,.19),Color(flare,fade),1.55)

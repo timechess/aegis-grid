@@ -97,6 +97,7 @@ func _reset_stream(id: int,keep_volley := false) -> void:
 	play_ms = 0.0
 	play_tick = 0.0
 	feedback.clear()
+	_glints(null,0.0)
 	fleet_art.history.clear()
 	trail.clear()
 	wake.clear()
@@ -274,6 +275,9 @@ func _record_wake(path: Span, through: int, live: bool) -> void:
 			hull.flash_muzzles()
 			if audio and not (path.a.optics&511): audio.cue("gun",100.0*(1.0-rings.heat_ratio),hull.overdrive,rings.overload_at)
 	last_step = through
+
+func _light_rays() -> Array:
+	return span.a.beams if span else []
 
 func _refresh_motion() -> void:
 	if not span:

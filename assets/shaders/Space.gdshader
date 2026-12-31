@@ -324,6 +324,9 @@ vec3 quiet_sky(vec3 sky, vec2 uv, float dust) {
 	return c;
 }
 
+uniform vec2 wound;
+#include "res://assets/shaders/LocalLight.gdshaderinc"
+
 void fragment(){
 	vec2 raw = (UV-0.5)*extent;
 	vec2 pos = mat2(vec2(cos(roll),sin(roll)),vec2(-sin(roll),cos(roll)))*raw;
@@ -364,6 +367,7 @@ void fragment(){
 		sky = passage(sky,pos+wave.xy,sector_id,travel_time);
 	}
 	sky *= 1.0-0.99*dot(UV-0.5,UV-0.5);
+	if (local_count>0) sky+=illumination(at,false)*.27;
 	// One pixel at any camera scale, with slightly brighter survey marks.
 	vec2 cell = abs(fract(bent/128.0+0.5)-0.5)*128.0;
 	vec2 px = max(fwidth(bent),vec2(0.5));
@@ -383,11 +387,23 @@ void fragment(){
 	float hit = abs(status.x);
 	float available = 1.0 - smoothstep(0.0,0.7,hit);
 	sky += corners*vec3(0.35,0.012,0.044)*status.z*available;
-	if (hit>0.0) {
-		vec2 rim = smoothstep(vec2(0.73,0.62),vec2(1.0),edge_dist);
-		float band = max(rim.x*rim.x,rim.y*rim.y);
-		vec3 tint = status.x>0.0 ? vec3(0.055,0.34,0.65) : vec3(0.78,0.074,0.074);
-		sky += tint*hit*(band*0.56 + corners*0.54);
+	if (hit>0.0 && dot(wound,wound)>.01) {
+		// A single off-screen caustic on the struck side. There is no
+		// rectangular rim and the central sight stays completely unlit.
+		vec2 aspect=vec2(1.7777778,1.);
+		vec2 hemi=(UV-.5)*2.;
+		vec2 normal=wound/aspect;
+		float reach=1./max(.01,max(abs(normal.x),abs(normal.y)));
+		vec2 gap=(hemi-normal*reach*1.29)*aspect;
+		float facing=dot(gap,wound);
+		float tangent=gap.x*wound.y-gap.y*wound.x;
+		float bed=exp(-1.27*tangent*tangent-4.8*facing*facing);
+		float light=exp(-2.23*tangent*tangent-9.5*facing*facing);
+		float trace=smoothstep(.32,1.23,length(hemi));
+		vec3 tint=status.x>0.?vec3(.052,.415,.84):vec3(.79,.081,.038);
+		vec3 tint2=status.x>0.?vec3(.073,.22,.73):vec3(.64,.013,.092);
+		sky+=hit*trace*(tint*(.62*bed+.47*light)+tint2*corners*.19);
+
 	}
 	// Sustained redline heat is two copper vents, away from the four
 	// damage corners. The hot band withdraws during a hit.
