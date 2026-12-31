@@ -34,6 +34,9 @@ var trial := preload("res://src/training/TrialArt.gd").new()
 var diagram := preload("res://src/training/TrialSignals.gd").new()
 var sights := Sight.new()
 var rupture := preload("Rupture.gd").new()
+const HullHistory := preload("HullHistory.gd")
+var history := HullHistory.new()
+var gauge := preload("HullGauge.gd").new()
 const Elite := preload("EliteArt.gd")
 const Foundries := preload("Foundries.gd")
 var foundry := Foundries.new()
@@ -111,6 +114,8 @@ func hull(u: Sector.Unit, clock: float, _phase: int, arriving := false) -> void:
 		return
 	if k.length()==1 and k in Sector.Stats.NORMAL:
 		var delay: int = u.cd if not lab else Sight.delay(lab.sector,u)
+		var row := history.current.get(u) as HullHistory.Sample
+		pen.contact = row.normal if row else Vector2.ZERO
 		pen.build(u,clock,delay)
 		return
 	if k in ["g","N","E","pod"]:
@@ -265,6 +270,15 @@ func paint() -> void:
 	if top:
 		dangers(d)
 		return
+	pen.quiet = lab.steady
+	pen.contacts.clear()
+	pen.directions.clear()
+	for shot in d.active:
+		if shot.kind>1 or shot.radius<=0: continue
+		var pos := shot.previous.lerp(shot.pos,lab.fraction)
+		pen.contacts.append(Vector3(pos.x,pos.y,shot.radius))
+		pen.directions.append(shot.velocity.normalized())
+	if not d.intro: gauge.begin(lab)
 	var t: float = (d.time-1.0+lab.fraction)/60.0
 	if d.stream: approach(d.stream.entering,d.stream.direction,d.stream.marker,d.stream.elapsed,t)
 	if d.relief:
@@ -345,9 +359,7 @@ func paint() -> void:
 				pen.flush()
 				L.draw(self,FONT,here+Vector2(-125,r+44),Sector.Stats.caption(u.k),HORIZONTAL_ALIGNMENT_CENTER,250,23,WHITE)
 		else:
-			var p := here+Vector2(-r*0.72,r+14)
-			pen.edge(p,p+X*r*1.44,INK,7)
-			pen.edge(p,p+X*r*1.44*u.hp/u.cap,WHITE if u.flash else AMBER,3)
+			gauge.draw(pen,d,u,here,history.current.get(u),lab.tick,lab.steady)
 	signals.flush()
 	if d.finished: return
 	for f in d.explosions:
@@ -367,7 +379,11 @@ func paint() -> void:
 				pen.tri(at,at+dir*10*fade,at+dir.orthogonal()*5*fade,Color(BONE,fade),Color(COPPER,fade),Color(METAL,fade))
 			pen.disc(f.p,6*fade,Color(WHITE,fade*fade))
 			continue
-		rupture.scatter(f.p,f.r,f.life,lab.steady)
+		var wreck: HullHistory.Sample = history.wrecks.get(f.p)
+		if wreck and is_equal_approx(wreck.hull.radius,f.r):
+			rupture.spread(f.p,wreck,f.life,lab.steady)
+		else:
+			rupture.scatter(f.p,f.r,f.life,lab.steady)
 	rupture.flush()
 
 func dangers(d: Sector) -> void:

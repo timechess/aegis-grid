@@ -71,6 +71,10 @@ class Flash:
 var pen := preload("VectorInk.gd").new()
 var blasts := MultiMeshInstance2D.new()
 var finale := preload("res://src/render/bosses/Finale.gd").new()
+# The hull renderer supplies a physical break-up for articulated ships.
+# Keep the crack event (sound and impulse), omit only its stock sprite.
+const HullHistory := preload("HullHistory.gd")
+var plated_bursts: Dictionary[Vector2,HullHistory.Sample] = {}
 var events: Array[Flash] = []
 var economy := false
 var suppress_ram_flash := false
@@ -506,6 +510,7 @@ func _draw() -> void:
 		var angle := dir.angle()
 		match fx.kind:
 			"phase","stagger","collapse","sever","crack":
+				if fx.kind=="crack" and plated_bursts.has(p): continue
 				pen.flush()
 				if fx.kind=="stagger" and fx.radius>0:
 					var reach := fx.radius+23+a*a*(49 if fx.reduced else 153)

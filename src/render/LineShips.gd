@@ -1,10 +1,7 @@
-extends "res://src/render/ArmorInk.gd"
+extends "res://src/render/PlateHull.gd"
 
-const Unit := preload("res://src/enemies/FleetUnit.gd")
 const LACQUER := Color("bc4f43")
 const NICKEL := Color("e6c9a7")
-const FIN := Color("31848a")
-const LENS := Color("87e0d8")
 const WELD := Color("dfff9b")
 const SCARLET := Color("982e47")
 const OXIDE := Color("7b413d")
@@ -17,13 +14,11 @@ func build(u: Unit,clock: float,delay: int) -> void:
 	var flash := WHITE if u.flash else NICKEL
 	match u.k:
 		"B": _bastion(u,wind,flash)
-		"V": _hunter(u,wind,thrust,flash)
-		"C": _ram(u,wind,thrust,flash)
+		"V","C","S": assemble(u,delay)
 		"L": _railgun(u,wind,thrust,flash)
 		"T": _kiln(u,wind,clock,flash)
 		"H": _mender(u,wind,clock,flash)
 		"M": _carrier(u,wind,flash)
-		"S": _battery(u,wind,thrust,flash)
 
 # Five sockets run along the working arc, with the central barrel set
 # behind the shield. The two banks peel away during vulnerability.
@@ -71,75 +66,6 @@ func _bastion(u: Unit,wind: float,flash: Color) -> void:
 			arc(Z,55,WHITE if lit else Color(BRASS,0.33),4.5,a,b)
 			if lit: arc(Z,58,ink,2.4,a,b)
 	if wind>0.02: glow(X*42,2+5*wind,ink)
-
-# The long empty fork folds into the slipstream. Two cold vanes, one red nose.
-func _hunter(u: Unit,wind: float,thrust: float,flash: Color) -> void:
-	var fold := 1.0 if u.ray>0 else wind
-	var heat := maxf(fold,thrust)
-	for j: int in [-1,1]:
-		var y := Vector2(0,j)
-		var nose := X*29+y*7
-		var base := -X*8+y*15
-		var spar := -X*(18+20*fold)+y*(42-23*fold)
-		var tail := -X*(33+17*fold)+y*(42-21*fold)
-		var socket := base+y*2-X*6
-		var fork := -X*29+y*(16+6*(1-fold))
-		drive(fork-X*5,X,heat,LENS,4.5)
-		if u.ray>0:
-			var jet := fork-X*4
-			tri(jet+y*3,jet-y*3,jet-X*96,WHITE,LENS,Color(FIN,0))
-		edge(fork,tail,LENS,4.5)
-		edge(base,spar,IRON,11)
-		plate(spar,nose,base,tail,FIN)
-		edge(spar,nose,LENS,2.8)
-		edge(tail,spar,BRASS,2)
-		plate(nose,base+y*10,fork,X*3+y*8,IRON)
-		conduit(fork,base+y*4,0.4+0.6*heat,LENS,2.9)
-		plate(X*21+y*5,base+y*7,-X*14+y*9,X*4,flash)
-		hinge(socket,4.5,BRASS)
-		edge(nose-X*2,spar.lerp(nose,0.52),WHITE,1.7)
-	var point := X*(51+4*fold)
-	plate(point,X*6+Vector2.UP*10,-X*21,X*6+Vector2.DOWN*10,LACQUER)
-	plate(point,X*14+Vector2.UP*4,-X*6,X*14+Vector2.DOWN*4,flash)
-	conduit(-X*7,X*44,0.37+0.63*fold,ROSE,4.5)
-	glow(X*4,4+2*fold,ROSE)
-
-# Split ramming shoes. The mass stays aft when the piston moves forward.
-func _ram(u: Unit,wind: float,thrust: float,flash: Color) -> void:
-	var cock := 1.0 if u.ray>0 else wind
-	var drive_level := maxf(thrust,cock)
-	plate(X*36,-X*16+Vector2.UP*38,-X*40,-X*16+Vector2.DOWN*38,METAL)
-	for j: int in [-1,1]:
-		var y := Vector2(0,j)
-		var heel := -X*29+y*23
-		var vane := -X*25+y*44
-		var p := X*(24+21*cock)+y*17
-		var q := X*(6+3*cock)+y*39
-		drive(heel,X,drive_level,HOT,7)
-		plate(q,vane,heel,X*7+y*9,SCARLET)
-		plate(q+y*5,vane,heel,X*8+y*13,LACQUER)
-		plate(q,X*4+y*35,-X*18+y*16,X*5+y*9,METAL)
-		plate(q,vane+X*4,-X*27+y*33,-X*8+y*27,LACQUER)
-		var ram := p-y*10
-		var cap := p+y*11-X*4
-		edge(heel,p,INK,17)
-		edge(heel,p,BRASS,11)
-		edge(heel,p,IRON,7)
-		plate(cap,p-X*19+y*15,p-X*31-y*2,ram,flash)
-		plate(ram-X*4,p-X*21+y*12,p-X*26-y*2,p-X*12-y*10,LACQUER)
-		edge(ram,cap,WHITE,3.2)
-		for i in 3:
-			var notch := cap-X*(5+i*5)
-			edge(notch,notch+X*1.5-y*5,INK,2.1)
-		var a := -X*28+y*16
-		conduit(a,p-X*17,0.29+0.71*cock,HOT)
-		for i in 3:
-			var slot := -X*(20-i*8)+y*(28-i*1.9)
-			edge(slot,slot+X*4+y*(7-i),INK,3.8)
-	plate(X*(22+7*cock),Vector2.UP*12,-X*31,Vector2.DOWN*12,LACQUER)
-	plate(X*(11+12*cock),-X*11+Vector2.UP*10,-X*22,-X*11+Vector2.DOWN*10,IRON)
-	conduit(-X*14,X*18,0.5+0.5*cock,ROSE,6)
-	glow(-X*7,5+3*cock,HOT)
 
 # A captive charge slides to the tips of the two rails.
 func _railgun(u: Unit,wind: float,thrust: float,flash: Color) -> void:
@@ -256,27 +182,3 @@ func _carrier(u: Unit,wind: float,flash: Color) -> void:
 	plate(X*47,Vector2.UP*17,-X*45,Vector2.DOWN*17,LACQUER)
 	plate(X*45,Vector2.UP*8,-X*8,Vector2.DOWN*8,flash)
 	iris(-X*12,13,AMBER,wind*1.5)
-
-func _battery(u: Unit,wind: float,thrust: float,flash: Color) -> void:
-	for j: int in [-1,1]:
-		var y := Vector2(0,j)
-		var tip := -X*27+y*42
-		var rack := y*(25+5*wind)
-		var muzzle := rack+X*(34+6*wind-9*u.recoil)
-		drive(-X*34+y*18,X,thrust,HOT)
-		plate(X*27+y*9,tip,-X*39+y*25,-X*13+y*6,LACQUER)
-		tri(tip,-X*34+y*27,X*14+y*15,BRASS,IRON,COPPER)
-		edge(tip,X*19+y*14,flash,2.4)
-		for i in 3:
-			var vent := -X*(26-5*i)+y*(32-3*i)
-			edge(vent,vent+X*6-y*9,INK,2.4)
-		plate(rack+X*21,rack-X*12+y*7,rack-X*25,rack-X*6-y*7,METAL)
-		edge(rack-X*9,muzzle,INK,9)
-		edge(rack-X*8,muzzle,flash,5.5)
-		conduit(rack-X*8,muzzle-X*3,0.16+0.84*wind,HOT,2.1)
-		edge(muzzle-X*7,muzzle,BRASS,5.5)
-		glow(muzzle,2.7+2.8*wind+2*u.recoil,ROSE.lerp(WHITE,wind))
-	lance(Z,0,50,16,flash)
-	lance(X*16,0,24,7,IRON)
-	edge(X*22,X*43,AMBER,2.0)
-	iris(-X*7,12,ROSE,1.5*wind)

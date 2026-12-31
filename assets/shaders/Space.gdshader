@@ -2,6 +2,8 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform vec2 shift;
 uniform bool economy = false;
+// The bridge departure uses this sky too. Only the arena lowers the limb and dust.
+uniform bool combat = false;
 uniform float sector_id;
 uniform float travel_time;
 uniform vec2 origin;
@@ -239,8 +241,10 @@ vec3 passage(vec3 sky, vec2 pos, float stage, float t) {
 	float band = wind.y+.22*(cloud-.91)+.11*cos(3.*wind.x);
 	float mist = filament(band,.35);
 	float layer = smoothstep(.49,1.5,cloud)*(.31+.69*dust);
-	sky += (shade*.12+body*.22*layer)*mist*(.37+.94*layer);
-	sky += body*filament(band+dust*.20,.027)*.041*layer;
+	sky += combat
+		? (shade*vec3(.037,.041,.046)+body*vec3(.090,.073,.106)*layer)*mist*(.319+1.050*layer)*(.61+.67*smoothstep(.13,.60,layer))
+		: (shade*.12+body*.22*layer)*mist*(.37+.94*layer);
+	sky += body*(combat ? filament(band+dust*.20,.021)*.026*layer : filament(band+dust*.20,.027)*.041*layer);
 	sky += mix(vec3(.48,.63,.93),vec3(.80,.75,.53),dust)*stars(pos+vec2(6.,2.)*t,137.,1.45)*.55;
 	// A distant globe with a grazing crescent. Preserve open space at
 	// the centre, and keep ordinary waves quieter than a boss portrait.
@@ -254,15 +258,15 @@ vec3 passage(vec3 sky, vec2 pos, float stage, float t) {
 	float air = value_noise(q*vec2(17.,37.)+vec2(.052*t,stage));
 	vec3 surface = vec3(.008,.022,.059)+shade*(.027+.06*air*air)+body*sun*air*.08;
 	sky = mix(surface,sky,edge);
-	sky += body*(.065+.28*sun)*filament(alt,.015);
-	sky += vec3(.52,.76,.92)*(.075+.25*sun)*filament(alt,.0016);
-	sky += body*.092*filament(alt,.069)*sun;
+	sky += body*(combat ? (.027+.110*sun)*filament(alt,.0096) : (.065+.28*sun)*filament(alt,.015));
+	sky += vec3(.52,.76,.92)*(combat ? (.047+.175*sun)*filament(alt,.00143) : (.075+.25*sun)*filament(alt,.0016));
+	sky += (combat ? body*.026*filament(alt,.049) : body*.092*filament(alt,.069))*sun;
 	vec2 plane = vec2(q.x+.26*q.y,q.y-.26*q.x);
 	plane.y *= 3.6;
 	float orbit = length(plane);
 	if (q.y>0. || alt>0.) {
 		float annulus = smoothstep(.25,.31,orbit)*(1.-smoothstep(.32,.54,orbit));
-		sky += mix(body,shade,.39)*(.09*annulus*(.35+air)+.11*filament(orbit-.419,.0023)+.055*filament(orbit-.49,.002));
+		sky += mix(body,shade,.39)*(combat ? .529 : 1.)*(.09*annulus*(.35+air)+.11*filament(orbit-.419,.0023)+.055*filament(orbit-.49,.002));
 	}
 	float chart = length(q+vec2(.013,-.11)) + .04*q.x;
 	float chart_lines = filament(chart-.813,.001)+.52*filament(chart-.825,.001)+.75*filament(chart-1.095,.0011);
@@ -340,8 +344,8 @@ void fragment(){
 	if (economy) a += 0.34;
 	else a += 0.52*value_noise(g*2.8)+0.24*value_noise(g*6.7);
 	float dust = smoothstep(0.67,1.47,a)*exp(-abs(g.y+.25)*0.85);
-	vec3 sky = vec3(0.016,0.031,0.071)+vec3(0.024,0.108,0.155)*dust;
-	sky += vec3(0.075,0.035,0.16)*smoothstep(0.9,1.52,a)*0.48;
+	vec3 sky = vec3(0.016,0.031,0.071)+(combat ? vec3(0.0078,0.029,0.061) : vec3(0.024,0.108,0.155))*dust;
+	sky += (combat ? vec3(.075,.035,.188)*.134 : vec3(.075,.035,.16)*.48)*smoothstep(.9,1.52,a);
 	if (economy) {
 		// Keep the flight grid and every HUD warning at native resolution.
 		sky += vec3(0.38,0.61,0.8)*stars(p,64.,1.15);

@@ -70,7 +70,9 @@ func _ensure_clock(spectator: bool) -> void:
 
 func mount_flight(world: Node, threats: Node) -> void:
 	sky.shader = preload("res://assets/shaders/Space.gdshader")
+	sky.set_shader_parameter("combat",true)
 	fleet_art.lab = self
+	feedback.plated_bursts = fleet_art.history.wrecks
 	danger_art.lab = self
 	danger_art.top = true
 	effects.lab = self

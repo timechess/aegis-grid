@@ -274,6 +274,50 @@ func gauges() -> void:
 	check(Flow.DuelEffects.active_marks(charge,128)==1 and charge.times.size()==2,"display does not expire hits")
 	hud.free()
 
+func hull_damage() -> void:
+	const History := preload("res://src/render/HullHistory.gd")
+	const Sector := preload("res://src/combat/Sector.gd")
+	var stream := History.new()
+	var ships := Sector.new()
+	var unit := ships.make("C",Vector2(60,20),500)
+	stream.sample(ships,89)
+	unit.hp = 290
+	stream.sample(ships,90)
+	var sample := stream.current[unit]
+	check(sample.remaining(90)==500 and unit.hp==290,"health and loss are independent")
+	stream.sample(ships,90)
+	check(sample.remaining(90)==500,"repeating a frame does not age the mark")
+	var middle := sample.remaining(100)
+	check(middle<500 and middle>290,"loss recedes")
+	unit.hp = 180
+	stream.sample(ships,100)
+	check(is_equal_approx(sample.remaining(100),middle) and sample.remaining(118)==180,"repeat damage does not erase the first loss")
+	unit.hp = 225
+	stream.sample(ships,101)
+	check(sample.remaining(101)==225,"healing clears the missing segment")
+	ships.units.clear()
+	stream.sample(ships,102)
+	check(stream.wrecks.is_empty() and stream.rows.is_empty(),"a withdrawal is not an explosion")
+	stream.clear()
+	# Remote receipt creates new Unit objects, even for an existing hull.
+	var first := ships.make("V",Vector2.ZERO,300)
+	stream.sample(ships,30,{42:first})
+	ships.units.clear()
+	var later := ships.make("V",Vector2(0,8),300)
+	later.hp = 109
+	stream.sample(ships,33,{42:later})
+	check(stream.current[later].remaining(33)==300 and not stream.current.has(first),"spectator follows sender unit id")
+	ships.units.clear()
+	var at := later.p+Vector2(0,4)
+	ships.explosions.append({"p":at,"r":later.radius,"life":30})
+	stream.sample(ships,36,{})
+	check(stream.wrecks.has(at) and stream.wrecks[at].hull==later,"last visible joints follow the received blast")
+	ships.explosions.clear()
+	stream.sample(ships,67,{})
+	check(stream.wrecks.is_empty(),"no fragments past the explosion")
+	stream.sample(ships,1)
+	check(stream.rows.is_empty() and stream.current.is_empty(),"new time origin drops the last pilot")
+
 func inlays() -> void:
 	const Art := preload("res://src/ui/ModuleArt.gd")
 	var seen := {}
@@ -515,6 +559,7 @@ func _ready() -> void:
 	rail_forecast()
 	menu()
 	inlays()
+	hull_damage()
 	faction_growth()
 	gauges()
 	hud_clearance()

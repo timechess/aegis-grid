@@ -268,6 +268,7 @@ func restart() -> void:
 	incoming.visible = duel_mode
 	incoming.duel = duel
 	feedback.clear()
+	fleet_art.history.clear()
 	hull.clear_flash()
 	effects.heat.fill(0)
 	hull.show()
@@ -1203,6 +1204,7 @@ func _sync(reset: bool) -> void:
 		previous_pos = ship.pos
 		previous_heading = ship.heading
 		previous_target = target
+	if sector: fleet_art.history.sample(sector,tick)
 	factions.read(ship.pacts,duel.pulse,duel.sustaining_time,duel.shield,tick)
 	rings.read_ship(ship,duel.shield,tick,steady,duel.pulse>0)
 	_hull_status(duel,ship.pacts.active_layers(Pacts.HEAT))

@@ -97,6 +97,7 @@ func _reset_stream(id: int,keep_volley := false) -> void:
 	play_ms = 0.0
 	play_tick = 0.0
 	feedback.clear()
+	fleet_art.history.clear()
 	trail.clear()
 	wake.clear()
 	factions.clear()
@@ -234,6 +235,7 @@ func present(now: int) -> void:
 # Extending (A,A) to (A,B) must not restart A's decaying muzzle flash.
 func _restore_anchor(first: Frame) -> void:
 	sector = first.sector
+	fleet_art.history.sample(sector,first.tick,first.ids)
 	factions.unpack(first.faction_data,first.tick)
 	sector.craft = ship
 	ship.tune = first.craft.tune
