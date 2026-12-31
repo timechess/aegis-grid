@@ -295,6 +295,11 @@ func inlays() -> void:
 			check(false,"missing glyph %d"%n)
 			continue
 		# Check the live proportions without faction colours or a tier border.
+		if Art.Marks.Glyphs.FIGURES[n] is Dictionary:
+			for size: int in [56,96,288]:
+				var stamp := Art.Marks.raster(n,size)
+				var box := stamp.get_used_rect()
+				check(box.has_area() and Rect2i(1,1,size-2,size-2).encloses(box),"uncropped plate %d at %d"%[n,size])
 		var glyph := Art.Marks.raster(n,86)
 		var bounds := glyph.get_used_rect()
 		var frame: Image = borders[d.tier]

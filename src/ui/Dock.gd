@@ -444,7 +444,12 @@ func shelf() -> void:
 		elif d.get("instant",false): label(x+10,y+32,Msg.dock_instant,18,YELLOW,65)
 		elif d.cargo: Inlay.cargo_mark(self,Vector2(x+23,y+25))
 		var center := offer_center(j,r.offers.size())
-		art.paint(self,offset,n,center,94,shown)
+		# Five offers leave an extra 37 px per card. Keep the tags and
+		# whole-card interaction zones anchored at their original positions.
+		if r.offers.size()==5:
+			art.paint(self,offset,n,center-Vector2(8,4),110,shown)
+		else:
+			art.paint(self,offset,n,center,94,shown)
 		var side := 26.0 if shown.size()>2 else 32.0
 		for k in shown.size():
 			fleet_icon(shown[k],x+w*0.5+33,center.y+(k-(shown.size()-1)*0.5)*(side+2)-side/2,side)
