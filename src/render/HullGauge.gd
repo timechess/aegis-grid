@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Sector := preload("res:///src/combat/Sector.gd")
+const Sector := preload("res://src/combat/Sector.gd")
 const FleetUnit := Sector.Unit
 const Pen := preload("LineShips.gd")
 const Effects := preload("DuelEffects.gd")
