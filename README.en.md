@@ -11,51 +11,36 @@
 </p>
 
 <p align="center">
-  <a href="#play-the-demo">Play</a> · <a href="#controls">Controls</a> · <a href="#run-from-source">Source</a> · <a href="#publish-on-github">Publish</a>
+  <a href="#play-the-demo">Play</a> · <a href="#ace-trial">Ace Trial</a> · <a href="#desktop-co-op">Co-op</a> · <a href="docs/Play.md">Flight manual</a> · <a href="#run-from-source">Source</a>
 </p>
 
-**Aegis Grid (星轨协议)** is a 2D bullet hell shooter built around momentum. Cut thrust and keep sliding. Swing the nose around to fire at a pursuer, then drift across the next volley to catch the bullets in your wake.
+**Aegis Grid (星轨协议)** is a 2D bullet hell shooter built around momentum. Release <kbd>W</kbd> and your ship keeps moving. Swing the nose around to fire at a pursuer, or press <kbd>Shift</kbd> in a fast turn to catch incoming rounds in your drift trail. Beams cut straight through it.
 
-## Desktop co-op
+## Play the demo
 
-Choose a mode under **Fleet operations**, then select **Open to LAN**. Leave the port blank for automatic selection or choose one yourself. Friends can select **Join** in the **LAN games** list or paste `IP:port` into the IP field and select **Join by IP**. Rooms have no password, so use a trusted network. The captain starts once everyone is ready. In both manual and Autopilot co-op, the captain chooses Easy, Normal or Hard in the lobby. LAN listings show the selected difficulty. Keep the WebRTC library beside the executable.
+**[Play solo on itch.io](https://timechess.itch.io/aegis-grid)** · **[Download for desktop](https://github.com/timechess/aegis-grid/releases)** · [0.11.0 release notes](docs/releases/0.11.0.md)
 
-Fit your own ship and defend your lane. If a pilot goes down, watch the rest of the crew take over in real time. During joint defense, your protocol stacks stay active but you can’t earn more. Bosses and their matching parts share health across lanes. The [standings](docs/images/coop-ranking-en.png) show each pilot’s share of the damage alongside your own stack gains. On wave 15, the crew pools its Defense. Each point buys one extra second after the three-minute countdown. See the [flight manual](docs/Play.md) for drafts, defense and co-op controls.
+Use a keyboard and mouse. All solo modes are available in the browser. For LAN co-op, everyone needs the same release on Windows or Linux.
+
+**First flight**　Hold Space or the left mouse button to speed through startup. Press **1** or **2** when prompted to choose your assistant’s personality, then press any key at the link prompt. Select **Solo flight → Aegis Grid** to start a run. For seven short lessons on flying, drifting and ramming, open **Procedures → Flight training**.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/images/coop-lan-en.jpg"><img src="docs/images/coop-lan-en.jpg" alt="Two LAN games listed beside the IP and port fields" width="100%"></a><br>
-      <strong>LAN games</strong><br>Join a friend from the list or enter their IP and port
+      <a href="docs/images/0.11.0/bridge-en.jpg"><img src="docs/images/0.11.0/bridge-en.jpg" alt="Choose solo or fleet operations on the bridge" width="100%"></a><br>
+      Choose solo or fleet operations on the bridge
     </td>
     <td width="50%" align="center">
-      <a href="docs/images/coop-clock-en.jpg"><img src="docs/images/coop-clock-en.jpg" alt="Four pilots facing Midnight Clock with a shared boss health bar" width="100%"></a><br>
-      <strong>Shared boss health</strong><br>Dodge the barrage while the crew takes on Midnight Clock
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <a href="docs/images/coop-defense-en.png"><img src="docs/images/coop-defense-en.png" alt="Five enemy ships in play and two in reserve as a teammate takes over" width="100%"></a><br>
-      <strong>Live joint defense</strong><br>Watch a teammate fight and see how many of your ships remain
-    </td>
-    <td width="50%" align="center">
-      <a href="docs/images/coop-draft-en.png"><img src="docs/images/coop-draft-en.png" alt="Six bounty groups and the pilots who picked them" width="100%"></a><br>
-      <strong>Bounty draft</strong><br>Pick reinforcements for the next wave. The last kill earns the full bounty.
+      <a href="docs/images/0.11.0/departure-en.jpg"><img src="docs/images/0.11.0/departure-en.jpg" alt="Launch into orbit" width="100%"></a><br>
+      Launch into orbit
     </td>
   </tr>
 </table>
 
-## Play the demo
+<details>
+<summary>Downloads, launch instructions and local Web hosting</summary>
 
-[Play solo on itch.io](https://timechess.itch.io/aegis-grid) · [Browse releases](https://github.com/timechess/aegis-grid/releases)
-
-**[0.11.0 · Ace Trial and Ship Outfitting](docs/releases/0.11.0.md)** · Take a build that cleared a Critical sector into seven boss fights. Choose your modifiers and earn a clear mark for each selected tier when you win the circuit.
-
-**[0.10.2 · Ash and the Final Link](docs/releases/0.10.2.md)** · Hear Ash’s stories before launch. In co-op, share a minor protocol before wave 15. If you fall in the final battle, watch a teammate and return after 30 seconds if the crew holds out.
-
-**[0.10.1 · Ann’s Comms](docs/releases/0.10.1.md)** · Watch 40 animated skies and hear Ann’s new stories, warnings and port reports. Later waves give you more room to dodge. All gapped wave rings have been removed.
-
-Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole desktop archive before launching.
+Choose a ZIP under **Assets**. Extract the entire desktop archive and keep the WebRTC library beside the executable.
 
 | Platform | Archive | Launch |
 | --- | --- | --- |
@@ -65,57 +50,99 @@ Choose a ZIP under **Assets**. Use a keyboard and mouse. Extract the whole deskt
 
 If the Linux executable loses its permissions, run `chmod +x AegisGrid.x86_64`. For local Web play, run `python3 -m http.server 8000 --bind 127.0.0.1` inside the extracted Web folder and open [the local page](http://127.0.0.1:8000/) in a WebGL 2 browser. Click inside the game to enable input and audio.
 
-Hold **Space** or the left mouse button to speed through startup. Press **1** or **2** to choose your assistant’s personality. At the link prompt, press any key to enter the console. Choose **Solo flight → Aegis Grid** or open **Procedures → Flight training**. See the [flight manual](docs/Play.md) for controls, builds and boss counters.
+</details>
 
-## A run through the fleet
+## A solo voyage
 
-Choose a Patrol, Hostile or Critical sector. Solo flight remembers your last choice. The first voyage offers a Flight School reminder. Press **F** in the module catalog to filter by protocol and browse in tier order. A red cargo warning means you have unclaimed rewards. Free a slot before launch to collect them.
+### Fly through 15 waves
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <a href="docs/images/drift-en.jpg"><img src="docs/images/drift-en.jpg" alt="The ship drifts past the red beam connecting two mirrored moths" width="100%"></a><br>
-      <strong>Mirror Moth</strong><br>Slip past the beam
-    </td>
-    <td width="50%" align="center">
-      <a href="docs/images/clock-en.jpg"><img src="docs/images/clock-en.jpg" alt="An astronomical clock unfolds concentric rings of guns" width="100%"></a><br>
-      <strong>Midnight Clock</strong><br>Find a gap in the guns
-    </td>
-  </tr>
-</table>
-
-**Survive 15 waves.** Aim independently of your direction of travel. Your trail intercepts ordinary bullets, but beams cut straight through it. In wrap arenas, fly toward a boundary to cross to the opposite side in a flash of blue. Each run draws four different bosses from a roster of seven for waves 4, 8, 14 and 15.
+Pick a Patrol, Hostile or Critical sector. Defeat the wave 15 boss to finish the voyage. Each voyage draws four different bosses from a roster of seven for waves **4, 8, 14 and 15**. Clear the escorts first, then look for a chance to interrupt the boss. In the final battle, the boss marks three positions along your flight path and strikes them a moment later. Check your wake before doubling back.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/images/dock-en.jpg"><img src="docs/images/dock-en.jpg" alt="Shop inventory and eight slots around the ship in the hangar" width="100%"></a><br>
-      <strong>Dock</strong><br>Build around eight slots
+      <a href="docs/images/0.11.0/butterfly-en.jpg"><img src="docs/images/0.11.0/butterfly-en.jpg" alt="Mirror Moth · Shatter the blue reflection to interrupt a dive" width="100%"></a><br>
+      Mirror Moth · Shatter the blue reflection to interrupt a dive
     </td>
     <td width="50%" align="center">
-      <a href="docs/images/discovery-en.jpg"><img src="docs/images/discovery-en.jpg" alt="Three rewards in the recovery bay after a merge" width="100%"></a><br>
-      <strong>Discovery</strong><br>Merge three, then pick a reward
+      <a href="docs/images/0.11.0/jellyfish-en.jpg"><img src="docs/images/0.11.0/jellyfish-en.jpg" alt="Lantern Jelly · Follow the golden eyes to track the real one" width="100%"></a><br>
+      Lantern Jelly · Follow the golden eyes to track the real one
     </td>
   </tr>
 </table>
 
-**Choose a strategy before docking.** Pick one of the available strategies in a regular voyage or Autopilot. In co-op, pilots pick in random order and each takes a different strategy. The picker shows your total clears. Your crew can see the frame on your chosen pennant. See [Strategies](docs/Play.md#strategies).
+### Refit in port
 
-**Build a ship that fits how you fly.** The catalog has 148 modules across 18 protocols. The shop pool changes each run. Collect three ordinary copies of a module to merge them into an elite and pick one of three rewards. A gold outline marks elite modules on your ship and in cargo. **Comet** turns your drift trail into waves of fire that detonate on repeated hits. **Vanguard** lets you boost after each rebound to chain up to five rams.
+Choose a strategy, then see what’s in stock this run. The catalog spans **18 protocols and 148 modules**. Your ship has **eight slots**. Merge three identical standard modules into an elite and pick one of three bonus rewards. Scout the next formation before deciding whether that last slot goes to shields or firepower.
 
-**Scout the next wave.** Check enemy intelligence in port. Open [Enemies](docs/images/enemies-en.jpg) for tactical diagrams and boss phase thresholds.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/images/0.11.0/shop-en.jpg"><img src="docs/images/0.11.0/shop-en.jpg" alt="Refresh the shop or freeze stock for the next port" width="100%"></a><br>
+      Refresh the shop or freeze stock for the next port
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/images/0.11.0/loadout-en.jpg"><img src="docs/images/0.11.0/loadout-en.jpg" alt="Swap modules between cargo and the eight slots on your ship" width="100%"></a><br>
+      Swap modules between cargo and the eight slots on your ship
+    </td>
+  </tr>
+</table>
 
-**Defeat the wave 15 boss to complete the voyage.** Clear a Critical sector in Aegis Grid or Autopilot to bring that build into Ace Trial.
+- **Comet** turns drifts into fire trails with three pieces equipped. Sweep the flames across the same ship three times in two seconds to trigger a blast.
+- **Vanguard** rewards close passes. Approach under shield and boost just before impact. Aim again after each rebound and fire another boost to chain up to five rams.
+- **Boss rewards** come with a price. The first three boss victories offer free modules at tiers 3, 5 and 6 respectively. Each choice brings an Ordeal that lasts for the rest of the run, making enemies tougher or their shots more dangerous.
 
-## Special Routes
+## Ace Trial
 
-Select a route under **Solo flight**. All three routes are available for solo play in the browser. The [flight manual](docs/Play.md#special-routes) covers controls and saves.
+Clear a Critical sector in **Aegis Grid** or **Autopilot**, then open **Solo flight → Ace Trial**. Keep up to **19 winning builds**. Replacing one leaves its original voyage record intact.
 
-| Route | Pilot | Rules |
-| --- | --- | --- |
-| Deep Space | Solo, manual | Choose one of three supplies per wave. You may see three combat modules or three protocol upgrades at once |
-| Autopilot | Ship AI | Manage your ship in port. Your strategy sets your starting Defense. Fly solo or with a crew on a desktop LAN |
-| Ace Trial | Solo, manual | Choose a Critical sector clear and modifiers. Win seven fights for clear marks. Save between fights |
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/images/0.11.0/trial-en.jpg"><img src="docs/images/0.11.0/trial-en.jpg" alt="Choose modifiers · Press F for an overview or Tab for details" width="100%"></a><br>
+      Choose modifiers · Press F for an overview or Tab for details
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/images/0.11.0/lyre-en.jpg"><img src="docs/images/0.11.0/lyre-en.jpg" alt="Star Lyre · Change course before the strings tighten" width="100%"></a><br>
+      Star Lyre · Change course before the strings tighten
+    </td>
+  </tr>
+</table>
+
+Set your risk with **46 general modifiers and seven boss modifiers**, up to a maximum of 134. Make the spine of Ouroboros invulnerable and only the head takes damage. Give the Star Lyre its Symphony of Fate and at half health it adds new strings to its regular attacks.
+
+**Beat all seven bosses in a row to earn a clear mark for each tier you selected.** Keep going for a longer streak. Even if you lose later, the marks are yours. Save after a victory if you need a break. Starting the next fight consumes the save. Defeat or leaving mid-fight ends the attempt.
+
+## Other solo modes
+
+| Mode | How it plays |
+| --- | --- |
+| Expedition | Fly by hand without docking. Pick one of three supplies after each wave. Continue past wave 15 to face a boss every fourth wave |
+| Autopilot | Choose a strategy and refit in port. Your assistant flies and fires. Your strategy sets starting Defense and wave 15 decides the run |
+| Proving ground | Try different loadouts and practice maneuvers without advancing waves or losing Defense |
+
+## Desktop co-op
+
+Fly manually or run Autopilot with **2–4 players on a Windows or Linux LAN**. Defend your own lane, then take over for a teammate who needs help. All four bosses share health across lanes, right down to individual parts. Break a segment of Ouroboros and it disappears for everyone.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/images/0.11.0/dragon-en.jpg"><img src="docs/images/0.11.0/dragon-en.jpg" alt="Focus fire on a segment of Ouroboros" width="100%"></a><br>
+      Focus fire on a segment of Ouroboros
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/images/0.11.0/link-en.jpg"><img src="docs/images/0.11.0/link-en.jpg" alt="Share a minor protocol before the final battle" width="100%"></a><br>
+      Share a minor protocol before the final battle
+    </td>
+  </tr>
+</table>
+
+Before wave 15, each pilot can share one active minor protocol. The crew gets the highest piece count and stack count separately. Combine Volley at three pieces and 99 stacks with another pilot’s two pieces and 125 stacks, and everyone gets **three pieces and 125 stacks**.
+
+The crew pools its remaining Defense for the finale. After three minutes, each point buys another second. If you fall, watch a teammate hold the line. If a teammate holds out for **30 seconds**, you’ll return with full armor, shields and fuel.
+
+**Host a game**　Select a mode under **Fleet operations** and choose **Open to LAN**. Leave the port blank to assign it automatically. Friends can join from **LAN games** or enter `IP:port` directly. The captain picks the difficulty and launches once everyone is ready. Rooms have no password, so use a trusted network. See the [flight manual](docs/Play.md) for co-op rules and controls.
 
 ## Controls
 
@@ -136,16 +163,9 @@ Select a route under **Solo flight**. All three routes are available for solo pl
 Open **Settings** from the console or pause menu. The game starts in Simplified Chinese on Chinese systems and in English elsewhere. Switch language, go fullscreen, reduce motion or adjust the audio mix. Choose Ann or Ash here. Assistant voice and captions have separate controls. Desktop builds offer window sizes. The Web build fits the embedded player. You can rebind eight actions. Aim and pause stay fixed. Choose **Apply** to save or <kbd>Esc</kbd> to cancel.
 
 <details>
-<summary>View settings</summary>
+<summary>Saving, resuming and backups</summary>
 
-![Display, audio and control settings](docs/images/settings-en.jpg)
-
-</details>
-
-<details>
-<summary>Saving, resuming and importing progress</summary>
-
-Solo voyages, Deep Space and solo Autopilot resume at the start of the wave if you leave mid-battle. In Ace Trial, you can save after a win. Starting the next fight consumes the save. Losing or leaving combat ends the run. Close the game before backing up `voyage-*`, `survival-*`, `auto-*`, `rush-*` and `settings.cfg` in the appropriate folder below.
+Solo voyages, Expedition and solo Autopilot resume at the start of the wave if you leave mid-battle. In Ace Trial, you can save after a win. Starting the next fight consumes the save. Losing or leaving combat ends the run. Close the game before backing up `voyage-*`, `survival-*`, `auto-*`, `rush-*` and `settings.cfg` in the appropriate folder below.
 
 ```text
 Windows    %APPDATA%\Godot\app_userdata\星轨协议 · 试玩版
