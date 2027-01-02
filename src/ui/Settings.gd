@@ -296,6 +296,9 @@ func handle(event: InputEvent) -> void:
 			flow.lab.audio.notify("ui_clasp")
 		return
 	if ignore_shortcut(event): return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+		if dragging<0: finish(false)
+		return
 	if event is InputEventKey:
 		var key: Key = event.keycode
 		match key:
@@ -401,7 +404,7 @@ func _draw() -> void:
 		var msg := wording(["settings_defaults","relay_console_cancel","settings_apply"][i-RESET])
 		if i==APPLY:
 			var tip := p+Vector2(94.,0.)
-			glass.arrow(tip,WHITE if lit else ICE)
+			glass.nav_mark(tip,"apply",WHITE if lit else ICE,40.,lit)
 			glass.arc(tip,32.,-.9,3.95,ICE if lit else Color(ICE,.66),1.8)
 			glass.spark(tip+Vector2.from_angle(3.95)*32.,ICE,.85)
 			if lit: glass.halo(tip,69,69,Color(ICE,.25))
@@ -409,10 +412,9 @@ func _draw() -> void:
 		else:
 			var tip := p-Vector2(b.size.x*.5-21.,0.)
 			if i==CANCEL:
-				glass.arrow(tip,ICE if lit else DIM,-1.)
+				glass.nav_mark(tip,"back",ICE if lit else DIM,37.,lit)
 			else:
-				glass.arc(tip,13.,-1.4,3.81,DIM if not lit else ICE,2.)
-				glass.trace(tip,[Vector2(-11,-1),Vector2(-10,-9),Vector2(-2,-9)],ICE,2.)
+				glass.nav_mark(tip,"reset",ICE if lit else DIM,37.,lit)
 			label(tip+Vector2(35.,9.),msg,26,WHITE if lit else UI.PALE,b.size.x-57.)
 			if lit: glass.beam(tip+Vector2(32,25),b.end-Vector2(0,16),1.7,ICE,Color(ICE,0.))
 	if not error.is_empty(): label(Vector2(362,974),error,22,GOLD,872.,UI.MID)
@@ -447,7 +449,7 @@ func _control(i: int) -> void:
 		if not off:
 			for side: int in [-1,1]:
 				var pivot := base+Vector2(429+side*139,0)
-				glass.trace(pivot,[Vector2(-side*6,-7),Vector2.ZERO,Vector2(-side*6,7)],ICE if lit else UI.SOFT,2.)
+				glass.nav_mark(pivot,"step",ICE if lit else UI.SOFT,18.,lit,side<0)
 		label(base+Vector2(305.,9.),reading(i),25,tone if lit else c,248.,UI.MID)
 		return
 	var muted := (i==MASTER and edit.muted) or (i==MUSIC and edit.music_off)

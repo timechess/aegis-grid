@@ -94,9 +94,7 @@ func flush() -> bool:
 
 func start(run: Run) -> void:
 	run.run_id = Crypto.new().generate_random_bytes(12).hex_encode()
-	if run.rush:
-		if not run.rush.practice: profile(run.mode).remember(run,"battle")
-		return
+	if run.rush: return
 	if run.survival: return
 	attach_meter(run)
 	profile(run.mode).remember(run,"opening")
@@ -115,8 +113,7 @@ func dock_changed() -> void:
 func depart() -> void:
 	var run: Run = flow.lab.campaign
 	if not run or run.cooperative: return
-	# A confirmed kill commits the next opponent. Keep that checkpoint
-	# through the fight, including repeated exits and resumes.
+	# Trial departures have already consumed the intermission checkpoint.
 	if run.rush: return
 	run.last_loss = -1
 	profile(run.mode).remember(run,"battle")
@@ -125,10 +122,10 @@ func finish(run: Run, duel: Variant, ship: Variant) -> void:
 	if run.cooperative: return
 	var saved := profile(run.mode)
 	if run.rush:
+		if run.rush.finished: return
 		run.rush.finish(run,ship,duel)
 		saved.record_attempt(run)
-		if run.rush.practice: saved.flush()
-		elif duel.armor>0: saved.remember(run,"interval")
+		if duel.armor>0: saved.remember(run,"interval")
 		else: saved.retire(run)
 		return
 	if run.survival:
@@ -203,6 +200,9 @@ func resume(kind: int = Mode.STANDARD) -> void:
 	if not run:
 		saved.warning = Msg.campaign_session_cannot_restore_this_save
 		return
+	if kind==Mode.RUSH:
+		if saved.consume_trial(): restore(run,"interval")
+		return
 	if saved.progress.stop=="rescue" and run.uses_defense():
 		# Older checkpoints did not record a surviving fleet. Replay this wave once.
 		restore(run,"battle")
@@ -249,15 +249,13 @@ func decide(index: int) -> void:
 		prompt = ""
 		acknowledge_lesson()
 		if index==0:
-			flow._start(1,true)
-			flow.dissolve()
+			flow.begin_lesson()
 		else: ask_sortie(wants_coop,requested)
 		return
 	if prompt=="build":
 		if index<0 or index>=trial_builds.size() or trial_builds[index].source!=trial_lock: return
 		trial_lock = ""
-		prompt = ""
-		flow.begin_rush(trial_builds[index],"",0,true)
+		flow.contracts.present(trial_builds[index])
 		return
 	if prompt=="difficulty":
 		prompt = ""

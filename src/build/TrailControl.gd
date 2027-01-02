@@ -85,7 +85,7 @@ func recover() -> void:
 	if not target: return
 	rings.erase(first)
 	fx.glow(first.pos,target.p,"9cd4c9",0,23,87)
-	fx.blast(target.p,290,p.trail*first.power,"83cfc1",87,32)
+	fx.blast(target.p,290,p.base_trail*first.power,"83cfc1",87,32)
 
 # ViewFrame transmits integer effect parameters in [0,128].
 func _ember_style(id: int) -> Dictionary:
@@ -101,7 +101,7 @@ func intercept(point: Vector2,dir: Vector2) -> void:
 		_ember_style(93)
 		return
 	# Start cooldown and sample power at interception. Aim only on release.
-	ember_power = p.trail*fx.use(93)*0.01
+	ember_power = p.base_trail*fx.use(93)*0.01
 	fx.glow(point,point,"ffbc69",96,WINDUP,93)
 	ember = _ember_style(93)
 	ember.axis = dir
@@ -118,7 +118,7 @@ func _release_ember() -> void:
 	var end: Vector2 = fx.edge(point,to) if not to.is_zero_approx() else point
 	if point.is_equal_approx(end):
 		if u and to.is_zero_approx():
-			fx.damage(u,power,point)
+			fx.damage(u,power,point,"laser_resist")
 			hit = true
 		fx.glow(point,point,"f1bc7c",0,13,93)
 	else:
@@ -163,7 +163,7 @@ func step() -> void:
 			if not fx.valid(u) or u.p.distance_to(f.pos)>165+u.radius: continue
 			targets.append(u)
 			if lab.sector._main(u): bodies += 1
-		fx.area_damage(targets,f.value,f.pos)
+		fx.area_damage(targets,f.value,f.pos,1.,null,"wake_resist")
 		fx.glow(f.pos,f.pos,"e9af70",165,17,97)
 		var burst := _ember_style(97)
 		burst.layers = f.mark.layers

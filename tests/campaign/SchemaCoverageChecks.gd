@@ -9,7 +9,7 @@ const SPECIAL := ["difficulty","survival","rush","transition","pilot_ticks","pil
 const TRANSIENT := ["port","actions","lane","unpacking","last_loss","final_reserve","clock_origin",
 	"timed_out","excluded","owners","yard_target","yard_layers","last_discovery"]
 const DERIVED := ["armor","shield","armor_regen","shield_regen","immune","heat","fuel","cost",
-	"no_heat","base","bonus","crit","rate","extra","attached","trail","durability","life","duration"]
+	"no_heat","base","bonus","crit","rate","extra","attached","base_trail","trail","durability","life","duration"]
 var rng := RandomNumberGenerator.new()
 
 func verify(source: Object, target: Object, keys: Array, exceptions: Array) -> void:

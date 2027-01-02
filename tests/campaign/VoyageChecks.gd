@@ -181,9 +181,9 @@ func _ready() -> void:
 		for j: int in Voyage.SIZES[id].size():
 			var group := plan.groups[j]
 			check(group.length()==Voyage.SIZES[id][j] and group!="H","formation size and independent vessels")
+		preload("res://tests/presentation/BridgeDriver.gd").passage(lab)
 		lab.flow.dock.execute("launch")
-		if lab.flow.bridge.departing:
-			preload("res://tests/presentation/BridgeDriver.gd").key(lab,KEY_SPACE)
+		preload("res://tests/presentation/BridgeDriver.gd").passage(lab)
 		check(not lab.flow.bridge.departing,"wave is under player control")
 		check(not r.redeem() and r.clock_left(lab.tick)==(180000 if plan.boss_key else 120000)+(r.defense*1000 if id==15 else 0),"timed manual wave without rescue")
 		check(lab.sector.total_hull==plan.total and lab.sector.waves==plan.battle_groups(),"deployment matches port")

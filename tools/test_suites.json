@@ -1,12 +1,12 @@
 {
   "groups": {
     "Core": [
-      "CombatOrders", "Pact", "PortRules", "RuleSource", "TextConsistency", "SchemaCoverage",
-      "Power", "LivePower", "Relay", "Review", "Trigger", "Value", "ImpactPixels",
-      "Archive", "Dock", "Market", "ModeFlow", "Modes", "Session", "StrategyRecords", "Voyage",
-      "Boss", "Duel", "Endurance", "Fleet", "NewFleet", "Passage", "Sector", "BossTrace",
+      "CombatOrders", "Pact", "PortRules", "TextConsistency", "SchemaCoverage",
+      "Power", "Relay", "Review", "Trigger", "Value", "ImpactPixels",
+      "Archive", "Dock", "Market", "ModeFlow", "Modes", "Session", "StrategyRecords", "Trial", "Voyage",
+      "Boss", "Duel", "Endurance", "Fleet", "NewFleet", "Passage", "Sector", "TrialCombat", "BossTrace",
       "Control", "Flight", "PilotInput", "Rebound", "Style", "Pilot", "Visual", "Signal",
-      "Music", "Assistant", "AssistantIdle", "Bridge", "BridgeArchive", "PortArrival", "Interface", "Render", "Shutdown"
+      "Music", "Assistant", "AssistantIdle", "Bridge", "BridgeArchive", "PortArrival", "OpticalDock", "Interface", "Render", "Shutdown"
     ],
     "Coop": ["Feed", "StrategyDraft", "FinalShare", "Room", "RelayConsole", "Peers", "Wire"],
     "AI": ["Autopilot"],
@@ -14,9 +14,9 @@
   },
   "default": ["Core", "Coop", "AI"],
   "graphics": {
-    "required": ["ImpactPixels", "Interface", "Render", "Shutdown"],
+    "required": ["ImpactPixels", "OpticalDock", "Interface", "Render", "Shutdown"],
     "optional": ["Dock", "Duel", "Flight", "Pact", "Sector", "Pilot", "Signal", "Feed", "RelayConsole",
-                 "Assistant", "AssistantIdle", "Bridge", "BridgeArchive", "PortArrival"],
+                 "Assistant", "AssistantIdle", "Bridge", "BridgeArchive", "PortArrival", "Trial", "TrialCombat"],
     "flags": [
       "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
       "--resolution", "1920x1080", "--position", "-3200,-1800", "--disable-vsync"

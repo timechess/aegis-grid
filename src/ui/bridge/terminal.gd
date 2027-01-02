@@ -322,8 +322,11 @@ func release() -> void:
 	pressed_volume=-1
 	armed=""
 
+func accepts_navigation() -> bool:
+	return not locked and visible and requested=="" and lift_animate<=0. and phase>=.71 and control_z>=.97
+
 func handle(event:InputEvent) -> void:
-	if locked or not visible or requested!="" or lift_animate>0. or phase<.71 or control_z<.97:
+	if not accepts_navigation():
 		if event is InputEventMouseButton and not event.pressed:release()
 		return
 	if event is InputEventKey and event.keycode==KEY_ESCAPE:return
@@ -557,7 +560,7 @@ func act(id:String,from_press:=false) -> void:
 		sfx.play("dock")
 		var path:=orrery.discharge_path()
 		route_selected.emit("engage")
-		if not prefs.steady and flow.gate.previous:
+		if mode!=Voyage.Mode.RUSH and not prefs.steady and flow.gate.previous:
 			flow.gate.chart_release(path,flow.bridge.position)
 		return
 	if id in ["records","lesson","book","new","resume","first","second"]:

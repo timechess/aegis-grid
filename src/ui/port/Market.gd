@@ -69,9 +69,8 @@ func _quote(i: int) -> void:
 		elif poor: action = Msg.port_short
 		var accent := RED if tight or poor else GOLD
 		write(foot+Vector2(-76.,9.),action,24,152.,accent,MID,Face.display())
-		for s: int in [-1,1]:
-			var end := foot+X*s*56.
-			trace(end,[Vector2(s*7,-7),Vector2.ZERO,Vector2(s*7,7)],accent)
+		var width := Face.display().get_string_size(L.t(action),LEFT,-1,24).x
+		focus_mark(foot,minf(w*.5-13.,width*.5+23.),accent)
 	else:
 		_badges(foot,w-26.,shown,r.badges.get(i,-1) if id==Run.TRANSFER else -1,extra,GOLD if elite else (MINT if instant else PALE))
 	if r.has(58) and r.frequency.has(d.tier):
@@ -139,7 +138,7 @@ func receive_cargo() -> void:
 		spark(at+d*radius,ink,1.)
 	for sign_: int in [-1,1]:
 		var nose := at+X*sign_*(radius+24.-closing*8.)
-		trace(nose,[Vector2(sign_*10,-11),Vector2.ZERO,Vector2(sign_*10,11)],ink,2.)
+		nav_mark(nose,"step",ink,25.,hot,sign_>0)
 		beam(nose+X*sign_*19.,nose+X*sign_*70.,1.4,warm,Color(AMBER,0.))
 	if hot:
 		Marks.paint(c,r.at(c.drag_from),at,113.+closing*18.)
@@ -163,7 +162,7 @@ func panel() -> void:
 	halo(at+X*334.,336.,151.,Color(DEEP,.87))
 	if hover: halo(b.get_center(),263.,85.,Color(ICE,.13))
 	if opened:
-		arrow(at+X*32.,ink,-1.)
+		nav_mark(at+X*33.,"loadout",ink,43.,hover)
 		title(at+Vector2(71.,11.),Msg.dock_loadout,29,158.,ink)
 	else:
 		seal(at+X*67.,"shop",ink)
@@ -224,7 +223,8 @@ func _command(b: Rect2,key: String,caption: String,cost := -1) -> void:
 	if hot or frozen:
 		halo(b.get_center(),b.size.x*1.23,b.size.y,Color(hue,.18))
 		arc(icon,24.,-.56,4.24,Color(hue,.72))
-	seal(icon,key,hue if frozen or hot else cold)
+	if key=="lock": seal(icon,key,hue if frozen or hot else cold)
+	else: nav_mark(icon,"refresh" if key=="roll" else "upgrade",hue if hot else cold,37.,hot)
 	var left := icon+X*36.
 	var label_w := 101. if key=="lock" else (96. if key=="roll" else 86.)
 	write(left+Y*size*.36,caption,size,label_w,cold,LEFT,Face.display())

@@ -629,6 +629,9 @@ func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:
 	if not attrition and s.wave==3:
 		_check_lock(p)
 		return
+	# A pilot cannot send ready or inspect the market until the ship is
+	# seated. Do not book a ready click that the arrival will consume.
+	if lab.flow.dock.arrival.visible: return
 	if age<(2150 if visual and s.wave in [1,5,6] else 105): return
 	if visual and s.wave in [1,5,6]:
 		snap("port-%d"%s.wave)
@@ -650,9 +653,6 @@ func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:
 	if not p.ready and last_action==0:
 		if visual:
 			var dock := lab.flow.dock
-			if dock.arrival.visible:
-				click_at(dock.size/2)
-				return
 			var target: Vector2 = dock.Layout.LAUNCH.get_center()
 			if dock.key_at(target)!="launch": return
 			if (index+s.wave)%2: press(KEY_ENTER)

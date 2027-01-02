@@ -65,7 +65,7 @@ func _heading(task: int) -> void:
 	elif task==59: caption = Msg.dock_cargo_trade
 	elif task<0: caption = L.t(Msg.dock_ordeal).get_slice("    /    ",0)
 	heading(r.wave,caption)
-	if task<0: button(Layout.BACK,"exit",Msg.ban_panel_bridge,"exit")
+	if task<0: button(Layout.BACK,"exit",Msg.ban_panel_bridge,"bridge")
 	elif task==59: back("reselect")
 	elif task==0 and r.pending.front().left>1:
 		write(Vector2(559.,86.),L.msg("dock_picks_remaining")%r.pending.front().left,25,467.,GOLD)
@@ -127,7 +127,7 @@ func draw(ordeal: bool) -> void:
 			if hot: _latch(b,take,true,c.pressed=="claim %d"%j)
 			else:
 				var pos := Vector2(b.get_center().x,LATCH)
-				trace(pos,[Vector2(-10.,-5.),Vector2(.0,5.),Vector2(10.,-5.)],DIM,2.)
+				trace(pos,[Vector2(-7,0),Vector2(0,-7),Vector2(7,0),Vector2(0,7),Vector2(-7,0)],DIM,1.8)
 		elif task==4:
 			coin(Vector2(b.get_center().x-29.,601.),GOLD,1.08)
 			num(Vector2(b.get_center().x-6.,612.),str(r.quoted(n,1)),31,69.,GOLD)

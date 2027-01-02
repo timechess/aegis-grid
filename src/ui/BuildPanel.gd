@@ -29,6 +29,7 @@ const PACT := 18
 const SHIP := Vector2(242,417)
 const BUTTONS := [Rect2(1079,900,323,69),Rect2(1422,900,334,69),Rect2(164,900,260,69)]
 var flow: Control
+var confirm_abandon := false
 var run: Run
 var p: P
 var art := preload("ModuleArt.gd").new()
@@ -65,6 +66,7 @@ func _layout() -> void:
 func open() -> void:
 	if not flow.wave_cue.clearing: flow.wave_cue.finish()
 	run = flow.lab.campaign
+	confirm_abandon = false
 	p = run.p if run else flow.lab.duel.pacts
 	factions.clear()
 	cargo.clear()
@@ -118,6 +120,11 @@ func button(i: int) -> Rect2:
 	return Rect2(BUTTONS[i].position+offset,BUTTONS[i].size)
 
 func _act(i: int) -> void:
+	if run and run.rush and i==1 and not confirm_abandon:
+		confirm_abandon = true
+		queue_redraw()
+		return
+	confirm_abandon = false
 	if i==2:
 		choice = 0
 		pointer = Vector2.INF
@@ -149,6 +156,14 @@ func _entry(i: int) -> Rect2:
 	return Rect2(1055+368*(k/rows),220+54*(k%rows),343,54)
 
 func handle(event: InputEvent) -> void:
+	if run and run.rush and event.is_pressed() and not event.is_echo():
+		var inspect: bool = event is InputEventKey and event.keycode in [KEY_C,KEY_SPACE]
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			inspect = CHANGE.has_point(event.position-offset)
+		if inspect:
+			confirm_abandon = false
+			flow.contracts.inspect_run(run.rush.contracts,run.rush.risk)
+			return
 	if flow.lab.training and event.is_pressed() and not event.is_echo():
 		var change: bool = event is InputEventKey and event.keycode==KEY_T
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
@@ -161,7 +176,9 @@ func handle(event: InputEvent) -> void:
 		pointer = Vector2.INF
 		match event.keycode:
 			KEY_ESCAPE,KEY_BACKSPACE: _act(0)
-			KEY_LEFT,KEY_RIGHT: choice = 1 if choice==0 else 0
+			KEY_LEFT,KEY_RIGHT:
+				confirm_abandon = false
+				choice = 1 if choice==0 else 0
 			KEY_TAB:
 				if _buttons()==3: choice = 2 if choice!=2 else 0
 			KEY_UP,KEY_DOWN:
@@ -183,6 +200,7 @@ func handle(event: InputEvent) -> void:
 			for i in _buttons():
 				if not BUTTONS[i].has_point(pointer): continue
 				choice = i
+				if i!=1: confirm_abandon = false
 				if click and event.button_index==MOUSE_BUTTON_LEFT: _act(i)
 				break
 			for i in entries:
@@ -427,25 +445,29 @@ func _command(box: Rect2,label: String,lit: bool,kind: String) -> void:
 	glass.channel(box,hue,lit,box.has_point(pointer))
 	var at := box.position+Vector2(45,35)
 	if kind=="settings": Chart.sliders(self,at,tone)
-	elif kind=="resume": glass.arrow(at,tone)
-	else: glass.seal(at,"exit",tone)
+	else: glass.nav_mark(at,"launch" if kind=="resume" else kind,tone,40.,lit)
 	glass.title(at+Vector2(38.,9.),label,26,box.size.x-89.,WHITE if lit else glass.PALE)
 
 func _footer() -> void:
 	if flow.lab.halted and run:
 		var warning: String = flow.session.warning()
-		if warning: glass.write(Vector2(453.,943.),warning,21,597.,GOLD)
+		if run.rush:
+			var label := L.fmt(Msg.ace_risk_line,[run.rush.risk,run.rush.contracts.size()])
+			_command(CHANGE,label,CHANGE.has_point(pointer),"index")
+			if confirm_abandon: glass.write(Vector2(453.,1016.),Msg.ace_no_return,23,1296.,GOLD,glass.RIGHT)
+		elif warning: glass.write(Vector2(453.,943.),warning,21,597.,GOLD)
 	if flow.lab.training:
-		_command(CHANGE,Msg.build_panel_end_drill_and_change_loadout,CHANGE.has_point(pointer),"resume")
+		_command(CHANGE,Msg.build_panel_end_drill_and_change_loadout,CHANGE.has_point(pointer),"loadout")
 	var saved := Msg.pilot_flow_save_exit_to_title if run else Msg.ban_panel_bridge
-	if run and run.rush and run.rush.practice: saved = Msg.pilot_flow_end_practice
+	if run and run.rush: saved = Msg.ace_abandon_confirm if confirm_abandon else Msg.ace_abandon
 	elif flow.coop.visible: saved = Msg.relay_console_leave_room
 	elif flow.dock.visible: saved = Msg.build_panel_exit_run
 	var back := Msg.pilot_flow_resume if flow.lab.halted else Msg.relay_console_back
 	if flow.modes.visible: back = Msg.build_panel_back_to_supplies
 	var labels := [back,saved,Msg.menu_settings]
+	var leave := "save" if saved==Msg.pilot_flow_save_exit_to_title else ("bridge" if saved==Msg.ban_panel_bridge else "close")
 	for i in _buttons():
-		_command(BUTTONS[i],labels[i],i==choice,["resume","exit","settings"][i])
+		_command(BUTTONS[i],labels[i],i==choice,["resume" if flow.lab.halted else "back",leave,"settings"][i])
 
 func _draw() -> void:
 	if not visible: return

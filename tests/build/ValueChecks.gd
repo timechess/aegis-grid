@@ -296,7 +296,8 @@ func triggers(elite: bool) -> void:
 	b.p = R*900
 	fx.step()
 	fx.step()
-	check(3000-a.hp==roundi(p.trail*(18.0 if elite else 12)) and b.hp==3000,"87 reacquires at range and pays once")
+	var ring_damage := 180 if elite else 120
+	check(3000-a.hp==ring_damage and b.hp==3000,"87 reacquires at range and pays once")
 	jump(121)
 	fx.drift(false)
 	s.pos = R*400
@@ -310,7 +311,7 @@ func triggers(elite: bool) -> void:
 	check(fx.exhaust.rings.size()==1 and fx.exhaust.rings[0].pos==Z,"87 reentering a newer ring fires even with the old one outside")
 	s.pos = Z
 	fx.step()
-	check(fx.exhaust.rings.is_empty() and 3000-a.hp==3*roundi(p.trail*(18.0 if elite else 12)),"87 either ring can be collected first")
+	check(fx.exhaust.rings.is_empty() and 3000-a.hp==3*ring_damage,"87 either ring can be collected first")
 	equip([101,107,103,1,100],elite)
 	var segment := d.make("scale",R*320,1000)
 	segment.owner = a
@@ -372,8 +373,32 @@ func triggers(elite: bool) -> void:
 	fx.hurt(20,20,a,true,R)
 	check(run.uses[60]==2 and run.uses[69]==2,"drift and ram share a single wrap")
 
+const Forecast := preload("res://src/ui/DockForecast.gd")
+
+func forecast_values(elite: bool) -> void:
+	const Guns := preload("res://src/build/FireControl.gd")
+	var r := Run.new()
+	var ids := [51,72,126,151,87,31,101,164]
+	for i in ids.size(): r.slots[i] = r.card(ids[i],elite)
+	r.rebuild()
+	for tag: int in [P.HEAT,P.FOLD,P.AIM,P.VOLLEY,P.COOL,P.FUEL,P.ASH,P.FLAME]: r.p.pieces[tag] = 6
+	for layers: int in [0,44,45,59,60,300]:
+		r.p.layers.fill(layers)
+		r.p.compile_stats()
+		var damage := r.p.attached*(1.0+Guns.well_bonus(r))
+		check(damage>0 and ("%.2f"%damage) in Forecast.mode(r,51),"51 attached")
+		var sparks := r.p.sparks(true)
+		check(sparks>0 and str(sparks) in Forecast.mode(r,72),"72 sparks")
+		check(("%.0f%%"%(r.magnitude(126)*100)) in Forecast.mode(r,126),"126 lance")
+		var base_trail := P.CANNON*(1.06+0.009*layers)
+		check(("%.1f"%(base_trail*r.magnitude(87))) in Forecast.mode(r,87),"87 previews Ember without Comet")
+		check(("%.1f"%(r.p.base*r.magnitude(151))) in Forecast.mode(r,151),"151 jet damage")
+		for id: int in [31,101,164]:
+			var heat := Forecast.mode(r,id)
+			var upper := 55.0 if id==164 else 75.0
+			check(("%.1f%%"%(upper*100/r.p.heat)) in heat and ("%.1f%%"%(4500/r.p.heat)) in heat,"live vent thresholds %d"%id)
+
 func dispatch_checks() -> void:
-	const Forecast := preload("res://src/ui/DockForecast.gd")
 	var r := port_with({0:1,1:19,2:3,3:16,4:6,5:23,6:2,7:5,8:72},6,false)
 	var fitted := Forecast.preview(r)
 	fitted.exchange(8,7)
@@ -618,6 +643,37 @@ func live_guides() -> void:
 	run.exchange(0,8)
 	check(dock.receivers(1)=="赤线重工（预存）","fixed awards visibly bank before activation")
 
+func return_arc_checks(elite: bool) -> void:
+	# These six Comet cards add neither Ember nor Longburn.
+	for count: int in [3,6]:
+		equip([87]+[39,60,78,97,120,134].slice(0,count),elite)
+		p.layers[P.FLAME] = 100
+		p.compile_stats()
+		check(is_equal_approx(p.trail,30.94 if count==6 else 23.8),"Comet still scales the flame stream at %d pieces"%count)
+		fx.exhaust.turn()
+		s.pos = R*141
+		fx.exhaust.recover()
+		s.pos = Z
+		fx.exhaust.recover()
+		check(3000-a.hp==(180 if elite else 120),"87 ignores the %d-piece Comet multiplier"%count)
+
+	equip([87,149,23,24,39,60,78],elite)
+	p.cannon_bonus = 0.5
+	p.layers[P.FUEL] = 30
+	p.compile_stats()
+	fx.exhaust.turn()
+	s.pos = R*141
+	fx.exhaust.recover()
+	# Longburn is locked at drift. Ember still updates the trail on return.
+	p.layers[P.FUEL] = 60
+	p.layers[P.ASH] = 60
+	p.layers[P.FLAME] = 100
+	p.compile_stats()
+	s.pos = Z
+	fx.exhaust.recover()
+	var expected := roundi(14.0*1.60*(22.8 if elite else 15.0))
+	check(3000-a.hp==expected and a.hp==b.hp,"87 keeps Solo, Ember and launch Longburn on every blast target")
+
 func terminal_scaling_checks(elite: bool) -> void:
 	var r := port_with({0:35,1:99,2:150,3:151},6,elite)
 	var p := r.p
@@ -625,7 +681,7 @@ func terminal_scaling_checks(elite: bool) -> void:
 		p.pieces[tag] = 0
 		p.layers[tag] = 300
 	check(is_equal_approx(r.magnitude(99),240.0 if elite else 160.0),"99 ignores inactive stacks")
-	check(is_equal_approx(r.magnitude(35),75.0),"35 keeps base splash")
+	check(is_equal_approx(r.magnitude(35),120.0),"35 keeps base splash")
 	for tag: int in [P.TIME,P.VOLLEY,P.ASH,P.COOL,P.FUEL]:
 		p.pieces[tag] = p.required(tag)
 		if tag==P.TIME:
@@ -633,7 +689,7 @@ func terminal_scaling_checks(elite: bool) -> void:
 	check(is_equal_approx(r.magnitude(99),1440.0 if elite else 880.0),"99 both active")
 	p.pieces[P.TIME] = 0
 	check(is_equal_approx(r.magnitude(99),840.0 if elite else 520.0),"99 Volley alone")
-	check(is_equal_approx(r.magnitude(35),585.0 if elite else 345.0),"35 at 300 Ember")
+	check(is_equal_approx(r.magnitude(35),630.0 if elite else 390.0),"35 at 300 Ember")
 	check(is_equal_approx(r.magnitude(150),90.0 if elite else 60.0),"150 at 300 Coolant")
 	check(is_equal_approx(r.magnitude(151),150.0 if elite else 100.0),"151 at 300 Longburn")
 
@@ -662,6 +718,8 @@ func _ready() -> void:
 	live_guides()
 	audit_samples()
 	for elite: bool in [false,true]:
+		forecast_values(elite)
+		return_arc_checks(elite)
 		terminal_scaling_checks(elite)
 		transition_checks(elite)
 		relay_opening(elite)

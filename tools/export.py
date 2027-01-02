@@ -95,25 +95,24 @@ def check_presets(stage, targets, version):
                     raise SystemExit(f"Update the Windows {field} to {version}.0")
 
 
-def add_documents(folder, version, args):
-    for src, name in [("Play.md", "Readme.txt"), ("试玩说明.md", "Readme-zh-CN.txt")]:
-        guide = (ROOT / "docs" / src).read_text("utf-8")
-        if not guide.splitlines()[0].endswith(" " + version):
-            raise SystemExit(f"Update {src} to {version} before packaging")
-        if args.itch:
-            guide += f"\nAegis-Grid-{version}-Source.zip\n"
-        if args.source_url:
-            guide += "\n" + args.source_url + "\n"
-        guide = re.sub(r"^#+ ", "", guide, flags=re.M).replace("**", "").replace("`", "")
-        (folder / name).write_text(guide, encoding="utf-8-sig")
+def add_licenses(folder):
     shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE.txt")
+    for name in ("GODOT_LICENSE.txt", "GODOT_COPYRIGHT.txt"):
+        shutil.copyfile(ROOT / "docs/licenses" / name, folder / name)
+
+
+def add_game_notices(folder, version, args):
+    add_licenses(folder)
+    sources = [f"Aegis-Grid-{version}-Source.zip"] if args.itch else []
+    if args.source_url:
+        sources.append(args.source_url)
+    if sources:
+        (folder / "SOURCE.txt").write_text("\n".join(sources) + "\n", encoding="utf-8")
     if folder.name in ROOM_LIBRARY:
         shutil.copyfile(ROOT / "tools/squad.cfg.example", folder / "squad.cfg.example")
         for license_file in RTC.glob("LICENSE.*"):
             shutil.copyfile(license_file, folder / (license_file.name + ".txt"))
         shutil.copyfile(RTC / "NOTICE.md", folder / "WebRTC.txt")
-    for name in ("GODOT_LICENSE.txt", "GODOT_COPYRIGHT.txt"):
-        shutil.copyfile(ROOT / "docs/licenses" / name, folder / name)
     ofl = (ROOT / "assets/fonts/OFL.txt").read_text("utf-8-sig")
     notices = ["Flight Lab CN is a renamed subset of Source Han Sans CN Medium 2.005.\n" + ofl]
     for notice in sorted((ROOT / "assets/bridge/type").glob("*/OFL.txt")):
@@ -293,7 +292,7 @@ def build(args, work):
         if args.itch and target != "web":
             (folder / ".itch.toml").write_text(
                 f'[[actions]]\nname = "play"\npath = "{filename}"\n', encoding="utf-8")
-        add_documents(folder, version, args)
+        add_game_notices(folder, version, args)
         archive = work / f"{prefix}-{suffix}.zip"
         package(folder, archive, entry if target != "web" else None)
         archives.append(archive)

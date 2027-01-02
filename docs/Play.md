@@ -1,4 +1,4 @@
-# Aegis Grid · Flight manual 0.10.2
+# Aegis Grid · Flight manual 0.11.0
 
 Use a keyboard and mouse. Extract the whole desktop archive before launching.
 
@@ -12,20 +12,20 @@ Hold **Space**, the left mouse button or **A** on a controller to speed through 
 
 Each launch picks one of 40 animated skies. Stars twinkle independently in fixed positions. The same planet turns in the window, revealing different coastlines in daylight or shadow. Set Motion to Reduced to pause the sky where it is. On desktop, choose Fullscreen to render the view at your desktop resolution.
 
-When the link prompt appears, press any key or click to lower your view to the console. The prompt fades after about 10 seconds. Move the mouse to bring it back or press a key to connect at any time. Turn the dial or use the up and down arrows. Press **Enter** to confirm and **Esc** to go back. The insignia at the top left returns to the console. Select **Log** for patch notes.
+When the link prompt appears, press any key or click to lower your view to the console. The prompt fades after about 10 seconds. Move the mouse to bring it back or press a key to connect at any time. Turn the dial or use the up and down arrows. Press **Enter** to confirm and **Esc** to go back. Select the bridge insignia to return to the console.
 
-Choose **Launch → Solo**. The game offers a tutorial before your first manual flight. You can skip it and start it later from the **Tutorial** key on the left.
+Choose **Solo flight**. Your first manual flight offers a tutorial. Open **Procedures → Flight training** to return to it later.
 
-Choose **Aegis Grid**, select a difficulty with the dial, arrows or **1–3**, then select **Begin route** or press **Enter**. Score multipliers are ×0.64 on Easy, ×0.81 on Normal and ×1.00 on Hard. The first choice defaults to Normal. Later voyages remember your selection. Older Extreme and Ace saves resume on Hard. Completed runs retain their original labels.
+Choose **Aegis Grid**, select a Patrol, Hostile or Critical sector and press **Enter**. Check restricted protocols and choose a strategy before docking. Your last sector selection is remembered.
 
-**Flight School** has seven lessons. During a demo, click a lesson number or press **1–7** to jump straight to it. Press **Enter** to skip the demo or **V** to replay it during practice.
+**Flight training** has seven lessons. During a demo, click a lesson number or press **1–7** to jump straight to it. Press **Enter** to skip the demo or **V** to replay it during practice.
 
 In lesson 2, land five overdrive shots on the moving target. In lesson 3, block three practice rounds with your trail across as many volleys as you need. Try Comet in lessons 4 and 5. Three pieces turn drifts into fire trails. With six, even a dash from a standstill can trigger a burst.
 
 - Retry with **R** and move between lessons with **Page Up / Page Down**. In lessons 4–7, **G** toggles half speed.
 - In lesson four, **T** switches between twin trails and Comet flames. It replays a demonstration or restarts your attempt with the new trail. **R** keeps your selection.
 - In **Training**, click a protocol or press **Space** to change its rank. Move up or down to choose a protocol and left or right to adjust its count. Type a stack count from 0 to 999 and press **Enter** to confirm or **Esc** to cancel. The mouse wheel adjusts stacks in tens. Hold **Shift** for single steps. Honor and Solo do not stack. Press **Enter** to fly. Use **T** for the loadout, **C** to clear statistics and **R** to restart.
-- Review this run’s excluded protocols, choose a strategy, then equip the ship in port. Press **Space** to skip the first flyby.
+- Review this run’s excluded protocols, choose a strategy, then equip the ship in port. Arrivals and departures play through automatically. Controls become available when the ship is in position.
 
 ## Strategies
 
@@ -39,7 +39,7 @@ Choose one of 21 strategies after reviewing the pool in a regular voyage or Auto
 
 ## Special Routes
 
-Choose **Launch → Solo** to select **Expedition**, **Autopilot**, **Ace Trial** or **Training**. All are available in the browser. Highlight a route and select **Records** on the left to review your runs.
+**Solo flight** offers Aegis Grid, Expedition, Autopilot, Ace Trial and the Proving ground. All are available in the browser. Select a route and open **Flight log** at the top right for past results.
 
 ### Deep Space
 
@@ -63,17 +63,19 @@ Solo pilots have unlimited time in port. Regular waves last two minutes. Boss wa
 
 In both manual and Autopilot solo voyages, your strategy sets your starting Defense. If your ship falls or time runs out, lose one point per surviving enemy, including reserves, or ten for a boss wave. On wave 15, each point buys one extra second after the countdown. If your ship falls and you still have Defense after the loss, return to port for another attempt.
 
-Solo clears unlock Endless for that run and appear in the Autopilot **Run Log**. For a LAN crew of 2–4 on desktop, everyone enters through Autopilot.
+Critical sector clears qualify for Ace Trial. For a LAN crew of 2–4, choose **Fleet operations → Autopilot** on the desktop version.
 
-### Ace Trials
+### Ace Trial
 
-Take a stock ship through seven bosses in random order. Each appears once per round. Armor never regenerates. Shields recover as usual. Fuel, heat, overdrive and cooldowns carry over between fights.
+Choose a Critical sector clear from Aegis Grid or Autopilot and pick modifiers on the chart. Drag with the left or middle mouse button, scroll to zoom, press **F** for the overview and **Tab** for details. Use the arrow keys to move, **Enter** to toggle a tier and **Space** to review your risk and effects.
 
-After each victory, face the next boss or save and return to the title. You can also press **Esc** to save during a fight. You resume at the start of that fight with your streak and the ship you brought into it.
+Only one tier per modifier can be active. Any tier satisfies that prerequisite. Follow every required branch to unlock a node. Nightmare run requires Escort screen and any one resistance modifier. Removing a prerequisite also deselects any modifiers that lose eligibility.
 
-Open the **Trial log** to review the bosses you fought each round and the armor lost in each fight.
+Each round features all seven bosses in random order. Your hull, shields, fuel, heat, overdrive and cooldowns carry over. Each victory adds 10% of base damage to later bosses. Each full round adds 30% of base hull. Both bonuses accumulate across rounds.
 
-Each win adds 10% of base damage to subsequent bosses. Each full round of seven wins adds 30% of base hull. Both bonuses carry over between rounds. Your ship stays the same. After a loss, use **Practice this boss** to retry with the same boss damage and hull. Practice stays off your record.
+Your first seven consecutive wins register a clear with your total risk, build and selected tiers. Each selected tier earns its own clear mark. Continue to extend your streak. A later loss leaves your marks intact.
+
+After a victory, start the next fight or save and leave. Starting a fight consumes the checkpoint. Press **Esc** in combat to pause and review your modifiers. Defeat or abandoning a fight ends the trial without a retry or practice round.
 
 ## Settings
 
@@ -97,7 +99,7 @@ The desktop download includes the WebRTC library. Hosting starts a temporary con
 
 Play with friends on a trusted LAN. Lobbies have no password. Anyone who can reach the host’s port can request a seat until launch, so check the roster before you start. Avoid public Wi-Fi and do not forward the port to the internet.
 
-1. Use matching desktop builds on the same LAN. Choose **Launch → Multiplayer**, then **Aegis Grid** or **Autopilot**. Enter your callsign and select **Open to LAN**. Leave the host port blank to let the game pick one, or enter a free port from 1024 to 65535.
+1. Use matching desktop builds on the same LAN. Choose **Fleet operations**, then **Aegis Grid** or **Autopilot**. Enter your callsign and select **Open to LAN**. Leave the host port blank to let the game pick one, or enter a free port from 1024 to 65535.
 2. Friends can choose the same mode and select **Join** beside the host's callsign under **LAN games**. If the game doesn't appear, ask the host to select **Copy**. Paste the address (e.g. `192.168.1.20:51620`) in the IP field and select **Join by IP**. The captain starts once everyone is ready. In both manual and Autopilot co-op, the captain selects Easy, Normal or Hard in the lobby. The LAN list shows the current difficulty. Everyone must ready up again after a change. Compared with the same solo wave and difficulty, ordinary ships, elites and escorts have 8% more hull. All enemies except the final boss deal 3% more damage. Attack rates stay the same.
 3. [Choose your strategies](#strategies) in turn, then dock. Ports last 90 seconds. Ready up to fly early. A red glow marks the last ten seconds. The shop locks for the final second. Finish purchases, loadout changes, strategy orders and ready votes before then. Clear your lane in 120 seconds. In every batch, ships fly in one by one from the gold arrows at the edges, including bounty targets and boss guards. You can hit them once they arrive. Watch the edges even if you destroy the first ship immediately. A downed or timed-out pilot watches the crew take on the remaining ships, including future groups. Cleared pilots take turns in finish order, sharing another 120 seconds. Gold chevrons mark where each incoming ship will enter. Up to eight ships can engage or approach at once. Reserves fly in one by one as slots open. Enemies heal only at the start of joint defense. A handoff preserves damage, incoming ships and the remaining time. **You cannot gain protocol stacks during joint defense.** Existing stacks stay active and stacking modules keep their remaining triggers, even when another pilot takes over.
 4. Each pilot starts with the Defense of their chosen strategy. Each ship left after joint defense costs its original pilot one point, up to ten per wave. Defense appears below each pennant. When the wave ends, the number flashes red and shows the actual loss. At zero, watch or leave. While active, **Esc** opens your ship loadout while the clock runs. Confirming **Leave room** forfeits your unfinished lane and bounty. You cannot rejoin that voyage. If the captain leaves, command passes to the next active pilot in join order.
@@ -106,7 +108,7 @@ Play with friends on a trusted LAN. Lobbies have no password. Anyone who can rea
 
 **Crew comms** are available from the lobby through the final standings, including while spectating. Tap **T** and click a sticker or use the arrow keys and **Enter**. You can also hold **T**, point and release to send. **Esc** cancels.
 
-Co-op leaves solo saves intact. Scoring, Ordeals and Endless are solo features.
+Co-op leaves solo saves intact. Crews do not pick Ordeals.
 
 Joint defense switches to a live view of the defender, rendered on your device. The upper right shows active, inbound and reserve ships. Only spectators with ships left in their own lane see a personal count and the Defense at risk. Both lines disappear once that lane is clear. If eliminated, choose Spectate and select a pennant to switch pilots in battle or at port. Purchases and equipment changes update the shelf, cargo and mounts together. You can see triple offers and the chosen module. Click a module to inspect its effects without affecting the pilot. The list updates when the captain changes. For direct joins, use the new captain’s address. During a brief outage, the crew and any revival timers pause for up to 30 seconds. If the captain disconnects, the remaining pilots compare the latest confirmed progress. Restarting the game ends your connection to the run.
 
@@ -137,12 +139,12 @@ After a win, press **Enter** to take the highlighted action on the right, such a
 
 At port, open **Battle report** above the cargo hold to review these figures until you launch again or leave the voyage.
 
-Solo voyages, Deep Space and solo Autopilot save separately. The game saves your dock decisions, launch and results. Leaving a fight restarts the wave with the same formation and loadout. Resuming after a breach never charges Defense twice. Starting a new run asks before replacing your save on that route.
+Solo voyages, Deep Space and solo Autopilot save separately. The game saves your dock decisions, launch and results. Leaving a fight in these modes restarts the wave with the same formation and loadout. Resuming after a breach never charges Defense twice. Starting a new run asks before replacing your save on that route.
 
-Leaving a supply drop preserves the same three cards. Ace Trials keeps a separate checkpoint for the current boss. Encounters count toward the same enemy archive across routes.
+Leaving a supply drop preserves the same three cards. Ace Trial saves separately between bosses. Encounters count toward the same enemy archive across routes.
 
-- **Run Log** records your strategy, bosses, gear, cargo, stacks, Ordeals and wave scores at your first clear of wave 15 in each run. **Tab** switches to Endless results when available. Use the arrows and Page Up / Page Down to browse.
-- Co-op clears show each pilot’s strategy, remaining Defense and damage against the final boss. Pilots still in the room share the clear. Endless does not count as a second clear.
+- Aegis Grid and Autopilot end on wave 15. The **Flight log** records Critical sector clears with your strategy, bosses, gear, cargo, stacks and Ordeals. Ace Trial holds up to 19 builds. Replacing a slot keeps the original voyage record.
+- Critical sector co-op clears show each pilot’s strategy, remaining Defense and damage against the final boss. Pilots still in the room share the clear.
 - **Database** includes 148 modules and 18 protocols. Modules start at 001 and are ordered by tier and number. Follow a protocol link to its modules, then press **Esc** to return. **Tab** opens the glossary from either index. New Colors shows 13 possible badges before the exclusions for your current run.
 - **Enemies** shows silhouettes until you meet each ship. You do not have to win. Use **1**, **2** or **3** for normal ships, elites and bosses. **Tab** advances one page. Use the arrows or wheel to browse. Normal and elite entries list attacks and counters. Boss entries show phase thresholds.
 - To back up a desktop save, close the game and copy `settings.cfg` and all files starting with `voyage-`, `survival-`, `auto-` and `rush-` from your save directory.
@@ -153,13 +155,13 @@ Leaving a supply drop preserves the same three cards. Ace Trials keeps a separat
 
 ## Flying and fighting
 
-The camera stays wide after the first boss. The arena is 25% wider and taller than at launch on waves 5–7 and 30% wider and taller on waves 9–13. In Endless, each dimension starts at 140% of its opening size and grows by 5 percentage points per boss, up to 150%.
+The camera stays wide after the first boss. The arena is 25% wider and taller than at launch on waves 5–7 and 30% wider and taller on waves 9–13.
 
 Pixel distances in this guide refer to the game world. Zooming out leaves them unchanged. The blue ring marks the 52-pixel hit radius even when shields are down. Shielded dash rams with Vanguard active retain their 58-pixel reach.
 
 - Move the **mouse** to turn the ship. Hold **W** for thrust. Release it to coast while aiming in another direction. The green arrow shows your velocity. The round reticle follows the gun. Fly outward near a wrap edge to emerge on the opposite side. Blue arcs mark the crossing. Inward gold arrows mark a bouncing edge.
 - Hold the **left mouse button** to fire. Aim at the cyan lead marker for moving targets. The left arc and gun vents turn red as heat rises. Two red muzzle marks mean the gun is cooling. The cyan arc tracks shield. Red wingtips and four ticks mark an unshielded ship.
-- The screen edge flashes blue on shield hits and red on armor hits. Armor hits shake harder. Hit shakes are spaced at least 0.7 seconds apart. With Redline, the edges glow red as heat builds. Press **Esc** to inspect modules and protocol stacks. Each stacking module shows its trigger count and limit. Select it to see how many stacks it has earned. Solo combat pauses. Ace Trials has a pause menu only.
+- The screen edge flashes blue on shield hits and red on armor hits. Armor hits shake harder. Hit shakes are spaced at least 0.7 seconds apart. With Redline, the edges glow red as heat builds. Press **Esc** to inspect modules and protocol stacks. Each stacking module shows its trigger count and limit. Select it to see how many stacks it has earned. Solo combat pauses. In Ace Trial, use the pause menu to review your modifiers.
 - Press **Shift** to dash or hold it to boost. The five bars on the right show fuel. A red warning means you need more. At 300 speed or more, dash into a turn. Rotate your aim by at least 30° and change course by at least 24° within 0.2 seconds. A normal drift starts immediately with a blue arc.
 - For a **Perfect Drift**, enter at 400 speed or more, turn your aim by at least 70° within 0.2 seconds and change course by at least 24°. Gold wings open, 8 fuel is restored and your next shot or ram within 1.5 seconds deals 25% more damage.
 - Each drift counts once and lasts 0.6 seconds. The wing trails can intercept shots from the first frame.
@@ -198,15 +200,17 @@ If a formation pins you, aim for the opening and hold **W** to slide along the h
 
 After a rebound, aim, release **Shift** and press it again within 0.6 seconds. The gold arc closes toward your aim. A press during the first 0.13 seconds stores that heading until the kickback ends. Ignition follows the same fuel rules, cancels sideways drift and launches at full speed. Hit again to repeat, even against the same target. The chain counts up to five. Holding the first boost will not retrigger it.
 
+With Vanguard active, a shielded dash can also rebound off an invulnerable part or a hull still on its hit cooldown. You can pay for a directional launch as usual. The blocked impact deals no damage, restores no shields and adds no chain count.
+
 ## The voyage
 
 Clear the wave to win. The right side of the dock lists each group in arrival order. Hover over a familiar ship for its health, damage and a counter. Each run draws four different bosses from seven for waves **4, 8, 14 and 15**. Clear the escorts first. In the final battle, Afterstars marks three points on your route half a second apart. The boss attacks each mark about a second later.
 
 After each of the first three bosses, choose one of three free modules at tier **3, 5 or 6**, respectively. Active protocols get priority. Click a display to inspect its dossier. Use the button below to claim it, or press left or right and **Enter**. If your hold is full, free space before the next launch. A third copy can still trigger Discovery.
 
-Each reward carries an **Ordeal**. Reforge raises enemy durability. Frenzy raises enemy damage. Plating reduces damage until you expose the target. The effect starts on the next wave, stacks multiplicatively and carries through bosses and Endless.
+Each reward carries an **Ordeal**. Reforge raises enemy durability. Frenzy raises enemy damage. Plating reduces damage until you expose the target. The effect starts on the next wave, stacks multiplicatively and carries through bosses.
 
-The first wave scores 64 on Easy, 81 on Normal and 100 on Hard. Multiply the wave’s base score by the difficulty and Ordeal multipliers, then round once per wave. Flight chains are rated separately. Ordeal ranks I, II and III grant 1, 2 or 3 temporary credits and multiply future scores by 1.05, 1.10 or 1.15. Temporary credits are spent first at the next dock.
+Ordeal ranks I, II and III grant 1, 2 or 3 temporary credits. These credits are spent first and expire when you leave the next dock.
 
 ## Dock
 
@@ -271,12 +275,6 @@ Instant effects resolve on purchase. Cargo modules work straight from the hold. 
 - **Annealer** needs 75% heat. Stop firing and cool naturally to 45%. Fire again within 4 seconds of the muzzle closing for a piercing beam lasting up to 3 seconds. Releasing stops the beam while its timer continues.
 - **Transcribe** triggers four extra ticks (six elite) when a gun hit leaves at least ten marks on a hull. All marks stay in place.
 - **Comet Line** bends the bright ridge of a drift trail toward a surviving hull you hit directly. Hit another target to redirect the section still on its way.
-
-## Endless
-
-Wave 15 completes the main run. Save and return to the title or make a final refit with the gear you own. Current resources carry over, capped by the new limits. Launching into Endless locks the build. There are no shops or rescues. Ordinary stacking effects stop. Cooling, shield regeneration and combat effects continue.
-
-Waves start at 1. A random boss arrives every fourth wave and can call reinforcements. Bosses can repeat. Only bosses score. Their escorts retreat on defeat. Pick an Ordeal without gear or credits. Ranks I, II and III raise enemy damage by 5%, 9% or 13%, add 5, 10 or 15 stacks to each eligible active protocol and multiply future scores by 1.05, 1.10 or 1.15. Each boss also raises base enemy durability and damage. Losing the ship ends the run.
 
 ## Elites
 

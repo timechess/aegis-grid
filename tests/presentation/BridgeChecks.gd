@@ -619,6 +619,11 @@ func training_pad() -> void:
 	Driver.solo(lab,4)
 	button_press(JOY_BUTTON_A)
 	check(lab.training and not desk.visible and not lab.halted,"confirm runs the selected drill")
+	if gpu:
+		Driver.interrupt(lab)
+		lab._physics_process(1./60.)
+		check(flow.gate.dispersion.visible and not lab.halted and lab.tick==0,"the training release owns input and the flight clock")
+	Driver.passage(lab)
 	button_press(JOY_BUTTON_B)
 	button_press(JOY_BUTTON_Y)
 	button_press(JOY_BUTTON_A)
@@ -894,18 +899,26 @@ func first_flight() -> void:
 	check(not b.departing and not b.visible and not flow.wave_cue.visible,"no second bridge flyby or centre dial on leaving the first port")
 	check(lab.current_plan==plan and lab.sector.voyage==plan and lab.tick==0,"flight and next wave use the committed plan")
 	var gate := flow.gate
-	check(gate.mode==gate.LAUNCH and gate.hull==lab.hull and gate.start.is_equal_approx(flow.dock.ship.position),"dock camera release starts at the projected ship")
 	var intro := lab.sector.intro
 	var before := run.fleet_rng.state
-	gate._process(.55)
-	lab._physics_process(1./60.)
-	check(gate.departing() and gate.dispersion.visible and gate.flight.coat==1. and lab.tick==0 and lab.sector.intro==intro,"port glass disperses over the held flight clock")
-	gate._process(1.64)
-	lab._physics_process(1./60.)
-	check(not gate.dispersion.visible and gate.flight.coat==0. and gate.flight.drive>.7 and lab.tick==0 and lab.sector.intro==intro,"fully physical under thrust before the first clock tick")
-	gate._process(gate.flight.RETURN-gate.time-.065)
-	check(gate.vessel.position.distance_to(lab.hull.get_global_transform_with_canvas().origin)<1.0,"handover matches the pilot")
-	gate._process(.13)
+	if gpu:
+		check(gate.mode==gate.LAUNCH and gate.hull==lab.hull and gate.start.is_equal_approx(flow.dock.ship.position),"dock camera release starts at the projected ship")
+		gate._process(.55)
+		Driver.interrupt(lab)
+		check(gate.departing() and is_equal_approx(gate.time,.55) and not lab.halted and not lab.tap,"port launch ignores all keys, pointer and controller buttons")
+		lab._physics_process(1./60.)
+		check(gate.departing() and gate.dispersion.visible and gate.flight.coat==1. and lab.tick==0 and lab.sector.intro==intro,"port glass disperses over the held flight clock")
+		gate._process(1.64)
+		lab._physics_process(1./60.)
+		check(not gate.dispersion.visible and gate.flight.coat==0. and gate.flight.drive>.7 and lab.tick==0 and lab.sector.intro==intro,"fully physical under thrust before the first clock tick")
+		gate._process(gate.flight.RETURN-gate.time-.065)
+		check(gate.vessel.position.distance_to(lab.hull.get_global_transform_with_canvas().origin)<1.0,"handover matches the pilot")
+		gate._process(.13)
+	else:
+		# VoyageGate.dissolve deliberately skips the frame copy when no
+		# renderer exists. There is no held physics tick on this path.
+		check(gate.mode==gate.IDLE and not gate.previous and not gate.departing() and not gate.flight.visible,
+				"headless launch skips the camera and releases the first tick immediately")
 	check(not gate.visible and lab.hull.modulate.a==1. and run.fleet_rng.state==before,"ship released without touching combat RNG")
 	lab._physics_process(1./60)
 	check(lab.tick==1 and lab.sector.intro==intro-1,"first live tick")
@@ -1131,9 +1144,12 @@ func trial_picker() -> void:
 		p.select_trial(7)
 		button_press(JOY_BUTTON_A)
 		button_press(JOY_BUTTON_A)
+	check(flow.contracts.visible and not lab.campaign,"selected record reaches contract selection")
+	button_press(JOY_BUTTON_X)
+	button_press(JOY_BUTTON_A)
 	var run:=lab.campaign
-	check(run and run.rush and run.rush.loadout.source=="source-7" and not lab.pilot,"second activation deploys an autopilot fit under hand control")
-	check(flow.session.profile(Mode.RUSH).progress.loadout.source==run.rush.loadout.source,"the selected record is locked before the departure begins")
+	check(run and run.rush and run.rush.loadout.source=="source-7" and not lab.pilot,"confirmed autopilot fit flies under hand control")
+	check(flow.session.profile(Mode.RUSH).progress.is_empty(),"departure has no reusable checkpoint")
 	flow.title()
 	flow.session=original
 
@@ -1157,6 +1173,7 @@ func _clear_wave(kind: int,id: String,level:=Game.Run.Voyage.HARD) -> void:
 	winner.strategy = Game.Run.Strategy.CROSS
 	lab.campaign = winner
 	flow.launch(winner.voyage)
+	Driver.passage(lab)
 	var d := lab.sector
 	d.intro = 0
 	d.boss.phase = d.boss.thresholds.size()+1
@@ -1169,6 +1186,7 @@ func _clear_wave(kind: int,id: String,level:=Game.Run.Voyage.HARD) -> void:
 	flow.wave_cue._process(lab.feedback.finish_delay+.01)
 	lab._process(lab.feedback.finish_delay+.01)
 	flow._process(.01)
+	Driver.passage(lab)
 
 func trial_exchange() -> void:
 	const Build := preload("res://tests/fixtures/BuildFixture.gd")
@@ -1250,6 +1268,8 @@ func trial_exchange() -> void:
 	Driver.confirm(lab)
 	check(p.trial_latched() and s.trial_lock=="new-clear" and not lab.campaign and store.trial_slots==expected,"the replaced slot arms the incoming build without a flight")
 	Driver.confirm(lab)
+	key(KEY_SPACE)
+	key(KEY_ENTER)
 	var actual := lab.campaign.rush.loadout
 	var recorded: Dictionary = s.profile(Mode.AUTO).records[0].build
 	check(actual.source=="new-clear" and actual.layers==recorded.layers and actual.slots==recorded.slots and actual.cargo==recorded.cargo,"the second click flies the exact victory build, without another save step")
@@ -1266,19 +1286,34 @@ func other_routes() -> void:
 		if mode==Mode.RUSH:Driver.confirm(lab)
 		if gpu and mode==Mode.RUSH: await pointer("fit0")
 		else: Driver.confirm(lab)
+		if mode==Mode.RUSH:
+			key(KEY_SPACE)
+			Driver.confirm(lab)
 		check(flow.bridge.departing and lab.campaign and lab.campaign.mode==mode,"first challenge departs directly without fabricating a market")
-		Driver.settle(lab,4)
 		var bridge:=flow.bridge
-		var transmission:float=bridge.stage.material.get_shader_parameter("polarize")
-		check(bridge.glass.visible and not bridge.panel.visible and transmission>0. and transmission<1. and
-				bridge.glass.material.get_shader_parameter("link")==0.,"the real horizon returns only after the projection clears")
+		var gate:=flow.gate
+		if gpu:
+			check(gate.mode==gate.RELEASE and gate.dispersion.visible and gate.previous==gate.dispersion.texture,"each challenge disperses its last actual page")
+			gate._process(.38)
+		var age:=bridge.age
+		Driver.interrupt(lab)
+		lab._physics_process(1./60.)
+		check(bridge.departing and bridge.age==age and not lab.halted and lab.tick==0 and lab.pending==Vector2.ZERO,"no input advances departure or queues combat")
+		check(not bridge.glass.visible and not bridge.panel.visible and bridge.flight.visible,"clear horizon behind the outgoing page")
+		Driver.settle(lab,15)
+		if gpu: gate._process(1.12)
+		Driver.interrupt(lab)
+		check(bridge.departing and not gate.dispersion.visible,"the flyby continues after dispersion")
 		lab._lost_focus()
-		check(not flow.bridge.departing and lab.halted and lab.tick==0,"focus loss hands off to a paused battle")
+		check(bridge.departing and lab.halted and not flow.builds.visible and lab.tick==0,"focus loss pauses combat without seeking or covering the flyby")
+		Driver.passage(lab)
+		check(not bridge.departing and lab.halted and flow.builds.visible and lab.tick==0,"the clock hands off to a paused battle")
+		if mode==Mode.RUSH: flow.session.finish(lab.campaign,lab.duel,lab.ship)
 	flow.title()
 	confirm_chain()
 	Driver.solo(lab,Mode.RUSH)
 	var saved := flow.session.profile(Mode.RUSH).progress
-	check(flow.bridge.panel.page=="profile" and saved.stop=="battle" and not saved.has("wave"),
+	check(flow.bridge.panel.page=="profile" and saved.stop=="interval" and not saved.has("wave"),
 		"trial profile uses a boss circuit without a campaign wave")
 	await frame()
 	Driver.choose(lab,"new")
@@ -1288,6 +1323,9 @@ func other_routes() -> void:
 	Driver.choose(lab,"second")
 	Driver.confirm(lab)
 	Driver.confirm(lab)
+	check(flow.contracts.visible and not saved.is_empty(),"a replacement is not spent while selecting")
+	key(KEY_SPACE)
+	key(KEY_ENTER)
 	check(flow.bridge.departing,"restarting a trial enters the first flyby")
 	flow.title()
 	check(not flow.bridge.departing and not flow.bridge.panel.locked and not flow.wave_cue.visible,"discarded departure releases the pilot without announcing a wave")

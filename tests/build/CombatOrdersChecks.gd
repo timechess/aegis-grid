@@ -155,6 +155,59 @@ func small_pacts() -> void:
 			hit(a)
 		check(a.hp==3000 and d.shield==40 and fx.terminal.shots.is_empty(),"no conversion below threshold %s"%id)
 
+func fold_feedback() -> void:
+	const HUD := Lab.Instruments
+	equip([67,30,51,89,24,106])
+	check(p.shield==55. and d.shield==55.,"baseline for shield spending")
+	s.salvo.assign([p.base])
+	for i in 27:
+		fx.paid(d.fire_cost(s),true)
+	check(d.shield==28 and p.layers[P.FOLD]==5 and p.shield*.5==28.0625,"pay 27 then enter updated free band")
+	var label := " ".join(HUD.fold_feedback(d,fx))
+	check("27 / 30" in label and "回盾后继续" in label and "附伤保留" in label,"free shots and next paid milestone")
+	d.safe_ticks = 179
+	fx.paid(d.fire_cost(s),true)
+	check(d.shield==28 and d.safe_ticks==179 and " ".join(HUD.fold_feedback(d,fx))==label,
+			"free shots neither reset regeneration nor advance Blue Flame")
+	d.shield = p.shield*.5
+	check(not d.free_fold_round() and d.fire_cost(s)==1 and d.safe_ticks==0,"exactly half is still paid")
+	equip([67,169,30,154,144])
+	s.salvo.assign([p.base])
+	d.shield = 0
+	d.safe_ticks = 180
+	check(d.fire_cost(s)==0 and d.safe_ticks==0 and "3 秒" in " ".join(HUD.fold_feedback(d,fx)),"empty fire interrupts regeneration and explains why")
+	jump(240)
+	d.fire_cost(s)
+	check("3 秒" not in " ".join(HUD.fold_feedback(d,fx)),"first dry-fire reminder does not repeat")
+	d.shield = 25
+	for i in 5: fx.paid(d.fire_cost(s),true)
+	label = " ".join(HUD.fold_feedback(d,fx))
+	check("5 / 6" in label and "5 / 15" in label,"independent counters for two spending listeners")
+	var shield_before := d.shield
+	hit(a)
+	check(d.shield==shield_before-6 and " ".join(HUD.fold_feedback(d,fx))==label,"a Water Lance pays neither meter")
+	fx.paid(8,false)
+	d.pulse = 1
+	fx.paid(d.fire_cost(s),true)
+	check(" ".join(HUD.fold_feedback(d,fx))==label,"extension, heat and overdrive shots do not advance either counter")
+	d.pulse = 0
+	fx.paid(d.fire_cost(s),true)
+	for i in 2: fx.paid(d.fire_cost(s),true)
+	label = " ".join(HUD.fold_feedback(d,fx))
+	check("8 / 15" in label and "冷却中 2.5" in label and fx.terminal.shield_cash==0,"cooldown blocks only the valve")
+	jump(150)
+	fx.paid(d.fire_cost(s),true)
+	check("1 / 6" in " ".join(HUD.fold_feedback(d,fx)),"valve resumes exactly on the ready tick")
+	equip([67,125,169,30],false,S.TRAIN)
+	run.events.choice = [0]
+	run.events.models = [67]
+	s.salvo.assign([p.base])
+	for i in 45: fx.paid(d.fire_cost(s),true)
+	check(run.triggers_left(67)==2 and "45 / 60" in " ".join(HUD.fold_feedback(d,fx)),
+			"training and parallel seat both extend the paid ammunition counter")
+	equip([67,169])
+	check(HUD.fold_feedback(d,fx).is_empty(),"no ammunition advice without an active Fold")
+
 func utility() -> void:
 	for elite: bool in [false,true]:
 		equip([166,16,10],elite)
@@ -180,7 +233,6 @@ func generic() -> void:
 	check(is_equal_approx(p.base,1.32*P.CANNON),"four combat factions")
 	equip([146,136,147,137,7,142,160,143],false,S.FIREPOWER)
 	check(is_equal_approx(p.base,1.16*P.CANNON),"economy is not firepower")
-	check(not S.valid(S.TURRET),"turret retired")
 	equip([1,2],true,S.BARRIER)
 	check(is_equal_approx(p.base,1.18*P.CANNON) and is_equal_approx(p.armor,1.18*P.ARMOR),"low-tier elites add base gun and armor")
 
@@ -203,7 +255,7 @@ func flip() -> void:
 	d.pulse = 300
 	d.shield = 0
 	for j in 3: fx.terminal.overdrive()
-	check(d.shield==minf(24,p.shield),"delivery repairs once per activation")
+	check(d.shield==8,"reopening without a paid interval cannot refill the delivery repair")
 	check(d.pulse==660 and fx.terminal.bursts==3,"all overdrives")
 	equip([10,16,34,43,65,77],false,S.ANALYSIS)
 	for j in p.etch_limit(): a.etch.apply(R,p.etch_limit())
@@ -228,8 +280,128 @@ func flip() -> void:
 		check(a.hp==3000-paid and d.shield==2+4*((j+1)/8),"eight-hit cadence %d"%(j+1))
 	check(d.shield==14 and fx.terminal.shots[-S.PRISM]==3,"prism repeats instead of expiring after eight hits")
 
+func pulse_tick(activate: bool) -> void:
+	lab.tick += 1
+	fx.now = lab.tick
+	d._timers(s,activate)
+	flight.begin()
+	fx.pulse(false)
+
+func delivery() -> void:
+	equip([3,33,38,48,64,132,52,103],false,S.DELIVERY)
+	d.shield = 0
+	d.charge = 25
+	pulse_tick(true)
+	check(d.pulse==240 and d.shield==8,"25 buys two seconds, with two bonus seconds and instant rescue")
+	for i in 59: pulse_tick(false)
+	flight.unsettled = 7
+	pulse_tick(true)
+	check(d.charge==19.5 and fx.terminal.delivery_spent==12.5,"only 12.5 refunded, opening credit is independent")
+	fx.reset_batch()
+	d.power(5.5)
+	pulse_tick(true)
+	check(d.pulse==240 and d.shield==8,"new formation does not reset the repair")
+	for i in 59: pulse_tick(false)
+	pulse_tick(true)
+	check(d.charge==12.5 and fx.terminal.delivery_spent==25,"two partial payments rearm one repair")
+	d.power(12.5)
+	pulse_tick(true)
+	check(d.shield==16 and fx.terminal.delivery_spent==0,"only the next opening consumes that repair")
+	for i in 140: pulse_tick(false)
+	pulse_tick(true)
+	check(not d.charge and fx.terminal.delivery_spent==25,"no refund for gift time")
+	equip([3,33,38,48,64,132,52,109],false,S.DELIVERY)
+	d.charge = 100
+	pulse_tick(true)
+	check(d.pulse==600 and d.shield==p.shield,"full-shield opening still spends the first charge")
+	for i in 599: pulse_tick(false)
+	pulse_tick(true)
+	check(fx.lances==10 and not d.charge and fx.terminal.delivery_spent==25,"ten seconds fill the twin barrage, store only one repair")
+	d.shield = 0
+	d.safe_ticks = 0
+	d.power(25.03)
+	pulse_tick(true)
+	var bubble: int = flight.bubble_until
+	pulse_tick(true)
+	check(is_equal_approx(d.charge,25.03-100.0/480) and d.shield==8,"no free tick or rounding credit on fractional restart")
+	d.power(1)
+	pulse_tick(true)
+	check(d.shield==8 and flight.bubble_until==bubble,"no spare repair and no second slow field")
+	equip([3,33,38,48,64,132,88,95],false,S.DELIVERY)
+	d.charge = 25
+	d.shield = 0
+	var first := d.spawn(d.Kind.DIRECT,R*81,U*50,5,10,90)
+	pulse_tick(true)
+	var dial_until: int = fx.cooldown[88]
+	var clear_until: int = fx.cooldown[95]
+	check(not first.remaining and fx.dial_mode and d.shield==8,"first opening also triggers dial and clear")
+	pulse_tick(true)
+	d.power(1.)
+	var second := d.spawn(d.Kind.DIRECT,R*81,U*50,5,10,90)
+	pulse_tick(true)
+	check(second.remaining and not fx.dial_mode and fx.cooldown[88]==dial_until and fx.cooldown[95]==clear_until
+			and d.shield==8,"a short restart cannot refresh dial, clear or shield repair")
+	for i in d.pulse: pulse_tick(false)
+	check(d.sustaining_time and d.borrowed_ticks==1,"only borrow after using paid and bonus time")
+	pulse_tick(true)
+	check(not d.charge and not d.sustaining_time and fx.terminal.delivery_spent==25,"borrowed time has no refund")
+
+func tide_and_medal() -> void:
+	var r := Run.new()
+	check(r.choose_strategy(S.VETERANS),"select the promotion before docking")
+	r.stock_rng.seed = 576
+	r.fleet_rng.seed = 94
+	r.enter()
+	r.slots[0] = r.card(79)
+	r.slots[1] = r.card(135)
+	r.slots[8] = r.card(118)
+	r.rebuild()
+	r.p.funds = 3
+	check(r.toggle_tide() and r.use_strategy([0]) and r.p.funds==2,"medal uses a spendable credit")
+	r.leave()
+	check(r.gains=={79:8} and r.events.balance==2 and r.quality(79)==2,"normal Low Tide paid before the medal takes effect")
+	lab.campaign = r
+	lab.flow.launch(r.voyage)
+	var field := lab.sector
+	for i in 2:
+		field.shield = 0
+		lab.fx.recovery()
+		field.shield = field.pacts.shield*0.5
+		lab.fx.recovery()
+		check(r.gains=={79:26} and r.uses[79]==2,"one elite recovery, never another launch grant")
+	r.enter()
+	check(r.quality(79)==1 and not r.reserving_tide(),"neither promotion nor reservation crosses a port")
+
+func lens() -> void:
+	for elite: bool in [false,true]:
+		equip([166,55,10,16,34,77],false,S.ANALYSIS)
+		run.slots[1].elite = elite
+		run.rebuild()
+		check(p.etch_limit()==(16 if elite else 14),"lens cap remains distinct from analysis requirement")
+		for i in 9:
+			d.hit_unit(a,a.p,R,false,10)
+			var marks := mini((i+1)*2,p.etch_limit())
+			var prior := a.hp
+			hit(a)
+			var extra := roundi(p.tick_damage()*marks*0.65*p.mark_multiplier(marks)) if marks>=10 else 0
+			check(a.etch.stacks==marks and prior-a.hp==extra,"analysis reads current marks after hit %d (elite lens %s)"%[i+1,elite])
+		hit(b)
+		check(b.hp==3000,"another hull does not inherit the analysis threshold")
+	equip([166,55,10,16,34,116],false,S.ANALYSIS)
+	for i in 10: a.etch.apply(R,p.etch_limit())
+	var tick := p.tick_damage()*10*p.mark_multiplier(10)
+	hit(a)
+	check(a.hp==3000-roundi(tick*3)-roundi(tick*.65) and not flight.eligible(116),"ten marks trigger both transcription and analysis")
+	var before := a.hp
+	hit(a)
+	check(before-a.hp==roundi(tick*.65) and a.etch.stacks==10,"transcription cooldown does not suppress analysis or add marks")
+
 func _ready() -> void:
 	start_lab()
+	fold_feedback()
+	delivery()
+	tide_and_medal()
+	lens()
 	small_pacts()
 	utility()
 	generic()

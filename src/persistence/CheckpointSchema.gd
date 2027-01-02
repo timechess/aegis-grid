@@ -62,6 +62,14 @@ static func valid_trial_build(fit: Dictionary) -> bool:
 # The opener is saved after the shuffle. Later checkpoints are taken on a
 # kill, before the next draw, including the shuffle at a round boundary.
 static func _rush_valid(d: Dictionary) -> bool:
+	if not Run.BossRush.Rules.valid(d.get("contracts",{})): return false
+	if not d.get("contracts",{}).is_empty() and not d.has("loadout"): return false
+	var ships: Variant = d.get("survivors","")
+	if ships is not String: return false
+	if not ships.is_empty():
+		if not d.get("contracts",{}).has("remnant"): return false
+		for key: String in ships:
+			if key not in Plan.Stats.NORMAL+Plan.Stats.ELITE: return false
 	if d.get("stop") not in ["battle","interval"] or d.get("run_id") is not String or d.run_id.is_empty(): return false
 	if d.get("cleared") is not int or d.cleared<0 or d.get("order") is not Array: return false
 	if (d.stop=="battle")!=(d.cleared==0): return false
@@ -75,7 +83,7 @@ static func _rush_valid(d: Dictionary) -> bool:
 	if d.has("loadout"):
 		if d.loadout is not Dictionary or not valid_trial_build(d.loadout): return false
 		var model := Run.new()
-		Run.BossRush.new().prepare_ship(model,d.loadout)
+		Run.BossRush.new().prepare_ship(model,d.loadout,d.get("contracts",{}))
 		armor = model.p.armor
 		shield = model.p.shield
 	for loss: Variant in d.losses:
@@ -89,6 +97,7 @@ static func _rush_valid(d: Dictionary) -> bool:
 	return _valid_transition(state) and state.armor>0 and state.armor<=armor and state.shield>=0 and state.shield<=shield
 
 static func _valid_resources(state: Dictionary) -> bool:
+	if state.has("pulse_cost") and (state.pulse_cost is not float or not is_finite(state.pulse_cost) or state.pulse_cost<0 or state.pulse_cost>100): return false
 	for flag: String in ["locked","sustaining"]:
 		if state.get(flag) is not bool: return false
 	for stat: String in ["armor","shield","fuel","energy","charge","fuel_debt"]:
@@ -115,6 +124,7 @@ static func _valid_item(item: Variant) -> bool:
 	if item.get("elite") is not bool or item.get("added",[]) is not Array: return false
 	if item.has("paid") and item.paid is not int: return false
 	if item.has("stock") and (item.stock is not int or item.stock<0 or item.stock>(3 if item.elite else 1)): return false
+	if item.has("sample") and (item.sample is not bool or item.id!=28 or item.get("stock")!=0): return false
 	if item.id==Run.TRANSFER and not _valid_badge(item.get("badge")): return false
 	for tag: Variant in item.get("added",[]):
 		if not _valid_badge(tag): return false
@@ -137,6 +147,7 @@ static func _valid_pool(pool: Variant) -> bool:
 static func _valid_orders(data: Dictionary, current := false) -> bool:
 	var events: Variant = data.get("events",{})
 	if events is not Dictionary or data.get("tactics",{}) is not Dictionary: return false
+	if events.get("reserve_tide",false) is not bool: return false
 	for key: String in ["choice","action","temporary"]:
 		if not events.has(key): continue
 		if events[key] is not Array: return false
@@ -220,6 +231,7 @@ static func _valid_market(d: Dictionary) -> bool:
 	if d.config.has(137) and (d.config[137] is not int or d.config[137]<-1 or d.config[137]>=d.slots.size()): return false
 	for item: Variant in d.waiting:
 		if item is not Dictionary or item.get("stock") is not bool or item.get("id") is not int: return false
+		if item.has("sample") and (item.sample is not bool or item.id!=28 or item.stock or d.get("strategy")!=Run.Strategy.COPY): return false
 		if not Run.DATA.has(item.id) or Run.DATA[item.id].get("instant",false): return false
 		if item.id==Run.TRANSFER and not _valid_badge(item.get("badge")): return false
 	if d.offers.size()>6: return false

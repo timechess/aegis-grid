@@ -153,12 +153,6 @@ func place() -> void:
 		engines(hull.position,reach,u if first else elapsed)
 	hull.expose(clock_origin+elapsed,coat,-1,0.,Vector2.ZERO)
 
-func handle(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		finish()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]:
-		finish()
-
 func _draw() -> void:
 	if not visible: return
 	draw_set_transform((size-FRAME)*.5)

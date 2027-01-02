@@ -54,8 +54,8 @@ func pilot(u: Unit,_ship: Model) -> void:
 	u.v = (u.p-u.prev)*60.0
 
 func hit_unit(u: Unit,point: Vector2,normal: Vector2,rapid: bool,base := Pacts.CANNON,kind := Source.MAIN,
-		derived := false,extra := 0.0,imprint := false,muzzle := Vector2.INF) -> bool:
-	var hit := super.hit_unit(u,point,normal,rapid,base,kind,derived,extra,imprint,muzzle)
+		derived := false,extra := 0.0,imprint := false,muzzle := Vector2.INF,channel := "") -> bool:
+	var hit := super.hit_unit(u,point,normal,rapid,base,kind,derived,extra,imprint,muzzle,channel)
 	if hit and kind==Source.MAIN:
 		var distance := craft.pos.distance_to(u.p)
 		if distance>400: far += 1

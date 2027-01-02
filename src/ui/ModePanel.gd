@@ -28,8 +28,12 @@ const HEADINGS := Run.Voyage.ROUTES
 const COPY := ["",Msg.mode_panel_pick_one_of_three_drops_after,Msg.mode_panel_outfit_your_ship_in_port_it,Msg.bridge_ace_body]
 const COMMANDS := {
 	&"new":Msg.mode_panel_start_expedition,
-	&"skip":Msg.mode_panel_skip, &"retire":Msg.mode_panel_end_expedition, &"retry":Msg.pilot_flow_retry_3, &"again":Msg.mode_panel_practice_again,
-	&"next":Msg.mode_panel_next_boss, &"rush":Msg.mode_panel_new_rush, &"practice":Msg.mode_panel_practice_this_boss, &"title":Msg.pilot_flow_return, &"save":Msg.pilot_flow_save_exit_to_title
+	&"skip":Msg.mode_panel_skip, &"retire":Msg.mode_panel_end_expedition, &"retry":Msg.pilot_flow_retry_3,
+	&"next":Msg.mode_panel_next_boss, &"title":Msg.pilot_flow_return, &"save":Msg.pilot_flow_save_exit_to_title
+}
+const COMMAND_MARKS := {
+	&"new":"launch", &"next":"launch", &"skip":"skip", &"retire":"close",
+	&"retry":"reset", &"title":"bridge", &"save":"save"
 }
 var deck := Supply.new()
 const RETURN := Rect2(1475,74,301,62)
@@ -133,7 +137,7 @@ func result(r: Run,won: bool) -> void:
 	_rest(r)
 	victory = won
 	if r.rush:
-		_screen(RESULT,[&"again",&"rush",&"title"] if r.rush.practice else [&"rush",&"practice",&"title"])
+		_screen(RESULT,[&"title"])
 	elif r.rescues:
 		_screen(RESULT,[&"retry",&"save"])
 	else:
@@ -151,8 +155,10 @@ func _title() -> void:
 
 func back() -> void:
 	match page:
-		SWAP:
-			_offers(pending)
+		SWAP: _offers(pending)
+		INTERVAL,RESULT:
+			if not run.rush or flow.session.profile(kind).flush(): _title()
+			else: queue_redraw()
 		_: _title()
 	flow.lab.audio.notify("ui_page")
 
@@ -179,13 +185,21 @@ func choose(i: int) -> void:
 			else: _claim(i)
 		SWAP: _claim(pending,i)
 		INTERVAL:
-			if action==&"save": _title()
+			if action==&"save":
+				if flow.session.profile(kind).flush(): _title()
+				else: queue_redraw()
 			else:
+				if not flow.session.profile(kind).consume_trial():
+					queue_redraw()
+					return
 				var plan := run.voyage
 				run = null
 				hide()
 				flow.launch(plan)
 		RESULT:
+			if run.rush and not flow.session.profile(kind).flush():
+				queue_redraw()
+				return
 			var r := run
 			run = null
 			hide()
@@ -193,8 +207,6 @@ func choose(i: int) -> void:
 				&"retry":
 					if r.redeem(): flow.launch(r.voyage)
 				&"new": flow.begin_survival(r.difficulty)
-				&"rush": flow.begin_rush(r.rush.loadout)
-				&"practice",&"again": flow.begin_rush(r.rush.loadout,r.voyage.boss_key,r.rush.cleared)
 				_: flow.title()
 
 func box(i: int) -> Rect2:
@@ -213,7 +225,17 @@ func _focus(i: int) -> void:
 	flow.lab.audio.notify("ui_detent")
 	queue_redraw()
 
+const TRIAL_LINK := Rect2(139,831,710,77)
+const TRIAL_MARK := Vector2(799,870)
+
 func handle(event: InputEvent) -> void:
+	if run and run.rush and event.is_pressed() and not event.is_echo():
+		var inspect: bool = event is InputEventKey and event.keycode==KEY_TAB
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			inspect = TRIAL_LINK.has_point(event.position-(size-VIEW)*.5)
+		if inspect:
+			flow.contracts.inspect_run(run.rush.contracts,run.rush.risk)
+			return
 	if event is InputEventMouse:
 		# A click can open another page before its release reaches us.
 		if event is InputEventMouseButton and not event.pressed: return
@@ -282,20 +304,39 @@ static func progress(saved: Dictionary) -> String:
 	return L.msg("port_view_wave")%n
 
 func _buttons() -> void:
+	var reviewing := run.rush!=null and TRIAL_LINK.has_point(pointer)
 	for i in actions.size():
 		var command := actions[i]
 		var b := box(i)
 		var p := b.position
 		var lit := selected==i
-		deck.channel(b,deck.ICE,lit,highlights.over(b))
-		var tint := WHITE if lit else deck.PALE
+		deck.channel(b,deck.ICE,lit and not reviewing,highlights.over(b))
+		var tint := WHITE if lit and not reviewing else deck.PALE
 		var caption: String = COMMANDS[command]
 		deck.title(p+Vector2(38,55),caption,34,230. if command==&"next" else b.size.x-141.,tint)
 		if command==&"next":
 			deck.module_title(p+Vector2(283,54),Stats.caption(run.voyage.boss_key),27,318.,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
-		if lit: deck.arrow(b.end-Vector2(63,43),deck.ICE)
+		if lit:
+			var x := TRIAL_MARK.x if run.rush else b.end.x-56.
+			deck.nav_mark(Vector2(x,b.get_center().y),COMMAND_MARKS[command],deck.ICE,43.,not reviewing)
+
+func _trial_summary() -> void:
+	var rush := run.rush
+	var label := L.fmt(Msg.ace_risk_line,[rush.risk,rush.contracts.size()])
+	var p := TRIAL_LINK.position
+	var over := highlights.over(TRIAL_LINK)
+	deck.channel(TRIAL_LINK,deck.ICE,false,over)
+	_text(p.x+36,p.y+49,label,27,WHITE,415.)
+	_text(p.x+461,p.y+48,Msg.ace_review,23,WHITE if over else MINT,158.,HORIZONTAL_ALIGNMENT_RIGHT)
+	deck.nav_mark(TRIAL_MARK,"index",WHITE if over else MINT,40.,over)
+	var cleared := rush.cleared>=Stats.BOSSES.size()
+	var state := L.t(Msg.ace_wins if cleared else Msg.ace_uncleared)
+	if cleared and rush.cleared==Stats.BOSSES.size() and page==INTERVAL:
+		state += "    /    "+L.fmt(Msg.ace_new_marks,[rush.newly_collected])
+	_text(143,803,state,26,GOLD if cleared else DIM,700.)
 
 func _interval() -> void:
+	_trial_summary()
 	var wins := run.rush.cleared
 	var index := (wins-1)%7
 	var section := L.t(HEADINGS[kind])+"    /    "+L.msg("instruments_round")%((wins-1)/7+1)
@@ -332,19 +373,16 @@ func _result() -> void:
 	var ink: Color = ACCENTS[kind]
 	if run.rush:
 		var boss := L.t(Stats.caption(run.voyage.boss_key))
-		if run.rush.practice:
-			title = Msg.mode_panel_practice_clear if victory else Msg.mode_panel_practice_over
-			detail = boss
-		else:
-			title = L.msg("mode_panel_bosses_defeated")%run.rush.cleared if run.rush.cleared else Msg.mode_panel_first_battle_lost
-			detail = L.msg("mode_panel_round")%[run.rush.circuit(),boss]
-			for i in 7:
-				var center := Vector2(161+i*54,365)
-				if i<run.rush.position(): Chart.flare(self,center,14,ink)
-				elif i==run.rush.position():
-					Chart.flare(self,center,15,Color("fc8768"))
-					draw_circle(center,22,Color("fc8768"),false,1.7,true)
-				else: Chart.flare(self,center,10,Chart.LINE)
+		_trial_summary()
+		title = L.msg("mode_panel_bosses_defeated")%run.rush.cleared if run.rush.cleared else Msg.mode_panel_first_battle_lost
+		detail = L.msg("mode_panel_round")%[run.rush.circuit(),boss]
+		for i in 7:
+			var center := Vector2(161+i*54,365)
+			if i<run.rush.position(): Chart.flare(self,center,14,ink)
+			elif i==run.rush.position():
+				Chart.flare(self,center,15,Color("fc8768"))
+				draw_circle(center,22,Color("fc8768"),false,1.7,true)
+			else: Chart.flare(self,center,10,Chart.LINE)
 	else:
 		title = L.msg("mode_panel_lost_on_wave")%S.wave(run)
 		detail = L.msg("mode_panel_rescues_left")%run.rescues if run.rescues else L.msg("instruments_no_rescues_left")
@@ -427,10 +465,10 @@ func _supply_heading() -> void:
 			next += "     /     "+L.t(Stats.caption(run.schedule[Run.Voyage.BOSS.find(number)]))
 			tint = GOLD
 		var at := 584. if L.english else 398.
-		deck.arrow(Vector2(at,109.),tint)
+		deck.nav_mark(Vector2(at,109.),"step",tint,27.)
 		deck.write(Vector2(at+42.,118.),next,28,1110.-at,tint)
-		deck.action(FACTIONS,Msg.build_panel_ship_loadout,false,deck.ICE)
-	deck.action(RETURN,Msg.relay_console_back if swapping else Msg.pilot_flow_save_exit_to_title,false,deck.ICE,true)
+		deck.action(FACTIONS,Msg.build_panel_ship_loadout,false,deck.ICE,"loadout")
+	deck.action(RETURN,Msg.relay_console_back if swapping else Msg.pilot_flow_save_exit_to_title,false,deck.ICE,"back" if swapping else "save")
 
 func _reward() -> void:
 	_supply_heading()
@@ -474,7 +512,7 @@ func _swap() -> void:
 		deck.Marks.paint(self,n,p+Vector2(109,115),157.)
 		_text(p.x+215,p.y+67,L.t(Msg.mode_panel_replace if i==0 else Msg.mode_panel_install)%L.t(Run.DATA[n].name),32,color,516)
 		_body(p+Vector2(215,115),511,L.effect(n),WHITE,4,23)
-	deck.arrow(Vector2(963,342),MINT,1.,1.48)
+	deck.nav_mark(Vector2(963,342),"page",MINT,47.)
 	for i in 8:
 		var b := box(i)
 		var p := b.position

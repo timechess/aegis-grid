@@ -109,6 +109,7 @@ func receipt() -> void:
 	flow.title()
 
 func group() -> void:
+	Console.passage(lab)
 	var d := lab.sector
 	if d.voyage.mode==Mode.SURVIVAL and not d.boss:
 		var batch := d.wave
@@ -133,10 +134,12 @@ func group() -> void:
 
 func debrief() -> void:
 	for j in 181:
-		if lab.menu or not lab.duel.finished: return
+		if lab.menu or not lab.duel.finished: break
 		lab._process(1.0/60)
+	Console.passage(lab)
 
 func sink() -> void:
+	Console.passage(lab)
 	var d := lab.sector
 	d.intro = 0
 	d.protected_ticks = 0
@@ -217,6 +220,7 @@ func voyage() -> void:
 	check(lab.duel.finished and flow.session.profile(Mode.AUTO).progress.stop=="won","AUTO finishes a wave")
 	flow.post_battle()
 	check(flow.dock.visible and not lab.pilot and lab.campaign.wave==3 and lab.campaign.defense==26,"clear for no cost")
+	Console.passage(lab)
 	flow.dock.execute("launch")
 	group()
 	if lab.sector.stream:
@@ -230,6 +234,7 @@ func voyage() -> void:
 	lab.feedback.finish_delay = 0
 	lab._process(.01)
 	check(flow.dock.visible and lab.campaign.wave==4 and lab.campaign.defense==24,"only two active hulls remain")
+	Console.passage(lab)
 	flow.dock.execute("launch")
 	check(not lab.campaign.timed_out and lab.campaign.clock_left(0)==180000,"boss clock starts with escorts")
 	sink()
@@ -244,6 +249,7 @@ func voyage() -> void:
 			run.slots[0] = run.card(n,true)
 			break
 	run.rebuild()
+	Console.passage(lab)
 	flow.dock.execute("launch")
 	group()
 	group()
@@ -259,7 +265,7 @@ func voyage() -> void:
 func survival() -> void:
 	Console.solo(lab,Mode.SURVIVAL)
 	Console.confirm(lab)
-	if flow.bridge.departing: key(KEY_SPACE)
+	Console.passage(lab)
 	var r := lab.campaign
 	r.stock_rng.seed = 0 # Three open factions for the first pick.
 	r.fleet_rng.seed = 20261226 # Reproduce the landing counts across saves and retries.
@@ -295,6 +301,7 @@ func survival() -> void:
 	check(flow.modes.descriptions==labels,"reopen the supply with the original language and values")
 	key(KEY_1)
 	check(r.p.active(cards[0].id) and S.wave(r)==2 and not lab.tap,"a single action launches the new ship")
+	Console.passage(lab)
 	flow.wave_cue.enter(r.voyage,false)
 	key(KEY_ESCAPE)
 	check(not flow.wave_cue.visible,"a paused ship obscures no loadout entries with an arrival cue")
@@ -364,6 +371,18 @@ func survival() -> void:
 	key(KEY_ESCAPE)
 	flow.title()
 
+func _trial_frame(name_: String) -> void:
+	if capture_dir.is_empty() or DisplayServer.get_name()=="headless": return
+	flow.gate.finish()
+	flow.wave_cue.finish()
+	if flow.records.visible:
+		flow.records.settling = 1.
+		flow.records.queue_redraw()
+	await capture_frame("ace-"+name_)
+	if name_=="record":
+		check(not flow.records.hits["panel 3"].intersects(flow.records.BACK),"the modifiers tab is clear of the back link")
+	save_frame("ace-"+name_+"-sm",Vector2i(1120,630))
+
 func rush() -> void:
 	var source: Dictionary = flow.session.profile(Mode.AUTO).records[0].duplicate(true)
 	Console.solo(lab,Mode.RUSH)
@@ -371,8 +390,15 @@ func rush() -> void:
 	Console.confirm(lab)
 	check(not lab.campaign and flow.session.trial_lock==source.run_id,"one activation locks the clear but leaves the flight untouched")
 	Console.confirm(lab)
-	if flow.bridge.departing: key(KEY_SPACE)
-	var first := lab.campaign.rush.order.duplicate()
+	check(flow.contracts.visible and not lab.campaign,"matching a clear only opens contract selection")
+	key(KEY_ESCAPE)
+	check(not flow.contracts.visible and not lab.campaign and flow.session.trial_lock=="","back to the original build dial")
+	Console.confirm(lab)
+	Console.confirm(lab)
+	key(KEY_SPACE)
+	key(KEY_ENTER)
+	Console.passage(lab)
+	check(flow.session.profile(Mode.RUSH).progress.is_empty(),"no opener checkpoint")
 	# The trial now uses the same read-only manifest as other fitted ships.
 	var manifest := flow.builds
 	var origin := flow.position
@@ -381,6 +407,8 @@ func rush() -> void:
 	flow._process(0)
 	check(lab.halted and manifest.visible and manifest.choice==0 and manifest.run==lab.campaign,"pausing over Exit shows the imported fit and defaults to Resume")
 	var opener := lab.campaign
+	key(KEY_R)
+	check(lab.campaign==opener and lab.halted and manifest.visible,"pause cannot retry a trial")
 	key(KEY_TAB)
 	check(manifest.choice==2,"settings remains reachable from the paused trial")
 	key(KEY_ENTER)
@@ -403,17 +431,30 @@ func rush() -> void:
 	check(manifest.choice==0,"keyboard can retake focus with the pointer over Exit")
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
-	check(lab.menu and not lab.campaign and flow.session.profile(Mode.RUSH).records.is_empty(),"save the opener without scoring a loss")
+	check(manifest.confirm_abandon and lab.halted and lab.campaign==opener,"mid-fight exit requires a second press")
+	key(KEY_ENTER)
+	check(lab.menu and not lab.campaign and flow.session.profile(Mode.RUSH).progress.is_empty(),"abandoning forfeits the fight")
 	reopen()
 	Console.solo(lab,Mode.RUSH)
-	check(ModePanel.progress_marks(flow.session.profile(Mode.RUSH).progress)==Vector2i(0,first.size()),
-		"a new trial has an unmarked boss circuit")
-	Console.choose(lab,"new")
-	key(KEY_ESCAPE)
-	Console.settle(lab)
-	Console.choose(lab,"resume")
+	check(flow.session.prompt=="build" and flow.session.profile(Mode.RUSH).progress.is_empty(),"no mid-fight resume after restart")
+	Console.confirm(lab)
+	Console.confirm(lab)
+	flow.contracts.choose("tier toll 2")
+	flow.contracts.choose("tier embargo 1")
+	key(KEY_SPACE)
+	key(KEY_ENTER)
+	Console.passage(lab)
 	var run := lab.campaign
-	check(run.rush.order==first and run.voyage.boss_key==first[0],"cancel overwrite and resume the same opener")
+	var first := run.rush.order.duplicate()
+	check(run.rush.risk==3 and run.rush.contracts=={"toll":2,"embargo":1},"launch exact selected tiers")
+	key(KEY_ESCAPE)
+	await _trial_frame("pause")
+	key(KEY_SPACE)
+	check(flow.contracts.visible and flow.contracts.readonly and lab.halted,"paused contract list")
+	key(KEY_ENTER)
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	check(not lab.halted and not flow.contracts.visible and lab.campaign==run,"readonly preview cannot launch or alter a trial")
 	var visited := []
 	var armor := 100.0
 	for i in 8:
@@ -447,6 +488,11 @@ func rush() -> void:
 		var modes := flow.modes
 		var saved := flow.session.profile(Mode.RUSH)
 		check(modes.visible and modes.page==modes.INTERVAL and run.rush.cleared==i+1 and saved.progress.get("stop")=="interval","a decision after each kill")
+		if i==6:
+			await _trial_frame("clear")
+			key(KEY_TAB)
+			check(flow.contracts.visible and flow.contracts.readonly and flow.contracts.selected==run.rush.contracts,"victory opens the earned tiers")
+			key(KEY_ESCAPE)
 		if i in [0,6]:
 			var order := run.rush.order.duplicate()
 			var resources := run.transition.duplicate(true)
@@ -463,27 +509,33 @@ func rush() -> void:
 			run = lab.campaign
 			check(run and run.rush.order==order and run.voyage.boss_key==next and run.fleet_rng.state==stream and run.transition==resources,"resume exactly the same opponent and resources")
 		else: key(KEY_ENTER)
-		check(not modes.visible and flow.session.profile(Mode.RUSH).progress.cleared==i+1,"retain the latest win during combat")
+		var readback := Session.new()
+		readback.open(folder)
+		var archive := readback.profile(Mode.RUSH)
+		check(not modes.visible and archive.progress.is_empty() and not archive.resume(),"continuing consumes the break on disk")
+		check(run.rush.risk==3 and run.rush.contracts=={"toll":2,"embargo":1},"tier selection survives the handover")
+		check(archive.trial_collection.size()==(2 if i==6 else 0),"only completing a circuit awards stamps")
 		if i==6:
-			lab.duel.armor = 2
-			reopen()
-			flow.session.resume(Mode.RUSH)
-			run = lab.campaign
-			check(run.rush.circuit()==2 and flow.session.profile(Mode.RUSH).records.size()==1,"mid-fight reload keeps the streak on a single row")
+			check(run.rush.circuit()==2 and archive.records.size()==1 and archive.best_risk==3 and not archive.trial_collection.has("toll/1"),"one row and exact stamps at seven wins")
 		check(lab.ship.energy==run.transition.energy*100 and lab.duel.pulse==140 and lab.ship.fire_cd==7 and lab.ship.boost_cd==5 and lab.duel.protected_ticks==17,"precise handover")
 		check(lab.duel.armor==16.685 and lab.ship.fuel==run.transition.fuel and lab.duel.shield==run.transition.shield,"no resource top-up")
-	var final_boss := run.voyage.boss_key
 	sink()
 	debrief()
 	var score := flow.session.profile(Mode.RUSH).records.duplicate(true)
 	check(flow.modes.visible and score[0].cleared==7 and score[0].previous[0].order==visited,"seven wins survive the next shuffle")
 	key(KEY_2)
-	check(lab.campaign.rush.practice and lab.campaign.voyage.boss_key==final_boss and lab.campaign.rush.circuit()==2 and lab.campaign.slots==run.slots,"practice the lost fight on the same round and fit")
-	group()
-	debrief()
-	check(flow.modes.visible and flow.modes.victory,"one practice fight")
+	key(KEY_R)
+	check(flow.modes.visible and flow.modes.actions==[&"title"],"no retry or practice command on defeat")
+	await _trial_frame("defeat")
+	var details := flow.modes.TRIAL_MARK
+	click(details+(flow.modes.size-flow.modes.VIEW)*.5)
+	check(flow.contracts.visible and flow.contracts.readonly and flow.contracts.selected==run.rush.contracts,"open the complete list using the defeat report icon")
+	key(KEY_ESCAPE)
+	check(flow.modes.visible and flow.modes.actions==[&"title"],"closing the list leaves the run finished")
+	key(KEY_ENTER)
 	reopen()
-	check(flow.session.profile(Mode.RUSH).records==score and flow.session.profile(Mode.RUSH).progress.is_empty(),"practice excluded")
+	check(flow.session.profile(Mode.RUSH).records==score and flow.session.profile(Mode.RUSH).progress.is_empty(),"defeat cannot be replayed")
+	check(score[0].trial_clear and score[0].build==run.rush.loadout and score[0].risk==3 and score[0].contracts==run.rush.contracts and score[0].has("cleared_at"),"clear keeps its own build, grade, tiers and date")
 	check(flow.session.profile(Mode.AUTO).records[0]==source,"trial never modifies the original victory")
 	flow.begin_rush(run.rush.loadout)
 	sink()
@@ -494,8 +546,19 @@ func rush() -> void:
 	flow.bridge.panel.act("records")
 	key(KEY_DOWN)
 	key(KEY_TAB)
+	check(flow.records.section==1,"trial record exposes archived modules")
+	await _trial_frame("loadout")
+	key(KEY_TAB)
+	check(flow.records.section==2,"trial record exposes archived stacks")
+	await _trial_frame("stacks")
+	key(KEY_ENTER)
+	check(flow.contracts.visible and flow.contracts.readonly and flow.contracts.selected==run.rush.contracts,"read recorded contracts")
+	await _trial_frame("picked")
+	key(KEY_ESCAPE)
+	key(KEY_TAB)
 	key(KEY_PAGEUP)
 	key(KEY_PAGEDOWN)
+	await _trial_frame("record")
 	var reports := flow.records.list()
 	check(flow.records.visible and reports.size()==2 and flow.records.current().cleared==7 and flow.records.page==1 and reports[0].best[V.NORMAL]==7,"a new loss leaves the previous streak accessible")
 	key(KEY_ESCAPE)
@@ -580,7 +643,7 @@ func _ready() -> void:
 	routes()
 	voyage()
 	survival()
-	rush()
+	await rush()
 	check(flow.session.profile(Mode.AUTO).progress.is_empty() and flow.session.profile(Mode.AUTO).records.size()==1 and flow.session.profile(Mode.STANDARD).progress.wave==14,"auto closes independently of manual and survival checkpoints")
 	Console.solo(lab)
 	Console.choose(lab,"resume")

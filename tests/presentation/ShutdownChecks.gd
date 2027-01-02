@@ -67,7 +67,7 @@ func _ready() -> void:
 	if restore: await save_error()
 	preload("res://tests/fixtures/BuildFixture.gd").launch(self,3,4)
 	if restore:
-		flow.bridge.depart(false)
+		flow.bridge.depart()
 		await save_error(true)
 	await get_tree().create_timer(0.19).timeout
 	audio.notify("phase")

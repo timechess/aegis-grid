@@ -2,6 +2,7 @@
 // used for the optically registered image and for the luminous fragments.
 uniform vec2 extent=vec2(1920.,1080.);
 uniform float progress=0.;
+uniform bool settling=false;
 
 float grain(vec2 p) {
 	vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));

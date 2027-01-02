@@ -18,6 +18,14 @@ var anchor := Vector2.ZERO
 var axis_note := Vector2.RIGHT
 var melody := 0
 
+# The trial phrase runs alongside the ordinary skill clock. These anchors
+# belong to the warning itself, never to the destructible tuning pegs.
+const GROUP := 162
+const SHORT := 27
+const STRIKE := SHORT*3
+var score_tick := -1
+var pins: Array[Vector2] = []
+
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
 	titles = [Msg.star_lyre_tuning,Msg.star_lyre_polyphony,Msg.star_lyre_cadence]
@@ -32,6 +40,7 @@ func cleanup(d: Variant) -> void:
 	melody = 0
 
 func hint() -> String:
+	if playing(): return Msg.ace_strum
 	if action=="line" and broken==1 and stun<=0 and transition<=0:
 		return Msg.star_lyre_one_string_down_break_another_peg
 	return super.hint()
@@ -76,9 +85,47 @@ func phase_step(d: Variant, _ship: Model, frame: int) -> void:
 		if frame==beat(i+1.25): pluck = 1.0
 	if frame==phase_field.windup: pluck = 1.0
 
-func observe(_d: Variant, _ship: Model) -> void:
+func playing() -> bool:
+	return score_tick>=0 and score_tick<4*GROUP
+
+func _string_axis(i: int) -> Vector2:
+	return Vector2.from_angle(floori(score_tick/float(GROUP))*.57+(i-1)*PI/3.)
+
+# Place the indestructible end fitting on the rail near the far rim, away
+# from the sighted position. The warning itself passes through the pilot.
+func post(i: int) -> Vector2:
+	var u := _string_axis(i)
+	var p := pins[i]
+	if p.dot(u)>0: u = -u
+	var extent := (arena-Vector2(85.,164.)).max(p.abs())
+	var gap := arena.length()*2.
+	for j in 2:
+		if absf(u[j])<.001: continue
+		var to_edge := (extent[j]*signf(u[j])-p[j])/u[j]
+		if to_edge>0: gap = minf(gap,to_edge)
+	return p+u*gap
+
+func observe(d: Variant, ship: Model) -> void:
 	pluck = maxf(0,pluck-0.047)
 	tonic = fposmod(tonic+0.009+pluck*0.062,TAU)
+	if not empowered or score_tick>=4*GROUP: return
+	if score_tick<0 and core.hp*2>core.cap: return
+	score_tick += 1
+	if not playing(): return
+	var f := score_tick%GROUP
+	if f<STRIKE and f%SHORT==0:
+		var pin := ship.pos
+		pins.append(pin)
+		var v := _string_axis(pins.size()-1)*arena.length()*2.
+		var rail: Zone = d.zone("string",core,Zone.Shape.RAIL,pin-v,pin+v,28.,STRIKE-f+1,32)
+		rail.independent = true
+		rail.voice_at = pin
+		if f==0: rail.rail_cue = "pluck_out"
+		d.cue_at("lyre_touch",pin)
+	elif f==STRIKE:
+		pluck = 1.
+	elif f==STRIKE+32:
+		pins.clear()
 
 func next_skill(d: Variant) -> void:
 	cleanup(d)

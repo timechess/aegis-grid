@@ -40,7 +40,7 @@ func prompt_dial(p: Vector2,mode: String,ink: Color,t: float) -> void:
 			trace(p,[Vector2(8,-39),Vector2(-8,0),Vector2(6,-5),Vector2(-7,39)],WHITE,2.7)
 		"cancel":
 			trace(p,[Vector2(7.,-20.),Vector2(7.,-37.),Vector2(-21.,-37.),Vector2(-33.,-25.),Vector2(-33.,37.),Vector2(7.,37.),Vector2(7.,20.)],ink,3.1)
-			arrow(p+X*14.,WHITE,1.,1.81)
+			nav_mark(p+X*18.,"launch",WHITE,63.)
 		"reconnect":
 			dot(p,6.,WHITE)
 			for i in 3:

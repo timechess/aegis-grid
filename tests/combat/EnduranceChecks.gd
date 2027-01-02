@@ -170,7 +170,9 @@ func award_ui() -> void:
 			var hover := InputEventMouseMotion.new()
 			hover.position = dock.offset+Vector2(1600,884)
 			f.handle(hover)
+		Console.passage(lab)
 		dock.execute("launch")
+		Console.passage(lab)
 		lab.sector.finished = true
 		lab._process(lab.feedback.finish_delay+.01)
 		check(dock.drafting and dock.arrival.visible,"arrival precedes the mandatory draft")
@@ -269,7 +271,7 @@ func all_ports() -> void:
 			check(plan.boss_key not in seen and plan.enhanced==(wave==15),"unrepeated boss")
 			seen.append(plan.boss_key)
 		f.dock.execute("launch")
-		if f.bridge.departing: key(KEY_SPACE)
+		Console.passage(lab)
 		var d := lab.sector
 		check(d.voyage==plan and d.ledger==r.ledger,"battle owns correct plan and log")
 		check(d.audit==audit and audit.row.wave==wave and audit.row.ticks==0 and not audit.persist,"fresh in-memory flight record")
@@ -285,7 +287,9 @@ func all_ports() -> void:
 			var reserve := r.defense
 			lab._process(.01)
 			check(f.dock.visible and r.voyage==plan and stock==r.offers and not f.dock.drafting,"same plan and stock after return")
+			Console.passage(lab)
 			f.dock.execute("launch")
+			Console.passage(lab)
 			d = lab.sector
 			lab.waiting = false
 			check(not d.finished and d.voyage==plan and r.defense==reserve and r.burden.history.size()==contracts,"regroup keeps burden and depleted defense")

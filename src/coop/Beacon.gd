@@ -2,9 +2,9 @@ extends RefCounted
 
 # A small rendezvous service, embedded for LAN rooms or run behind a WSS
 # reverse proxy. It never sees inputs, play states or spectator packets.
-# Every seat runs the same staggered personal batches and eight-ship relay.
-# Older captains can reject valid kills or lose flights during migration.
-const PROTOCOL := "ag10-4"
+# Captains and pilots must agree on the departure clock and the eligible
+# strategy and module pool. A 0.10 room starts its battle clock earlier.
+const PROTOCOL := "ag11-1"
 const AUTO_PROTOCOL := PROTOCOL+"-auto"
 const RESUME_PATH := "/resume"
 const CAPACITY := 4

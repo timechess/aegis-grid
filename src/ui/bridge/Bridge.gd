@@ -40,7 +40,6 @@ var return_from := 1.
 var closing := false
 var exit_clock := .0
 var departing := false
-var from_port := false
 var age := -1.
 var started := false
 var cold: bool:
@@ -203,12 +202,12 @@ func cancel_shutdown() -> void:
 	blackout.hide()
 	activate()
 
-func depart(port:bool) -> void:
+func depart() -> void:
+	flow.gate.undock()
 	panel.release()
 	panel.locked=true
 	departing=true
 	panel.launching_at=elapsed
-	from_port=port
 	go=elapsed-2.
 	reverse=false
 	age=0.
@@ -216,33 +215,24 @@ func depart(port:bool) -> void:
 	flight.align_to(flow.lab)
 	paint()
 
-func finish_departure(skipped:=false) -> void:
+func finish_departure() -> void:
 	if not departing:return
 	departing=false
 	flight.hide()
 	age=-1.
-	if skipped:
-		panel.sfx.stop_passage()
 	cover()
 	panel.locked=false
 	modulate.a=1.
 	flow.gate.finish()
-	flow.lab.clear_flight_input()
-	flow.lab.block_click=Input.is_action_pressed("fire")
-	flow.lab.block_thrust=Input.is_action_pressed("move_up")
-	flow.wave_cue.enter(flow.lab.current_plan,flow.lab.steady)
-	flow.lab.audio.notify("ui_launch")
+	flow._handoff(false)
+	if not flow.lab.halted:flow.lab.audio.notify("ui_launch")
 
 func handle(event:InputEvent) -> void:
-	if closing:return
+	if closing or departing:return
 	var key:=KEY_NONE
 	if event is InputEventKey and event.pressed and not event.echo:
 		key=event.keycode if event.keycode!=KEY_NONE else event.physical_keycode
 	var click:bool=event is InputEventMouseButton and event.pressed and event.button_index<=MOUSE_BUTTON_MIDDLE
-	if departing:
-		if click or key in [KEY_ESCAPE,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:
-			finish_departure(true)
-		return
 	if cold:
 		if elapsed<WAKE:
 			var was_waiting:=prompt.awaiting
@@ -268,7 +258,7 @@ func handle(event:InputEvent) -> void:
 		return
 	if reverse:return
 	if key==KEY_ESCAPE:
-		if not panel.previous():look_up()
+		if panel.accepts_navigation() and not panel.previous():look_up()
 		return
 	var e:=event
 	if event is InputEventMouse:
@@ -341,10 +331,11 @@ func paint() -> void:
 	ui.launching=departing
 	flight.visible=departing
 	if departing:
-		# Extinguish the plotted world before refocusing the real horizon.
-		k=0. if from_port else 1.-smoothstep(.24,.89,age)
-		cover_amount=0. if from_port else 1.-smoothstep(.89,1.36,age)
-		polarize=cover_amount
+		# The captured page is already dispersing. Expose the clean sky
+		# underneath, never the mission picker behind the contract map.
+		k=0.
+		cover_amount=0.
+		polarize=0.
 		flight.advance(age)
 		modulate.a=1.-smoothstep(Passage.HANDOVER-.16,Passage.HANDOVER+.16,age)
 		shade.modulate.a=1.-smoothstep(3.94,4.12,age)

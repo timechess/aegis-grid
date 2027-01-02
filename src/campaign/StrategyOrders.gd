@@ -12,6 +12,7 @@ const COMBAT := P.COMBAT
 const MINOR := P.MINORS
 const DOUBLE := [S.TRADE,S.REMOTE]
 const INSTANT := [S.RETEST,S.REQUISITION,S.TRADE,S.PRISM,S.VETERANS,S.GRADUATE]
+const LESSONS := 3
 var _host: WeakRef
 var r: Variant:
 	get: return _host.get_ref()
@@ -77,8 +78,8 @@ func forecast(pick: Array) -> Dictionary:
 		S.REQUISITION: return {"line":Msg.strategy_orders_receive_a_random_eligible_combat_module}
 		S.PRISM: return {"models":prism_candidates(i)}
 		S.TRADE: return {"line":Msg.strategy_orders_the_traded_module_goes_on_the}
-		S.GRADUATE: return {"line":Msg.strategy_orders_removing_the_module_resets_progress}
-		S.VETERANS: return {"line":Msg.strategy_orders_elite_for_the_next_battle_only}
+		S.GRADUATE: return graduation()
+		S.VETERANS: return {"model":n,"blocked":promotion_block(i)}
 	var q: Variant = r.get_script().new()
 	r.copy_port_to(q)
 	if not q.use_strategy(pick): return {"line":""}
@@ -169,6 +170,28 @@ func fits(a: int) -> bool:
 func stayed(i: int) -> bool:
 	return r.at(i)>0 and r.slots[i].get("sortie",-2)==r.wave-1 and r.slots[i].get("position",-1)==i
 
+# The medal is installed after the last departure quote and removed
+# before the next arrival. Conditional combat effects remain selectable.
+func promotion_block(i: int) -> String:
+	var n: int = r.at(i)
+	if not n or i>=8 or r.slots[i].elite: return Msg.dock_strategy_select_a_standard_module
+	if not r.owns_slot(i): return Msg.medal_duplicate
+	if not r.effect_enabled(n): return Msg.medal_socket
+	var card: Dictionary = D[n]
+	var timing: String = card.get("when",card.get("relay",""))
+	if timing=="launch": return Msg.medal_launch
+	if timing=="obtain": return Msg.medal_obtain if card.has("when") else Msg.medal_arrive
+	if timing=="arrive": return Msg.medal_arrive
+	if card.kind==Msg.modules_combat or timing=="limit": return ""
+	if card.has("target") and not card.has("when"):
+		if card.get("hybrid",false) and not r.triggers_left(n): return Msg.medal_spent
+		return ""
+	return Msg.medal_port
+
+func graduation() -> Dictionary:
+	var left := maxi(0,LESSONS-int(r.tactics.get("lessons",0)))
+	return {"remaining":left,"wave":r.wave+left}
+
 func options() -> Array:
 	var out := []
 	if not available(): return out
@@ -197,7 +220,9 @@ func options() -> Array:
 				if r.launch_growth(n): out.append([i])
 			S.RETEST:
 				if d.get("when","")=="obtain": out.append([i])
-			S.VETERANS,S.GRADUATE:
+			S.VETERANS:
+				if promotion_block(i).is_empty(): out.append([i])
+			S.GRADUATE:
 				if not r.slots[i].elite: out.append([i])
 			S.FOCUS:
 				if active_tags(i).size(): out.append([i])
@@ -328,7 +353,7 @@ func graduate() -> void:
 		if not item.get("pupil",false) or item.elite or item.get("sortie",-1)!=r.wave: continue
 		r.tactics.lesson_wave = r.wave
 		r.tactics.lessons = int(r.tactics.get("lessons",0))+1
-		if r.tactics.lessons>=3:
+		if r.tactics.lessons>=LESSONS:
 			item.stock = int(item.get("stock",1))
 			item.elite = true
 			item.erase("pupil")

@@ -443,7 +443,7 @@ func strategy_controls() -> void:
 					check(source.is_empty() or Lab.L.t(source)!=source,"localized strategy %d"%id)
 			flow.title()
 			var r := Run.new()
-			r.set_bans([0,1,4,6,10,12,13])
+			r.set_bans([1,2,3,6,9,11,16] if id==Sg.SALVAGE else [0,1,4,6,10,12,13])
 			r.mode = Run.Mode.AUTO
 			r.stock_rng.seed = 580+id
 			r.fleet_rng.seed = 35
@@ -453,6 +453,15 @@ func strategy_controls() -> void:
 			b.open(r)
 			strategy_key(KEY_ENTER)
 			check(b.visible and b.selecting and not r.defense,"strategy before defense")
+			if id==Sg.SALVAGE:
+				click(b.plans.cell(Sg.RETEST).get_center()+b.offset)
+				for tick in 6: b._process(.1)
+				await paint("retest_empty_%d"%int(lang))
+				check(b.plans.focus==Sg.RETEST and not b.plans._available(b),"zero-target Retest can be inspected")
+				click(b.plans.OK.get_center()+b.offset)
+				strategy_key(KEY_ENTER)
+				check(b.visible and b.selecting and not r.strategy and not r.defense,"mouse and Enter both reject a stranded Retest")
+				check(r.actions.blocked(id),"a limited specialist can still be selected manually")
 			if id==13:
 				var move := InputEventMouseMotion.new()
 				move.position = b.plans.cell(id).get_center()+b.offset
@@ -467,7 +476,10 @@ func strategy_controls() -> void:
 				check(not b.selecting,"view pool mid-pick")
 				strategy_key(KEY_ENTER)
 				check(b.selecting and b.plans.focus==id,"return to the same strategy")
-			await paint("strategy_%d_%d"%[id,int(lang)] if id in [1,24] else "")
+			var capture := id in [Sg.TRAIN,Sg.RETEST,Sg.SALVAGE,Sg.PRISM]
+			if capture:
+				for tick in 6: b._process(.1)
+			await paint("strategy_%d_%d"%[id,int(lang)] if capture else "")
 			click(b.plans.OK.get_center()+b.offset)
 			dock.arrival.finish()
 			check(not b.visible and dock.visible and r.strategy==id and r.defense==card.defense and r.wave==1,"first dock and selected defense %d"%id)
@@ -592,7 +604,9 @@ func passage() -> void:
 	gate._process(1.08)
 	check(gate.flight.coat==0. and gate.vessel.scale.x<projected_size and gate.flight.distance>3100.,"the camera releases the material hull into the arena")
 	strategy_key(KEY_SPACE)
-	check(not gate.visible and lab.hull.modulate.a==1 and lab.tick==0 and not lab.tap,"a skip hands off without firing")
+	check(gate.departing() and lab.tick==0 and not lab.tap,"space cannot skip the physical departure")
+	gate._process(gate.flight.RETURN-gate.time+.01)
+	check(not gate.visible and lab.hull.modulate.a==1 and lab.tick==0 and not lab.tap,"automatic handoff does not fire")
 	f.title()
 	check(not f.last_report and not cue.visible,"no previous-run receipt or crest")
 	check(not dock.has_receipt(),"no stale port shortcut after closing the run")
@@ -611,6 +625,76 @@ func passage() -> void:
 	cue.finish()
 	lab.steady = was_steady
 	Lab.L.english = original
+	lab.manual = false
+	lab.set_process(true)
+
+func challenge_passage() -> void:
+	var f := lab.flow
+	var gate := f.gate
+	var original := lab.steady
+	lab.manual = true
+	lab.set_process(false)
+	for scenario: String in ["supply","interval","defeat","reduced"]:
+		lab.steady = scenario=="reduced"
+		var trial := scenario in ["interval","defeat"]
+		if trial: f.begin_rush(Fixture.trial_fit(),{},true)
+		else: f.begin_survival(0,true)
+		Console.passage(lab)
+		f.wave_cue.finish()
+		var run := lab.campaign
+		run.stock_rng.seed = 0
+		lab.duel.finished = true
+		if scenario=="defeat": lab.duel.armor = 0
+		lab._finish_combat()
+		await paint("")
+		Console.interrupt(lab)
+		check(lab.duel.finished and not f.modes.visible,"the combat tail belongs to the last hit "+scenario)
+		f.wave_cue.finish()
+		lab._process(lab.feedback.finish_delay+.02)
+		gate.set_process(false)
+		var page := f.modes
+		var expected := (page.RESULT if scenario=="defeat" else page.INTERVAL) if trial else page.REWARD
+		check(page.visible and page.page==expected and gate.mode==gate.RETRIEVE,"the passage retains the outgoing battle "+scenario)
+		var panel := gate.dispersion
+		var texture := gate.previous
+		check(texture and panel.visible!=lab.steady and (lab.steady or (panel.texture==texture and panel.sheet.get_shader_parameter("settling"))),"single stationary exposure with reduced motion support "+scenario)
+		var selected := page.selected
+		var plan := run.voyage
+		var stock := run.stock_rng.state
+		for step in 3:
+			gate._process(.32*gate.blend_time)
+			Console.interrupt(lab,page.box(0).get_center()+(page.size-page.VIEW)*.5)
+			if step==1: await paint("recovery-"+scenario)
+			check(page.visible and page.page==expected and page.selected==selected and gate.previous==texture,"no key, pointer or controller skips the reveal "+scenario)
+			check(lab.campaign==run and plan==run.voyage and stock==run.stock_rng.state and not f.builds.visible and not f.contracts.visible,"no hidden reward, inspection or departure "+scenario)
+		Console.passage(lab)
+		check(not gate.visible and not panel.texture and not panel.scatter.get_shader_parameter("panel"),"all exposure references released "+scenario)
+		if scenario in ["supply","interval"]:
+			Console.key(lab,KEY_ENTER)
+			gate.set_process(false)
+			check(not page.visible and gate.departing() and panel.visible and not panel.sheet.get_shader_parameter("settling"),"a fresh press starts full dispersion "+scenario)
+			var intro := lab.sector.intro
+			gate._process(gate.blend_time-.01)
+			Console.interrupt(lab)
+			lab._physics_process(1./60.)
+			check(lab.tick==0 and lab.sector.intro==intro and not lab.halted and not lab.tap and lab.pending==Z,"release holds world and input until the last mote "+scenario)
+			# InputMap can still report a held key whose press was consumed.
+			for action: String in ["fire","move_up","dash"]: Input.action_press(action)
+			gate._process(.02)
+			lab._physics_process(1./60.)
+			check(not gate.visible and lab.sector.intro==intro-1 and lab.tick==int(not trial),"only the next clock advances after handover "+scenario)
+			check(lab.block_click and lab.block_thrust and not lab.ship.shot and not lab.ship.boosted and lab._drive()==Z,"holding buttons across the cut cannot move or fire "+scenario)
+			for action: String in ["fire","move_up","dash"]: Input.action_release(action)
+			var release := InputEventMouseButton.new()
+			release.button_index = MOUSE_BUTTON_LEFT
+			lab._input(release)
+			var up := InputEventKey.new()
+			up.keycode = KEY_W
+			up.physical_keycode = KEY_W
+			lab._input(up)
+			check(not lab.block_click and not lab.block_thrust,"physical releases arm flight again "+scenario)
+		f.title()
+	lab.steady = original
 	lab.manual = false
 	lab.set_process(true)
 
@@ -1081,6 +1165,7 @@ func _ready() -> void:
 	await range_display()
 	await strategy_controls()
 	await passage()
+	await challenge_passage()
 	await crew_controls()
 	lab.queue_free()
 	await get_tree().process_frame

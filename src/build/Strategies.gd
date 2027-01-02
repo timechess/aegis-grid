@@ -2,6 +2,7 @@ extends RefCounted
 
 const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
+const Stock := preload("res://src/campaign/ShopStock.gd")
 
 # Stable identifiers are shared by saves, the local selection panel and
 # the authoritative team draft. Zero is reserved for pre-strategy saves.
@@ -85,6 +86,9 @@ static func ribbon(code: int,id: int) -> int:
 
 static func valid(id: int) -> bool:
 	return id>NONE and id<CARDS.size() and not CARDS[id].is_empty()
+
+static func selectable(id: int,bans: Array) -> bool:
+	return valid(id) and (id!=RETEST or not Stock.replay_targets(bans).is_empty())
 
 static func limit(id: int) -> int:
 	return CARDS[id].defense if valid(id) else 30

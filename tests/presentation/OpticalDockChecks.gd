@@ -130,7 +130,11 @@ func exchange_cargo(steady: bool) -> void:
 		await paint(.18)
 		check(port.lens.sale()==target and box("sell_drop")==target and r.p.funds==cash,"only borrow the displayed market during a cargo drag")
 		visible_targets(["sell_drop"],["offer 0","ledger","shop","lock","roll","up"])
-		if mode==1:
+		if mode==0:
+			press(target.get_center(),MOUSE_BUTTON_RIGHT)
+			button(target.get_center(),false)
+			check(port.shop_open and port.drag_from<0,"right click cancels a sale drag before folding the shop")
+		elif mode==1:
 			Driver.key(lab,KEY_ESCAPE)
 			button(target.get_center(),false)
 		else:
@@ -271,6 +275,8 @@ func module_actions(steady: bool) -> void:
 	await paint(.28)
 	port.execute("redeem 0")
 	check(r.pending.size()==1 and r.pending[0].type==4 and r.p.funds==funds-price,"invalid repeat cannot redeem a purchase twice")
+	press(Layout.CENTRE,MOUSE_BUTTON_RIGHT)
+	check(r.pending.size()==1 and port.shop_open,"right click cannot dismiss a paid choice")
 	tap("choice 0")
 	await paint(.28)
 	check(r.pending.is_empty() and r.offers[0] and r.receipts.get(0)==4,"the selected item returns to the original shop position")
@@ -291,11 +297,11 @@ func survey(steady: bool) -> void:
 	await paint(.56)
 	check(port.dialog.kind==Dock.Kind.STATS and port.ship.visible,"stats is opt-in")
 	visible_targets(["close"],["launch","shop","slot 8","part 0","offer 0"])
-	tap("close")
+	press(Layout.CENTRE,MOUSE_BUTTON_RIGHT)
 	await paint(.54)
-	check(not port.modal_open() and port.shop_open,"close stats without folding the shop")
+	check(not port.modal_open() and port.shop_open,"right click only closes stats above the shop")
 	if not steady: await disperse_panel()
-	tap("shop")
+	press(Vector2(12,12),MOUSE_BUTTON_RIGHT)
 	await paint(.08)
 	visible_targets(["shop"],["up","offer 0","roll","lock"])
 	await paint(.52)
@@ -321,9 +327,15 @@ func survey(steady: bool) -> void:
 		await paint(.42)
 		check(port.inspected_slot==selected and port.inspected_elite==(selected==2),"show only the current grade")
 		check(port.dialog.kind==Dock.Kind.MODULE and port.dialog.module_id==r.at(selected),"inspect actual installed module")
-		tap("close")
+		press(Layout.CENTRE,MOUSE_BUTTON_RIGHT)
 		await paint(.5)
-		check(port.part==part,"return from the module file to the same part")
+		check(port.part==part and not port.modal_open(),"return from the module file to the same part")
+		if part==0:
+			press(Vector2(12,12),MOUSE_BUTTON_RIGHT)
+			await paint(.6)
+			check(port.part<0 and not port.shop_open,"right click backs out to fitting")
+			press(Vector2(12,12),MOUSE_BUTTON_RIGHT)
+			check(not lab.flow.builds.visible and port.visible,"right click stays in port at the root")
 	check(first==Save.capture(r,"dock"),"close-up and archive are read-only")
 	tap("slot 17")
 	await paint()
@@ -416,6 +428,138 @@ func drag_begin(src: int,dest: int) -> void:
 	button(port.slot_rect(src).get_center(),true)
 	motion(port.slot_rect(dest).get_center())
 
+func record_panel(name_: String) -> void:
+	var folder := OS.get_environment("AEGIS_TEST_CAPTURE_DIR")
+	if folder.is_empty(): return
+	var file := folder.path_join(name_+("-en.png" if Game.L.english else "-zh.png"))
+	check(root.get_texture().get_image().save_png(file)==OK,"capture "+name_)
+
+func open_build(ids: Array,plan: int,steady: bool) -> Run:
+	var r := Run.new()
+	r.set_bans([0,1 if plan==Run.Strategy.VETERANS else 3,4,6,7,10,11])
+	r.stock_rng.seed = 135
+	r.fleet_rng.seed = 119
+	check(r.choose_strategy(plan),"test strategy available")
+	r.enter()
+	r.p.funds = 5
+	for i in ids.size():
+		if ids[i]:
+			r.slots[i] = r.card(ids[i])
+			r.pool[ids[i]] -= 1
+	lab.steady = steady
+	lab.campaign = r
+	port.open(r,true)
+	port.set_process(false)
+	return r
+
+func preview_commands(steady: bool) -> void:
+	const S := Run.Strategy
+	var r := open_build([79,135,20,32,2,0,0,0,118],S.TRAIN,steady)
+	await paint(.56)
+	tap("shop")
+	await paint(.59)
+	tap("slot 0",MOUSE_BUTTON_RIGHT)
+	await paint(.61)
+	visible_targets(["close","tide 0"],["launch","shop","tide 8"])
+	tap("tide 0")
+	await paint(.31)
+	check(r.reserving_tide() and port.dialog.kind==Dock.Kind.MODULE and r.p.funds==5,"reserve from file without closing or spending")
+	record_panel("Tide")
+	var restored := Save.restore(Save.capture(r,"dock"))
+	check(restored and restored.reserving_tide() and Dock.Forecast.departure(restored).events.payments=={135:1,118:2},
+			"resume the chosen plan, not its projected charges")
+	tap("close")
+	await paint(.51)
+	motion(box("launch").get_center())
+	await paint(.15)
+	check(port.key_at(port.pointer)=="launch" and r.p.funds==5 and r.gains.is_empty(),"launch hover never spends or settles")
+	record_panel("Departure")
+	tap("part 0")
+	await paint(.61)
+	tap("tide 0")
+	check(not r.reserving_tide() and port.part==0,"cancel from the fitted socket")
+	check(r.pay(4),"spend the unreserved funds")
+	port.checkpoint()
+	await paint(.16)
+	visible_targets(["slot 0"],["tide 0"])
+	port.execute("tide 0")
+	check(not r.reserving_tide() and r.p.funds==1,"a stale command cannot enable an unfunded hold")
+	r = open_build([20,32,47,91,2,131,81,115,127],S.SALVAGE,steady)
+	r.tactics.flipped = true
+	await paint(.61)
+	tap("shop")
+	await paint(.61)
+	var before := Save.capture(r,"dock")
+	drag_begin(8,5)
+	await paint(.19)
+	check(port.projection and port.projection.p.shield==54 and not port.projection.actions.battle(S.SALVAGE),"drag has a private preview")
+	record_panel("Refit")
+	motion(port.slot_rect(6).get_center())
+	await paint(.16)
+	check(port.projection and port.projection.actions.battle(S.SALVAGE),"another socket keeps the sixth piece")
+	Driver.key(lab,KEY_ESCAPE)
+	button(port.slot_rect(6).get_center(),false)
+	await paint(.37)
+	tap("part 2")
+	await paint(.63)
+	tap("slot 8")
+	await paint()
+	motion(box("fit 5").get_center())
+	await paint(.2)
+	check(port.key_at(port.pointer)=="fit 5" and Save.capture(r,"dock")==before,"click path waits for confirmation")
+	record_panel("Fit")
+	tap("fit 5")
+	check(r.p.shield==54 and not r.actions.battle(S.SALVAGE),"downgrade still permitted")
+	r = open_build([16,124,86,81,127,95],S.VETERANS,steady)
+	await paint(.61)
+	tap("strategy")
+	await paint(.55)
+	var invalid := port.orders.rows.find([1])
+	tap("order_pick %d"%invalid)
+	await paint()
+	visible_targets(["close","order_pick 0"],["order_apply"])
+	Driver.key(lab,KEY_ENTER)
+	await paint()
+	check(r.p.funds==5 and port.dialog.kind==Dock.Kind.STRATEGY and not r.events.has("done"),"Enter cannot spend on a grayed launch-only row")
+	tap("order_pick %d"%port.orders.rows.find([2]))
+	await paint(.24)
+	check("1.2" in port.orders.preview and "2.4" in port.orders.preview,"inspect a possible break guard")
+	record_panel("Medal")
+	tap("order_apply")
+	await paint()
+	check(r.p.funds==4 and r.slots[2].get("medal",false),"field promotion commits once")
+
+func check_hit_targets() -> void:
+	var frame := Rect2(Vector2.ZERO,Layout.FRAME)
+	for count: int in [4,5,6]:
+		var last := Rect2()
+		for i in count:
+			var price := Layout.offer(i,count)
+			check(frame.encloses(price) and not price.intersects(last),"independent market row")
+			check(price.has_point(Layout.emblem(i,count)) and not price.intersects(Layout.STORE),"merchandise inside its row")
+			last = price
+	for count in range(1,19):
+		for i in count:
+			var row := Layout.protocol(i,count)
+			check(not row.intersects(Layout.HOLD) and row.end.x<Layout.slot(2).position.x,"factions clear of cargo and engine")
+			if i: check(not row.intersects(Layout.protocol(i-1,count)),"independent faction hit targets")
+
+func check_readability() -> void:
+	const Optical := preload("res://src/ui/port/Glass.gd")
+	for tint: Color in [Optical.DEEP,Color("0f2133"),Color("11263b")]:
+		for ink: Color in [Optical.WHITE,Optical.PALE,Optical.DIM,Optical.AMBER,Optical.ICE,Optical.MINT]:
+			var ratio := (ink.srgb_to_linear().get_luminance()+0.05)/(tint.srgb_to_linear().get_luminance()+0.05)
+			check(ratio>=(4.5 if ink==Optical.DIM else 7.0),"readout contrast %s %.2f"%[ink,ratio])
+
+func check_labels(english: bool) -> void:
+	var names := PackedStringArray(["Chrono-Phase Calibrator" if english else "深空导航校准装置"])
+	for n: int in Run.DATA: names.append(Game.L.module_text(n,"name"))
+	for text in names:
+		var lines := Dock.cargo_lines(text)
+		for line in lines:
+			var w := Dock.T.compact().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+			check(w<=90,"cargo label %s %.1f"%[line,w])
+
 func run() -> void:
 	seed(20270101)
 	lab.audio.muted = true
@@ -426,8 +570,12 @@ func run() -> void:
 	lab.flow.set_process(false)
 	lab.flow._start(-1,false)
 	port = lab.flow.dock
+	check_hit_targets()
+	check_readability()
 	for reduced: bool in [false,true]:
 		Game.L.english = reduced
+		check_labels(reduced)
+		await preview_commands(reduced)
 		await module_actions(reduced)
 		await exchange_cargo(reduced)
 		await survey(reduced)

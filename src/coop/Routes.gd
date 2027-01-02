@@ -96,7 +96,7 @@ static func route(wave: int, boss: String, bounty: String, rng: RandomNumberGene
 static func eligible_reward(n: int, rank: int, bans: Array) -> bool:
 	if n not in DATA: return false
 	var card: Dictionary = DATA[n]
-	return card.tier==rank and not card.get("instant",false) and not card.get("stored",false) and Stock.blocked_by(n,bans).is_empty()
+	return card.tier==rank and not card.get("instant",false) and not card.get("stored",false) and Stock.blocked_by(n,bans).is_empty() and Stock.supported(n,bans)
 
 static func modules(rank: int, bans: Array) -> Array:
 	var choices := []

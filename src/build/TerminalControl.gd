@@ -5,11 +5,12 @@ extends RefCounted
 const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
 const HAMMER_RANGE := 360.0
+const VALVE_COST := 6.0
 const Unit := preload("res://src/enemies/FleetUnit.gd")
 # Timers share the simulated frame clock. Target references, rounds in
 # flight and expired trail ids belong to the previous formation.
 const SAVE := ["frost","reserve","shield_cash","organ_warm","organ_until",
-	"organ_rounds","auto_until","shield_hits","bursts","shots"]
+	"organ_rounds","auto_until","shield_hits","bursts","delivery_spent","shots"]
 const Ship := preload("res://src/flight/FlightModel.gd")
 var lab: Node2D
 var r: Run
@@ -30,6 +31,7 @@ var organ_rounds := 0
 var auto_until := -1
 var shield_hits := 0
 var bursts := 0
+var delivery_spent := P.TIME_MIN
 var direct_multiplier := 1.0
 var is_furnace := false
 var is_salvage := false
@@ -70,14 +72,21 @@ func overdrive() -> void:
 	bursts += 1
 	lab.duel.pulse += 120
 	lab.duel.bridge_ticks += 120
-	restore(8)
+	if delivery_spent>=P.TIME_MIN:
+		delivery_spent = 0.0
+		restore(8)
 	fx.glow(ship.pos,ship.pos,"e3bcff",101,27,181)
+
+func close_overdrive(cost: float) -> void:
+	if not is_delivery: return
+	delivery_spent = minf(P.TIME_MIN,delivery_spent+cost)
+	if P.TIME_MIN-delivery_spent<0.00000001: delivery_spent = P.TIME_MIN
 
 func paid(amount: float) -> void:
 	if not fx.ready(169): return
 	shield_cash += amount
-	if shield_cash+0.00001<6.0: return
-	shield_cash -= 6
+	if shield_cash+0.00001<VALVE_COST: return
+	shield_cash -= VALVE_COST
 	trigger(169)
 	var prior: float = lab.duel.shield
 	lab.duel.shield = minf(p.shield,prior+level(169,4,8))
@@ -214,7 +223,7 @@ func primary(u: Unit,point: Vector2,info: Dictionary,_count: int,shielded: bool)
 		fx.observe_shield(lab.duel.shield)
 		fx.glow(ship.pos,point,"46ddee",0,22,154)
 		fx.damage(u,p.shield*level(154,0.6,0.9)+level(154,1.8,2.7)*p.layers[P.WAVE],ship.pos)
-	if is_analysis and u.etch.stacks>=p.etch_limit() and fx.valid(u):
+	if is_analysis and u.etch.stacks>=P.ETCH_LIMIT and fx.valid(u):
 		fx.etch.strike(u,p.tick_damage()*u.etch.stacks*0.65,116)
 		fx.glow(point,u.p,"e4b6ff",u.radius,12,182)
 

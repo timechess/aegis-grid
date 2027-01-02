@@ -63,6 +63,7 @@ var projection: Run
 var destination := -1
 var flow: Control
 var r: Run
+var tide_action := ""
 var read_only := false
 var drafting := false
 var arrived_before_draft := false
@@ -735,8 +736,8 @@ func exit_popup() -> void:
 	lens.title(a,Msg.squad_art_leave_room if r.cooperative else Msg.dock_return_to_title,58,916.)
 	lens.write(a+Vector2(0,73),Msg.dock_you_cannot_rejoin_after_leaving if r.cooperative else CampaignText.title(r.voyage),27,935.,lens.RED if r.cooperative else lens.PALE)
 	lens.beam(Vector2(488.,605.),Vector2(1520.,605.),1.63,Color(lens.ICE,.58),Color(lens.ICE,0.))
-	lens.button(Rect2(641.,635.,385.,81.),"title",Msg.relay_console_leave_room if r.cooperative else Msg.pilot_flow_save_exit_to_title,"exit",lens.GOLD,27)
-	lens.button(Rect2(1092.,635.,316.,81.),"close",Msg.relay_console_back if drafting else Msg.dock_stay,"close",lens.PALE,27)
+	lens.button(Rect2(641.,635.,385.,81.),"title",Msg.relay_console_leave_room if r.cooperative else Msg.pilot_flow_save_exit_to_title,"close" if r.cooperative else "save",lens.GOLD,27)
+	lens.button(Rect2(1092.,635.,316.,81.),"close",Msg.relay_console_back if drafting else Msg.dock_stay,"back",lens.PALE,27)
 
 func faction_summary(t: int) -> Array[String]:
 	return Effects.describe(r.p,t)
@@ -786,16 +787,23 @@ func _locked() -> bool:
 	return read_only or wing.seat!=0 or approaching_room or (r and r.cooperative and flow and flow.dock==self and flow.coop.port_locked())
 
 func handle(event: InputEvent) -> void:
-	if _locked(): return
+	if _locked() or arrival.visible: return
 	sight.handle(event)
-	if arrival.visible:
-		arrival.handle(event)
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		_key_pressed(event)
 	elif event is InputEventMouse:
 		_pointer_input(event)
 	_eye()
+
+func _back_dialog() -> void:
+	if not r.pending.is_empty():
+		if r.pending.front().type==59: execute("reselect")
+	elif dialog.kind==Kind.STRATEGY:
+		orders.key(self,KEY_ESCAPE)
+	elif dialog.kind==Kind.MODULE and dialog.show_terms:
+		execute("terms")
+	else:
+		execute("close")
 
 func _key_pressed(event: InputEventKey) -> void:
 	var key := event.keycode
@@ -828,8 +836,7 @@ func _key_pressed(event: InputEventKey) -> void:
 	if dialog.kind==Kind.EXIT and key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]:
 		execute("close")
 	elif key==KEY_ESCAPE:
-		if r.pending.is_empty(): execute("close")
-		elif r.pending.front().type==59: execute("reselect")
+		_back_dialog()
 	elif not modal_open() and flow:
 		if part>=0: return
 		if r.cooperative and key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: execute("launch")
@@ -869,8 +876,13 @@ func _pointer_input(event: InputEventMouse) -> void:
 		if r.at(i): drag_from = i
 	if not event is InputEventMouseButton: return
 	var key := key_at(pointer)
-	if event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and not modal_open():
-		if pressed!="" or drag_from>=0: return
+	if event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
+		if pressed!="" or drag_from>=0:
+			cancel_pointer()
+			return
+		if modal_open():
+			_back_dialog()
+			return
 		armed_id = 0
 		if key.begins_with("reward "):
 			execute(key)
@@ -879,6 +891,9 @@ func _pointer_input(event: InputEventMouse) -> void:
 			var i := key.get_slice(" ",1).to_int()
 			if _inspect(i,key.begins_with("slot ")):
 				flow.lab.audio.notify("ui_page")
+				return
+		if part>=0: execute("overview")
+		elif shop_open and not drafting: execute("shop")
 		return
 	if event.button_index!=MOUSE_BUTTON_LEFT: return
 	if event.pressed:
@@ -920,6 +935,9 @@ func _pointer_input(event: InputEventMouse) -> void:
 	pressed = ""
 
 func checkpoint() -> void:
+	# Eligibility simulates a whole departure. Resolve it once per port
+	# transaction, not on every animation frame of the module details.
+	tide_action = Dialog.slot_action(r,r.owners[79]) if r and r.has(79) else ""
 	if flow and flow.dock==self:
 		if r.cooperative: flow.coop.publish_port()
 		else: flow.session.dock_changed()
@@ -947,6 +965,12 @@ func execute(key: String) -> void:
 	var j := key.get_slice(" ",1).to_int() if key.contains(" ") else -1
 	if drafting and op not in ["exit","close","title","reward","claim","choice"]: return
 	if op=="set" and dialog.kind!=Kind.CONFIGURE: return
+	if op=="tide":
+		if modal_open() and (dialog.kind!=Kind.MODULE or inspected_slot!=j or dialog.module_id!=79): return
+		if r.at(j)!=79 or not r.owns_slot(j): return
+		_commit(op,j)
+		queue_redraw()
+		return
 	if op in ["part","shop","overview","fit","stats","receipt","intel"] and modal_open(): return
 	if op in ["configure","use_token"]:
 		var slot := inspected_slot if dialog.kind==Kind.MODULE else (j if op=="configure" else selected)
@@ -1027,8 +1051,7 @@ func execute(key: String) -> void:
 			selected = -1 if selected==j else j
 		"offer": _select_offer(j)
 		"launch":
-			if r.pending.size(): return
-			if arrival.visible: arrival.finish()
+			if arrival.visible or r.pending.size(): return
 			if r.cooperative:
 				flow.coop.toggle_ready()
 				return
@@ -1103,6 +1126,9 @@ func _commit(op: String,j: int,source := 0) -> void:
 
 func _change(op: String,j: int,source: int) -> bool:
 	match op:
+		"tide":
+			if not r.toggle_tide(): return false
+			flow.lab.audio.notify("ui_detent")
 		"order_clear","order_apply": return orders.action(self,op,j)
 		"fit":
 			if j<0 or j>=8 or part<0 or j>>1!=part: return false

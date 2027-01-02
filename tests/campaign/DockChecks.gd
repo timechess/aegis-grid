@@ -508,7 +508,7 @@ func check_return(ui: Dock,r: Run) -> void:
 	check(ui.armed_id>0 and r.at(8)==0,"refreshed stock needs confirmation")
 	ui.execute("launch")
 	check(lab.fx!=null and lab.stage_id==1 and not lab.flow.bridge.departing,"first launch uses the dock camera")
-	preload("res://tests/presentation/BridgeDriver.gd").key(lab,KEY_SPACE)
+	preload("res://tests/presentation/BridgeDriver.gd").passage(lab)
 	for i in 240: lab.advance(Z,R,true,Z)
 	for batch in lab.sector.waves.size():
 		if lab.duel.finished: break
@@ -640,6 +640,7 @@ func check_drift_awards(ui: Dock) -> void:
 	var r := lab.campaign
 	r.slots[2] = r.card(5)
 	r.rebuild()
+	ui.arrival.finish()
 	ui.execute("launch")
 	for i in 2: lab.fx.drift(false)
 	check(r.p.layers[4]==6,"ordinary drifts each grant three stacks")
@@ -708,6 +709,7 @@ func check_combat_loadouts(ui: Dock) -> void:
 			check(Run.DATA.has(batch[i]),"live module in combat fixture")
 			r.slots[i] = r.card(batch[i],true)
 		r.rebuild()
+		ui.arrival.finish()
 		ui.execute("launch")
 		for i in 900:
 			if lab.duel.finished: break

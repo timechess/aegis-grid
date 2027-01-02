@@ -214,7 +214,7 @@ func fly(field: Lab.Sector, drive := Z) -> void:
 	field.resolve(pilot,pre)
 
 func fleet_contacts() -> void:
-	for kind: String in ["guard","passive","same","other"]:
+	for kind: String in ["guard","passive","same","other","immune","blocked"]:
 		var field := fleet(kind!="guard")
 		var pilot := field.craft
 		var u := field.make("V",Z,50000)
@@ -223,7 +223,11 @@ func fleet_contacts() -> void:
 		if kind in ["same","other"]:
 			s.last_ram = 97
 			s.targets[u.get_instance_id() if kind=="same" else 0] = 97
-			pilot.burst = 1
+			s.chain = 2
+		if kind=="immune": u.vulnerable = false
+		if kind=="blocked": u.guard = 25
+		var powered := kind not in ["guard","passive"]
+		if powered: pilot.burst = 1
 		var reach := u.radius+field.contact_radius(field.rushing(pilot))
 		var start := -R*(reach+4)
 		var before := field.shield
@@ -235,9 +239,24 @@ func fleet_contacts() -> void:
 		pilot.pos = start+pilot.vel*Model.DT
 		field.resolve(pilot,start)
 		check(pilot.pos.x<=-reach and pilot.vel.x<0,"protected fleet bounce "+kind)
-		check(arcs==[["blocked",u.p-R*u.radius,-R]],"one quiet mark on the deflecting surface "+kind)
+		if kind not in ["immune","blocked"]:
+			check(arcs==[["blocked",u.p-R*u.radius,-R]],"one quiet mark on the deflecting surface "+kind)
 		check(field.shield==before and not field.taken and field.protected_ticks==19,"no damage, repair or extended guard "+kind)
-		check(s.last_ram==last and s.redirect<0 and u.hp==u.cap and u.ray==17,"no chain, damage or interrupt "+kind)
+		check(not field.ram_ok and s.last_ram==last and u.hp==u.cap and u.ray==17 and not u.exposed,"no hit, damage or interrupt "+kind)
+		if not powered:
+			check(s.redirect<0,"passive deflection grants no ignition "+kind)
+			continue
+		check(s.redirect-s.now==s.RETURN_WINDOW and s.counts.is_empty(),"only a steering window opens "+kind)
+		for i in s.KICK_STEPS:
+			var pre := pilot.pos
+			var push := s.begin(pilot,U if i==0 else Z)
+			pilot.step(Z,U,false,push,false,false,INF,s.redirected)
+			s.move(pilot,false)
+			field.resolve(pilot,pre)
+			if i+1<s.KICK_STEPS: check(not pilot.boosted and pilot.rebound_left>0,"new deflection owns the full kick "+kind)
+		check(s.redirected and pilot.vel.is_equal_approx(U*pilot.tune.boost_speed) and not pilot.rebound_left,"fresh press clears the deflection "+kind)
+		check(is_equal_approx(pilot.fuel_spent,Model.IGNITION) and not s.returning() and s.chain==(2 if last==97 else 0),"pay once without return credit "+kind)
+		if kind=="same": check(not s.can_hit(u.get_instance_id()),"deflection cannot bypass the same hull cooldown")
 	var field := fleet(true)
 	var u := field.make("S",Z,50000)
 	var pilot := field.craft

@@ -57,7 +57,7 @@ func opportunities() -> Dictionary:
 		if not r.growth_possible(n): continue
 		if n==80 and not lab.fx.ready(n): continue
 		for t: int in r.stack_targets(n):
-			if r.p.space_for(t)>0:
+			if r.p.space_for(t)>0 or (n==161 and lab.duel.shield<r.p.shield and lab.fx.ready(n)):
 				if Run.DATA[n].has("goal"): result[Run.DATA[n].goal] = true
 				break
 	return result
@@ -68,6 +68,17 @@ func earn(n: int,pos := Vector2.INF,axis := Vector2.ZERO,extra := 0) -> bool:
 	if Run.DATA[n].get("hybrid",false): r.events.get_or_add("flight",{})[n] = true
 	if seals.size()>=10: seals.pop_front()
 	seals.append({"id":n,"tick":now,"pos":pos,"axis":axis})
+	return true
+
+func afterglow(point: Vector2, axis: Vector2) -> bool:
+	if not enabled(161) or r.locked_port(): return false
+	var recipients := r.stack_targets(161)
+	if recipients.is_empty(): return false
+	for t: int in recipients:
+		if r.p.space_for(t)>0: return earn(161,point,axis)
+	# The repair still spends a shared use at cap. No phantom stack,
+	# Share bonus, or gain notification is recorded.
+	r.uses[161] = int(r.uses.get(161,0))+1
 	return true
 
 func ignite(shielded: bool) -> void:

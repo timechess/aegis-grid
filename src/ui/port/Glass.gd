@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Nav := preload("../NavigationMarks.gd")
 const Inlay := preload("../ModuleArt.gd")
 const Grades := preload("../AegisTokens.gd").TIER_METALS
 const Layout := preload("Layout.gd")
@@ -114,11 +115,8 @@ func coin(p: Vector2,ink: Color,scale_ := 1.) -> void:
 	var y := Y*6.2*scale_
 	c.draw_colored_polygon(PackedVector2Array([p-y,p+x,p+y,p-x]),fade(ink))
 
-func arrow(p: Vector2,ink: Color,side := 1.,scale_ := 1.) -> void:
-	var x := X*scale_*side
-	var y := Y*scale_
-	line(p-16*x,p+15*x,ink,2.)
-	c.draw_polyline(PackedVector2Array([p+4*x-10*y,p+15*x,p+4*x+10*y]),fade(ink),2.,true)
+func nav_mark(p: Vector2,id: String,ink: Color,span := 40.,active := false,reverse := false) -> void:
+	Nav.paint(c,p,id,span,fade(ink),active,reverse)
 
 func seal(p: Vector2,kind: String,ink: Color) -> void:
 	match kind:
@@ -135,8 +133,6 @@ func seal(p: Vector2,kind: String,ink: Color) -> void:
 		"receipt","tag":
 			for j in 3:
 				trace(p+Y*(j-1)*7,[Vector2(-14,-4),Vector2(0,1),Vector2(14,-4)],ink)
-		"exit","close","overview":
-			arrow(p,ink,-1.)
 		"intel":
 			trace(p,[Vector2(-13,11),Vector2(0,-13),Vector2(13,11),Vector2(0,5),Vector2(-13,11)],ink,1.7)
 			dot(p,2.2,ink)
@@ -153,12 +149,6 @@ func seal(p: Vector2,kind: String,ink: Color) -> void:
 		"shop":
 			trace(p,[Vector2(-13,-6),Vector2.ZERO,Vector2(13,-6),Vector2(0,-13),Vector2(-13,-6),Vector2(-13,7),Vector2(0,14),Vector2(13,7),Vector2(13,-6)],ink)
 			line(p,p+Y*14,ink)
-		"roll":
-			for i in 2:
-				var s := 1.-i*2.
-				arc(p,13.,i*PI-.16,i*PI+2.48,ink,2.)
-				var pt := p+Vector2(-10,8)*s
-				trace(pt,[Vector2(1,-8)*s,Vector2.ZERO,Vector2(8,1)*s],ink,2.)
 		"lock":
 			for i in 6:
 				var dir := X.rotated(PI/6.+PI*i/3.)
@@ -176,7 +166,9 @@ func button(b: Rect2,key: String,msg: String,glyph := "",tint := PALE,pt := 22) 
 		halo(b.get_center(),b.size.x*1.24,71.,Color(ICE,.122))
 		beam(at+Vector2(7.,21.),at+Vector2(b.size.x-13.,21.),1.45,AMBER,Color(AMBER,0.))
 	if glyph!="":
-		seal(at+X*23.,glyph,ink)
+		if Nav.SHAPES.has(glyph):
+			nav_mark(at+X*22.,glyph,ink,41.,hot,glyph=="page" and key=="prev")
+		else: seal(at+X*23.,glyph,ink)
 		write(at+Vector2(52.,pt*.36),msg,pt,b.size.x-58.,ink,LEFT)
 	else: write(at+Y*pt*.36,msg,pt,b.size.x,ink,MID)
 	return hot
@@ -191,7 +183,7 @@ func roles(tags: Array,p: Vector2,width: float,pt := 21) -> void:
 		if labels: write(a+Vector2(icon+5.,pt*.35),P.NAMES[tags[i]],pt,span-icon-14.,Color(Effects.ACCENT[tags[i]]).lerp(WHITE,.39))
 
 func back(key := "close") -> void:
-	button(Layout.BACK,key,Msg.relay_console_back,"close",PALE,24)
+	button(Layout.BACK,key,Msg.relay_console_back,"back",PALE,24)
 
 func page(title_: String,return_key := "close") -> void:
 	title(Vector2(116.,163.),title_,51,1355.)

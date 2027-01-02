@@ -318,6 +318,98 @@ func timing() -> void:
 	jump(240)
 	check(d.shield==p.shield-6,"119 settlement takes only the outstanding third")
 
+func shield_debts() -> void:
+	for cards: Array in [[76],[119],[76,119]]:
+		for elite: bool in [false,true]:
+			for initial: float in [0.,1.,5.,10.,20.,25.]:
+				equip(cards,elite)
+				d.pulse = 90
+				d.shield = initial
+				d.armor = 100
+				p.immune = 0
+				d.hurt(20,d.Kind.DIRECT,R)
+				var expected := 20.0 if initial==0 or initial>=20 else initial+(20-initial)*0.5
+				var total: float = initial-d.shield+100-d.armor+flight.deferred+flight.owed
+				check(is_equal_approx(total,expected),"single protected hit %s elite %s shield %s"%[cards,elite,initial])
+				d.pulse = 0
+				flight.unspool()
+				jump(240)
+				check(is_equal_approx(d.armor+d.shield,100+initial-expected),"settle each adjusted bill only once")
+	equip([76,119,86,127])
+	d.pulse = 90
+	d.shield = 1
+	d.armor = 12
+	p.immune = 0
+	d.hurt(20,d.Kind.DIRECT,R)
+	check(flight.owed==5.5 and flight.deferred==5 and d.shield==1 and not fx.cooldown.has(86),"both bills share the break, no early break event")
+	for i in 3: hit(a)
+	flight.unspool()
+	check(d.shield==0 and d.armor==8 and not flight.owed and fx.cooldown.has(86) and flight.cooldown.has(127),"three hits forgive only the receipt, clock break triggers both protections")
+	equip([76,94,31])
+	d.pulse = 90
+	d.shield = 1
+	d.armor = 12
+	p.immune = 0
+	p.layers[P.COOL] = 4
+	fx.outer = 4
+	fx.until = lab.tick+60
+	d.hurt(24,d.Kind.ROW,R)
+	check(not fx.outer and d.armor==7.5 and flight.deferred==5,"outer shield is applied before the split")
+	flight.unspool()
+	check(d.armor==4.5,"coolant discounts adjusted clock debt once")
+	equip([76,119,31,94])
+	d.pulse = 120
+	d.shield = 1
+	d.armor = 30
+	p.immune = 0
+	p.layers[P.COOL] = 4
+	d.hurt(20,d.Kind.DIRECT,R)
+	jump(30)
+	d.protected_ticks = 0
+	d.shield = 14
+	d.hurt(20,d.Kind.DIRECT,R)
+	check(d.shield==4 and flight.owed==5.5 and flight.deferred==12 and flight.balance_due()==10,
+			"next hit uses its new shield, one receipt and only one coolant allowance")
+	hit(a)
+	check(is_equal_approx(flight.owed,5.5*2./3.),"a hit cuts one third of the original fractional bill")
+	flight.unspool()
+	jump(210)
+	check(is_equal_approx(d.armor,24.-5.5*2./3.) and not flight.owed,"both adjusted bills settle on their own clocks")
+
+func capped_interception() -> void:
+	equip([161])
+	d.shield = 0
+	fx.block(Z,1,R,true)
+	check(not d.shield and not run.uses.has(161),"a printed but inactive badge grants no repair")
+	equip([161,125,115,149],true,Run.Strategy.TRAIN)
+	run.events.choice = [0]
+	run.events.models = [161]
+	p.layers[P.WAVE] = P.LAYER_CAP
+	p.layers[P.ASH] = P.LAYER_CAP
+	p.compile_stats()
+	d.shield = p.shield
+	fx.block(Z,1,R,true)
+	d.shield = 0
+	fx.block(Z,1,R,false)
+	check(not d.shield and not run.uses.has(161) and run.trigger_limit(161)==6,"no free use on ignition or full shield, training and relay stack")
+	for i in 6:
+		fx.block(Z,i,R,true)
+		fx.block(Z,i+1,R,true)
+		check(d.shield==(i+1)*4 and run.triggers_left(161)==5-i,"repair shares cooldown and spends one real use")
+		jump(120)
+	fx.block(Z,7,R,true)
+	check(d.shield==24 and not run.gains.has(161) and fx.growth.seals.is_empty(),"no phantom stacks or unlimited repairs at cap")
+	equip([161,115,149])
+	d.shield = 0
+	p.layers[P.WAVE] = P.LAYER_CAP
+	p.layers[P.ASH] = P.LAYER_CAP-1
+	fx.block(Z,0,R,true)
+	check(run.gains[161]==1 and run.uses[161]==1 and d.shield==4,"a partial layer gain and the repair share a use")
+	jump(120)
+	p.lock_layers = true
+	fx.block(Z,0,R,true)
+	check(run.uses[161]==1 and d.shield==4,"locked growth does not become a free repair")
+
 func guard_order() -> void:
 	for slow_first: bool in [true,false]:
 		for simultaneous: bool in [false,true]:
@@ -598,6 +690,44 @@ func port() -> void:
 	r.award(103,100)
 	check(r.p.layers[P.TIME]==0 and r.p.layers[0]==0 and r.p.layers[8]==0,"combat pieces cannot produce layers")
 
+func star_pulse() -> void:
+	for elite: bool in [false,true]:
+		equip([74,1,85,96,88,99,52,56],elite)
+		p.layers.fill(100)
+		p.compile_stats()
+		for i in 144:
+			fx.guns.clock(true,true)
+			jump(1)
+		for i in 11:
+			fx.guns.clock(false,false)
+			jump(1)
+		var sustained := p.shot(false)
+		var first := 0.0
+		var clock := 1.0
+		var count := 0
+		for tick in 180:
+			# Overdrive expires after one frame, then reopens during Redline.
+			var rapid := tick==0 or (tick>=75 and tick<120)
+			var hot := tick>=45 and tick<100
+			d.pulse = 1 if rapid else 0
+			s.energy = 0.0 if hot else p.heat
+			if tick==125: p.grant(P.VOLLEY,10)
+			var shot := p.shot(rapid,float(hot))
+			var expected := (sustained+0.5*(shot-sustained))*run.magnitude(74)/100
+			if not tick: first = expected
+			var previous := count
+			while clock>=1.0:
+				count += 2
+				clock -= 1.0
+			clock += P.BASE_HZ*p.fire_rate(rapid,float(hot))/60.0
+			fx.guns.clock(false,false)
+			check(lab.bullets.size()==count,"74 follows live cadence without resetting on mode changes")
+			for i in range(previous,lab.bullets.size()):
+				check(is_equal_approx(lab.bullets[i].damage,expected),"74 samples half the live extra damage and full Volley")
+			jump(1)
+		check(is_equal_approx(lab.bullets[0].damage,first),"74 does not rescale projectiles already in flight")
+		check(not fx.guns.wings() and not fx.guns.stars,"74 expires after three banked seconds")
+
 func top_tier() -> void:
 	for elite: bool in [false,true]:
 		equip([74],elite)
@@ -857,7 +987,7 @@ func slot_effects() -> void:
 	fx.drift(false)
 	var carried: Dictionary = fx.fire(Z,R,true,true,false,p.base)
 	fx.part_hit(pod,0,pod.p,carried)
-	check(pod.hp==2000 and a.hp==3000-roundi(0.75*p.trail),"35 splash resolves attached hitboxes on the hull once")
+	check(pod.hp==2000 and a.hp==3000-roundi(1.2*p.base_trail),"35 splash resolves attached hitboxes on the hull once")
 	for i in 11:
 		fx.part_hit(pod,0,pod.p,fx.fire(Z,R,true,true,false,p.base))
 	check(p.layers[P.HEAT]==2 and p.layers[P.FOLD]==8 and not p.layers[P.TIME],"parts count primary hits, not separate ships")
@@ -1142,7 +1272,7 @@ func finishers() -> void:
 		var hp_a := a.hp
 		var info35: Dictionary = fx.fire(Z,R,false,true,false,10.0)
 		fx.hit(a,0,Z,info35)
-		var splash := roundi(0.75*p.trail)
+		var splash := roundi(1.2*p.base_trail)
 		check(hp_a-a.hp==splash and b.hp==3000-splash and far.hp==3000,"35 one splash per nearby hull")
 		fx.drift(false)
 		fx.wrap(Z)
@@ -1459,6 +1589,8 @@ func simultaneous_returns() -> void:
 
 func _ready() -> void:
 	start_lab()
+	shield_debts()
+	capped_interception()
 	defensive_rewards()
 	event_rewards()
 	boss_transition()
@@ -1477,6 +1609,7 @@ func _ready() -> void:
 	hull_modules()
 	comet_lock()
 	motion()
+	star_pulse()
 	top_tier()
 	specialist()
 	low_shield()

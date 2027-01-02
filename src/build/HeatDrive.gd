@@ -96,10 +96,13 @@ func launch(info: Dictionary) -> void:
 	if now<beam_end or now<fx.guns.pierce_end:
 		var source := 85 if now<fx.guns.pierce_end else 101
 		info.laser = source
+		# Secondary weapons read the original cannon packet. Annealing forces
+		# overload for the laser and its hit triggers only.
+		var beam: float = info.main
 		if source==101 and red:
 			info.hot = true
-			info.main = p.shot(info.rapid,1.0)
-		info.main *= r.magnitude(source)
+			beam = p.shot(info.rapid,1.0)
+		info.laser_damage = beam*r.magnitude(source)
 		beam_live = true
 		beam_at = now+8
 		beam_count += 1
@@ -154,4 +157,5 @@ func impact(u: Unit,point: Vector2,info: Dictionary) -> void:
 	# Count real gun hits. Damage from the blast never calls impact().
 	if red and info.get("hot",false) and r.tick(107,Mod.PISTON_INTERVAL):
 		piston = now
-		fx.blast(point,220,info.main*Mod.piston_ratio(r.quality(107)),"efab72",107,29)
+		var impact: float = info.get("laser_damage",info.main)
+		fx.blast(point,220,impact*Mod.piston_ratio(r.quality(107)),"efab72",107,29)

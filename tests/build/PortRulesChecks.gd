@@ -357,6 +357,158 @@ func layers_and_costs() -> void:
 	blocked.settle()
 	check(blocked.events.balance==40 and blocked.events.payments.is_empty(),"failed reward has no cost")
 
+func crew_timing() -> void:
+	const Board := preload("res://src/ui/DockStrategy.gd")
+	var r := sample([16,124,123,135,33,7,42,59],S.VETERANS)
+	var board := Board.new()
+	board.open(r)
+	check(r.actions.options().is_empty() and board.rows.size()==8,"all eight dock-only models can be inspected but none can be paid for")
+	for i in 8:
+		board._step(r,i)
+		check(board.preview and not r.use_strategy([i]) and r.p.funds==40 and not r.events.has("done"),"invalid medal is free %d"%i)
+	r = sample([86,81,127,95,79,39,125,161],S.VETERANS)
+	board.open(r)
+	for i in 8:
+		board._step(r,i)
+		check([i] in r.actions.options() and board.preview,"combat, mixed and combat relay can be promoted %d"%i)
+		var values: Array = [["1.2","2.4"],["24","48"],["1.5","3"],["15","10"],["+9","+18"],["+4","+8"],["1","2"],["+3","+6"]][i]
+		for value: String in values: check(value in board.preview,"show actual combat difference %s"%value)
+	check("+16" not in Board.medal_effect(r,r.actions.forecast([4])),"no temporary improvement to the launch half")
+	check(r.use_strategy([4]) and r.quality(79)==1 and r.p.funds==39,"the medal waits until settlement")
+	r.leave()
+	check(r.gains.get(79)==8 and r.quality(79)==2 and r.stack_value(79)==18 and not r.slots[4].elite,
+			"normal departure, elite in combat only")
+	r.enter()
+	check(r.quality(79)==1 and not r.events.has("temporary"),"medal expires on return")
+	r = sample([86,86,2,41,39,16,124,125],S.VETERANS)
+	r.uses[39] = 2
+	check([0] in r.actions.options() and [3] in r.actions.options() and [7] in r.actions.options() and not r.use_strategy([1])
+			and not r.use_strategy([2]) and not r.use_strategy([4]),"non-owner, misplaced and exhausted hybrid reject without cost")
+	r.exchange(2,4)
+	check(r.use_strategy([4]) and r.p.funds==39,"correcting the socket restores eligibility")
+	for start: int in [12,13,14,15]:
+		r = sample([16,124,81,86,127],S.GRADUATE,start)
+		board.open(r)
+		board._step(r,0)
+		check(r.actions.forecast([0])=={"remaining":3,"wave":start+3} and ("无法毕业" in board.preview)==(start>12),
+				"last useful start is dock twelve, with no hard ban %d"%start)
+		check(r.use_strategy([0]),"a normal dock item can still graduate")
+		for wave in range(start+1,16):
+			r.leave()
+			r.enter()
+			var done := wave-start
+			if done==3:
+				check(r.slots[0].elite and r.tactics.graduate and r.pending.is_empty() and not r.triples,"permanent elite by wave 15 without discovery")
+				continue
+			var line := Forecast.refit(r,0,8)
+			check(r.actions.graduation()=={"remaining":3-done,"wave":start+3} and ("%d 课"%done) in line
+					and ("%d 课"%done) in Forecast.sale(r,0)[2] and "失去" not in Forecast.refit(r,0,1),
+					"only leaving the fitted set sacrifices the completed lessons")
+			check(r.slots[0].pupil and r.tactics.lessons==done and not r.slots[0].elite,"preview never changes attendance or rank")
+
+func refit_links() -> void:
+	var r := sample([20,32,47,91,2,131,81,115,127],S.SALVAGE)
+	r.tactics.flipped = true
+	check(r.p.shield==108 and r.p.armor==108 and r.actions.battle(S.SALVAGE),"six Vanguard, four Carapace and two Tides")
+	var original := r.stock_rng.state
+	var lost := Forecast.preview(r)
+	var kept := Forecast.preview(r)
+	check(lost.exchange(8,5) and lost.p.shield==54 and not lost.actions.battle(S.SALVAGE)
+			and not lost.actions.before_flip(S.SALVAGE),"losing Vanguard drops conversion without reopening the shop bonus")
+	check(kept.exchange(8,6) and kept.p.advanced(P.WAVE) and kept.actions.battle(S.SALVAGE)
+			and not kept.has(81),"can give up the repair trigger and keep the specialization")
+	check(r.at(5)==131 and r.at(6)==81 and r.at(8)==127 and r.p.shield==108 and r.stock_rng.state==original,
+			"forecast never mutates the loadout or RNG")
+	check("6 → 5" in Forecast.sale(r,5)[2] and "5 → 6" in Forecast.transfer(lost,P.RAM,6)[1],"original single-line sale and transfer counts")
+	check(lost.add_badge(6,P.RAM) and lost.p.shield==108 and lost.actions.battle(S.SALVAGE),"transfer can recover the sixth badge")
+	for id in range(S.FURNACE,S.PRISM+1):
+		r = sample([],id)
+		var t := S.faction(id)
+		var index := 0
+		for n: int in Run.DATA:
+			if t not in Run.DATA[n].tags or P.SEAT in Run.DATA[n].tags: continue
+			r.slots[index] = r.card(n)
+			index += 1
+			if index==6: break
+		r.rebuild()
+		var q := Forecast.departure(r)
+		check(q.actions.battle(id) and not r.tactics.has("flipped"),"first launch forecast is provisional %d"%id)
+		r.tactics.flipped = true
+		check(r.exchange(5,8) and not r.actions.battle(id) and not r.actions.before_flip(id)
+				and not Forecast.departure(r).actions.battle(id),"losing sixth piece suspends the specialization %d"%id)
+		check(r.exchange(8,5) and r.actions.battle(id),"sixth piece restores it %d"%id)
+	r = sample([75,20,32,47,91,81,0,0,57])
+	check(Forecast.sources(r,P.RAM)==Vector3i(5,0,1),"Honor and native badge on the same copy")
+	var last := Forecast.refit(r,0,9)
+	for t in 6: check(P.NAMES[t] in last,"last Honor shows affected core %d"%t)
+	check("6 → 4" in last and Forecast.split_label(r,P.RAM)=="5/0/1","dual contribution is visible")
+	r.exchange(8,6)
+	check(Forecast.sources(r,P.RAM)==Vector3i(5,0,1) and "6 → 5" in Forecast.refit(r,0,9),"second Honor does not double stack")
+	check(r.add_badge(5,P.RAM) and Forecast.sources(r,P.RAM)==Vector3i(5,1,1),"transfer is separate")
+	r = sample([24,24,0,0,0,0,0,0,41,74])
+	check(r.p.active(P.SOLO) and r.p.count_for(P.SOLO)==1,"duplicate Solo model counts once")
+	for i: int in [8,9]:
+		var second := Forecast.preview(r)
+		check(second.exchange(i,2) and not second.p.active(P.SOLO),"second Solo model disables bonus")
+		check(second.sell(2) and second.p.active(P.SOLO),"sale restores single Solo model")
+
+func tide_reservations() -> void:
+	for elite: bool in [false,true]:
+		for funds in range(9):
+			var r := sample([79,135,20,32,2,0,0,0,118])
+			var k := 2 if elite else 1
+			for i: int in [0,1,8]: r.slots[i].elite = elite
+			r.rebuild()
+			r.p.funds = funds
+			var normal := Forecast.departure(r)
+			check(not r.reserving_tide() and r.toggle_tide()==(funds>=2),"hold is opt-in and needs two credits")
+			var plan := Forecast.departure(r)
+			check(r.p.funds==funds and r.uses.is_empty() and r.gains.is_empty(),
+					"forecast and eligibility are read only")
+			if funds==5:
+				check(normal.p.layers[P.FOLD]==6*k and normal.p.layers[P.RAM]==16*k and normal.events.payments=={135:1,118:4},
+						"default ballast then two yard grants")
+				check(plan.p.layers[P.FOLD]==14*k and plan.p.layers[P.RAM]==8*k and plan.events.payments=={135:1,118:2},
+						"reserve transfers exactly one purchase to Low Tide")
+			if funds==2: check(plan.events.payments.is_empty() and plan.p.layers[P.FOLD]==8*k,"no paid launch eats the reserve")
+			if funds>=7: check(normal.gains==plan.gains and normal.events.payments==plan.events.payments,"both plans saturate together")
+			r.leave()
+			check(r.p.layers==plan.p.layers and r.events.balance==plan.events.balance and r.events.payments==plan.events.payments
+					and r.p.funds==0 and (funds<2 or r.events.balance>=2),"actual departure matches the forecast")
+			r.enter()
+			check(not r.reserving_tide(),"no hold carried to the next port")
+	var r := sample([79,135,20,32,2,0,0,0,118])
+	r.p.funds = 5
+	check(r.toggle_tide() and r.pay(4),"a hold never freezes shop credit")
+	r.settle()
+	check(r.events.payments=={135:1} and not r.gains.has(79) and r.events.balance==0,"underfunded hold falls back to normal order")
+	r = sample([135,124,79],S.RELAUNCH)
+	r.slots[1].elite = true
+	r.p.funds = 4
+	check(r.use_strategy([0]) and r.toggle_tide(),"stack both repeat sources")
+	r.settle()
+	check(r.events.balance==2 and r.events.payments=={135:2} and r.gains[135]==12 and r.gains[79]==8
+			and r.events.repeats=={135:1},"even an elite relay and a strategy cannot spend held credits")
+	r = sample([118,124,79,2,20],S.RELAUNCH)
+	r.p.funds = 3
+	check(r.use_strategy([0]) and r.toggle_tide(),"protect against a two-credit repeat")
+	r.settle()
+	check(r.gains=={79:8} and not r.events.has("repeats") and r.events.balance==3,"failed first launch cannot be repeated")
+	r = sample([79,124],S.RELAUNCH)
+	r.p.funds = 2
+	check(r.use_strategy([0]) and r.toggle_tide(),"repeat the free grant")
+	r.settle()
+	check(r.events.balance==2 and r.gains[79]==24,"a successful free Low Tide can still repeat")
+	r = sample([79,135])
+	r.p.layers[P.FOLD] = 998
+	check(not r.toggle_tide(),"earlier producer fills the last layer before Low Tide")
+	r.p.funds = 2
+	check(r.toggle_tide() and r.toggle_tide() and not r.reserving_tide(),"user can enable and cancel when holding would avoid the cap")
+	r.p.layers[P.FOLD] = 999
+	check(not r.toggle_tide(),"a capped grant cannot reserve")
+	r = sample([0,0,0,0,0,0,0,0,79])
+	check(not r.toggle_tide(),"storing Low Tide never reserves funds")
+
 func layers_of_rules() -> void:
 	const Ship := preload("res://src/rules/ShipStats.gd")
 	const Factions := preload("res://src/factions/FactionStats.gd")
@@ -414,6 +566,9 @@ func strategy_orders() -> void:
 		check(r.strategy==id and r.defense_limit()==S.limit(id) and r.defense==r.defense_limit(),"standard settlement %d"%id)
 
 func _ready() -> void:
+	crew_timing()
+	refit_links()
+	tide_reservations()
 	strategy_orders()
 	layers_of_rules()
 	layers_and_costs()

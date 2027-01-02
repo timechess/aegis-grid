@@ -10,14 +10,14 @@ const INLINE := {
 	S.TRAIN:[1], S.RELAUNCH:[3], S.RETEST:[1], S.VETERANS:[1], S.CROSS:[25,12],
 	S.FIREPOWER:[2,16], S.FOCUS:[5], S.REQUISITION:[3,1], S.RELIEF:[4,8,12],
 	S.GRADUATE:[3], S.COPY:[5,10], S.BARRIER:[3,9], S.SALVAGE:[50],
-	S.FURNACE:[1,45], S.DELIVERY:[2,8], S.ANALYSIS:[1,65], S.FORECAST:[50], S.PRISM:[2,8,4]
+	S.FURNACE:[1,45], S.DELIVERY:[2,8,25], S.ANALYSIS:[1,10,65], S.FORECAST:[50], S.PRISM:[2,8,4]
 }
 # English spells out the ordinal, or expresses a fraction as a percentage.
-const TRANSLATED := {S.FIREPOWER:[16,2]}
+const TRANSLATED := {S.FIREPOWER:[16,2],S.ANALYSIS:[1,65,10]}
 # Distances, thresholds and timings not stored in the module catalogue.
 const NOTES := {
 	4:[1],35:[260],39:[1],41:[40],46:[60],47:[2,4],50:[1],52:[0.2,12,60,9,48,10],
-	59:[6],60:[2],62:[1,2],72:[12,0.25],74:[3,0.2],79:[1],81:[220],85:[6,44,240],87:[140,290],
+	55:[10],59:[6],60:[2],62:[1,2],72:[12,0.25],74:[3,0.2],79:[1,2],81:[220],85:[6,44,240],87:[140,290],
 	88:[4],89:[360],90:[10,180],91:[0,240,160,400,18,54,328,688],96:[1],97:[165],98:[0.4],99:[0.4,0.2,6,36,240],
 	101:[4],104:[0.25],106:[400,800],107:[220],109:[230],112:[232,92],115:[0.4,1,6,9],
 	118:[4],119:[1],120:[0.3],125:[5],126:[12,58,240],128:[75],148:[120,360,1,240,600],150:[2,1,180],

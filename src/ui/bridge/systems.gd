@@ -119,7 +119,10 @@ func equipment() -> void:
 		elif j<Settings.MASTER or j in [Settings.CAPTIONS,Settings.ASSISTANT]:
 			var value:String=opts[j] if j<Settings.MASTER else Settings.audio_option(j,d)
 			if disabled:label(1440,y,value,23,Dim,295,2)
-			else:label(1440,y,"‹    "+value+"    ›",23,Ice if adv else Lit,295,2)
+			else:
+				label(1466.,y,value,23,Ice if adv else Lit,243.,1)
+				for side: int in [-1,1]:
+					Navigation.paint(self,Vector2(1587.+side*137.,y-8.),"step",18.,Ice if adv else Dim,adv,side<0)
 		else:
 			var off:=d.muted or (j==6 and d.music_off)
 			for z in 24:

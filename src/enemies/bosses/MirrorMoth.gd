@@ -12,6 +12,7 @@ var fold := 0.0
 var flicker := 0.0
 var trails: Array[Vector2] = []
 var shattered := false
+var inverted := false
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
@@ -26,6 +27,12 @@ func cleanup(d: Variant) -> void:
 	trails.clear()
 	fold = 0
 	shattered = false
+
+func hint() -> String:
+	if empowered and stun<=0 and transition<=0:
+		if inverted: return Msg.ace_inverted
+		if action=="swap" and skill_tick>windup+27: return Msg.ace_normal_twin
+	return super.hint()
 
 func phase_attack(d: Variant, pilot: Vector2) -> void:
 	origin = core.p
@@ -92,6 +99,7 @@ func next_skill(d: Variant) -> void:
 	if path in ["twin","swap"]:
 		if path=="twin": cast(path,Msg.mirror_moth_twin_return,Msg.mirror_moth_shatter_the_blue_image_to_stagger,73,232)
 		else: cast(path,Msg.mirror_moth_exchange,Msg.mirror_moth_avoid_the_swap_path_then_pursue,85,197)
+	if path in ["twin","swap"] or inverted:
 		twin = summon(d,"twin",finish)
 		twin.face = -bearing
 		twin.guard = 22
@@ -144,6 +152,15 @@ func execute(d: Variant, _ship: Model) -> void:
 				if f%3==0: trails.append(core.p)
 				if twin: twin.p = -core.p
 			if f==windup+28:
+				if empowered and twin and twin.hp>0:
+					# Preserve the two visible trajectories. The continuing HP bar
+					# changes colour and position, the other hull can be shattered.
+					inverted = not inverted
+					var end := core.p
+					core.p = twin.p
+					twin.p = end
+					core.prev = core.p
+					twin.prev = twin.p
 				core.exposed = 72
 				flare(d,core.p,axis(core.p,focus),turn)
 				if twin and twin.hp>0: flare(d,twin.p,-bearing,-turn,false)
@@ -170,7 +187,9 @@ func execute(d: Variant, _ship: Model) -> void:
 			if f==190: core.exposed = 48
 
 func part(_d: Variant, u: Unit, _ship: Model) -> void:
-	if u.k=="twin": u.face = -core.face
+	if u.k!="twin": return
+	u.face = -core.face
+	if inverted and action!="swap": u.p = -core.p
 
 func destroyed(d: Variant, u: Unit) -> void:
 	if u.k!="twin": return

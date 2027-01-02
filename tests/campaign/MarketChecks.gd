@@ -53,6 +53,9 @@ func subsets(start: int, stop: int, size_: int) -> Array:
 # Compute the expected rule from the full list, independently of tag order.
 func pools() -> void:
 	var combinations := 0
+	var stranded := 0
+	var films_removed := 0
+	var etch_bans := 0
 	var minimum := Run.DATA.size()
 	var maximum := 0
 	var carry := 0
@@ -66,6 +69,16 @@ func pools() -> void:
 				return
 			var r := Run.new()
 			r.set_bans(banned)
+			var targets := [10,16,122,132,139,145].filter(func(n: int) -> bool: return n not in r.blocked)
+			var enabled := not targets.is_empty()
+			if P.ETCH in banned: etch_bans += 1
+			if not enabled:
+				stranded += 1
+				if 123 not in r.blocked: films_removed += 1
+			if Run.Stock.replay_targets(banned)!=targets or Run.Strategy.selectable(Run.Strategy.RETEST,banned)!=enabled \
+					or r.in_supply(123)!=(enabled and 123 not in r.blocked) or not r.in_supply(28):
+				check(false,"permanent replay and neutral voucher eligibility %s"%[banned])
+				return
 			for t: int in banned:
 				var excluded: int = r.excluded[t].size()
 				if t<6 and excluded!=[13,13,12,13,13,13][t]:
@@ -93,6 +106,7 @@ func pools() -> void:
 					return
 	check(largest==11 and 360.0/largest>=30,"densest minor exclusion list fits the panel")
 	check(combinations==4200 and carry>0,"all choices of three majors and four minors")
+	check(etch_bans==2100 and stranded==28 and films_removed==24,"only stranded films removed from otherwise valid supply")
 	check(minimum==81 and maximum==95,"restricted supply includes all six consumables")
 	print("Market pools ",combinations," inventories, ",minimum,"..",maximum," models, ",carry," retained restricted minors")
 
@@ -444,7 +458,40 @@ func clearance() -> void:
 	sale = r.sell(8)
 	check(sale.clearance=={P.ETCH:7} and r.p.layers[P.ETCH]==11,"a second sale trigger cannot inflate the clearance line")
 
+func replay_supply() -> void:
+	var r := Run.new()
+	r.set_bans([1,2,3,6,9,11,16])
+	check(not r.choose_strategy(Run.Strategy.RETEST) and not r.strategy and r.choose_strategy(Run.Strategy.SALVAGE),
+			"zero replay targets disallow Retest but a restricted specialization remains a manual choice")
+	r.enter()
+	r.tier = 2
+	var old := r.offers.duplicate()
+	var stock: int = r.pool[123]
+	r.replace_offer(0,123)
+	r.reward(123)
+	check(r.offers==old and r.pool[123]==stock and not r.at(8) and not r._discoverable(123)
+			and 123 not in r.eligible_cards(2,[],[],true) and 123 not in r.faction_stock(P.PAY)[1],
+			"shop, targeted shelf, discovery and rewards all omit a stranded film")
+	r.slots[0] = r.card(123)
+	r.rebuild()
+	check(r.has(123) and r.belongs(0,P.PAY) and 0 not in r.recast_targets(),"legacy film retains both badges without minting new copies")
+	r = Run.new()
+	r.set_bans([1,2,3,6,9,10,11])
+	r.pool[145] = 0
+	check(r.choose_strategy(Run.Strategy.RETEST) and Run.Stock.replay_targets(r.bans)==[145]
+			and Forecast.replay_list(r).contains(L.module_text(145,"name")),"one sold-out model still permits Retest")
+	r.enter()
+	check(r._discoverable(123) and 123 in r.eligible_cards(2),"film allowed before reaching tier two")
+	r.leave()
+	r.enter()
+	r.slots[8] = r.card(145)
+	r.rebuild()
+	var funds := r.p.funds
+	check(r.use_strategy([8]) and r.p.layers[P.SHARE]==4 and r.p.funds==funds-1 and not r.use_strategy([8]),
+			"one credit, once, cargo allowed on even dock")
+
 func _ready() -> void:
+	replay_supply()
 	bridges()
 	star_chart()
 	consumable_sources()

@@ -23,7 +23,7 @@ func _fit() -> void:
 	scatter.set_shader_parameter("extent",size)
 	RenderingServer.canvas_item_set_custom_rect(fragments.get_canvas_item(),true,Rect2(Vector2.ZERO,size))
 
-func expose(panel: Texture2D) -> void:
+func expose(panel: Texture2D, settling := false) -> void:
 	if not fragments.multimesh:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_2D
@@ -33,6 +33,8 @@ func expose(panel: Texture2D) -> void:
 		for i in COUNT: batch.set_instance_transform_2d(i,Transform2D.IDENTITY)
 		fragments.multimesh = batch
 	texture = panel
+	sheet.set_shader_parameter("settling",settling)
+	scatter.set_shader_parameter("settling",settling)
 	scatter.set_shader_parameter("panel",panel)
 	advance(0.)
 	show()

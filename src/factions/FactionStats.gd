@@ -144,9 +144,11 @@ func compile_stats() -> void:
 	extra = mini(VOLLEY_MAX,volley/VOLLEY_STEP) if effect_advanced(VOLLEY) else 0
 	duration = TIME_PULSE if active(TIME) else BASE_PULSE
 	var ash := effect_layers(ASH)
-	trail = neutral*(1.06+0.009*ash) if effect_active(ASH) else neutral
+	# Keep the Solo and Ember bonuses before Comet converts the trail to a jet.
+	base_trail = neutral*(1.06+0.009*ash) if effect_active(ASH) else neutral
 	durability = roundi(65+0.65*ash) if effect_active(ASH) else TRAIL_HP
 	life = TRAIL_TICKS
+	trail = base_trail
 	if active(FLAME):
 		trail *= (1.40+2.45*major_scale(FLAME))*(1.30 if advanced(FLAME) else 1.0)
 

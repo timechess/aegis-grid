@@ -15,6 +15,8 @@ var visible_from := 0
 var duration: int
 var age := 0
 var spent := false
+var independent := false
+var period := 0
 var carried := false
 # A sliding piston and the solid plate it becomes share a single contact.
 # Only the moving face points to its plate, so there is no reference cycle.

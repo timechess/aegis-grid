@@ -83,7 +83,8 @@ func arrange(run: Run) -> void:
 		group.append(t)
 		stock[t] = []
 	for n: int in Run.DATA:
-		for t: int in run.available_tags(n): stock[t].append(n)
+		if run.in_supply(n):
+			for t: int in run.available_tags(n): stock[t].append(n)
 	for i in major.size():
 		var p := (ORIGIN+Vector2.from_angle(-PI*.5+(i-(major.size()-1.)*.5)*STEP)*RADIUS).round()
 		place(major[i],p,Vector2(178,115),Vector2(356,364))
@@ -298,7 +299,7 @@ func _secondaries(c: Variant) -> void:
 
 func _manifest(c: Variant) -> void:
 	c.legend(Vector2(86,188),Msg.ban_panel_removed,37,196.)
-	c.number(Vector2(308,187),"%02d"%c.run.blocked.size(),42,99.,CUT)
+	c.number(Vector2(308,187),"%02d"%c.run.excluded_count(),42,99.,CUT)
 	var col := 0
 	for t: int in c.run.bans:
 		var x := COL_X+col*PITCH
@@ -337,7 +338,7 @@ func _readout(c: Variant,manifest: bool) -> void:
 	c.beam(Vector2(x,914),Vector2(end,914),1.4,Color(ICE,.68),Color(ICE,0.))
 	if t<0:
 		c.label(x,962.,Msg.ban_panel_run_pool,24,ICE,248.)
-		c.label(x,1003.,L.msg("ban_panel_modules_available")%(Run.DATA.size()-c.run.blocked.size()),22,PAPER,279.)
+		c.label(x,1003.,L.msg("ban_panel_modules_available")%(Run.DATA.size()-c.run.excluded_count()),22,PAPER,279.)
 		var dx := (end-x-297.)/6.
 		for tier in range(1,7):
 			var at := Vector2(x+326.+dx*(tier-1),977.)

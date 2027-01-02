@@ -53,7 +53,7 @@ func background(title: String) -> void:
 func page_arrow(at: Vector2,action: String,side: int) -> void:
 	var over := hot(Rect2(at-Vector2(47,35),Vector2(94,70)),action)
 	if over: glass.halo(at,60,45,Color(COOL,.18))
-	glass.arrow(at+Vector2(side*3. if over else 0.,0.),WHITE if over else COOL,side)
+	glass.nav_mark(at+Vector2(side*2. if over else 0.,0.),"page",WHITE if over else COOL,38.,over,side<0)
 
 func handle(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:

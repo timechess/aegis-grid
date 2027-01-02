@@ -234,7 +234,6 @@ func archived_trials() -> void:
 		check(not Snapshot.valid(invalid),"a lower difficulty build cannot resume")
 		var other := Run.new()
 		check(not Run.BossRush.new().start(other,invalid.loadout) and not other.rush,"a lower difficulty build cannot launch")
-		check(not Run.BossRush.new().start(other,invalid.loadout,"K") and not other.rush,"practice also requires a hard clear")
 	var legacy := opener.duplicate(true)
 	legacy.erase("loadout")
 	check(Snapshot.restore(legacy)!=null,"existing trial checkpoints remain readable")
@@ -250,6 +249,7 @@ func archived_trials() -> void:
 	lab.campaign = duplicate
 	lab.flow.launch(duplicate.voyage)
 	lab.duel.armor -= 110.
+	lab.duel.pulse_cost = 31.125
 	lab.fx.cooldown[19] = lab.tick+84
 	duplicate.rush.finish(duplicate,lab.ship,lab.duel)
 	var after := Snapshot.capture(duplicate,"interval")
@@ -260,6 +260,15 @@ func archived_trials() -> void:
 		lab.campaign = restored
 		lab.flow.launch(restored.voyage)
 		check(lab.fx.cooldown.get(19)==84 and lab.duel.armor==after.transition.armor and lab.duel.shield==after.transition.shield,"handoff preserves remaining cooldown and actual resources")
+		check(lab.duel.pulse_cost==31.125,"restore the precise activation cost across bosses")
+		var old := after.duplicate(true)
+		old.transition.erase("pulse_cost")
+		check(Snapshot.valid(old),"older saves with only duration and ticks remain valid")
+		lab.restore_trial(old.transition)
+		check(lab.duel.pulse_cost==old.transition.base_ticks*100./old.transition.duration,"recover the old tick-based amount")
+		for invalid_cost: Variant in [-0.5,100.5,NAN,"25"]:
+			old.transition.pulse_cost = invalid_cost
+			check(not Snapshot.valid(old),"reject an invalid activation cost")
 	after.transition.armor = duplicate.p.armor+1.
 	check(not Snapshot.valid(after),"reject armor above this build's cap")
 	lab.queue_free()
@@ -293,9 +302,7 @@ func circuit() -> void:
 			check(plan.hp(boss)==hp and plan.total==hp,"hull grows after seven wins")
 			var damage: float = reference.damage(boss)*(1.0+0.10*(7*lap+i))
 			check(is_equal_approx(plan.damage(boss),damage),"damage grows after every win")
-			var retry := Run.new()
-			Run.BossRush.new().start(retry,fit,boss,r.rush.cleared)
-			check(retry.voyage.hp(boss)==hp and is_equal_approx(retry.voyage.damage(boss),damage),"practice matches the fight")
+			check(r.rescues==0 and not r.redeem(),"a trial never grants a rematch")
 			r.rush.cleared += 1
 			r.rush.next_fight(r)
 

@@ -22,6 +22,12 @@ func begin(seed_number: int,count := 4) -> Room:
 	return r
 
 func play() -> void:
+	var empty := begin(478)
+	empty.s.bans = [1,2,3,6,9,11,16]
+	check(not act(empty,empty.strategy_turn(),"strategy",[S.RETEST]),"no manual Retest without an obtainable model")
+	const Routes := preload("res://src/coop/Routes.gd")
+	check(not Routes.eligible_reward(123,2,empty.s.bans) and Routes.eligible_reward(123,2,[1,2,3,6,9,10,11]),
+			"joint rewards use permanent film eligibility")
 	var r := begin(33)
 	var order: Array = r.s.draft.turns.duplicate()
 	var bans: Array = r.s.bans.duplicate()
@@ -91,7 +97,7 @@ func randomize_drafts() -> void:
 			r.step(r.due)
 			var card: int = r.s.pilots[seat].strategy
 			choices[card] = true
-			check(S.valid(card) and S.faction(card) not in r.s.bans,"random draw has a route")
+			check(S.selectable(card,r.s.bans) and S.faction(card) not in r.s.bans,"random draw has a route")
 			check(Room.readable(r.s,seat) and r.s.pilots[seat].life==S.limit(card),"full starting line per random choice")
 	check(orders.size()>=20 and choices.size()==S.candidates([]).size(),"varied seat and card order")
 

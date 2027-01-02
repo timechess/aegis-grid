@@ -71,19 +71,23 @@ func dodge(parry: bool,point := Vector2.INF) -> void:
 
 func defer_damage(amount: float) -> float:
 	if amount<=0 or lab.duel.pulse<=0: return amount
+	var d: Variant = lab.duel
+	# Reserve raw damage in module order. Book only the marginal loss of
+	# each slice, leaving the raw immediate portion for Duel.hurt.
 	if r.has(76):
-		var delayed := amount*level(76,0.5,0.75)
-		deferred += delayed
-		amount -= delayed
+		var remainder := amount*(1.0-level(76,0.5,0.75))
+		deferred += d.hit_loss(amount)-d.hit_loss(remainder)
+		amount = remainder
 	if not eligible(119) or owed>0: return amount
 	start(119)
-	owed = minf(amount,level(119,18,30))
+	var immediate := maxf(0.0,amount-level(119,18,30))
+	owed = d.hit_loss(amount)-d.hit_loss(immediate)
 	due = now+240
 	receipts = 0
 	lab.fx.glow(ship.pos,ship.pos,"cea5ff",108,24,119)
 	lab.fx.rays.back().first = true
 	lab.fx.accent("receipt_draw")
-	return amount-owed
+	return immediate
 
 func collect() -> void:
 	if owed<=0 or now<due: return
@@ -276,7 +280,7 @@ func imprint() -> void:
 		target.etch.apply(target.p.direction_to(volley.origin),p.etch_limit())
 		lab.fx.growth.etched(target)
 		spread(target)
-		ray.first = lab.fx.damage(target,volley.amount,volley.origin)
+		ray.first = lab.fx.damage(target,volley.amount,volley.origin,"laser_resist")
 
 func reset_batch() -> void:
 	batch = lab.sector.batch_id

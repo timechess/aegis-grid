@@ -66,6 +66,49 @@ func vouchers() -> void:
 	r.sell(9)
 	check(r.at(9)==28 and r.waiting.is_empty(),"queued recast enters the next free slot")
 
+func double_sample() -> void:
+	var r := Run.new()
+	r.set_bans([1,2,3,6,9,11,16])
+	check(r.choose_strategy(S.COPY) and 28 not in r.blocked,"Recast Order is neutral even when Etch is restricted")
+	r.enter()
+	r.slots[0] = r.card(1)
+	r.slots[0].added = [P.FOLD]
+	for i in range(8,18): r.slots[i] = r.card(5)
+	r.rebuild()
+	var supply: int = r.pool[28]
+	for wave in range(2,12):
+		r.leave()
+		r.enter()
+		check(r.waiting.size()==wave/5 and not r.expiring_rewards() and r.pool[28]==supply,"defer only the two tagged gifts %d"%wave)
+	var saved := Save.capture(r,"dock")
+	var bad := saved.duplicate(true)
+	bad.waiting[0].stock = true
+	check(not Save.valid(bad),"a tagged strategy gift cannot also be a stock purchase")
+	bad = saved.duplicate(true)
+	bad.waiting[0].id = 10
+	check(not Save.valid(bad),"the gift exemption never applies to a restricted model")
+	r = Save.restore(saved)
+	check(r!=null and r.waiting.size()==2 and r.waiting.all(func(item: Dictionary) -> bool: return item.get("sample",false)),
+			"two pending gifts survive the checkpoint")
+	if not r: return
+	r.sell(8)
+	r.sell(9)
+	check(r.at(8)==28 and r.at(9)==28 and r.waiting.is_empty() and r.stock_count(8)==0 and r.stock_count(9)==0
+			and r.slots[8].get("sample",false) and r.tags(8).is_empty(),"gifts consume two slots and no supply or badges")
+	saved = Save.capture(r,"dock")
+	check(Save.valid(saved),"delivered samples can be saved again")
+	saved.events.reserve_tide = 2
+	check(not Save.valid(saved),"reservation is a switch and cannot override the amount to hold")
+	r.slots[10] = r.card(10)
+	r.slots[11] = r.card(5,true)
+	check(not r.recast(8,9) and not r.recast(8,10) and not r.recast(8,11) and r.at(8)==28,
+			"stored, restricted and elite targets do not burn a gift")
+	var spent := r.spent
+	var prior: int = r.pool[1]
+	check(r.recast(8,0) and not r.belongs(8,P.FOLD) and r.stock_count(8)==0,"copy receives no added badge")
+	check(r.recast(9,0) and r.slots[0].elite and r.triples==1 and r.spent==spent and r.pool[1]==prior,
+			"second free copy can merge without a purchase")
+
 func neutral_hold() -> void:
 	var r := dock([42,59,1,0,0,0,0,0,42,59,28])
 	var baseline := dock([0,0,1])
@@ -285,13 +328,13 @@ func revised_combat() -> void:
 	equip([101])
 	fx.heat.anneal()
 	var shot: Dictionary = fx.fire(Z,R,false,false,false,10.0)
-	check(shot.get("laser")==101 and shot.main==11,"annealed shot")
+	check(shot.get("laser")==101 and shot.main==10 and shot.laser_damage==11,"annealed shot")
 	fx.laser(shot)
 	check(a.hp==2989 and b.hp==2989,"pierce both hulls")
 	equip([85])
 	fx.guns.pierce_end = 300
 	shot = fx.fire(Z,R,false,false,false,10.0)
-	check(shot.get("laser")==85 and shot.main==20,"overheat shot")
+	check(shot.get("laser")==85 and shot.main==10 and shot.laser_damage==20,"overheat shot")
 	fx.laser(shot)
 	check(a.hp==2980 and b.hp==2980,"pierce both hulls after heat lock")
 	equip([104,166,34])
@@ -317,6 +360,7 @@ func revised_combat() -> void:
 	check(p.layers[P.FLAME]==4 and p.layers[P.FUEL]==2,"dash crossing and fuel")
 
 func _ready() -> void:
+	double_sample()
 	start_lab()
 	vouchers()
 	consumables()

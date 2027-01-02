@@ -47,6 +47,14 @@ func record(tag: String) -> void:
 func returning() -> bool:
 	return now<return_until
 
+# A solid deflection can be steered out of even when the hull took no
+# damage. Only impact() can put a hit on the chain or refresh a target.
+func open_redirect(ship: Variant) -> void:
+	waiting_dir = Vector2.ZERO
+	return_until = -1
+	redirect = now+RETURN_WINDOW
+	ship.boost_cd = 0
+
 func cancel_redirect() -> void:
 	waiting_dir = Vector2.ZERO
 	redirect = -1
@@ -72,7 +80,8 @@ func begin(ship: Variant, push: Vector2, shielded := true, rapid := false) -> Ve
 	if push!=Vector2.ZERO:
 		redirect_press = now
 		waiting_dir = push.normalized()
-	if waiting_dir.is_zero_approx() or now-last_ram<KICK_STEPS: return Vector2.ZERO
+	var kick_at := redirect-RETURN_WINDOW
+	if waiting_dir.is_zero_approx() or now-kick_at<KICK_STEPS: return Vector2.ZERO
 	if not ship.can_ignite(rapid):
 		waiting_dir = Vector2.ZERO
 		return Vector2.ZERO
@@ -80,7 +89,8 @@ func begin(ship: Variant, push: Vector2, shielded := true, rapid := false) -> Ve
 	waiting_dir = Vector2.ZERO
 	redirect = -1
 	redirected = true
-	return_until = now+RETURN_FLIGHT
+	# Only a launch off a scored hit can bypass the same-hull cooldown.
+	return_until = now+RETURN_FLIGHT if last_ram==kick_at else -1
 	dash_echo = now+16
 	record(Msg.pilot_flow_relaunch)
 	return direction
@@ -142,10 +152,7 @@ func impact(d: Variant, ship: Variant, id: int, axis: Vector2) -> bool:
 	chain = next
 	peak_chain = maxi(peak_chain,chain)
 	dash_echo = now
-	waiting_dir = Vector2.ZERO
-	return_until = -1
-	redirect = now+RETURN_WINDOW
-	ship.boost_cd = 0
+	open_redirect(ship)
 	if not d.ramming: return true
 	record(Msg.pilot_flow_precision_ram if perfect else Msg.pilot_flow_ram)
 	if chain>1: record(Msg.flight_style_chain_launch)

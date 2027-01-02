@@ -1,4 +1,4 @@
-extends "Arsenal.gd"
+extends "TrialSignals.gd"
 const Kite := preload("res://src/enemies/bosses/SunKite.gd")
 const Clock := preload("res://src/enemies/bosses/LastHour.gd")
 const Wyrm := preload("res://src/enemies/bosses/SkyWyrm.gd")
@@ -11,6 +11,7 @@ func draw(canvas: Node2D, d: Variant, top: bool, blend := 1.0) -> void:
 	c = canvas
 	t = (d.time-1.0+weight)/60.0
 	if d.intro or d.finished: return
+	if top and d.trial: _trial_signals(d)
 	for z: Zone in d.zones:
 		if z.expired() or z.age<z.visible_from: continue
 		if z.tag=="solar" and z.age<z.windup: continue
@@ -20,12 +21,12 @@ func draw(canvas: Node2D, d: Variant, top: bool, blend := 1.0) -> void:
 			passage(family,d.boss.phase,z,weight,steady)
 		if top and z.tag=="phase_J" and d.craft: shelter_bubble(z,d.craft.pos,steady)
 		if not top and z.tag=="tide" and z.shape==Zone.Shape.RAIL: tide_path(z)
-		if not top and z.active() and z.tag in ["sun_pass","phase_K"]:
+		if not top and z.active() and z.tag in ["sun_pass","phase_K","sun_return"]:
 			pass_head(z,"K",HOT.K)
 		if top and z.age<z.windup and z.shape in [Zone.Shape.LANE,Zone.Shape.BAND,Zone.Shape.SHELTERS]:
 			safe_rim(z,d.half_size)
 		if top!=z.active(): continue
-		if top and z.tag in ["sun_pass","phase_K"]:
+		if top and z.tag in ["sun_pass","phase_K","sun_return"]:
 			leading_edge(z)
 			continue
 		var fade := 1.0-smoothstep(0,15,z.age-z.duration-z.windup)
@@ -148,6 +149,9 @@ func phase_wash(z: Zone, half: Vector2, hot: bool, tint: Color, r: float) -> voi
 			crest("D",center,33,Color(SEA,0.72*alpha))
 
 func disk(z: Zone, hot: bool, color: Color, r: float) -> void:
+	if z.tag in ["pursuit","shrapnel","scorch"]:
+		_trial_disk(z)
+		return
 	var w := z.width
 	var key := "D" if z.tag=="furnace" else "O" if z.tag=="heartbeat" else ""
 	if z.spent or z.age>=z.windup+z.duration:
@@ -328,6 +332,9 @@ func wyrm(w: Wyrm) -> void:
 				sigil(u.at(weight),u.radius+24*(1-progress),CHERRY,t)
 
 func tentacles(j: Jelly, d: Variant) -> void:
+	if j.time-j.swap_time<26:
+		_exchange_wake(j.swap_from,j.time-j.swap_time,false)
+		_exchange_wake(j.core.at(weight),j.time-j.swap_time,true)
 	for u: Unit in d.units:
 		if u.k!="pearl" or u.hp<=0: continue
 		var normal := j.core.at(weight).direction_to(u.at(weight)).orthogonal()*(38*sin(t*3+u.joint))

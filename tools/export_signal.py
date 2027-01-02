@@ -53,28 +53,12 @@ def build_binary(engine, target, folder):
 
 def build(editor, output, work):
     output = export.output_directory(output)
-    version = export.project_version(export.ROOT)
     engine = prepare(editor, work / "source")
     archives = []
     for target in ("windows", "linux"):
         folder = work / target
         entry = build_binary(engine, target, folder)
-        for name in ("GODOT_LICENSE.txt", "GODOT_COPYRIGHT.txt"):
-            shutil.copyfile(export.ROOT / "docs/licenses" / name, folder / name)
-        shutil.copyfile(export.ROOT / "LICENSE", folder / "LICENSE.txt")
-        (folder / "Readme.txt").write_text(
-            f"星轨协议 {version}  ·  私有信令工具  /  Private signaling\n\n"
-            f"  ./{entry.name} --headless -- 9076\n\n"
-            "不指定端口时使用 9076。自律房间请追加 --autopilot。\n"
-            "只在服务机运行。局域网开房和普通玩家都不需要安装此工具。\n"
-            "仅监听 127.0.0.1。跨网请将自己的 WSS 地址反向代理到此端口，支持 WebSocket 升级。\n"
-            "把相同的信令地址填入各端的 squad.cfg。NAT 穿透与中继另配 STUN / TURN。\n"
-            "只协助建立连接，不接收战斗或观战数据。按 Ctrl+C 停止。\n\n"
-            "Run on the service host only. LAN games need no installation. Bind is loopback only.\n"
-            "The default port is 9076. Add --autopilot for Autopilot rooms.\n"
-            "Proxy your WSS endpoint to 127.0.0.1 with WebSocket upgrades enabled. Set the same\n"
-            "endpoint in squad.cfg on all clients. Configure STUN and TURN separately if needed.\n"
-            "Carries signaling only. Stop with Ctrl+C.\n", encoding="utf-8-sig")
+        export.add_licenses(folder)
         archive = work / f"Aegis-Signal-{export.TARGETS[target][2]}.zip"
         export.package(folder, archive, entry)
         archives.append(archive)

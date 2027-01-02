@@ -21,8 +21,10 @@ func _limits(n: int,i: int,elite: bool) -> String:
 func _status(i: int) -> String:
 	var n := r.at(i)
 	if not n: return ""
+	if n==28 and r.slots[i].get("sample",false): return L.msg("sample_gift")
 	var owner: int = r.owners.get(n,-1)
 	if owner>=0 and owner!=i: return L.fmt(Msg.dock_active_copy,[Dialog.berth(owner)])
+	if n==79 and owner==i and r.reserving_tide() and r.p.funds<2: return L.msg("tide_short")
 	if Run.EFFECT_SLOT.has(n) and (i>=8 or i>>1!=Run.EFFECT_SLOT[n]):
 		return L.fmt(Msg.build_panel_fit_in_slot,[Run.PART[Run.EFFECT_SLOT[n]]])
 	if n in Run.DIRECTED:
@@ -124,12 +126,13 @@ func part_page() -> void:
 
 func _slot_control(b: Rect2,slot: int,pt: int) -> bool:
 	if c.read_only: return false
-	var action := Dialog.slot_action(r,slot)
+	var action: String = c.tide_action if r.at(slot)==79 and r.owns_slot(slot) else Dialog.slot_action(r,slot)
 	if action.is_empty(): return false
 	var label := Msg.dock_pick_target
 	match r.at(slot):
 		18: label = Msg.dock_switch_reward
 		59: label = Msg.dock_pick_source
+		79: label = Msg.tide_cancel if r.reserving_tide() else Msg.tide_enable
 		28,Run.TRANSFER: label = Msg.dock_use
 	var over := button(b,action,label,"target",MINT,pt)
 	var start := b.position+Vector2(9.,b.size.y*.5+21.)
@@ -465,6 +468,13 @@ func module_page(current: int,slot: int,elite: bool) -> void:
 		var notes := Effects.effect_lines(Effects.rule_text(current),width,22)
 		for i in notes.size(): write(Vector2(x,notes_y+i*33.),notes[i],22,width,PALE)
 		var context := Forecast.mode(r,current)
+		if current==123:
+			var row := notes_y+notes.size()*33.
+			for line: String in Effects.effect_lines(Forecast.replay_list(r,true),width,21):
+				write(Vector2(x,row),line,21,width,ICE)
+				row += 29.
+			if context: write(Vector2(x,row),context,21,width,DIM)
+			context = ""
 		if current==72 and not r.has(72): context = Forecast.spark_preview(r,elite)
 		if context:
 			write(Vector2(x,notes_y+28.+notes.size()*33.),context,21,width,DIM)

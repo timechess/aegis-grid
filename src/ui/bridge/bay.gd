@@ -205,6 +205,8 @@ func _trial_dial() -> void:
 	var fit:Dictionary=flow.session.trial_builds[selected]
 	_trial_hull(fit,sigil,tone,settle,lift)
 	_trial_gear(fit,settle)
+	if trial_latched():
+		tag(mid.x-320.,mid.y+419.,localize(Msg.ace_advance),24,Ice,640.,1)
 	if total<=1:return
 	# The limb arrives below the index. Let its bright edge pass first.
 	var opacity:=1. if prefs.steady else smoothstep(.235,.339,tick-enter_time)

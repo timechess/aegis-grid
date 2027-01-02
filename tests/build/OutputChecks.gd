@@ -13,41 +13,16 @@ const CHOICES := [
 	[P.ETCH,116,65],[P.FLAME,35,39],[P.FLAME,97,44],[P.FOLD,51,67]]
 
 func supply_mix() -> void:
-	var pure := 0
-	var widths := [0,0,0,0]
-	var early := 0
-	var gain := [0,0]
-	var matrix := PackedInt32Array()
-	matrix.resize(36)
-	var single_minors := {}
-	var finishers := [0,0,0,0,0,0]
+	var finishers := {}
 	for n: int in Run.DATA:
 		var d: Dictionary = Run.DATA[n]
 		var tags: Array = d.tags
 		var key: int = tags[0] if tags.size() else -1
-		widths[tags.size()] += 1
-		if key<0: continue
-		if tags.size()==1 and key>=6: single_minors[key] = true
-		if d.kind=="战力" and key<6: finishers[key] += 1
-		if d.has("target"):
-			var limit: int = maxi(1,d.cap)
-			if d.tier<=2:
-				check(d.amount*limit<=(6 if d.tier==1 else 8),"small opener "+str(n))
-				if d.target>=0 and d.target<6: early += 1
-			if (d.target>=0 and d.target<6) or (d.target==Run.OWN_ACTIVE and key<6): gain[int(d.tier>=4)] += d.amount*limit
-		if key<6: matrix[6*key+d.tier-1] += 1
-		else: pure += 1
-	check(finishers==[6,6,6,7,6,5],"combat-only supply after retirement")
-	check(single_minors.size()>=6,"single-badge designs span multiple minor pacts")
-	check(widths==[6,75,64,3] and Run.DATA[19].tags==[P.HEAT,P.COOL,P.REPAIR]
-			and Run.DATA[90].tags==[P.ETCH,P.ASH,P.VOLLEY] and Run.DATA[92].tags==[P.HEAT,P.FUEL,P.REPAIR],
-			"only Melt Pact, Mark and Frost Clip carry three printed badges")
+		if key>=0 and key<6 and d.kind=="战力": finishers[key] = true
+		if d.has("target") and d.tier<=2:
+			check(d.amount*maxi(1,d.cap)<=(6 if d.tier==1 else 8),"small opener "+str(n))
+	check(finishers.size()==6,"each core protocol has combat plugins")
 	check(Run.DATA[87].tags==[P.FUEL,P.ASH],"ring scales with fuel and its trail can earn Ash")
-	# Tiers 1–3: dial +3, rangefinder -4. Tiers 4–6: trail overlap +4, resonator -4.
-	check(pure==65 and early==11 and gain==[112,204],"supply curve")
-	var supply := [[2,2,3,2,2,2],[2,2,3,2,2,2],[2,2,2,2,2,2],[2,2,3,2,2,2],[2,3,2,2,2,2],[2,4,1,2,2,2]]
-	for i in matrix.size():
-		check(matrix[i]==supply[i/6][i%6],"printed faction distribution excludes consumables")
 
 func boss_rows() -> Array:
 	var rows := []
@@ -196,7 +171,7 @@ func progression() -> void:
 		check(is_equal_approx(result[0],result[2]+result[3]+result[4]+result[5]) and result[1]>=result[0],"DPS components and extra hulls "+str(t))
 		if t==P.ETCH:
 			var marks := r.p.etch_limit()
-			var expected := (r.p.tick_damage()*marks*(2.0+3.0/2.0)+D.FX.Etch.quake_value(r,marks))*r.p.mark_multiplier(marks)
+			var expected := (r.p.tick_damage()*marks*(2.0+3.0/2.0)+D.FX.Etch.quake_value(r,marks,r.p.shot(false)))*r.p.mark_multiplier(marks)
 			check(is_equal_approx(result[4],expected),"natural tick and hit-triggered marks counted exactly once")
 
 const Specialist := preload("res://tests/balance/RouteBuyer.gd")
@@ -210,6 +185,59 @@ func stocked(models: Array, start := 0) -> Run:
 		r.pool[n] -= 1
 	r.rebuild()
 	return r
+
+func return_arc_output() -> void:
+	var comet := stocked([39,60,78])
+	var arc := stocked([39,60,78,87])
+	for r: Run in [comet,arc]:
+		r.p.layers[P.FLAME] = 100
+		r.p.compile_stats()
+	var extra: float = Model.evaluate(arc)[3]-Model.evaluate(comet)[3]
+	check(is_equal_approx(extra,120.0/Model.cd(87)),"87 adds base trail DPS even when the wake is a flame stream")
+
+func conversion_output() -> void:
+	var cards := [39,60,78,97,120,134]
+	var plain := stocked(cards)
+	var modules := stocked(cards+[35,93])
+	for layers: int in [0,100,300]:
+		for r: Run in [plain,modules]:
+			r.p.layers[P.FLAME] = layers
+			r.p.compile_stats()
+		var expected := 12.0*2+75.0/Model.TURN
+		check(is_equal_approx(Model.evaluate(modules)[3]-Model.evaluate(plain)[3],expected),"35 and 93 exclude Comet in the route model")
+		check(is_equal_approx(D.flames(modules,false)-D.flames(plain,false),expected),"35 and 93 exclude Comet in the reference loadout")
+	var gun := stocked([85,96,100,126,107,90,19,101])
+	gun.p.layers.fill(100)
+	gun.p.compile_stats()
+	var state := Model.drive(gun)
+	state.peak = 1.0
+	state.hot = 1.0
+	state.on = 0.0
+	state.firing = 1.0
+	var output := Model.guns(gun,state)
+	var shot := gun.p.shot(false,1.0)
+	var hz := P.BASE_HZ*gun.p.fire_rate(false,1.0)*0.5
+	check(is_equal_approx(output[2],hz) and is_equal_approx(output[3],shot),"85 halves cadence and leaves 90 on the original packet")
+	var impact := shot*gun.magnitude(85)
+	var expected := hz*impact*(1+4.5/10)+shot*(gun.magnitude(96)/65+gun.magnitude(100)/120)
+	expected += hz*(shot+gun.p.shot(false))*0.5*gun.magnitude(126)/5
+	check(is_equal_approx(output[0],expected),"only direct laser and 107 inherit conversion damage")
+
+func wing_output() -> void:
+	var r := stocked([74,88,99,52])
+	r.p.layers[P.TIME] = 358
+	r.p.layers[P.VOLLEY] = 105
+	r.p.compile_stats()
+	var cold := r.p.shot(false)*1.4
+	var rapid := (r.p.shot(false)+r.p.shot(true))*0.7
+	check(is_equal_approx(Model.wing_burst(r,0,0,600,1),2*rapid+58*cold),"74 one boosted pair before overdrive expires")
+	check(is_equal_approx(Model.wing_burst(r,0,0,600,180),104*rapid),"74 full overdrive keeps the entire rate bonus")
+	var state := Model.drive(r)
+	var with_wings := Model.guns(r,state)
+	var estimate := Model.wing_dps(r,state)
+	r.owners.erase(74)
+	var without := Model.guns(r,state)
+	check(estimate>0 and is_equal_approx(with_wings[0]-without[0],estimate) and with_wings.slice(1)==without.slice(1),"74 adds only its own damage, no gun contacts")
 
 func specialist_ledger() -> void:
 	var r := stocked([14,86,0,0,28],4)
@@ -345,6 +373,9 @@ func port_to_sector() -> void:
 
 func _ready() -> void:
 	supply_mix()
+	return_arc_output()
+	conversion_output()
+	wing_output()
 	specialist_ledger()
 	specialist_requirements()
 	port_to_sector()

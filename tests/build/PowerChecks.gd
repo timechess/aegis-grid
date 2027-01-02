@@ -58,6 +58,57 @@ func lines() -> void:
 			jump(60)
 		check(not fx.fire(Z,R,false,true,false,100.0).has("laser"),"85 returns to ordinary fire after five seconds")
 
+func laser_payloads() -> void:
+	for elite: bool in [false,true]:
+		for active: Array in [[],[85],[101],[85,101]]:
+			equip([85,101,96,100,126,107,90,19],elite)
+			p.layers.fill(100)
+			p.compile_stats()
+			a.hp = 100000
+			b.p = U*600
+			var pierce := 85 in active
+			if pierce: fx.guns.pierce_end = lab.tick+300
+			if 101 in active: fx.heat.anneal()
+			run.progress["126:"] = 4.0
+			run.progress["107:"] = 9.0
+			# A cold shot can start an annealed laser. Only its direct packet
+			# and the hammer inherit the forced overload and beam multiplier.
+			var hot := pierce or 101 not in active
+			var shot := p.shot(false,float(hot))
+			var info: Dictionary = fx.fire(Z,R,false,true,hot,shot)
+			var lance := (shot+p.shot(false))*0.5*run.magnitude(126)
+			check(100000-a.hp==roundi(lance),"126 halves only pre-conversion excess")
+			check(is_equal_approx(info.track,shot*run.magnitude(96)/100),"96 records the original shot")
+			var before := a.hp
+			var strike := shot
+			if not active.is_empty():
+				var source := 85 if pierce else 101
+				strike = p.shot(false,1.0)*run.magnitude(source)
+				check(info.laser==source and info.hot and is_equal_approx(info.laser_damage,strike),"85 takes priority and 101 forces overload")
+				fx.laser(info)
+			else:
+				fx.hit(a,0,a.p,info)
+			var hammer := roundi(strike*(9.0 if elite else 4.5))
+			check(before-a.hp==hammer+(0 if active.is_empty() else roundi(strike)),"107 still reads the striking round")
+			check(is_equal_approx(fx.etch.quake_shot,shot),"90 samples pre-conversion gun damage")
+			var arrows: Array = fx.rays.filter(func(ray: Dictionary) -> bool: return ray.kind==100)
+			check(arrows.size()==1 and is_equal_approx(arrows[0].damage,shot*run.magnitude(100)/100),"100 returns the original shot")
+
+	# The widest #85 beam touches outside the narrower #100 arrow.
+	equip([85,100,1])
+	p.layers[P.AIM] = 300
+	p.compile_stats()
+	b.p = U*500
+	fx.guns.pierce_end = lab.tick+300
+	fx.laser(fx.fire(Z,R,false,true,false,10.0))
+	var before := a.hp
+	jump(23)
+	fx.step()
+	check(a.hp==before,"100 keeps the original return delay after a wide laser")
+	jump(1)
+	fx.step()
+	check(before-a.hp==50,"100 reaches a stationary hull without inheriting the wide beam's damage")
+
 func beam_edges() -> void:
 	for stacks: int in [0,120,240,360]:
 		for id: int in [85,99,126]:
@@ -393,15 +444,92 @@ func jobs() -> void:
 	fx.damage(a,5000,Z)
 	check(p.layers[P.ETCH]==before+5 and run.gains[65]==10 and p.layers[P.AIM]>=5 and run.uses[65]==1,"65 only pays once for a plugin kill")
 
+# Enter at the collision layer. Calling fx.block directly misses both the
+# arena and hitbox checks and cannot exercise actual interception.
+func reflect(elite: bool, offset: int, jet := false) -> void:
+	equip([93,35,97] if jet else [93],elite)
+	s.drift_count = 1
+	s.drift_ready = true
+	s.heading = R
+	s.exhaust_dir = -R
+	s.pos = R*242
+	lab.trail.advance(s,d,1)
+	var point: Vector2 = lab.trail.clouds.back().center
+	s.pos = Z
+	a.p = point+R*offset
+	a.prev = a.p
+	for i in 3:
+		d.spawn(d.Kind.DIRECT,point+R*2,-R*120,3,5,40)
+	d.resolve(s,Z,lab.trail.blocker(d.active.size()))
+	jump(11)
+	fx.step()
+	check(a.hp==3000 and not fx.exhaust.ember.is_empty(),"93 waits at the actual interception point")
+	jump(1)
+	fx.step()
+	var rays: Array = fx.rays.filter(func(f: Dictionary) -> bool: return f.kind==93)
+	var last: float = rays.back().a.distance_to(rays.back().b) if rays else 0.
+	check(lab.trail.blocks==3 and not fx.ready(93),"93 counts three real bullets")
+	check(3000-a.hp==roundi(p.base_trail*(15.0 if elite else 7.5)),"93 damage even at zero distance")
+	check(rays.size()==3 and (last>0.5 or (offset<47 and rays.back().a==point)),"93 visible impact")
+
+func trail_packets() -> void:
+	for elite: bool in [false,true]:
+		for pieces: int in [2,3,6]:
+			equip([149,24,35,93,10] if pieces==2 else [149,24]+[35,93,5,39,60,78].slice(0,pieces),elite)
+			p.layers[P.ASH] = 100
+			p.layers[P.FLAME] = 300
+			p.compile_stats()
+			var base := 14.0*1.96
+			fx.guns.drift()
+			fx.guns.direct(a,a.p,{},false)
+			check(3000-a.hp==roundi(base*(2.9 if elite else 2.1)),"35 keeps Solo, Ember and its own stack bonus at %d Comet"%pieces)
+			for i in 3: fx.exhaust.intercept(Z,R)
+			check(is_equal_approx(fx.exhaust.ember_power,base*(15.0 if elite else 7.5)),"93 keeps Solo and Ember at %d Comet"%pieces)
+
+func ember(elite: bool) -> void:
+	equip([149,139],elite)
+	s.drift_count = 1
+	s.drift_ready = true
+	s.heading = R
+	s.exhaust_dir = -R
+	s.pos = R*242
+	lab.trail.advance(s,d,1)
+	var point: Vector2 = lab.trail.clouds.back().center
+	s.pos = Z
+	d.spawn(d.Kind.DIRECT,point+R*2,-R*120,3,5,40)
+	d.resolve(s,Z,lab.trail.blocker(d.active.size()))
+	check(lab.trail.blocks==1 and fx.terminal.seekers.size()==1,"149 launched on real interception")
+	for i in 10:
+		jump(1)
+		fx.terminal.step()
+	var visible: bool = fx.rays.any(func(f: Dictionary) -> bool: return f.kind==149)
+	check(visible and 3000-a.hp==roundi(p.shot(false,false)*(6 if elite else 4)),"149 delivered")
+
+func guard_window(age: int,elite: bool) -> void:
+	equip([20],elite)
+	d.style.ignition = lab.tick
+	fx.ignite()
+	jump(age)
+	d.spawn(d.Kind.DIRECT,U*5,R*120,3,5,40)
+	d.resolve(s,Z)
+	check(d.style.guards==int(age<18),"20 parry until 0.3 s")
+
 func _ready() -> void:
 	start_lab()
 	neutral()
 	neutral_hull()
 	lines()
+	laser_payloads()
 	beam_edges()
 	fire_windows()
 	costs()
 	full_heat_combo()
 	ribbons()
 	jobs()
+	trail_packets()
+	for elite: bool in [false,true]:
+		for offset: int in [200,8,0]: reflect(elite,offset)
+		reflect(elite,200,true)
+		ember(elite)
+		for age: int in [17,18]: guard_window(age,elite)
 	await finish_checks()

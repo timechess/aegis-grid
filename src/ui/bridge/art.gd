@@ -2,6 +2,7 @@ extends Control
 const DIR := "res://src/ui/bridge/"
 const glow_draw := preload("res://src/ui/StarChart.gd")
 const Chart := glow_draw
+const Navigation := preload("res://src/ui/NavigationMarks.gd")
 const Faces := preload("res://src/ui/bridge/Type.gd")
 const Language := preload("res://src/ui/FlightText.gd")
 var F := Faces.body()

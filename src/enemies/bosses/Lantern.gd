@@ -12,6 +12,9 @@ var deep := false
 var counter := 0
 var pupil := 0.0
 
+var swap_time := -60
+var swap_from := Vector2.ZERO
+
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
 	titles = [Msg.lantern_glow_sea,Msg.lantern_dive]
@@ -165,8 +168,9 @@ func execute(d: Variant, _ship: Model) -> void:
 						for i in 9:
 							var v := Vector2.from_angle(i*TAU/9+time*0.009)
 							d.round_at(u.p+v*67,v,430,d.Path.ARC,0.009*turn)
-					else: fan(d,u.p,dir,3,0.29,448,0.0,SHADE_DAMAGE_SCALE)
+					else: fan(d,u.p,dir,3,0.29,448,0.0,1.0 if empowered else SHADE_DAMAGE_SCALE)
 				if t>0: d.cue_at("lantern_jet",core.p)
+				if empowered: _exchange(d,_ship.pos)
 		"tide":
 			if t in [12,63,137]:
 				for side: int in [-1,1]:
@@ -183,6 +187,26 @@ func execute(d: Variant, _ship: Model) -> void:
 						for i in 6:
 							var v := Vector2.from_angle(i*TAU/6+u.joint)
 							d.round_at(u.p,v,295,d.Path.BLOOM,0.32*turn)
+
+func _exchange(d: Variant,pilot: Vector2) -> void:
+	var farthest: Unit
+	for decoy: Unit in d.units:
+		if decoy.k!="shade" or decoy.owner!=core or decoy.hp<=0: continue
+		if not farthest or decoy.p.distance_squared_to(pilot)>farthest.p.distance_squared_to(pilot):
+			farthest = decoy
+	if not farthest: return
+	var previous := core.p
+	swap_time = time
+	swap_from = previous
+	destination = farthest.home
+	core.p = farthest.p
+	core.prev = core.p
+	farthest.p = previous
+	farthest.prev = previous
+	farthest.home = previous-Vector2(90*cos((farthest.age-52)*.026),72*sin((farthest.age-52)*.039))
+	travel = Z
+	trail.clear()
+	signal_fx(d,"bloom",core.p,core.face)
 
 func part(_d: Variant, u: Unit, _ship: Model) -> void:
 	if u.k=="shade":

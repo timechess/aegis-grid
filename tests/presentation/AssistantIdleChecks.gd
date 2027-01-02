@@ -263,6 +263,17 @@ func check_stopped(label: String) -> void:
 func playback_exit() -> void:
 	await play_stream()
 	var story := ann.active
+	var stream := ann.output.stream
+	var fit := preload("res://tests/fixtures/BuildFixture.gd").trial_fit()
+	flow.session.prompt = "build"
+	flow.session.trial_builds.assign([fit])
+	flow.session.trial_lock = fit.source
+	flow.session.decide(0)
+	ann.advance(.05)
+	check(flow.contracts.visible and ann.active==story and ann.visible and ann.output.stream==stream,"trial contracts keep the bridge story and its captions")
+	flow.contracts.key_pressed(KEY_SPACE)
+	ann.advance(.05)
+	check(flow.contracts.preview and ann.active==story and ann.output.playing,"reading selected effects keeps real speech")
 	var pos := ann.played
 	root.focus_exited.emit()
 	advance(18.)
@@ -272,6 +283,10 @@ func playback_exit() -> void:
 	await create_timer(.18).timeout
 	ann.advance(.18)
 	check(ann.output.playing and ann.active==story and ann.played>pos,"restoring focus resumes the same story")
+	flow.contracts.close()
+	flow.contracts.close()
+	ann.advance(.05)
+	check(not flow.contracts.visible and ann.active==story and ann.output.stream==stream,"returning to build selection continues the line once")
 	lab.campaign = Run.new()
 	flow.rest()
 	await check_stopped("entering the port stops real speech before arrival")
@@ -326,10 +341,10 @@ func playback_exit() -> void:
 	await check_stopped("stop the resumed stream")
 	lab.preferences.levels[3] = 0
 	start_story()
-	flow.begin_rush(preload("res://tests/fixtures/BuildFixture.gd").trial_fit(),"K",0,true)
+	flow.begin_rush(preload("res://tests/fixtures/BuildFixture.gd").trial_fit(),{},true)
 	check(not ann.visible and ann.active=="" and ann.caption=="","no story text on launch")
-	flow.bridge.finish_departure(true)
+	preload("BridgeDriver.gd").passage(lab)
 	ann.advance(.3)
 	check(ann.active=="" and not ann.available(),"a launch cannot bypass the caption-only story gap")
 	advance(Ann.HARD_GAP)
-	check(ann.available() and ann.next=="","skipped departures are not replayed")
+	check(ann.available() and ann.next=="","suppressed departures are not replayed")

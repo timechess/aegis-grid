@@ -31,6 +31,7 @@ var crit := 0.0
 var rate := 1.0
 var extra := 0
 var attached := 0.0
+var base_trail := CANNON
 var trail := CANNON
 var durability := TRAIL_HP
 var life := TRAIL_TICKS

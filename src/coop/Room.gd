@@ -210,7 +210,7 @@ func apply(id: int, seq: int, serial: int, kind: String, data: Array = []) -> bo
 			for member: int in s.order: s.pilots[member].ready = false
 			_stage("strategy",Plans.DRAFT_MS)
 		"strategy":
-			if id!=strategy_turn() or data.size()!=1 or not data[0] is int or not Plans.valid(data[0]): return false
+			if id!=strategy_turn() or data.size()!=1 or not data[0] is int or not Plans.selectable(data[0],s.bans): return false
 			if strategy_owner(data[0]): return false
 			_confirm_strategy(data[0])
 		"pass":
@@ -255,7 +255,7 @@ func _random_strategy() -> void:
 	# that cannot appear in this room's pool to an absent player.
 	var choices := []
 	for plan: int in Plans.candidates([]):
-		if not strategy_owner(plan) and Plans.faction(plan) not in s.bans: choices.append(plan)
+		if not strategy_owner(plan) and Plans.faction(plan) not in s.bans and Plans.selectable(plan,s.bans): choices.append(plan)
 	_confirm_strategy(choices[rng.randi_range(0,choices.size()-1)])
 
 func _port() -> void:

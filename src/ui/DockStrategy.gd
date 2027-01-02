@@ -50,6 +50,11 @@ func _update(r: Run) -> void:
 		elif first>=0:
 			if a[0]==first: rows.append(a)
 		elif [a[0]] not in rows: rows.append([a[0]])
+	# The disabled rows can be inspected with the pointer or keyboard,
+	# but are never returned by the simulation's payable options.
+	if r.strategy==Run.Strategy.VETERANS and r.actions.available():
+		for i in 8:
+			if r.at(i) and not r.slots[i].elite and r.actions.promotion_block(i): rows.append([i])
 	cursor = rows.find(pick)
 	page = maxi(0,cursor/PAGE)
 	preview = _forecast(r)
@@ -91,6 +96,7 @@ func key(c: Variant,code: Key) -> bool:
 func _fire(c: Variant) -> bool:
 	var r: Run = c.r
 	if pick.is_empty() or pick==r.actions.eligible(): return false
+	if r.strategy==Run.Strategy.VETERANS and r.actions.promotion_block(pick[0]): return false
 	var prior := r.p.layers.duplicate()
 	var original := r.at(pick[0])
 	var empty := r.space()
@@ -177,7 +183,7 @@ func _status(r: Run) -> String:
 		&"graduate":
 			if r.tactics.get("graduate",false): return L.msg("strategy_orders_graduated")
 			for item: Dictionary in r.slots:
-				if item.get("pupil",false): return L.t(D[item.id].name)+"    "+L.msg("dock_strategy_waves_completed")%r.tactics.get("lessons",0)
+				if item.get("pupil",false): return L.t(D[item.id].name)+"    "+graduation(r.actions.graduation())
 		&"cross",&"firepower",&"barrier": return L.msg("dock_strategy_base_gun_damage")%roundi(100*r.p.cannon_bonus)
 	if not a.is_empty() and a not in r.actions.options(): return L.msg("dock_strategy_loadout_changed_choose_again")
 	var status := r.actions.status(rows)
@@ -210,6 +216,7 @@ func _summary(c: Variant,r: Run) -> void:
 				Sheet.paragraph(c,Vector2(297,867),397,Msg.dock_strategy_keep_combat_faction_tiers_swap_back,19,DIM,hue,2)
 		else:
 			var note := Sheet.note(id)
+			if id==Run.Strategy.RETEST: note = Forecast.replay_list(r)
 			Sheet.paragraph(c,Vector2(297,768),397,note,20,DIM,hue,4)
 	if r.uses_defense(): c.lens.defense(Vector2(472.,904.),r.defense)
 
@@ -244,11 +251,36 @@ func _headline(r: Run) -> String:
 		&"shield": return Msg.dock_strategy_select_a_standard_module_in_a
 	return Msg.dock_strategy_target
 
+static func graduation(info: Dictionary) -> String:
+	if info.wave>15: return L.msg("lessons_late")%info.remaining
+	return L.msg("lessons_ready")%[info.remaining,info.wave]
+
+static func medal_effect(r: Run,info: Dictionary) -> String:
+	if info.blocked: return L.t(info.blocked)
+	var n: int = info.model
+	var d: Dictionary = D[n]
+	if n==79: return L.msg("medal_tide")%[d.amount,d.elite_amount]
+	if n==39: return L.msg("medal_intercept")%[d.amount,d.elite_amount,d.also_amount,d.also_amount*2]
+	if d.has("elite_cd"): return L.msg("medal_cooldown")%[d.cd/60.,d.elite_cd/60.]
+	var lines := PackedStringArray([L.msg("standard")+"    "+L.effect(n),L.msg("build_panel_elite")+"    "+L.effect(n,true)])
+	if n==115: lines.append(L.module_text(n,"note"))
+	if d.has("requires") and not r.p.active(d.requires):
+		lines.append(L.fmt(Msg.medal_needs,[P.NAMES[d.requires]]))
+	elif d.has("target") and r.stack_targets(n).is_empty():
+		lines.append(L.msg("medal_no_target"))
+	elif n==125 and not r.partners(n).any(func(i: int) -> bool:
+			var partner: Dictionary = D[r.at(i)]
+			return partner.has("target") and not partner.has("when") and not partner.get("hybrid",false)):
+		lines.append(L.msg("medal_needs_partner"))
+	return "\n".join(lines)
+
 # The confirmation line is calculated only when the target changes. Never
 # resolve a random roll or inspect the next random draw in the player's run.
 func _forecast(r: Run) -> String:
 	if pick.is_empty(): return ""
 	var info := r.actions.forecast(pick)
+	if r.strategy==Run.Strategy.VETERANS: return medal_effect(r,info)
+	if r.strategy==Run.Strategy.GRADUATE: return graduation(info)
 	if info.has("line"): return L.t(info.line)
 	if info.has("stock"): return L.fmt(Msg.dock_strategy_stock_of_random_combat_modules,[info.stock,P.NAMES[pick[0]]])
 	if info.has("models"):
@@ -276,7 +308,8 @@ func _row(c: Variant,r: Run,j: int) -> void:
 	var center := box.position+Vector2(47,42)
 	var selected := a==pick
 	var hovered: bool = c.zone(box,"order_pick %d"%j)
-	var hue := Crest.color(r.strategy)
+	var reason := r.actions.promotion_block(a[0]) if r.strategy==Run.Strategy.VETERANS else ""
+	var hue := DIM if reason else Crest.color(r.strategy)
 	Chart.row(c,box,hue,selected,hovered or cursor==j)
 	var slot: int = a.back()
 	var title := ""
@@ -289,7 +322,7 @@ func _row(c: Variant,r: Run,j: int) -> void:
 		if n: c.art.paint(c,c.offset,n,center,59,r.offer_tags(slot))
 		c.label(center.x+47,center.y+8,D[n].name if n else Msg.dock_strategy_empty_slot,23,WHITE,205)
 		c.mid(box.end.x-84,center.y+8,49,"%02d"%(slot+1),19,hue if selected else DIM)
-		if selected: Chart.chevron(c,box.end-Vector2(22,42),8,hue)
+		if selected: c.lens.nav_mark(box.end-Vector2(26,42),"apply",hue,30.,true)
 		return
 	elif r.actions.preview().targets==&"pair":
 		for i in 2:
@@ -304,15 +337,16 @@ func _row(c: Variant,r: Run,j: int) -> void:
 		title = L.t(D[n].name)
 		desc = Dialog.berth(slot)+"    ·    "+(L.msg("build_panel_elite") if r.slots[slot].elite else L.msg("build_panel_tier")%L.ROMAN[D[n].tier])
 	var w := box.end.x-center.x-68
-	c.label(center.x+47,center.y-5,title,22,WHITE,w)
+	if reason: desc = L.t(reason)
+	c.label(center.x+47,center.y-5,title,22,DIM if reason else WHITE,w)
 	c.label(center.x+47,center.y+26,desc,18,hue if selected else DIM,w)
-	if selected: Chart.chevron(c,box.end-Vector2(22,42),8,hue)
+	if selected: c.lens.nav_mark(box.end-Vector2(26,42),"apply",hue,30.,true)
 
 func _apply_key(c: Variant,r: Run) -> void:
 	var over: bool = c.zone(APPLY,"order_apply")
 	var held: bool = over and c.pressed=="order_apply"
 	c.lens.channel(APPLY,c.lens.AMBER,over,held)
-	c.lens.arrow(APPLY.end-Vector2(43.,APPLY.size.y*.5),c.lens.AMBER)
+	c.lens.nav_mark(APPLY.end-Vector2(43.,APPLY.size.y*.5),"apply",c.lens.AMBER,41.,over)
 	var center := APPLY.get_center()+Vector2(0,4 if held else 0)
 	var width := APPLY.size.x-178
 	var cost: int = r.actions.preview().cost
@@ -367,12 +401,16 @@ func draw(c: Variant) -> void:
 		c.label(778,268,_headline(r),26,WHITE,557)
 		if first>=0: c.btn(1386,231,192,52,Msg.dock_strategy_choose_again,"order_back",MINT)
 		for j in range(page*PAGE,mini(rows.size(),(page+1)*PAGE)): _row(c,r,j)
-		if preview: c.label(778,832,preview,21,MINT,807)
+		var disabled := not pick.is_empty() and r.strategy==Run.Strategy.VETERANS and not r.actions.promotion_block(pick[0]).is_empty()
+		if preview and r.strategy==Run.Strategy.VETERANS:
+			Sheet.paragraph(c,Vector2(778,718),807,preview,21,DIM if disabled else WHITE,GOLD if disabled else MINT,5)
+		elif preview: c.label(778,832,preview,21,MINT,807)
 		if rows.size()>PAGE:
 			c.btn(772,860,113,54,Msg.dock_strategy_previous,"order_page -1",MINT,false,page>0)
 			c.mid(887,896,103,"%d / %d"%[page+1,ceili(float(rows.size())/PAGE)],20,DIM)
 			c.btn(992,860,113,54,Msg.dock_strategy_next,"order_page 1",MINT,false,(page+1)*PAGE<rows.size())
-		if not pick.is_empty() and pick!=r.actions.eligible():
+		if not pick.is_empty() and disabled: c.mid(1226,903,361,Msg.medal_unavailable,24,DIM)
+		elif not pick.is_empty() and pick!=r.actions.eligible():
 			_apply_key(c,r)
 		elif not pick.is_empty(): c.mid(1226,903,361,Msg.strategy_orders_selected,24,GOLD)
 	if r.actions.can_clear():

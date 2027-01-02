@@ -344,10 +344,10 @@ func _key(b: Rect2,key: String,caption: String,primary := false) -> void:
 	var tint := Frost if hot else (Lit if enabled and primary else (Pale if enabled else WAIT))
 	var p := b.get_center()
 	if key=="earlier" or key=="later":
-		overlay.arrow(p,tint,-1 if key=="earlier" else 1)
+		overlay.nav_mark(p,"page",tint,36.,hot,key=="earlier")
 		return
 	if b==BACK:
-		overlay.arrow(p-Vector2(63.,0.),tint,-1)
+		overlay.nav_mark(p-Vector2(63.,0.),"back",tint,41.,hot)
 		overlay.write(p+Vector2(-30.,8.),caption,24,147.,tint)
 		if hot: rule(b.position.x+19,p.y+23,181,Ice)
 		return
@@ -371,7 +371,11 @@ func _key(b: Rect2,key: String,caption: String,primary := false) -> void:
 	var r := 29. if hot else 32.
 	arc(q,r,-.98,3.86,Color(tint,.73),1.72)
 	arc(q,r,-.68,.41,tone if enabled else WAIT,2.62)
-	overlay.arrow(q,tint,1.,.82)
+	var mark := "launch"
+	if key=="back": mark = "back"
+	elif key=="exit": mark = "close"
+	elif key=="ready": mark = "apply" if primary else "close"
+	overlay.nav_mark(q,mark,tint,40.,hot)
 	var x := b.position.x+12.
 	overlay.title(Vector2(x,p.y+12.),caption,36 if primary else 31,b.size.x-119.,Frost if primary and enabled else tint,2)
 	if hot: shine(q+Vector2.from_angle(-.68)*r,Frost,2.46)
@@ -419,10 +423,10 @@ func _directory() -> void:
 		_text(x+253,y-5,Language.t(Routes.Voyage.LEVELS[entry.difficulty]),22,tint,116,1)
 		tag(x+253,y+26,"%d / %d"%[entry.count,Routes.CAPACITY],18,Ice,116,1,mono)
 		if full: _text(x+375,y+8,Lex.line("relay_console_full",Lex.english),20,WAIT,96,1)
-		else: overlay.arrow(Vector2(x+433.+(7. if hot else 0.),y),tint)
+		else: overlay.nav_mark(Vector2(x+433.+(3. if hot else 0.),y),"launch",tint,37.,hot)
 	if paging:
-		_key(PREVIOUS,"earlier","<")
-		_key(NEXT,"later",">")
+		_key(PREVIOUS,"earlier","")
+		_key(NEXT,"later","")
 		tag(HUB.x-57,813,"%02d / %02d"%[1+c.room_page,1+c.last_page()],18,Lit,114,1,mono)
 
 

@@ -15,6 +15,7 @@ const Model := preload("res://src/flight/FlightModel.gd")
 const Duel := preload("res://src/combat/Duel.gd")
 const Unit := preload("res://src/enemies/FleetUnit.gd")
 const FlightTriggers := preload("res://src/build/FlightTriggers.gd")
+const ModuleFX := preload("res://src/build/ModuleFX.gd")
 const ClockBoss := preload("res://src/enemies/bosses/LastHour.gd")
 const ROSE := Color("ff6884")
 const VIOLET := Color("d0b7ff")
@@ -174,7 +175,7 @@ func _boss(d: Duel) -> void:
 	var plan: DuelSector.Voyage = lab.sector.voyage
 	if lab.campaign and lab.campaign.rush:
 		var rush: Variant = lab.campaign.rush
-		mode = L.msg("instruments_practice") if rush.practice else L.msg("instruments_round")%rush.circuit()+"  %d/7"%(rush.position()+1)
+		mode = L.msg("instruments_round")%rush.circuit()+"  %d/7"%(rush.position()+1)
 	elif lab.campaign and lab.campaign.survival: mode = L.msg("instruments_expedition")%(plan.id+plan.expedition_offset)
 	elif plan.enhanced: mode = Msg.instruments_finale
 	# Keep labels at one fixed baseline. Only dim the hardware when the
@@ -223,6 +224,7 @@ func _boss(d: Duel) -> void:
 		# reveal only when the crew has first cleared a guard formation.
 		if lab.sector.wave>0: _arrival(body.k,name_,hue,1.0-intro/72.0,plan.enhanced)
 		return
+	if d.trial: _trial_shield(body,left,w,density)
 	var span := w*0.30
 	if boss.field_live() or (boss.transition==0 and boss.stun==0 and boss.windup>0 and boss.skill_tick<boss.windup):
 		var fraction := boss.phase_field.ramp() if boss.field_live() else boss.skill_tick/float(boss.windup)
@@ -232,6 +234,17 @@ func _boss(d: Duel) -> void:
 		draw_line(edge,edge+Vector2(2*span,0),Color(ink,0.62),4,true)
 		draw_line(edge,tip,accent,3,true)
 		Chart.flare(self,tip,6,WHITE)
+
+func _trial_shield(body: Unit,left: float,w: float,density: float) -> void:
+	var state := body.trial
+	var total := state.limit+state.reserve_cap
+	if total:
+		var bar := Vector2(left,65.)
+		var base := w*state.shield/total
+		var extra := w*state.reserve/total
+		draw_rect(Rect2(bar,Vector2(w,3)),Color(SOFT,.22*density))
+		draw_rect(Rect2(bar,Vector2(base,3)),Color(AQUA,density))
+		if extra>0: draw_rect(Rect2(bar+Vector2(base,0),Vector2(extra,3)),Color(VIOLET,density))
 
 func _phase_matte(boss: DuelSector.Boss) -> void:
 	var age := boss.transition_ticks()-boss.transition
@@ -424,7 +437,7 @@ func _status(d: Duel,x: float) -> void:
 		var skill: FlightTriggers = lab.fx.flight
 		if skill.owed>0:
 			wait = maxf(0,(skill.due-lab.tick)/60.0)
-			label = L.msg("instruments_debt")%ceili(skill.owed)
+			label = L.msg("instruments_debt")%L.compact(skill.owed)
 			receipts = skill.receipts
 			tint = VIOLET if wait>0.8 else ROSE
 		elif lab.fx.heat.anneal_end>lab.tick:
@@ -445,6 +458,41 @@ func _status(d: Duel,x: float) -> void:
 			var p := Vector2(x+174+18*j,86)
 			draw_line(p-Vector2(2,-5),p+Vector2(2,-5),Color(tint,fade if j<receipts else 0.35*fade),6,true)
 
+# Read the same counters as the grants. Other shield spending, shots while
+# the valve cools, and free shots never advance a second display-only meter.
+static func fold_feedback(d: Duel,fx: ModuleFX) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if not d.pacts.active(Duel.Pacts.FOLD): return lines
+	if d.pulse<=0:
+		if d.free_fold_round(): lines.append(L.msg("fold_free"))
+		elif d.shield<=0 and d.first_empty_round>=0 and d.style.now-d.first_empty_round<240:
+			lines.append(L.msg("fold_empty"))
+	if not fx: return lines
+	var r := fx.r
+	if r.effect_enabled(67) and not r.p.lock_layers:
+		var step: int = r.DATA[67].every
+		var used := int(r.uses.get(67,0))
+		var paid := step*used+float(r.progress.get("67:",0.0))
+		var hint := L.msg("fold_limit")
+		if r.triggers_left(67)>0 and r.p.layers[Duel.Pacts.FOLD]<Duel.Pacts.LAYER_CAP:
+			hint = L.msg("fold_paid")%[L.compact(paid),step*(used+1)]
+			if d.pulse<=0 and (d.free_fold_round() or d.shield<=0): hint += L.msg("fold_refill")
+		lines.append(L.module_text(67,"name")+"    "+hint)
+	if r.effect_enabled(169):
+		var wait := int(fx.cooldown.get(169,0))-fx.now
+		var hint := L.msg("valve_cooling")%(ceilf(wait/6.0)/10.0) if wait>0 else (
+			L.msg("fold_paid")%[L.compact(maxf(0.,fx.terminal.shield_cash)),int(ModuleFX.Terminals.VALVE_COST)])
+		lines.append(L.module_text(169,"name")+"    "+hint)
+	return lines
+
+func _fold(d: Duel) -> void:
+	if not d.pacts.active(Duel.Pacts.FOLD): return
+	var rows := fold_feedback(d,lab.fx)
+	if rows.is_empty(): return
+	var alpha := visibility_for(Rect2(24,108,554,rows.size()*25.),true)
+	for i in rows.size():
+		_engraved(Vector2(30.,127.+25.*i),rows[i],19,Color(AQUA if i==0 else SOFT,alpha),539.)
+
 # Both meters stay put when a hit changes the number of digits.
 func _gauge(x: float,shield: bool,value: float,capacity: float,tint: Color) -> void:
 	var ink := Color(tint,visibility_for(Rect2(x-5,11,255,52),true))
@@ -464,7 +512,9 @@ func _duel(d: Duel) -> void:
 		var alpha := visibility_for(Rect2(24,64,235,40),true)
 		Dial.draw(self,Vector2(30,93),lab.campaign.clock_left(lab.tick),lab.campaign.final_reserve,alpha,lab.campaign.defense,true)
 		status_x = shield_x
-	if not d.finished: _status(d,status_x)
+	if not d.finished:
+		_status(d,status_x)
+		if not lab.training or lab.sector: _fold(d)
 	if lab.training and not lab.sector:
 		var upper := visibility_for(Rect2(cx-334,0,668,110))
 		var side := visibility_for(Rect2(28,126,333,337))
@@ -513,7 +563,7 @@ func _duel(d: Duel) -> void:
 				if not lab.pilot: label += L.t("    {overdrive}")
 			elif not lab.pilot and d.charge>=Duel.Pacts.TIME_MIN and available: label = L.msg("instruments_overdrive")%d.charge
 		if active and lab.fx and lab.fx.flight.deferred>0:
-			var debt := L.msg("instruments_damage_due")%lab.fx.flight.balance_due()
+			var debt := L.msg("instruments_damage_due")%L.compact(lab.fx.flight.balance_due())
 			var zone := Rect2(cx-232,clock_y-82,464,34)
 			_engraved(Vector2(zone.position.x,clock_y-54),debt,21,Color(ROSE,visibility_for(zone,true)),zone.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 		var remaining := d.pulse/float(d.pulse_duration) if active else d.charge/100.0

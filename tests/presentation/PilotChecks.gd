@@ -34,6 +34,10 @@ func switch_example() -> void:
 	f.title()
 	Console.path(lab,["solo"])
 	f.bridge.panel.act("lesson")
+	if f.flight_locked():
+		key(KEY_6)
+		check(lab.demo and lab.lesson==1,"a chapter shortcut cannot interrupt the opening")
+		Console.passage(lab)
 	key(KEY_6)
 	check(lab.demo and lab.lesson==6,"number jumps from the single flight school to a later demo")
 	var pick := InputEventMouseButton.new()
@@ -217,6 +221,10 @@ func run_gate_drill() -> void:
 	lab.sector.kill(lab.sector.units[0])
 	lab.advance(Z,R,false,Z)
 	check(lab.duel.finished and lab.duel.armor>0 and not lab.campaign,"practice win requires no campaign")
+	lab.feedback.finish_delay=.2
+	key(KEY_T)
+	key(KEY_ESCAPE)
+	check(lab.training and not desk.visible and not lab.menu,"the last impact cannot be skipped with practice shortcuts")
 	lab.feedback.finish_delay=0
 	click(1)
 	check(desk.visible and targets.selecting and targets.choice==3,"reselect from the debrief")
@@ -224,6 +232,7 @@ func run_gate_drill() -> void:
 	key(KEY_ENTER)
 	check(lab.duel.dummy and not lab.sector and not lab.current_plan and lab.loadout==original,"restore original dummy and build")
 	check(archive.progress==before,"training leaves voyage progress alone")
+	Console.passage(lab)
 	key(KEY_ESCAPE)
 	check(lab.flow.builds.visible and lab.halted,"dummy opens training readout")
 	key(KEY_T)
@@ -271,7 +280,9 @@ func first_launch() -> void:
 	intro._process(0.7)
 	await snap("arrival")
 	key(KEY_SPACE)
-	check(not intro.visible and flow.dock.visible,"skip")
+	check(intro.visible and flow.dock.visible,"space cannot skip the first approach")
+	Console.passage(lab)
+	check(not intro.visible and flow.dock.visible,"arrival settles automatically")
 	var opening := lab.campaign.offers.duplicate()
 	flow.dock.execute("bans")
 	key(KEY_ESCAPE)
@@ -326,7 +337,9 @@ func training_desk() -> void:
 	if DisplayServer.get_name()!="headless": await formation_preview()
 	key(KEY_ENTER)
 	check(lab.duel.dummy and lab.training,"dummy is the default")
+	Console.passage(lab)
 	run_gate_drill()
+	Console.passage(lab)
 	key(KEY_ESCAPE)
 	check(lab.halted,"pause")
 	click(1)
@@ -465,6 +478,10 @@ func _ready() -> void:
 	await training_desk()
 	Console.path(lab,["solo"])
 	flow.bridge.panel.act("lesson")
+	if flow.gate.dispersion.visible:
+		Console.interrupt(lab)
+		check(lab.demo and lab.lesson==1 and flow.frame==0,"class controls wait for the training release")
+	Console.passage(lab)
 	for stage in range(1,8):
 		if stage<=3:
 			await basic_demo(stage)

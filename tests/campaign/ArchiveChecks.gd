@@ -9,6 +9,14 @@ const P := Run.P
 var stamp := "isolated-test-"+Crypto.new().generate_random_bytes(12).hex_encode()
 var profile := Archive.new()
 
+# Exercise each of the two writes with a real isolated archive. No scene
+# should depart if either copy still contains the playable checkpoint.
+class TrialWriteFailure extends Archive:
+	var fail_at := -1
+	func flush() -> bool:
+		if revision+1==fail_at: return write_failed()
+		return super()
+
 func fresh(bans := [1,3,4,8,9,12,16]) -> Run:
 	var r := Run.new()
 	r.run_id = stamp
@@ -420,7 +428,7 @@ func patch_save() -> void:
 	kept_patch = released.progress.duplicate(true)
 	latest = Archive.new()
 	latest.open(dir)
-	check(latest.seen.has("Y") and latest.migrating and latest.progress==kept_patch and latest.prefix!=released.prefix,"0.10.2 reads the latest 0.9.3 files without sharing a destination")
+	check(latest.seen.has("Y") and latest.migrating and latest.progress==kept_patch and latest.prefix!=released.prefix,"current release reads the latest 0.9.3 files without sharing a destination")
 	# Prefer the newest compatible save.
 	var cockpit := Archive.new()
 	cockpit.version = "0.10.0"
@@ -429,7 +437,7 @@ func patch_save() -> void:
 	cockpit.remember(run,"dock")
 	latest = Archive.new()
 	latest.open(dir)
-	check(latest.seen.has("C") and latest.migrating and latest.progress==cockpit.progress and latest.prefix!=cockpit.prefix,"0.10.2 imports 0.10.0 into a separate slot")
+	check(latest.seen.has("C") and latest.migrating and latest.progress==cockpit.progress and latest.prefix!=cockpit.prefix,"current release imports 0.10.0 into a separate slot")
 	var sky := Archive.new()
 	sky.version = "0.10.1"
 	sky.open(dir)
@@ -437,7 +445,15 @@ func patch_save() -> void:
 	sky.remember(run,"dock")
 	latest = Archive.new()
 	latest.open(dir)
-	check(latest.seen.has("S") and latest.migrating and latest.progress==sky.progress and latest.prefix!=sky.prefix,"0.10.2 prefers 0.10.1 and keeps a separate slot")
+	check(latest.seen.has("S") and latest.migrating and latest.progress==sky.progress and latest.prefix!=sky.prefix,"current release prefers 0.10.1 over earlier saves")
+	var ash := Archive.new()
+	ash.version = "0.10.2"
+	ash.open(dir)
+	ash.discover("O")
+	check(ash.remember(run,"dock"),"save the most recent 0.10.2 checkpoint")
+	latest = Archive.new()
+	latest.open(dir)
+	check(latest.seen.has("O") and latest.migrating and latest.progress==ash.progress and latest.prefix!=ash.prefix,"0.11 imports 0.10.2 ahead of 0.10.1 and keeps a separate slot")
 	var target := latest.path((latest.revision+1)%2)
 	latest.progress.erase("stop")
 	latest.dirty = true
@@ -453,13 +469,15 @@ func patch_save() -> void:
 	check(not latest.dirty and not FileAccess.file_exists(target+".pending"),"a successful migration replaces the incomplete staging file")
 	var again := Archive.new()
 	again.open(dir)
-	check(again.progress.is_empty() and again.seen.has("Y"),"0.10.2 retirement survives restart")
+	check(again.progress.is_empty() and again.seen.has("O"),"retirement of the 0.10.2 voyage survives a restart")
 	interrupted = FileAccess.open(target,FileAccess.WRITE)
 	interrupted.store_string("damaged")
 	interrupted.close()
 	again = Archive.new()
 	again.open(dir)
 	check(again.progress.is_empty() and again.warning!="","a damaged published save still blocks older voyages")
+	ash.open(dir)
+	check(ash.seen.has("O") and ash.progress==kept_patch and ash.warning.is_empty(),"0.10.2 remains intact")
 	sky.open(dir)
 	check(sky.seen.has("S") and sky.progress==kept_patch,"0.10.1 remains intact")
 	cockpit.open(dir)
@@ -467,7 +485,7 @@ func patch_save() -> void:
 	var untouched := Archive.new()
 	untouched.version = released.version
 	untouched.open(dir)
-	check(untouched.progress==kept_patch and untouched.seen.has("Y"),"0.9.3 save survives retirement in 0.10.2")
+	check(untouched.progress==kept_patch and untouched.seen.has("Y"),"0.9.3 save survives retirement in 0.11")
 	previous.open(dir)
 	check(previous.progress==kept,"0.8 save survives retirement in 0.9")
 	current.retire(run)
@@ -587,6 +605,12 @@ func trial_library() -> void:
 	var keep: Dictionary = s.trial_builds[slot]
 	Run.BossRush.new().start(checkpoint,keep)
 	s.start(checkpoint)
+	check(store.progress.is_empty(),"trial is not resumable until a boss falls")
+	const Battle := preload("res://src/combat/Duel.gd")
+	var ship := Battle.Model.new()
+	ship.pacts = checkpoint.p
+	s.finish(checkpoint,Battle.new(),ship)
+	check(store.progress.get("stop")=="interval","a victory creates the checkpoint")
 	var original := store.progress.duplicate(true)
 	var career := auto.records.duplicate(true)
 	var wins := s.strategy_clears()
@@ -628,6 +652,26 @@ func trial_library() -> void:
 	s.open(dir)
 	s.collect_trial_builds("late")
 	check(s.incoming_trial.is_empty() and s.trial_builds.size()==19 and s.archive.records[0]==late,"decline stays declined without losing the report")
+	var fault := TrialWriteFailure.new()
+	fault.open(dir,Mode.RUSH)
+	var kept := fault.progress.duplicate(true)
+	check(not kept.is_empty() and not fault.remember(checkpoint,"battle"),"no in-combat checkpoint")
+	fault.fail_at = fault.revision+1
+	check(not fault.consume_trial() and fault.progress==kept and fault.resume()!=null,"first write failure keeps the intermission")
+	fault.fail_at = fault.revision+2
+	check(not fault.consume_trial() and fault.dirty and fault.progress==kept and fault.resume()!=null,"second write failure blocks departure")
+	fault.fail_at = -1
+	check(fault.flush(),"restore the intermission on a successful retry")
+	fault.open(dir,Mode.RUSH)
+	check(fault.progress==kept and fault.consume_trial(),"successful departure after a failed write")
+	for i in 2:
+		var data := fault.read_generation(fault.path(i))
+		check(not data.is_empty() and data.progress.is_empty(),"both generations spent "+str(i))
+	var damaged := FileAccess.open(fault.path(fault.revision%2),FileAccess.WRITE)
+	damaged.store_8(1)
+	damaged.close()
+	fault.open(dir,Mode.RUSH)
+	check(fault.recovered and fault.resume()==null and fault.records==store.records,"damage to the latest generation cannot revive the last battle")
 	var legacy := Session.new()
 	legacy.archive.records = s.archive.records.duplicate()
 	legacy.profile(Mode.AUTO).records = auto.records.duplicate()

@@ -10,6 +10,7 @@ const Style := preload("res://src/flight/FlightStyle.gd")
 const Trail := preload("res://src/combat/DriftTrail.gd")
 const SMALL := 40
 const STANDARD := 200
+const TURN := 1.5
 
 static func build(route: int, major: int, small: int, swap_out := 0, swap_in := 0) -> Run:
 	var run := Run.new()
@@ -28,10 +29,16 @@ static func build(route: int, major: int, small: int, swap_out := 0, swap_in := 
 static func rate(p: P, pulse: bool, hot: bool) -> float:
 	return p.BASE_HZ*p.fire_rate(pulse,float(hot))
 
-# Drift again before the magazine closes. Elite increases the window,
-# never the maximum number of blasts in a continuous stream of hits.
+# Refreshing the magazine does not reset the blast cooldown.
 static func comet_rate(hz: float) -> float:
 	return minf(hz,60.0/Run.DATA[35].cd)
+
+# One set of three interceptions per drift in both benchmark models.
+static func trail_procs(run: Run, hz: float) -> float:
+	var total := 0.0
+	if run.has(35): total += run.magnitude(35)*comet_rate(hz)
+	if run.has(93): total += run.magnitude(93)/TURN
+	return run.p.base_trail*total*0.01
 
 static func cannon(run: Run, pulse: bool, hot: bool) -> float:
 	var p := run.p
@@ -75,24 +82,23 @@ static func rams(run: Run) -> float:
 	if run.has(91): damage += p.shield*run.magnitude(91)/100.0
 	return damage/chain_time(run)
 
-static func marks(run: Run, _pulse: bool) -> float:
+static func marks(run: Run, pulse: bool) -> float:
 	var p := run.p
 	var active := p.etch_limit()
 	var payout := 0.0
 	if run.has(116):
 		var cooldown: float = Run.DATA[116].cd/60.0
 		payout = active*Mod.etch_repeats(run.quality(116))/cooldown
-	var quake := FX.Etch.quake_value(run,active)*360/Run.DATA[90].cd if run.has(90) else 0.0
+	var quake := FX.Etch.quake_value(run,active,p.shot(pulse))*360/Run.DATA[90].cd if run.has(90) else 0.0
 	return p.tick_damage()*(active*60.0/P.BASE_INTERVAL+payout)+quake
 
 static func flames(run: Run, pulse: bool) -> float:
 	var p := run.p
 	var ticks := 60.0/Trail.Rules.HIT_INTERVAL
 	var flow := ticks*(Trail.PERFECT_POWER+Trail.Rules.NOVA/4.0)
-	if run.has(35): flow += run.magnitude(35)*0.01*comet_rate(rate(p,pulse,false))
 	var count := ceili(Run.DATA[97].cd/float(Trail.Rules.HIT_INTERVAL))
 	var nova := FX.Exhaust.nova_damage(run)*ticks/count if run.has(97) else 0.0
-	return p.trail*flow+nova
+	return p.trail*flow+nova+trail_procs(run,rate(p,pulse,false))
 
 static func output(run: Run, route: int, pulse := false) -> float:
 	var total := cannon(run,pulse,route==P.HEAT)

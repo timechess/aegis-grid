@@ -29,6 +29,19 @@ func cleanup(d: Variant) -> void:
 	ambush = false
 	passes.clear()
 
+func _reverse(d: Variant,a: Vector2,b: Vector2,width: float,duration: int,power: float) -> void:
+	# Scheduled after a completed pass only. Its clock is independent of
+	# whether the pilot subsequently reaches the slipstream ring.
+	var echo: Zone = d.zone("sun_return",core,Zone.Shape.RAIL,b,a,width,61,duration)
+	echo.rail_cue = "flyby_bank"
+	echo.flight = true
+	echo.independent = true
+	echo.hurt_scale = power
+
+func hint() -> String:
+	if empowered and (transition or (action=="dive" and not twin and not stun)): return Msg.ace_reverse
+	return super.hint()
+
 # Stop just outside the far plane, even on a very tall or wide display.
 func outside(p: Vector2, v: Vector2) -> Vector2:
 	var distance := INF
@@ -82,6 +95,7 @@ func phase_step(d: Variant, _ship: Model, frame: int) -> void:
 			core.prev = z.a
 			trail.clear()
 		core.p = z.point(frame)
+		if empowered and frame==z.windup+z.duration-1: _reverse(d,z.a,z.b,z.width,z.duration,z.hurt_scale)
 		orientation = lane.angle()
 		core.face = lane
 		return
@@ -174,6 +188,7 @@ func execute(d: Variant, ship: Model) -> void:
 				turn_to(lane)
 			elif t<=dash_time:
 				core.p = position_at(skill_tick)
+				if empowered and not twin and t==dash_time: _reverse(d,start_pos,finish,core.radius,dash_time,.55)
 				if t==roundi(dash_time*0.55):
 					gate_ticks = 122
 					signal_fx(d,"slipgate",gate,lane)

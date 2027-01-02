@@ -131,10 +131,11 @@ func anchor(endpoint := Vector2.INF) -> void:
 		var point := Geometry2D.get_closest_point_to_segment(u.p,tether,endpoint)
 		if point.distance_to(u.p)>u.radius+9: continue
 		cut[body] = true
-		fx.damage(u,anchor_base*Mod.anchor_ratio(r.quality(108)),point)
+		fx.damage(u,anchor_base*Mod.anchor_ratio(r.quality(108)),point,"ram_resist")
 		fx.glow(point,point+ship.pos.direction_to(tether)*60,"ecc78f",0,12,108)
 
 func repair() -> void:
+	if lab.duel.trial and lab.duel.trial.picks.has("suppression"): return
 	if not fx.flight.eligible(110) or lab.duel.armor<=0 or lab.duel.armor>=p.armor: return
 	fx.flight.start(110)
 	var prior: float = lab.duel.armor

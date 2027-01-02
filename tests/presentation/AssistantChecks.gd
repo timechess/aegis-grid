@@ -335,7 +335,7 @@ func dock_and_sortie() -> void:
 	flow.dock.execute("launch")
 	advance(1.)
 	check(ann.next=="" and ann.departure_line=="","no extra handoff during a report")
-	if flow.bridge.departing: flow.bridge.finish_departure(true)
+	Driver.passage(lab)
 	check(lab.sector!=null,"voyage reaches live combat")
 	if not ann.ash: paused_switch()
 
@@ -695,25 +695,25 @@ func autopilot() -> void:
 	flow.title()
 	ann.select_voice(false,ann.ash)
 	flow.begin_survival(Run.Voyage.NORMAL,true)
-	flow.bridge.finish_departure(true)
+	Driver.passage(lab)
 	lab.duel.finished=true
 	lab.duel.armor=0
 	ann.outcome()
 	advance(.95)
 	check(ann.active=="" and ann.next=="","expedition does not announce a fictional defense value")
 	flow.title()
-	flow.begin_rush(Build.trial_fit(),"K",0,true)
-	flow.bridge.finish_departure(true)
+	flow.begin_rush(Build.trial_fit(),{},true)
+	Driver.passage(lab)
 	advance(.38)
 	check(ann.active.begins_with("manual_hard_sys_"),"boss trial uses the high-threat launch")
 	flow.title()
 
 func challenge_transitions() -> void:
 	lab.audio.music_enabled = false
-	for trial: String in ["rush","practice","survival"]:
+	for trial: String in ["rush","survival"]:
 		silence()
 		if trial=="survival": flow.begin_survival(Run.Voyage.NORMAL)
-		else: flow.begin_rush(Build.trial_fit(),"K" if trial=="practice" else "")
+		else: flow.begin_rush(Build.trial_fit())
 		var d := lab.sector
 		for batch in 6:
 			if d.finished: break
@@ -734,7 +734,7 @@ func challenge_transitions() -> void:
 			lab._process(1./60.)
 			advance(1./60.)
 		var modes := flow.modes
-		var expected: int = {"rush":modes.INTERVAL,"practice":modes.RESULT,"survival":modes.REWARD}[trial]
+		var expected: int = {"rush":modes.INTERVAL,"survival":modes.REWARD}[trial]
 		check(modes.visible and modes.page==expected,trial+" reaches the automatic intermission")
 		if line!="":
 			check(ann.active==line and ann.visible and ann.played>.5,trial+" keeps the same line and subtitle")

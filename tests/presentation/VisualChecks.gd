@@ -591,7 +591,25 @@ func module_lettering() -> void:
 			check(valid and fonts.size()==1,"one complete face for "+caption)
 	check(Faces.legend("休整港").base_font==Faces.DECK,"keep cut lettering for complete labels")
 
+func navigation() -> void:
+	const Marks := preload("res://src/ui/NavigationMarks.gd")
+	const Modes := preload("res://src/ui/ModePanel.gd")
+	for command: StringName in Modes.COMMANDS:
+		check(Marks.SHAPES.has(Modes.COMMAND_MARKS.get(command,"")),"result action has an icon "+command)
+	var plates := []
+	for id: String in Marks.SHAPES:
+		var img := Marks.raster(id)
+		var used := img.get_used_rect()
+		check(used.size.x>img.get_width()/2 and used.size.y>img.get_height()/2,"visible silhouette "+id)
+		check(img.get_pixel(0,0).a==0. and img.get_pixel(img.get_width()-1,img.get_height()-1).a==0.,"transparent outside mark "+id)
+		check(img.get_data() not in plates,"distinct icon "+id)
+		plates.append(img.get_data())
+		if id in ["step","page"]:
+			img.flip_x()
+			check(img.get_data()==Marks.raster(id,true).get_data(),"selector faces the requested direction "+id)
+
 func _ready() -> void:
+	navigation()
 	language()
 	module_lettering()
 	part_advice()

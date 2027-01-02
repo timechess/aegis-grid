@@ -11,6 +11,11 @@ var claw_end: Array[Vector2] = []
 var retreat := Vector2.ZERO
 var fractured := 0
 var heart := Vector2.ZERO
+var reforge_at := 0
+var rebuild_pair := false
+var pressing_until := 0
+var hot_side := 0
+var welded := -60
 
 func configure(_d: Variant) -> void:
 	thresholds.assign(Stats.PHASES[core.k])
@@ -20,13 +25,16 @@ func configure(_d: Variant) -> void:
 	core.prev = core.p
 
 func cleanup(d: Variant) -> void:
+	# The surviving vise remains a real target across the end of a cast.
+	if reforge_at or time<pressing_until: return
 	super.cleanup(d)
 	jaws.clear()
 	claw_end.clear()
 	grip = 0
 
 func hint() -> String:
-	if action=="clamp" and fractured==1 and stun<=0 and transition<=0:
+	if time<pressing_until and transition<=0 and stun<=0: return Msg.ace_cross
+	if (action=="clamp" or reforge_at) and fractured==1 and stun<=0 and transition<=0:
 		return Msg.forge_crab_one_claw_down_break_the_other
 	return super.hint()
 
@@ -54,6 +62,7 @@ func press(d: Variant, field: Zone) -> void:
 		var wall := phase_rail(d,"piston",start-tangent*span,start+tangent*span,51,field.windup-21,21,23)
 		wall.slide = (finish-start)/(wall.duration-1)
 		wall.plate = field
+		wall.passage = field.passage
 		if side==1:
 			wall.rail_cue = "valve"
 			wall.voice_at = field.a
@@ -84,7 +93,7 @@ func phase_step(d: Variant, _ship: Model, frame: int) -> void:
 
 func next_skill(d: Variant) -> void:
 	cleanup(d)
-	fractured = 0
+	if not reforge_at: fractured = 0
 	origin = core.p
 	var selected := choose({
 		"clamp":4.0+int(range_to_ship<640)*4+int(orbit_sign()!=0)*3,
@@ -92,6 +101,7 @@ func next_skill(d: Variant) -> void:
 		"boil":3.3+int(range_to_ship>730)*5,
 		"charge":2.6+phase*0.85+int(absf(orbit_bias)>0.65)*3})
 	if sequence==0: selected = ["clamp","charge","boil"][phase-1]
+	if selected=="clamp" and not jaws.is_empty(): selected = "tamp"
 	aim = axis(core.p,predict(0.52))
 	retreat = inside(origin-aim*140+aim.orthogonal()*turn*365,radius+26)
 	match selected:
@@ -127,9 +137,54 @@ func next_skill(d: Variant) -> void:
 			var z: Zone = d.zone("ram_rail",core,Zone.Shape.RAIL,origin,heart,91,77,32)
 			z.hurt_scale = 1.42
 
-func observe(_d: Variant, _ship: Model) -> void:
+func observe(d: Variant, ship: Model) -> void:
 	exhaust = move_toward(exhaust,0.0,0.018)
 	grip = move_toward(grip,0.0,0.033)
+	if not empowered: return
+	if (rebuild_pair and stun<=1) or (reforge_at and time>=reforge_at):
+		_reforge(d,ship.pos)
+
+func _reforge(d: Variant, pilot: Vector2) -> void:
+	var both := rebuild_pair
+	welded = time
+	if both: hot_side = 0
+	rebuild_pair = false
+	reforge_at = 0
+	fractured = 0
+	pressing_until = time+162
+	grip = 1.
+	var axis_ := axis(core.p,pilot).orthogonal()
+	if both:
+		jaws.clear()
+		claw_end.clear()
+	for i in 2:
+		var side := i*2-1
+		if not both and jaws[i].hp>0: continue
+		var at := inside(core.p+axis_*side*223,78)
+		var arm := summon(d,"vise",at)
+		arm.home = at
+		arm.flank = side
+		arm.face = axis(core.p,pilot)
+		if both:
+			claw_end.append(at)
+			jaws.append(arm)
+		else:
+			claw_end[i] = at
+			jaws[i] = arm
+		signal_fx(d,"warp",at,arm.face)
+	# Use the real moving press faces, without entering a new shell or
+	# granting the foundry the invulnerability of an actual phase change.
+	for i in 2:
+		var v := Vector2.DOWN if i==0 else X
+		var gap := v*inside(pilot*.48,252).dot(v)
+		var field: Zone = d.zone("lateral_press",core,Zone.Shape.LANE,gap,v,0,82+i*72,7)
+		field.visible_from = i*82
+		field.reach = 218 if i==0 else 183
+		field.hurt_scale = PHASE_DAMAGE
+		field.rail_cue = "forge_hit"
+		field.voice_at = gap
+		press(d,field)
+	d.cue_at("forge_lock",core.p)
 
 func position_at(cast_tick: int) -> Vector2:
 	if action=="charge": return origin.lerp(heart,smoothstep(0,32,cast_tick-windup))
@@ -188,12 +243,18 @@ func part(_d: Variant, u: Unit, _ship: Model) -> void:
 	if u.k!="vise" or claw_end.size()!=2: return
 	var pos := claw_end[int(u.flank>0)]
 	var span := smoothstep(0,39,skill_tick)
-	if action=="clamp": span *= 1.0-smoothstep(158,198,skill_tick)
+	if reforge_at or time<pressing_until: span = 1.
+	elif action=="clamp": span *= 1.0-smoothstep(158,198,skill_tick)
 	u.p = u.home.lerp(pos,span)
 
 func destroyed(d: Variant, u: Unit) -> void:
 	if u.k!="vise": return
 	fractured += 1
+	if empowered:
+		hot_side = u.flank
+		rebuild_pair = fractured>=2
+		reforge_at = 0 if rebuild_pair else time+180
+		if rebuild_pair: pressing_until = 0
 	core.exposed = maxi(core.exposed,68)
 	sever_part(d,u,u.face,102 if fractured>=2 else 0)
 

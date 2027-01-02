@@ -33,7 +33,7 @@ var actions := Orders.new(self)
 var port := Port.new(self)
 
 func choose_strategy(id: int) -> bool:
-	if strategy or wave or not Strategy.valid(id) or mode not in [Mode.STANDARD,Mode.AUTO]: return false
+	if strategy or wave or not Strategy.selectable(id,bans) or mode not in [Mode.STANDARD,Mode.AUTO]: return false
 	strategy = id
 	if uses_defense(): defense = Strategy.limit(id)
 	return true
@@ -181,6 +181,10 @@ func set_bans(ids: Array) -> void:
 			pool[n] = 0
 			for t: int in causes: excluded[t].append(n)
 
+	# A stranded film is excluded from future supply, not from ownership.
+	# Existing saves can still use its badges. Aim is always restricted
+	# when every obtain model is unavailable.
+	if 123 not in blocked and not Stock.supported(123,bans): excluded[P.AIM].append(123)
 	for t in bans:
 		excluded[t].sort_custom(func(a: int,b: int) -> bool:
 			if DATA[a].tier==DATA[b].tier: return a<b
@@ -188,6 +192,12 @@ func set_bans(ids: Array) -> void:
 
 func available_tags(n: int) -> Array:
 	return [] if not DATA.has(n) or n in blocked else DATA[n].tags
+
+func in_supply(n: int) -> bool:
+	return n not in blocked and Stock.supported(n,bans)
+
+func excluded_count() -> int:
+	return blocked.size()+int(123 not in blocked and not Stock.supported(123,bans))
 
 func transfer_pool() -> Array:
 	var allowed := []
@@ -314,6 +324,7 @@ func active_minor(a: Array) -> Array:
 func rebuild() -> void:
 	Loadout.resolve(p,slots,owners,blocked,bans,events.get("temporary",[]),mode==Mode.SURVIVAL or rush!=null)
 	actions.update_stats()
+	if rush and not rush.contracts.is_empty(): rush.modify_stats(p)
 
 # Passives read only the equipped partner. Repeats reuse a successful event,
 # never dispatch a second launch or simulate a purchase.
@@ -395,8 +406,20 @@ func tick(n: int, interval: float, amount := 1.0, key := "") -> bool:
 static func launch_growth(n: int) -> bool:
 	return n in Port.Departure.ORDER
 
+func reserving_tide() -> bool:
+	return events.get("reserve_tide",false)
+
+func toggle_tide() -> bool:
+	if locked_port() or not pending.is_empty() or not effect_enabled(79): return false
+	if reserving_tide(): return events.erase("reserve_tide")
+	if not Query.reserved_departure(self): return false
+	events.reserve_tide = true
+	return true
+
 func settle() -> void:
-	port.settle()
+	# Funds remain available to the shop. Re-evaluate after the last refit
+	# or purchase before constraining any optional departure payments.
+	port.settle(2 if reserving_tide() and Query.reserved_departure(self) else 0)
 
 func cache_launch(start_layers: PackedInt32Array) -> void:
 	last_stacks.clear()
@@ -421,7 +444,7 @@ func faction_stock(t: int) -> Array:
 	var by_tier := [[],[],[],[],[],[]]
 	for n: int in DATA:
 		if pool[n]<=0 and n not in offers: continue
-		if t in available_tags(n):
+		if in_supply(n) and t in available_tags(n):
 			by_tier[DATA[n].tier-1].append(n)
 	return by_tier
 
@@ -437,7 +460,7 @@ func eligible_cards(rank := 0, include: Array = [], exclude: Array = [], shelf :
 	var candidates := []
 	for n: int in DATA:
 		var d: Dictionary = DATA[n]
-		if n in blocked or pool[n]<=0 or n in exclude: continue
+		if pool[n]<=0 or n in exclude or not in_supply(n): continue
 		if (d.get("instant",false) or d.get("stored",false)) and not shelf: continue
 		if (rank and d.tier!=rank) or (not rank and d.tier>tier): continue
 		if include.size() and common(available_tags(n),include).is_empty(): continue
@@ -530,7 +553,7 @@ func recast_targets() -> Array:
 	if locked_port() or not pending.is_empty(): return result
 	for i in slots.size():
 		var n := at(i)
-		if n and not slots[i].elite and n not in blocked and not DATA[n].get("instant",false) and not DATA[n].get("stored",false):
+		if n and not slots[i].elite and in_supply(n) and not DATA[n].get("instant",false) and not DATA[n].get("stored",false):
 			result.append(i)
 	return result
 
@@ -641,8 +664,11 @@ func enter() -> void:
 	rebuild()
 	refill(false)
 	unpack()
-	if (strategy==Strategy.RELIEF and wave in [4,8,12]) or (strategy==Strategy.COPY and wave in [5,10]):
-		reward(TRANSFER if strategy==Strategy.RELIEF else 28,false)
+	if strategy==Strategy.RELIEF and wave in [4,8,12]:
+		reward(TRANSFER,false)
+	elif strategy==Strategy.COPY and wave in [5,10]:
+		waiting.append({"id":28,"stock":false,"sample":true})
+		unpack()
 	if full(2) and has(8): cash(8,quality(8))
 	note = ""
 
@@ -652,6 +678,7 @@ func can_receive(n: int) -> bool:
 	return space()>=8 or triple_parts(n).size()>=2
 
 func reward(n: int,from_stock := true,badge := -1) -> void:
+	if not in_supply(n): return
 	if from_stock: pool[n] -= 1
 	var item := {"id":n,"stock":from_stock}
 	if n==TRANSFER:
@@ -668,7 +695,7 @@ func unpack() -> void:
 		var n: int = waiting[i].id
 		if can_receive(n):
 			var item: Dictionary = waiting.pop_at(i)
-			acquire(n,0,space(),item.stock,item.get("badge",-1))
+			acquire(n,0,space(),item.stock,item.get("badge",-1),{},item.get("sample",false))
 			# A triple can make room for an earlier reward.
 			i = 0
 		else: i += 1
@@ -883,8 +910,10 @@ func buy(j: int) -> bool:
 func stock_count(i: int) -> int:
 	return slots[i].get("stock",3 if slots[i].elite else 1)
 
-func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, traded := {}) -> void:
-	if not DATA.has(n) or n in blocked or DATA[n].get("instant",false): return
+func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, traded := {},sample := false) -> void:
+	if not DATA.has(n) or DATA[n].get("instant",false): return
+	var gift := sample and n==28 and strategy==Strategy.COPY and not from_stock
+	if n in blocked and not gift: return
 	# An existing elite is a receipt, never the third normal copy. Preserve
 	# physical badges and stock, but start a new service record on delivery.
 	var elite: bool = traded.get("elite",false)
@@ -902,6 +931,7 @@ func acquire(n: int, paid: int, dest: int, from_stock := true, badge := -1, trad
 		slots[dest] = card(n,false,paid)
 		slots[dest].stock = copies
 		slots[dest].born = wave
+		if gift: slots[dest].sample = true
 		if n==TRANSFER:
 			var tags_ := transfer_pool()
 			slots[dest].badge = badge if badge>=0 else tags_[stock_rng.randi_range(0,tags_.size()-1)]
@@ -945,7 +975,7 @@ func _discovery_options(count: int, skip: Array = []) -> Array:
 	return Stock.draw(models.filter(_discoverable),pool,stock_rng,count)
 
 func _discoverable(n: int) -> bool:
-	return pool.get(n,0)>0 and not available_tags(n).is_empty()
+	return pool.get(n,0)>0 and in_supply(n) and not available_tags(n).is_empty()
 
 func discover(merged := 0) -> void:
 	var choices := _discovery_options(3)
@@ -1040,7 +1070,7 @@ func choose(j: int) -> bool:
 	return true
 
 func replace_offer(j: int, n: int) -> void:
-	if n in blocked or pool[n]<=0: return
+	if not in_supply(n) or pool[n]<=0: return
 	if offers[j]: return_offer(j)
 	receipts.erase(j)
 	discounts.erase(j)
@@ -1186,7 +1216,7 @@ func copy_port_to(target: RefCounted) -> void:
 func capture_resources(ship: Variant, duel: Variant) -> void:
 	transition = {"armor":duel.armor,"shield":duel.shield,"fuel":ship.fuel,
 		"energy":ship.energy/ship.pacts.heat,"locked":ship.locked,"quiet":ship.quiet,
-		"charge":duel.charge,
+		"charge":duel.charge,"pulse_cost":duel.pulse_cost,
 		"base_ticks":duel.base_ticks,"bridge_ticks":duel.bridge_ticks,
 		"pulse":duel.pulse,"duration":duel.pulse_duration,"borrowed":duel.borrowed_ticks,
 		"sustaining":duel.sustaining_time,"safe":duel.safe_ticks,"draw":duel.draw_ticks,

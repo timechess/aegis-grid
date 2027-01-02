@@ -5,6 +5,16 @@ const Catalog := preload("Modules.gd")
 const LANCE_INTERVAL := 5
 const PISTON_INTERVAL := 10
 const OPENING_HITS := 4
+const WING_CHARGE := 48
+const WING_LIMIT := 3
+const WING_DELAY := 12
+
+# Sample at each pair. Solo and Focus are part of the sustained gun,
+# while overdrive (including Skybridge) and Redline add temporary power.
+static func wing_damage(p: F, rank: int, rapid: bool, power: float) -> float:
+	var sustained := p.shot(false)
+	var current := p.shot(rapid,power)
+	return lerpf(sustained,current,0.5)*Catalog.magnitude(74,rank,p)/100.0
 
 static func well_bonus(p: F, rank: int) -> float:
 	var aim := p.active_layers(F.AIM)

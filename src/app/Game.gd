@@ -138,6 +138,8 @@ func _ready() -> void:
 		if get_tree().current_scene==self:
 			flow.session.open()
 			if DisplayServer.get_name()!="headless":
+				# Keep the bridge arrow while a passage hands off between drawn sights.
+				Input.set_custom_mouse_cursor(preload("res://assets/flight_cursor.svg"),Input.CURSOR_ARROW,Vector2(4,4))
 				preferences.open()
 				apply_preferences(preferences,true)
 		flow.title()
@@ -218,6 +220,8 @@ func _wrap_player(travel := false) -> void:
 		return
 	var span := duel.arena_size
 	var delta := duel.crossing(ship) if travel else ((ship.pos+span*0.5)/span).floor()*span
+	if travel and duel.trial and not delta.is_zero_approx():
+		delta = duel.trial.crossing(duel,ship,delta)
 	if delta==Vector2.ZERO: return
 	if travel:
 		crossings += 1
@@ -320,12 +324,18 @@ func restart() -> void:
 		if sortie:
 			sector.ledger = sortie.ledger
 			sector.fleet_rng = sortie.fleet_rng
+			if sortie.rush and not sortie.rush.contracts.is_empty():
+				sector.trial = Duel.Trial.new(sortie.rush.contracts)
+				sector.trial.equip(ship)
 			if sortie.rush and not sortie.transition.is_empty():
 				restore_trial(sortie.transition)
 				duel.protected_ticks = sortie.transition.protection
 		if flow and campaign and campaign.run_id!="" and not campaign.cooperative:
 			sector.encountered.connect(flow.session.profile(campaign.mode).discover)
 		sector.setup(current_plan,sortie!=null and not training)
+		if sector.trial:
+			sector.trial.enter(ship)
+			sector.trial.deploy_group(sector,sortie.rush.survivors)
 		if fx: fx.terminal.start()
 		if sortie and not sortie.cooperative and sortie.uses_defense(): sortie.start_clock(tick,sector.intro)
 		if sortie and sortie.mode==Run.Mode.AUTO: begin_auto_flight()
@@ -357,6 +367,7 @@ func restore_trial(state: Dictionary) -> void:
 	duel.pulse_duration = state.duration
 	duel.base_ticks = state.base_ticks
 	duel.bridge_ticks = state.bridge_ticks
+	duel.pulse_cost = state.get("pulse_cost",duel.base_ticks*100.0/maxi(1,duel.pulse_duration))
 	duel.borrowed_ticks = state.borrowed
 	duel.sustaining_time = state.sustaining and not conflict
 	duel.safe_ticks = state.safe
@@ -427,8 +438,6 @@ func _notification(what: int) -> void:
 
 func _lost_focus() -> void:
 	if flow and flow.dock and flow.dock.visible: flow.dock.cancel_pointer()
-	if flow and flow.bridge.departing: flow.bridge.finish_departure(true)
-	if flow and flow.gate.departing(): flow.gate.handoff()
 	if flow and flow.coop.visible:
 		flow.comms.cancel()
 		clear_flight_input()
@@ -648,7 +657,7 @@ func music_cue() -> int:
 	if flow.book.visible: return Music.Cue.DOCK
 	if flow.records.visible or (flow.bridge.visible and flow.bridge.panel.page in flow.bridge.panel.DB): return Music.Cue.ROUTE
 	if flow.bridge.departing and flow.bridge.age<3.4: return Music.Cue.DOCK
-	if flow.gate.departing() and flow.gate.time<2.4: return Music.Cue.DOCK
+	if flow.gate.departing() and flow.gate.hull and flow.gate.time<2.4: return Music.Cue.DOCK
 	if menu: return Music.Cue.TITLE
 	if lesson>0 and ((demo and lesson<4) or flow.complete): return Music.Cue.DOCK
 	if sector:
@@ -671,7 +680,7 @@ func _process(delta: float) -> void:
 			sector.phase if scored else 0,sector.boss.transition if scored else 0,
 			sector.boss.core.k if scored else "")
 		if sector and audio.crossing: audio.pan_pass(sector.zones,sector.half_size,fraction)
-	if halted or (flow and (flow.bridge.departing or flow.gate.departing())): return
+	if halted or (flow and flow.flight_locked()): return
 	if pilot and not waiting and not duel.finished:
 		pilot.observe(sector,ship,tick,_short_clock())
 	if manual and tick>0 and not waiting and not duel.finished and fraction<1.0:
@@ -690,7 +699,7 @@ func _process(delta: float) -> void:
 		flow.land()
 		return
 	if ending and feedback.finish_delay<=0:
-		if flow and campaign and not campaign.cooperative: flow.dissolve()
+		if flow and manual and campaign and not campaign.cooperative: flow.gate.recover(campaign.mode,steady)
 		instruments.queue_redraw()
 		if flow: flow.queue_redraw()
 	if demo and lesson==3:
@@ -732,7 +741,7 @@ func _sky() -> void:
 	sync_flight_materials(sector,duel if duel_mode and not duel.finished else null,tick)
 
 func _physics_process(_dt: float) -> void:
-	if halted or not manual or menu or waiting or duel.finished or flow.complete or flow.bridge.departing or flow.gate.departing(): return
+	if halted or not manual or menu or waiting or duel.finished or flow.complete or flow.flight_locked(): return
 	if flow.coop.visible and (not flow.coop.party or flow.coop.local_done or flow.coop.party.paused or flow.coop.party.room.departure_left()>0): return
 	if clock_show and clock_show.hold_world():
 		fx.advance_frozen_lances()
@@ -868,13 +877,23 @@ func advance(drive: Vector2, look: Vector2, fire: bool, push: Vector2, held := f
 	var reversing := ship.reversing
 	var drift_before := ship.drift_count
 	var was_locked := ship.locked
+	var stopped := duel.trial!=null and duel.trial.clock(ship)
+	var momentum := ship.vel
+	if stopped:
+		activate = false
+		push = Vector2.ZERO
+		drive = Vector2.ZERO
+		fire = false
+		held = false
 	_begin_tick()
 	var cursor_turn := _cursor_turn()
 	if duel_mode:
 		push = duel.style.begin(ship,push,duel.shield>0 and duel.pacts.active(Pacts.RAM),duel.pulse>0)
 	var hot := ship.overloaded()
 	ship.fire_interval_scale = 2.0 if fx and tick<fx.guns.pierce_end else 1.0
-	ship.step(drive,look,fire,push,held,duel.pulse>0,cursor_turn,duel_mode and duel.style.redirected)
+	if not stopped:
+		if duel.trial: duel.trial.flight(ship,drive,fire)
+		ship.step(drive,look,fire,push,held,duel.pulse>0,cursor_turn,duel_mode and duel.style.redirected)
 	if flight_log:
 		flight_log.command(ship,drive,look,fire,push,held,duel.pulse>0,duel_mode and duel.style.redirected,cursor_turn,activate)
 	var shield_before_fire := duel.shield
@@ -894,6 +913,10 @@ func advance(drive: Vector2, look: Vector2, fire: bool, push: Vector2, held := f
 	_advance_rounds(_move_target())
 	if duel_mode:
 		_resolve_combat(pre,fire)
+		if stopped:
+			ship.pos = pre
+			ship.vel = momentum
+		if duel.trial: duel.trial.overheat(duel,ship)
 		_present_combat_cues()
 		if duel.finished: _finish_combat()
 		if campaign and campaign.cooperative and flow: flow.coop.combat_step()
@@ -1121,7 +1144,7 @@ func _resolve_combat(pre: Vector2,fire: bool) -> void:
 	if sector:
 		if sector.thermal(ship,fire): audio.cue("hot")
 		if fx: fx.recovery()
-	if fixed: _wrap_player(true)
+	if fixed and not (duel.trial and duel.trial.stopped): _wrap_player(true)
 	if campaign and flow and sector and not campaign.cooperative:
 		if campaign.uses_defense(): campaign.clock_step(tick,duel)
 		# An encounter updates the codex, never the running battle snapshot.

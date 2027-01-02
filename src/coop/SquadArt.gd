@@ -408,7 +408,7 @@ func _bar(finished := false) -> void:
 		deck.beam(at,at+Vector2(316.,.0),65.,Color(deck.DEEP,.89*alpha),Color(deck.DEEP,0.))
 		if focus or locked:
 			deck.channel(box,Color(hue,alpha),locked,focus)
-			Chart.chevron(c,at-Vector2(10.,.0),7.,Color(WHITE,alpha))
+			deck.nav_mark(at-Vector2(10.,.0),"step",Color(WHITE,alpha),19.,focus)
 		_badge(id,Vector2(73.,y+23.),22.,alpha)
 		_text(119.,y+27.,_name(id),22,Color(hue,alpha),216.)
 		_text(119.,y+52.,_status(id,counts),18,Color(deck.PALE,alpha*.86),153.)

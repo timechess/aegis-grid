@@ -275,18 +275,9 @@ func instrument_key(mark: String,p: Vector2,ink: Color) -> void:
 				var u := Vector2.from_angle(i*TAU/6-PI/2)
 				edge(p,p+u*13,ink,1.9)
 				for j: int in [-1,1]: edge(p+u*7,p+u*10+u.orthogonal()*j*3.6,ink,1.8)
-		"roll":
-			for i in 2:
-				var a := PI*i+0.52
-				arc(p,10.5,ink,2.3,a,a+2.55)
-				var q := p+Vector2.from_angle(a+2.55)*10.5
-				var u := Vector2(1-2*i,0)
-				tri(q-Vector2(0,u.x*3),q+u*6+Vector2(0,u.x*4),q-u*4+Vector2(0,u.x*5),ink,ink,ink)
-		"up":
-			for i in 2:
-				var q := p+Vector2(0,-8+9*i)
-				edge(q+Vector2(-10,6),q,ink,3)
-				edge(q+Vector2(10,6),q,ink,3)
+		"roll","up":
+			const Marks := preload("NavigationMarks.gd")
+			Marks.paint(c,p,"refresh" if mark=="roll" else "upgrade",33.,ink)
 	flush()
 
 func observatory(crew := false) -> void:

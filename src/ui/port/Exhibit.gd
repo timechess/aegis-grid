@@ -67,9 +67,11 @@ func heading(n: int,caption: String,accent := AMBER,width := 417.) -> void:
 	title(start+Vector2(86.,5.),caption,50,width)
 
 func focus_mark(p: Vector2,span: float,ink: Color,held := false) -> void:
+	# Opposed, cut corners hold the caption without implying a page turn.
 	for s: int in [-1,1]:
-		var end := p+X*(span-(7. if held else 0.))*s
-		trace(end,[Vector2(s*8,-9),Vector2.ZERO,Vector2(s*8,9)],ink,2.2)
+		var end := p+X*(span-(6. if held else 0.))*s
+		trace(end,[Vector2(0,-9)*s,Vector2(0,6)*s,Vector2(-7,13)*s,Vector2(-15,13)*s],ink,2.1)
+		line(end+X*(4.*s)-Y*(5.*s),end+X*(4.*s)+Y*(3.*s),Color(ink,.61*ink.a),1.65)
 # One effect readout follows the focus. Keep the primary gallery legible
 # even when the longest module in a five-way discovery is highlighted.
 const BRIEF_WIDTH := 1280.

@@ -93,7 +93,9 @@ static func quote(r: Variant,n: int,repeat := false,ceiling := 0) -> Quote:
 	var charge: int = spec.get("payment",0)
 	if spec.get("multiple",false):
 		qty = 1 if repeat else r.triggers_left(n)
-	if charge: qty = mini(qty,floori(float(r.events.balance)/charge))
+	if charge:
+		var spendable := maxi(0,r.events.balance-int(r.events.get("tide_floor",0)))
+		qty = mini(qty,floori(float(spendable)/charge))
 	if qty<=0 or targets.is_empty(): return result
 	result.uses = qty if spec.get("multiple",false) else 1
 	result.payment = charge*qty

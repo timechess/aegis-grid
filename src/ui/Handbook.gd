@@ -205,7 +205,7 @@ func _draw() -> void:
 	surface.num(Vector2(466.,102.),"%02d"%(page+1),36,53.,Glass.AMBER)
 	surface.line(Vector2(531.,110.),Vector2(547.,69.),Glass.SOFT)
 	surface.title(Vector2(576.,105.),data[0],38,746.)
-	surface.button(Layout.BACK,"exit",Msg.ban_panel_bridge,"exit",Glass.PALE,23)
+	surface.button(Layout.BACK,"exit",Msg.ban_panel_bridge,"bridge",Glass.PALE,23)
 	_guide(data[2])
 	_controls()
 
@@ -257,9 +257,9 @@ func _controls() -> void:
 		var p := box.get_center()
 		surface.num(p+Vector2(-26.,9.),"%02d"%(i+1),27,52.,ink,Glass.MID)
 		if page==i: surface.line(p+Vector2(-19,21),p+Vector2(19,21),ink,2.2)
-	if page>0: surface.button(Rect2(1350,935,186,80),"prev",Msg.dock_strategy_previous,"exit",Glass.PALE,24)
+	if page>0: surface.button(Rect2(1350,935,186,80),"prev",Msg.dock_strategy_previous,"page",Glass.PALE,24)
 	var hot := zone(Rect2(1562.,934.,291.,86.),"next")
 	var hue := Glass.AMBER if hot else Glass.WHITE
 	surface.title(Vector2(1559.,987.),Msg.handbook_finish if page==LESSONS.size()-1 else Msg.dock_strategy_next,34,199.,hue,Glass.RIGHT)
-	surface.arrow(Vector2(1810.,973.),hue,1.,1.25)
+	surface.nav_mark(Vector2(1810.,973.),"apply" if page==LESSONS.size()-1 else "page",hue,42.,hot)
 	surface.arc(Vector2(1810.,973.),35.,.37,TAU-.63,Glass.AMBER,2. if hot else 1.35)

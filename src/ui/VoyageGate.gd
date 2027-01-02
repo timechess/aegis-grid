@@ -5,11 +5,9 @@ const Rules := preload("res://src/coop/Routes.gd")
 const Voyage := preload("res://src/campaign/Voyage.gd")
 const Chart := preload("StarChart.gd")
 const CYAN := Color("6cd8f0")
-const GOLD := Color("dda66a")
-signal launched
+signal launched(from_port: bool)
 
 enum { IDLE, PORT, BLEND, LAUNCH, RELEASE, RETRIEVE }
-var art := preload("TransitArt.gd").new()
 var mode := IDLE
 var steady := false
 var port_clock := preload("port/CrewClock.gd").new()
@@ -33,7 +31,6 @@ var time := 0.0
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	art.c = self
 	add_child(flight)
 	flight.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(dispersion)
@@ -67,9 +64,7 @@ func finish() -> void:
 	modulate.a = 1.0
 	set_process(false)
 
-var supply := false
-
-# The virtual controls stay registered with the glass as they disperse.
+# The bridge and the first arrival have their own flight clocks.
 func undock() -> void:
 	dissolve(1.12)
 	if not previous: return
@@ -77,9 +72,15 @@ func undock() -> void:
 	dispersion.expose(previous)
 
 func recover(route: int,reduced: bool) -> void:
-	supply = route==Voyage.Mode.SURVIVAL
-	dissolve(0.13 if reduced else (0.54 if supply else 0.42))
-	if previous and not reduced: mode = RETRIEVE
+	# A debrief on the same field only needs the short, intact fade.
+	var duration := .26
+	if route==Voyage.Mode.SURVIVAL: duration = .64
+	elif route==Voyage.Mode.RUSH: duration = .56
+	dissolve(.13 if reduced else duration)
+	if not previous: return
+	mode = RETRIEVE
+	if not reduced and route in [Voyage.Mode.SURVIVAL,Voyage.Mode.RUSH]:
+		dispersion.expose(previous,true)
 
 func port(ms: int, reduced: bool,crew: Control = null) -> void:
 	if ms>Rules.PORT_WARN_MS or ms<0:
@@ -95,7 +96,7 @@ func port(ms: int, reduced: bool,crew: Control = null) -> void:
 	queue_redraw()
 
 # Only the game's last rendered frame is retained during a dissolve.
-# The new scene is already interactive. No viewport is copied per frame.
+# Ordinary page blends remain interactive. Passages own the controls.
 func dissolve(duration := 0.27) -> void:
 	finish()
 	if DisplayServer.get_name()=="headless" or Engine.get_frames_drawn()<2: return
@@ -109,19 +110,23 @@ func dissolve(duration := 0.27) -> void:
 # Keep the combat clock stopped while the camera catches the departing
 # ship. The exact hull and input state are already staged behind the glass.
 func departing() -> bool:
-	return mode==LAUNCH and is_instance_valid(hull)
+	return mode==LAUNCH
 
-func release(lab: Variant=null, berth: Node2D=null) -> void:
-	dissolve(.13 if lab and lab.steady else (.79 if berth else .22))
-	if not previous or not lab or lab.steady: return
+func release(lab: Variant, berth: Node2D=null) -> void:
+	# The crew's final dial has no departure interval on the room clock.
+	var live: bool = not berth and lab.current_plan and lab.current_plan.cooperative
+	var duration := 1.12 if lab.training or lab.lesson else .79
+	dissolve(.13 if lab.steady else (.22 if live else duration))
+	if not previous or lab.steady or live: return
 	mode = LAUNCH
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	dispersion.expose(previous)
 	if not berth: return
 	hull = lab.hull
 	start = berth.position
 	projected = berth.modulate.a if berth.visible else 0.
 	sound = lab.flow.bridge.panel.sfx
 	flight.embark(berth,lab.flow.dock.sky,lab.sky)
-	dispersion.expose(previous)
 	surface.texture = berth.plane.texture
 	coating.set_shader_parameter("gaze",berth.light.get_shader_parameter("gaze"))
 	vessel.show()
@@ -151,14 +156,9 @@ func follow_room(left_ms: int) -> void:
 
 func handoff() -> void:
 	if not departing(): return
+	var from_port := is_instance_valid(hull)
 	finish()
-	launched.emit()
-
-func handle(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-		handoff()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
-		handoff()
+	launched.emit(from_port)
 
 func begin() -> void:
 	time = 0.0
@@ -175,6 +175,9 @@ func _process(delta: float) -> void:
 	elif dispersion.visible:
 		dispersion.advance(time/blend_time)
 	if departing():
+		if not hull:
+			if time>=blend_time: handoff()
+			return
 		if time>=flight.RETURN:
 			handoff()
 			return
@@ -184,27 +187,23 @@ func _process(delta: float) -> void:
 		if before<3.61 and time>=3.61: sound.play("seat",-6.,.99)
 		_fly(time/flight.RETURN)
 		return
-	if time>=(.64 if mode==LAUNCH else blend_time):
+	if time>=blend_time:
 		finish()
 		return
 	queue_redraw()
 
 func _draw() -> void:
 	match mode:
-		RETRIEVE:
-			if previous: _retrieve()
 		PORT:
 			if is_instance_valid(port_crew) and port_crew.in_session():
 				draw_set_transform(((size-port_clock.Layout.FRAME)*.5).round())
 				port_clock.display(self,port_crew,port_ms)
-		BLEND,LAUNCH:
-			if previous and not hull:
+		BLEND,RETRIEVE:
+			if previous and not dispersion.visible:
 				draw_texture_rect(previous,Rect2(Vector2.ZERO,size),false,Color(Color.WHITE,1.0-smoothstep(0,blend_time,time)))
 			if not afterimage.is_empty(): _last_bearing()
-			if mode==LAUNCH and not hull: art.launch(size,time)
 
-# Echo the confirmed route on the outgoing frame only. The session and
-# the incoming controls never wait for the optical animation.
+# Echo a confirmed route only during an interactive page blend.
 func chart_release(path: PackedVector2Array, origin: Vector2) -> void:
 	if mode!=BLEND or not previous: return
 	afterimage = Transform2D(0.0,origin)*path
@@ -216,22 +215,3 @@ func _last_bearing() -> void:
 	draw_polyline(afterimage.slice(maxi(0,last-16),last+1),light,2.2,true)
 	Chart.glow(self,afterimage[last],Vector2(83,28),light)
 	draw_circle(afterimage[last],4.5,Color(Color.WHITE,light.a))
-
-func _retrieve() -> void:
-	# Supply retracts to the cargo strip; an ace encounter opens from the nose.
-	var u := smoothstep(0,blend_time,time)
-	var span := size.x*0.5
-	var lift := u*size.y*0.17 if supply else 0.0
-	for side: int in [-1,1]:
-		var x := 0.0 if side<0 else span
-		var region := Rect2(x,0,span,size.y)
-		var delta := Vector2(side*span*u*(0.23 if supply else 1.0),lift)
-		var scale_to_image := previous.get_size()/size
-		var source := Rect2(region.position*scale_to_image,region.size*scale_to_image)
-		draw_texture_rect_region(previous,Rect2(region.position+delta,region.size),source,Color(Color.WHITE,1.-u))
-		var p := Vector2(span,0)+delta
-		var color := Color(CYAN if supply else GOLD,0.65*sin(PI*u))
-		draw_line(p,p+Vector2(0,size.y),color,1.7)
-		for i in 16:
-			var a := p+Vector2(0,i*size.y/16.)
-			draw_line(a,a+Vector2(side*(31 if i%4==0 else 11),0),color,1.4)

@@ -25,6 +25,9 @@ static func effect(id: int, elite := false) -> String:
 static func list(names: PackedStringArray) -> String:
 	return (", " if english else "、").join(names)
 
+static func compact(value: float) -> String:
+	return String.num(snappedf(value,.001)).trim_suffix(".0")
+
 static func msg(id: String) -> String:
 	var message := Lex.line(id,english)
 	return message.format(bindings) if "{" in message else message

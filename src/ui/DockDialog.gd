@@ -80,6 +80,8 @@ static func slot_action(r: Run, slot: int) -> String:
 	var id := r.at(slot)
 	if not id or r.locked_port(): return ""
 	if slot>=8 and D[id].get("stored",false): return "use_token"
+	if id==79 and r.owns_slot(slot) and (r.reserving_tide() or Run.Query.reserved_departure(r)):
+		return "tide %d"%slot
 	if id in Run.DIRECTED and r.owns_slot(slot) and r.can_assign(id):
 		return "configure %d"%slot
 	return ""

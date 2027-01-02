@@ -12,6 +12,7 @@ const P := Run.P
 const Chart := preload("StarChart.gd")
 const Text := preload("EffectText.gd")
 const Effects := preload("PactEffects.gd")
+const Forecast := preload("DockForecast.gd")
 const GOLD := Color("f5ce90")
 const ICE := Color("91deda")
 const DIM := Color("a3b8cd")
@@ -68,14 +69,15 @@ static func _description(d: Control, r: Run, t: int, tone: Color) -> void:
 		var target: int = factions[posmod(factions.find(t)+side,factions.size())]
 		var arrow := Vector2(400+side*229,204)
 		var hot: bool = d.zone(Rect2(arrow-Vector2(39,54),Vector2(78,108)),"tag %d"%target)
-		if hot: Chart.glow(d,arrow,Vector2(41,56),Color(tone,0.36))
-		Chart.chevron(d,arrow+Vector2(side*6,0),side*14,tone if hot else DIM,3)
+		d.lens.nav_mark(arrow,"page",tone if hot else DIM,41.,hot,side<0)
 	d.lens.title(Vector2(x,367.),P.NAMES[t],45,528.,WHITE,HORIZONTAL_ALIGNMENT_CENTER)
 	var status := L.msg("ban_panel_count")%p.count_for(t)
 	if t not in [P.SEAT,P.SOLO]: status += L.msg("pact_atlas_stacks")%p.layers[t]
 	if t in r.bans: status += L.msg("pact_atlas_limited")
 	if t<6 and p.honors(t): status += L.msg("pact_atlas_honor")
 	d.mid(x,411,528,status,22,tone)
+	if t<6:
+		d.mid(x,444,528,L.msg("fit_sources")+"    "+Forecast.split_label(r,t),20,ICE)
 	var effects: Array = d.faction_summary(t)
 	var y := 482
 	for j in (2 if P.SECOND[t] else 1):

@@ -50,7 +50,7 @@ func configure(d: Variant) -> void:
 		u.solid = true
 		u.joint = i
 		u.radius = 69.0-minf(22.0,i*1.8) if i!=9 else 47.0
-		u.weak = i%2==1
+		u.weak = not empowered and i%2==1
 		joints.append(u)
 	focus_point = core.p
 
@@ -88,6 +88,7 @@ func observe(_d: Variant, _ship: Model) -> void:
 		update_spine()
 
 func hint() -> String:
+	if empowered: return Msg.ace_dragon_hint
 	if field_live(): return super.hint()
 	if forming: return Msg.sky_wyrm_the_circle_is_closing_leave_the
 	if not gate.is_empty() and gate[0].age<gate[0].windup+gate[0].duration:
@@ -319,6 +320,7 @@ func part(_d: Variant, u: Unit, _ship: Model) -> void:
 	if u.weak: u.spin = time*0.07+u.joint*0.21
 
 func resistance(u: Unit, kind: int, side: Vector2, derived: bool) -> float:
+	if empowered and u!=core: return 0.
 	var factor := super.resistance(u,kind,side,derived)
 	if u==core and not core.exposed:
 		# Each intact pair braces the skull. Breathing opens the throat.
@@ -328,13 +330,17 @@ func resistance(u: Unit, kind: int, side: Vector2, derived: bool) -> float:
 	return factor
 
 func receive(d: Variant, u: Unit, amount: int) -> void:
+	if empowered and u!=core: return
 	if u==core:
 		super.receive(d,u,amount)
 		return
 	if transition>0 or u.hp<=0: return
 	var hit := mini(amount,u.hp)
 	if u.part_slot>=0: hit = queue_hit(u,hit,d.secondary_break)
-	else: super.receive(d,u,hit)
+	else:
+		var prior := u.hp
+		super.receive(d,u,hit)
+		if d.trial: hit = maxi(0,prior-u.hp)
 	# An area hit may destroy several physical scales. Only the strongest
 	# linked hit on this frame transfers to the shared spine.
 	if last_relay!=time:

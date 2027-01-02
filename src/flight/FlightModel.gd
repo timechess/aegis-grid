@@ -42,6 +42,9 @@ var fuel_spent := 0.0
 var heat_waivers := 0
 var high_salvo: Array[bool] = []
 var lock_steps := LOCK_STEPS
+var ignition_disabled := false
+var refuel_scale := 1.0
+var vent_scale := 1.0
 var fire_interval_scale := 1.0
 var interval_error := 0.0
 var salvo: Array[float] = []
@@ -177,7 +180,7 @@ func ignition_funded(rapid: bool) -> bool:
 	return pacts.free_ignition(rapid) or (fuel_debt==0 and fuel>=IGNITION*fuel_cost()-RESERVE)
 
 func can_ignite(rapid := false) -> bool:
-	return boost_cd==0 and ignition_funded(rapid)
+	return not ignition_disabled and boost_cd==0 and ignition_funded(rapid)
 
 func _ignition(impulse: Vector2, held: bool, rapid: bool) -> void:
 	boost_cd = maxi(0,boost_cd-1)
@@ -212,7 +215,7 @@ func _ignition(impulse: Vector2, held: bool, rapid: bool) -> void:
 	if sustaining or boosted: fuel_delay = REFUEL_WAIT
 	elif fuel_delay>0: fuel_delay -= 1
 	else:
-		refuel(REFUEL_RATE*DT)
+		refuel(REFUEL_RATE*DT*refuel_scale)
 
 func refuel(amount: float) -> float:
 	var paid := minf(fuel_debt,amount)
@@ -348,7 +351,7 @@ func _cool(trigger: bool, rapid: bool) -> void:
 		energy = pacts.heat*(quiet-COOL_WAIT)/(lock_steps-COOL_WAIT)
 	else:
 		var prior := energy
-		energy = minf(pacts.heat,energy+COOL_RATE*(1.0+pacts.cooling_bonus())*DT)
+		energy = minf(pacts.heat,energy+COOL_RATE*(1.0+pacts.cooling_bonus())*DT*vent_scale)
 		cooled = energy-prior
 	if energy>=pacts.heat-0.00001:
 		energy = pacts.heat

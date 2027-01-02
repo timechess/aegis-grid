@@ -4,9 +4,9 @@ extends "Passages.gd"
 # dashed edges mean "about to fire" across every family. Direction, tooth
 # spacing, silhouettes and material colours remain readable without bloom.
 const MATERIAL := {
-	"sun_pass":"K","sun_echo":"K","intercept":"K","phase_K":"K",
+	"sun_pass":"K","sun_return":"K","sun_echo":"K","intercept":"K","phase_K":"K",
 	"silk":"J","tide":"J",
-	"fang":"D","fire_gate":"D","scale_fall":"D",
+	"thermal":"D","fang":"D","fire_gate":"D","scale_fall":"D",
 	"dial":"O","second":"O","chime":"O","echo":"O","pendulum":"O","hour_mark":"O",
 	"forge":"A","smelter":"A","ram_rail":"A","piston":"A",
 	"string":"R","chord":"R","tremolo":"R","prelude":"R","unison":"R","phase_R":"R",

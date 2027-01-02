@@ -17,6 +17,7 @@ const Art := preload("res://src/render/FleetArt.gd")
 const Pennant := preload("res://src/ui/StrategyMarks.gd")
 const TEAM_TABS := [Msg.clear_records_loadout,Msg.clear_records_stacks,Msg.clear_records_crew]
 const TABS := [Msg.clear_records_loadout,Msg.clear_records_stacks,Msg.clear_records_ordeals]
+const TRIAL_TABS := [Msg.ace_battle,Msg.clear_records_loadout,Msg.clear_records_stacks,Msg.ace_list]
 const PER_PAGE := 6
 
 # Only for reading clear reports. Resuming a voyage uses the live loadout rules.
@@ -69,7 +70,7 @@ func open(kind: int = Run.Mode.STANDARD) -> void:
 	accents.clear()
 	super()
 	select(0)
-	if not vessel and mode!=Run.Mode.RUSH and not list().is_empty():
+	if not vessel and not list().is_empty():
 		vessel = Lens.new()
 		add_child(vessel)
 		vessel.hide()
@@ -132,6 +133,9 @@ func choose(action: String) -> void:
 			if j!=selected: select(j)
 		"panel":
 			if j==section or j<0 or j>=_tabs(): return
+			if mode==Run.Mode.RUSH and j==3:
+				flow.contracts.inspect_run(current().contracts,current().risk)
+				return
 			section = j
 			page = 0
 		"page":
@@ -141,7 +145,9 @@ func choose(action: String) -> void:
 	queue_redraw()
 
 func _tabs() -> int:
-	if mode==Run.Mode.RUSH: return 0
+	if mode==Run.Mode.RUSH:
+		if not current().has("build"): return 0
+		return TRIAL_TABS.size()
 	if mode==Run.Mode.SURVIVAL: return 2 if list()[selected].has("build") else 0
 	return TEAM_TABS.size() if list()[selected].has("team") else TABS.size()
 
@@ -151,8 +157,13 @@ func key_pressed(key: Key) -> void:
 		KEY_UP,KEY_DOWN:
 			if list().size()>1: select(posmod(selected+(1 if key==KEY_DOWN else -1),list().size()))
 		KEY_LEFT,KEY_RIGHT:
-			if mode==Run.Mode.RUSH: choose("page 1" if key==KEY_RIGHT else "page -1")
+			if mode==Run.Mode.RUSH and pages()>1 and section==0: choose("page 1" if key==KEY_RIGHT else "page -1")
+			elif mode==Run.Mode.RUSH and _tabs()>1: choose("panel %d"%posmod(section+(1 if key==KEY_RIGHT else -1),3))
 			elif _tabs()>1: choose("panel %d"%posmod(section+(1 if key==KEY_RIGHT else -1),_tabs()))
+		KEY_TAB:
+			if mode==Run.Mode.RUSH and _tabs()>1: choose("panel %d"%((section+1)%3))
+		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
+			if mode==Run.Mode.RUSH: choose("panel 3")
 		KEY_PAGEUP,KEY_PAGEDOWN: choose("page 1" if key==KEY_PAGEDOWN else "page -1")
 
 # Keep the original label on completed runs, including retired levels.
@@ -194,7 +205,8 @@ func _draw() -> void:
 	if not visible: return
 	_portraits = 0
 	var history := list()
-	if vessel and (section!=0 or history.is_empty() or not history[selected].has("build")): vessel.hide()
+	var show_fit := section==(1 if mode==Run.Mode.RUSH else 0)
+	if vessel and (not show_fit or history.is_empty() or not history[selected].has("build")): vessel.hide()
 	background(Msg.clear_records_records if mode==Run.Mode.STANDARD else Run.Voyage.ROUTES[mode])
 	if history.is_empty(): _empty()
 	else:
@@ -277,7 +289,11 @@ func _history(history: Array) -> void:
 			_solo_sigil(history[0])
 			return
 	elif mode==Run.Mode.RUSH:
-		glass.write(Vector2(99,154),Msg.clear_records_personal_best,22,353.,UI.GOLD)
+		var archive: Variant = flow.session.profile(mode)
+		glass.write(Vector2(99,154),Msg.ace_best,22,254.,UI.GOLD)
+		glass.num(Vector2(364,154),str(archive.best_risk) if archive.best_risk>=0 else "–",28,86.,GOLD,UI.RIGHT)
+		glass.write(Vector2(99,195),Msg.ace_collection,21,226.,DIM)
+		glass.num(Vector2(321,195),"%d / %d"%[archive.trial_collection.size(),Run.BossRush.Rules.tier_count()],23,129.,WHITE,UI.RIGHT)
 	for j in count:
 		var i := first+j
 		var item: Dictionary = history[i]
@@ -300,6 +316,10 @@ func _history(history: Array) -> void:
 		elif mode==Run.Mode.RUSH:
 			caption = L.msg("mode_panel_streak")%item.cleared
 			short = Stats.caption(item.boss)
+			if item.has("risk"):
+				short = caption
+				caption = L.fmt(Msg.ace_grade,[item.risk])
+				if item.has("build"): badge = _sigil(i,item).lead
 		else:
 			caption = L.msg("clear_records_waves_cleared")%item.cleared
 			short = L.t(_level(item))
@@ -318,6 +338,7 @@ func _history(history: Array) -> void:
 		else: glass.num(pin-Vector2(42,-11),"%02d"%(i+1),31,84.,tone,UI.MID)
 		glass.module_title(pin+Vector2(78,-3),caption,29 if on else 26,268.,WHITE if on or over else UI.PALE)
 		glass.write(pin+Vector2(78,32),short,22,169.,tone if on else DIM)
+		if item.get("trial_clear",false): glass.write(pin+Vector2(242.,32.),Msg.ace_cleared,20,106.,GOLD)
 		if item.has("team"): glass.write(pin+Vector2(244.,32.),Msg.clear_records_multiplayer,20,105.,MINT)
 	if history.size()>PER_PAGE:
 		if first>0: page_arrow(Vector2(113,943),"select %d"%(first-PER_PAGE),-1)
@@ -326,15 +347,23 @@ func _history(history: Array) -> void:
 		if first+PER_PAGE<history.size(): page_arrow(Vector2(412,943),"select %d"%(first+PER_PAGE),1)
 
 func _record(saved: Dictionary,latest: Dictionary) -> void:
-	if mode==Run.Mode.RUSH:
-		_trial(saved,latest.best)
-		return
 	var tabs: Array = TEAM_TABS if saved.has("team") else TABS
+	if mode==Run.Mode.RUSH: tabs = TRIAL_TABS
 	var count := _tabs()
-	var start := 1163.-142.*count
+	var pitch := 254. if mode==Run.Mode.RUSH else 284.
+	var start := 1131.-pitch*count*.5 if mode==Run.Mode.RUSH else 1163.-pitch*count*.5
 	for i in count:
-		var b := Rect2(start+284.*i,29.,279.,86.)
+		var b := Rect2(start+pitch*i,29.,pitch-5.,86.)
 		glass.tab(b,tabs[i],section==i,hot(b,"panel %d"%i),31)
+	if mode==Run.Mode.RUSH:
+		if section==0: _trial(saved,latest.best)
+		else:
+			glass.title(Vector2(578.,195.),L.fmt(Msg.ace_risk_line,[saved.risk,saved.contracts.size()]),32,1200.,WHITE,UI.MID)
+			if section==1 and _modules(saved.build,false,prior_catalog(mode,saved)): return
+			if section==2: _factions(saved.build,false)
+			glass.write(Vector2(614,957),_plan(saved),24,500.,COOL)
+			glass.write(Vector2(1134,957),saved.get("cleared_at",saved.date),23,625.,GOLD,UI.RIGHT)
+		return
 	if mode==Run.Mode.SURVIVAL:
 		_expedition(saved,latest.best)
 		if not saved.has("build"): return
@@ -603,7 +632,11 @@ func _trial(item: Dictionary,best: Dictionary) -> void:
 	var n: int = fights.order.size()
 	glass.title(Vector2(607.,207.),L.msg("instruments_round")%circuit,44,515.,WHITE)
 	glass.write(Vector2(1154.,197.),L.msg("mode_panel_bosses_defeated")%item.cleared,27,635.,GOLD,UI.RIGHT)
-	glass.write(Vector2(272.,154.),L.msg("mode_panel_streak")%best.get(Run.Voyage.NORMAL,0),24,229.,WHITE)
+	if item.has("risk"):
+		glass.write(Vector2(598.,984.),L.fmt(Msg.ace_risk_line,[item.risk,item.contracts.size()]),23,361.,COOL)
+		glass.write(Vector2(1425.,984.),item.get("cleared_at",item.date),22,364.,DIM,UI.RIGHT)
+	else:
+		glass.write(Vector2(612.,984.),L.t(Msg.clear_records_personal_best)+"   "+L.msg("mode_panel_streak")%best.get(Run.Voyage.NORMAL,0),24,354.,WHITE)
 	for i in n:
 		var top := n>4 and i<3
 		var index := i if n<=4 or top else i-3

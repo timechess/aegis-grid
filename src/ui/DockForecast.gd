@@ -19,8 +19,11 @@ static func preview(r: Run) -> Run:
 	return q
 
 static func departure(r: Run) -> Run:
+	if r.reserving_tide():
+		var reserved := Run.Query.reserved_departure(r)
+		if reserved: return reserved
 	var q := preview(r)
-	q.settle()
+	q.port.settle()
 	return q
 
 static func yard(q: Run) -> String:
@@ -37,8 +40,24 @@ static func lost_badges(r: Run,i: int) -> String:
 static func rank_name(p: P,t: int) -> String:
 	return L.msg("training_desk_upgraded") if p.advanced(t) else (L.msg("training_desk_active") if p.active(t) else L.msg("dock_forecast_off"))
 
+static func sources(r: Run,t: int) -> Vector3i:
+	var printed := 0
+	var added := 0
+	for i in 8:
+		if not r.owns_slot(i): continue
+		if t in r.printed(i): printed += 1
+		elif t in r.tags(i): added += 1
+	return Vector3i(printed,added,int(r.p.honors(t)))
+
+static func split_label(r: Run,t: int) -> String:
+	var parts := sources(r,t)
+	return "%d/%d/%d"%[parts.x,parts.y,parts.z]
+
 static func pact_changes(r: Run,q: Run) -> String:
 	var changes := PackedStringArray()
+	if r.strategy==Run.Strategy.GRADUATE:
+		var lost := int(r.tactics.get("lessons",0))-int(q.tactics.get("lessons",0))
+		if lost>0: changes.append(L.msg("fit_lost_lessons")%lost)
 	for t in P.NAMES.size():
 		var rank := rank_name(q.p,t)
 		var changed := rank!=rank_name(r.p,t)
@@ -173,6 +192,12 @@ static func spark_preview(r: Run,elite: bool) -> String:
 	if gap: return L.msg("dock_forecast_need_redline_sparks_on_activation")%[gap,lanes]
 	return (L.msg("dock_forecast_per_overload_shot") if r.has(72) else L.msg("dock_forecast_if_fitted_per_shot"))+L.msg("dock_forecast_sparks")%lanes
 
+static func replay_list(r: Run,film := false) -> String:
+	var names := PackedStringArray()
+	for n: int in Run.Stock.replay_targets(r.bans): names.append(L.module_text(n,"name"))
+	if names.is_empty(): return L.msg("replay_none_film" if film else "replay_absent")
+	return L.msg("replay_available")%[names.size(),L.list(names)]
+
 static func _relay_status(r: Run,n: int) -> String:
 	var slots := r.partners(n)
 	if slots.is_empty(): return L.msg("dock_forecast_partner_needed")
@@ -207,7 +232,7 @@ static func mode(r: Run,n: int) -> String:
 			var target := Ship.ORGAN_AT if n==164 else Ship.ANNEAL_AT
 			return L.msg("forecast_cooling")%[100*target/r.p.heat,100*Ship.VENT_AT/r.p.heat]
 		87:
-			return L.msg("forecast_return")%(r.p.trail*r.magnitude(87))
+			return L.msg("forecast_return")%(r.p.base_trail*r.magnitude(87))
 		151:
 			if not r.p.active(P.FUEL): return L.msg("forecast_fuel")
 			return L.msg("forecast_jet")%(r.p.base*r.magnitude(151))
@@ -233,5 +258,5 @@ static func mode(r: Run,n: int) -> String:
 static func refit(r: Run,source: int,dest: int) -> String:
 	if dest<0 or source==dest: return ""
 	var q := preview(r)
-	q.exchange(source,dest)
+	if not q.exchange(source,dest): return ""
 	return pact_changes(r,q)

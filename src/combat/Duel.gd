@@ -7,6 +7,8 @@ const Pacts := preload("res://src/build/Pacts.gd")
 const Source := Pacts.Source
 var pacts := Pacts.new()
 var mods: Variant = null
+const Trial := preload("TrialCombat.gd")
+var trial: Trial
 var dummy := false
 var meter := Pacts.Meter.new()
 var etch := Pacts.Etching.new()
@@ -21,6 +23,7 @@ var heat_armor_cost := false
 var time_armor_cost := false
 var shield_damage := 0.
 var borrowed_ticks := 0
+var first_empty_round := -1
 
 func equip(build: Pacts) -> void:
 	pacts = build
@@ -33,6 +36,9 @@ func pay(amount: float) -> void:
 	shield = maxf(0,shield-amount)
 	# Keep the evasive streak, but do not refund a cost while it is being paid.
 	draw_ticks = 60
+
+func free_fold_round() -> bool:
+	return pacts.advanced(Pacts.FOLD) and shield<pacts.shield*Pacts.FOLD_FREE_BELOW
 
 func fire_cost(ship: Model) -> float:
 	if ship.spent>0:
@@ -48,7 +54,8 @@ func fire_cost(ship: Model) -> float:
 	if pulse>0 or not pacts.active(Pacts.FOLD): return 0.0
 	var prior := shield
 	for i in ship.salvo.size():
-		if pacts.advanced(Pacts.FOLD) and shield<pacts.shield*Pacts.FOLD_FREE_BELOW: break
+		if free_fold_round(): break
+		if shield<=0 and first_empty_round<0: first_empty_round = style.now
 		shield = maxf(0,shield-Pacts.FOLD_COST)
 		safe_ticks = 0
 	return prior-shield
@@ -186,6 +193,9 @@ var pulse := 0
 var pulse_duration := PULSE
 var base_ticks := 0
 var bridge_ticks := 0
+# Debited at activation, reduced by the exact refund on early exit. Independent
+# of charge earned after closing (e.g. a pending opening-hit credit).
+var pulse_cost := 0.0
 var sentry := TARGET
 var old_sentry := TARGET
 # Nonzero only in a fixed-view arena. Only the player's shield repeats.
@@ -277,6 +287,7 @@ func hit_charge() -> int:
 	return Pacts.TIME_PER_HIT if pacts.active(Pacts.TIME) else HIT_CHARGE
 
 func _timers(ship: Model, activate: bool) -> void:
+	if trial and (trial.stopped or trial.picks.has("shutdown")): activate = false
 	heat_armor_cost = false
 	time_armor_cost = false
 	shield_damage = 0.
@@ -298,9 +309,11 @@ func _timers(ship: Model, activate: bool) -> void:
 		damage_target(dot,Source.DOT)
 		etch.contact(seen)
 	if pulse>0 and activate and pacts.advanced(Pacts.TIME):
-		# The previous simulation step already used one tick of the displayed
-		# duration. Keep fractional charge so toggling cannot create free ticks.
-		charge = mini(pulse-1,base_ticks)*100.0/pulse_duration
+		# Spend paid time first. The last displayed tick already ran, and
+		# neither the delivery bonus nor borrowed time can be refunded.
+		var played := clampi(base_ticks+bridge_ticks-pulse+1,0,base_ticks)
+		charge = maxf(0.0,pulse_cost-played*100.0/pulse_duration) if played<base_ticks else 0.0
+		pulse_cost -= charge
 		pulse = 1
 		activate = false
 	elif pulse==1 and pacts.advanced(Pacts.TIME) and borrowed_ticks<Pacts.TIME_LIMIT and shield+armor>=1.0+Pacts.TIME_DRAIN*Model.DT:
@@ -318,9 +331,10 @@ func _timers(ship: Model, activate: bool) -> void:
 	if activate and ship.can_overdrive() and enabled and (charge==100 or (charge>=Pacts.TIME_MIN and pacts.advanced(Pacts.TIME))) and pulse==0:
 		borrowed_ticks = 0
 		pulse_duration = pacts.duration
-		pulse = roundi(charge*0.01*pulse_duration)
+		pulse_cost = charge
 		base_ticks = roundi(charge*0.01*pulse_duration)
-		bridge_ticks = pulse-base_ticks
+		pulse = base_ticks
+		bridge_ticks = 0
 		# A full tank can fire instantly. Toggling partial charge cannot
 		# repeatedly bypass the interval between two main shots.
 		if charge==100: ship.fire_cd = 0
@@ -454,6 +468,11 @@ func _contact_feedback(effect: String,direction: Vector2,through: bool) -> void:
 	armor_struck = through
 	cues.append(effect)
 
+# Total uncapped shield + armor loss from one hostile hit. All portions
+# of a split hit use the same pre-impact shield, even if paid much later.
+func hit_loss(amount: float) -> float:
+	return shield+(amount-shield)*0.5 if shield>0 and amount>shield else amount
+
 func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 	ram_ok = false
 	var offensive := kind==Kind.CONTACT and shield>0 and pacts.active(Pacts.RAM)
@@ -481,10 +500,10 @@ func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 		protected_ticks = 24
 		return true
 	var before := shield
+	if amount>before:
+		armor = maxf(0,armor-(hit_loss(amount)-before))
 	shield = maxf(0,shield-amount)
 	shield_damage += before-shield
-	if amount>before:
-		armor = maxf(0,armor-(amount-before)*(0.5 if before>0 else 1.0))
 	damage_kind = kind
 	_contact_feedback("armor" if before==0 else ("break" if shield==0 else "shield"),direction,amount>before)
 	safe_ticks = 0
@@ -602,7 +621,8 @@ func _intercept_until(until: float, query: Callable) -> void:
 		if mods:
 			var segment: Variant = mods.lab.trail.contact_segment
 			mods.block(impact,segment.id,-b.velocity.normalized(),segment.drifted)
-		trail_blocked.emit(impact,b.trail_cost)
+		var cost := trial.intercept(self,impact,b.trail_cost) if trial else b.trail_cost
+		trail_blocked.emit(impact,cost)
 
 func _hull_entry(start: Vector2, motion: Vector2, reach: float) -> float:
 	var relative := motion-(sentry-old_sentry)
@@ -674,8 +694,8 @@ func _graze(ship: Model, start: Vector2, motion: Vector2) -> void:
 		style.grazes += 1
 		style.record(Msg.duel_graze)
 		style.effect.emit("graze",graze_pos,near.velocity.normalized())
-		ship.refuel(3)
-		power(2)
+		if not trial or not trial.picks.has("drought"): ship.refuel(3)
+		if not trial or trial.tier("drought")<2: power(2)
 		mods.flight.dodge(false,graze_pos)
 
 func _retire_rounds() -> void:
@@ -785,6 +805,8 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 	var hit := false
 	if contacts or not strikes.is_empty():
 		hit = _settle_hits(ship,trail_contact,first,normal)
+		if first<=1 and ramming and not ram_ok and armor>0 and shield>0 and pacts.active(Pacts.RAM):
+			style.open_redirect(ship)
 	if not hit and mods and protected_ticks==0 and armor>0 and health>0 and not active.is_empty():
 		if style.now-style.last_graze>=22 and ship.vel.length_squared()>260.0*260:
 			_graze(ship,start,motion)

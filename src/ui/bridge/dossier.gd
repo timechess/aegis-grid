@@ -24,9 +24,8 @@ func keycap(x:float,y:float,w:float,title:String,id:String,on:=false,fs:=23) -> 
 	if on or over:
 		var pos:=Vector2(lerpf(-half,half-cut,.5+.5*sin(2.5*anim)),height)
 		shine(pos,light,2.1)
-	if title in ["‹","›"]:
-		var s:=1 if title=="›" else -1
-		stroke([-5*s,-9,4*s,0,-5*s,9],ink,2.6)
+	if id in ["prev","next","less","more"]:
+		Navigation.paint(self,Vector2.ZERO,"page",34.,ink,over or on,id in ["prev","less"])
 	else:
 		var value:=localize(title)
 		var face:=Faces.display() if fs>=30 else F
@@ -264,8 +263,8 @@ func dossier() -> void:
 			tag(finish,y+6,thresholds,17,Lit if on else Dim,68.,2,mono)
 		label(x+69,y+9,word,25,color,finish-x-69.)
 	if pages>1:
-		keycap(133,869,76,"‹","prev",false,31)
-		keycap(381,869,76,"›","next",false,31)
+		keycap(133,869,76,"","prev",false,31)
+		keycap(381,869,76,"","next",false,31)
 	tag(213,872,"%02d   /   %02d"%[block+1,pages],20,Lit,162,1,mono)
 
 	_archive_controls(key)
@@ -489,8 +488,8 @@ func _details(key: Variant) -> void:
 
 func _footer(action: String, command: String) -> void:
 	if sector>1:
-		keycap(1172,891,88,"‹","less")
-		keycap(1653,891,88,"›","more")
+		keycap(1172,891,88,"","less")
+		keycap(1653,891,88,"","more")
 		tag(1320,943,"%02d   /   %02d"%[detail+1,sector],17,Ice,280,1,mono)
 	if not command.is_empty():
 		keycap(1302,891,310,action,command,file_view!=FileView.DATA,22)

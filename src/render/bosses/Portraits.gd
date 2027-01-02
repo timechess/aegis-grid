@@ -158,7 +158,7 @@ func draw(canvas: Node2D, d: Variant, weight := 1.0, steady := false) -> void:
 				arc(Z,core.radius+41,Color(IRIS,0.85),3.4,ang+0.04,ang+0.49)
 				star(dir(ang)*(core.radius+41),8+o.chime*0.55,IVORY,ang)
 	else:
-		newcomers(d,brain,weight,p,size,a,charge,accent)
+		newcomers(d,brain,weight,p,size,a,charge,accent,steady)
 	stamp()
 	if brain.regalia.enabled:
 		var lit := brain.regalia.left>0

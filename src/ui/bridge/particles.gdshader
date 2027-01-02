@@ -37,8 +37,14 @@ void vertex() {
 	float l=dot(source,vec3(.21,.65,.14));
 	float power=seed?.35+1.26*pow(z,3.):.18+.34*f+1.8*l;
 	power*=bright*(.76+.24*sin(34.*t+14.*g));
+	if(settling) {
+		// Only keep glints carried by the outgoing field. No second ignition.
+		power*=seed?0.:min(.52,l*.91);
+		site=mix(start,site,.17);
+	}
 	float radius=(seed?.84:.58)+1.24*a*a+.85*max(0.,l-.3);
 	streak=(seed?1.42:.8)+a*a*(seed?11.:3.3)*(.19+.81*k);
+	if(settling) streak*=.18;
 	vec2 v=UV*2.-1.;
 	float halo=radius*4.6;
 	VERTEX=extent*.5+site+axis*v.x*(halo+streak)+across*v.y*halo;

@@ -155,11 +155,13 @@ func launch(n: int) -> void:
 	if r.strategy==S.RELAUNCH and r.events.get("action",[])==[r.owners[n]]:
 		apply_quote(n,true)
 
-func settle() -> void:
+func settle(tide_floor := 0) -> void:
 	var start_layers: PackedInt32Array = r.p.layers.duplicate()
 	var balance: int = r.p.funds
 	r.events.balance = balance
 	r.events.payments = {}
+	if tide_floor: r.events.tide_floor = tide_floor
+	else: r.events.erase("tide_floor")
 	r.actions.prepare()
 	if r.p.effect_active(P.SHARE): r.strategy_layers(range(P.NAMES.size()),r.p.gift_layers())
 	var prior := int(r.gains.get(118,0))

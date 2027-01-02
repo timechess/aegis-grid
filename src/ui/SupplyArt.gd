@@ -9,13 +9,15 @@ func backdrop(offset: Vector2,swapping: bool) -> void:
 	halo(Vector2(968.,765.),2854.,938.,Color(DEEP,.86))
 	if not swapping: beam(Vector2(156.,817.),Vector2(1910.,817.),1.3,Color(ICE,.34),Color(ICE,0.))
 
-func action(b: Rect2,caption: String,lit: bool,tone: Color,back_ := false) -> void:
+func action(b: Rect2,caption: String,lit: bool,tone: Color,mark := "") -> void:
 	var hot: bool = c.highlights.over(b)
 	channel(b,tone,lit,hot)
 	var tint := WHITE if lit or hot else PALE
 	var p := b.position+Y*b.size.y*.5
-	if back_: arrow(p+X*27.,tint,-1.,.82)
-	write(p+Vector2(58. if back_ else 0.,9.),caption,25,b.size.x-(62. if back_ else 0.),tint,LEFT if back_ else MID)
+	if mark:
+		nav_mark(p+X*27.,mark,tint,38.,hot or lit)
+		write(p+Vector2(58.,9.),caption,25,b.size.x-62.,tint,LEFT)
+	else: write(p+Y*9.,caption,25,b.size.x,tint,MID)
 
 func offer(b: Rect2,card: Dictionary,lit: bool,settle: float) -> Color:
 	var id: int = card.id

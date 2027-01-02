@@ -66,7 +66,7 @@ func _order(turns: Array,current: int) -> void:
 			var q := start+X*(w+12.)*travel
 			beam(start,q,2.1,tone,Color(tone,.18))
 			if travel<1.: spark(q,WHITE)
-		if i+1<turns.size(): arrow(p+X*(pitch-57.),Color(DIM,.45),1.,.76)
+		if i+1<turns.size(): nav_mark(p+X*(pitch-57.),"step",Color(DIM,.60),22.)
 
 func _target(active: int,rows: Array) -> int:
 	# A click pins the subject of the detailed readout. Hover on a different

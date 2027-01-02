@@ -314,7 +314,7 @@ func outcome() -> void:
 				if not warm and run.last_loss==0: number = 1
 				if warm and not auto and run.wave==15: number = 1
 			reserve(name_,number,OUTCOME,"result",.52,2.)
-		elif warm and flow.exhausted() and not (run.rush and run.rush.practice):
+		elif warm and flow.exhausted():
 			# Only this recording does not refer to a depleted defense line.
 			reserve("m_loss",2,OUTCOME,"result",.52,2.)
 		return
@@ -413,6 +413,7 @@ func _where() -> String:
 	if flow.coop.visible:
 		return "crew" if not flow.coop.party else ""
 	if lab.campaign and lab.campaign.cooperative: return ""
+	if flow.contracts.visible and not flow.contracts.readonly: return "bridge"
 	if flow.bridge.visible:
 		var bridge: Control = flow.bridge
 		if bridge.closing or bridge.silent: return ""
@@ -483,7 +484,7 @@ func _idle_call(place: String, delta: float) -> void:
 func _in_cockpit() -> bool:
 	if not lab.menu or lab.campaign!=null or lab.training or lab.demo or flow.coop.visible: return false
 	if flow.bridge.departing or flow.bridge.closing: return false
-	return flow.bridge.visible or flow.book.visible or flow.records.visible or flow.settings.visible or flow.desk.visible
+	return flow.bridge.visible or flow.book.visible or flow.records.visible or flow.settings.visible or flow.desk.visible or flow.contracts.visible
 
 func advance(delta: float) -> void:
 	if not enabled: return

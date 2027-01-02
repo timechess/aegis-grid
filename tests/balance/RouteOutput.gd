@@ -10,7 +10,7 @@ const Ship := Budget.Flight
 const Trail := Budget.Trail
 const Style := Budget.Style
 const Duel := preload("res://src/combat/Duel.gd")
-const TURN := 1.5
+const TURN := Budget.TURN
 const HORIZON := 24.0
 
 static func cd(n: int) -> float:
@@ -65,6 +65,42 @@ static func drive(r: Run) -> Dictionary:
 	return {"power":power,"hot":hot_fraction,"on":duty,"firing":(1.0-duty)*(ramp+hot)/cycle,
 		"pulse":pulse,"period":period,"peak":(1.0-duty)*peak/cycle,"vent":(1-duty)*condensed/cycle}
 
+# Sample full banks at different points in the overdrive cycle. Redline
+# uses the same warmup and peak weights as the primary gun estimate.
+const WING_SAMPLES := 12
+
+static func wing_burst(r: Run, power: float, phase: int, period: int, pulse: int) -> float:
+	var p := r.p
+	var rank := r.quality(74)
+	var normal := Mod.wing_damage(p,rank,false,power)
+	var rapid := Mod.wing_damage(p,rank,true,power)
+	var slow := P.BASE_HZ*p.fire_rate(false,power)/60.0
+	var fast := P.BASE_HZ*p.fire_rate(true,power)/60.0
+	var clock := 1.0
+	var total := 0.0
+	for tick in Mod.WING_LIMIT*60:
+		var boosted := (phase+tick)%period<pulse
+		while clock>=1.0:
+			total += 2.0*(rapid if boosted else normal)
+			clock -= 1.0
+		clock += fast if boosted else slow
+	return total
+
+static func wing_dps(r: Run, state: Dictionary) -> float:
+	var firing: float = state.on+state.firing
+	if firing<=0: return 0.0
+	var period := maxi(1,roundi(state.period*60))
+	var pulse := roundi(state.pulse*60)
+	# The first pair fires on the last tick of the release delay.
+	var charge := Mod.WING_LIMIT*Mod.WING_CHARGE/firing
+	var cycle := charge+Mod.WING_DELAY-1+Mod.WING_LIMIT*60
+	var total := 0.0
+	for i in WING_SAMPLES:
+		var phase := roundi(i*float(period)/WING_SAMPLES)
+		if state.hot<1: total += (1.0-state.hot)*wing_burst(r,state.power,phase,period,pulse)
+		if state.hot>0: total += state.hot*wing_burst(r,1.0,phase,period,pulse)
+	return total*60.0/(cycle*WING_SAMPLES)
+
 # One target receives each packet once. Secondary-target effects belong
 # exclusively to the lane column. The direct bonus does not crit or relay.
 static func guns(r: Run, state: Dictionary) -> Array:
@@ -72,6 +108,12 @@ static func guns(r: Run, state: Dictionary) -> Array:
 	var direct := 0.0
 	var other := 0.0
 	var hits := 0.0
+	var gun_total := 0.0
+	var pierce := minf(1.0,state.peak*Run.DATA[85].duration/60.0) if r.has(85) else 0.0
+	var anneal := minf(1.0-pierce,3.0*state.vent) if r.has(101) else 0.0
+	var beams := pierce*0.5*r.magnitude(85) if pierce else 0.0
+	if anneal: beams += anneal*r.magnitude(101)
+	var impact := 1.0-pierce-anneal+beams
 	for rapid: bool in [false,true]:
 		for hot: bool in [false,true]:
 			var share: float = (state.on if rapid else state.firing)*(state.hot if hot else 1.0-state.hot)
@@ -79,38 +121,38 @@ static func guns(r: Run, state: Dictionary) -> Array:
 			var power: float = 1.0 if hot else state.power
 			var hz := P.BASE_HZ*p.fire_rate(rapid,power)
 			var shot := p.shot(rapid,power)
-			var mult := 1.0+p.crit+p.SIDE_RATIO*p.extra+p.sparks(hot)*p.spark_ratio()
-			# Replacement beams share the gun interval and pierce the second lane.
-			var pierce := minf(1.0,state.peak*Run.DATA[85].duration/60.0) if r.has(85) else 0.0
-			var anneal := minf(1.0-pierce,3.0*state.vent) if r.has(101) else 0.0
-			var beams := pierce*0.5*r.magnitude(85) if pierce else 0.0
-			if anneal: beams += anneal*r.magnitude(101)
+			# Only the direct hit and #107 use converted damage. Shot-based
+			# effects see the slower #85 cadence and the original cannon packet.
+			var mult := p.SIDE_RATIO*p.extra+p.sparks(hot)*p.spark_ratio()
 			other += share*hz*shot*beams
-			direct += share*hz*shot*(beams-pierce-anneal)*(1.0+p.crit)
+			var strike := 1.0+p.crit
+			if hot and r.has(107): strike += Mod.piston_ratio(r.quality(107))/Mod.PISTON_INTERVAL
+			direct += share*hz*shot*impact*strike
+			hz *= 1.0-0.5*pierce
+			gun_total += share*hz*shot
 			if r.effect_enabled(41): mult += p.SIDE_RATIO*r.magnitude(41)*minf(1.0,Run.DATA[41].duration/(60.0*TURN))
 			if hot and r.has(96): mult += r.magnitude(96)*0.01*minf(1.0,1.0/(hz*0.65))
-			if hot and r.has(107): mult += Mod.piston_ratio(r.quality(107))/Mod.PISTON_INTERVAL
 			if r.has(126): direct += share*hz*Mod.lance_damage(r.p,r.quality(126),shot,p.bridge_power() if rapid else 0.0)/Mod.LANCE_INTERVAL
 			if rapid and r.has(99): mult += r.magnitude(99)*0.05/hz
-			if r.has(74): mult += r.magnitude(74)*0.01*6.0/5.6
 			var shield := p.attached
 			if r.has(51) and p.active(P.FOLD): shield *= 1+Mod.well_bonus(r.p,r.quality(51))
 			direct += share*hz*(shot*mult+shield)
 			if r.has(100): direct += share*minf(hz,1/cd(100))*shot*r.magnitude(100)/100
 			if r.has(89): other += share*hz*(p.base+p.attached)*r.magnitude(89)/100
 			hits += hz*share
+	if r.has(74): direct += wing_dps(r,state)
 	if r.has(52):
 		direct += (r.p.shot(true)*r.magnitude(52))*FX.discharge_count(r,roundi(state.pulse*60.0))/state.period
 	if r.has(104) and p.active(P.ETCH): other += p.shot(false)*r.magnitude(104)*4*hits/10.0
-	return [direct,other,hits]
+	return [direct,other,hits,gun_total/hits if hits>0 else p.base]
 
-static func dots(r: Run, hz: float, wake_hits: float) -> float:
+static func dots(r: Run, hz: float, wake_hits: float, shot: float) -> float:
 	var p := r.p
-	if not p.active(P.ETCH): return FX.Etch.quake_value(r,0)*6/cd(90) if r.has(90) else 0.0
+	if not p.active(P.ETCH): return FX.Etch.quake_value(r,0,shot)*6/cd(90) if r.has(90) else 0.0
 	var stacks := float(p.etch_limit())
 	var stamps := 0.0
 	if r.has(116): stamps += stacks*Mod.etch_repeats(r.quality(116))*minf(hz,1/cd(116))
-	var quake := FX.Etch.quake_value(r,roundi(stacks))*6/cd(90) if r.has(90) else 0.0
+	var quake := FX.Etch.quake_value(r,roundi(stacks),shot)*6/cd(90) if r.has(90) else 0.0
 	if r.has(71): stamps += 8*r.quality(71)*stacks*minf(wake_hits,1/cd(71))
 	return p.tick_damage()*(stacks*60.0/P.BASE_INTERVAL+stamps)+quake
 
@@ -135,12 +177,11 @@ static func evaluate(r: Run) -> Array:
 	# drift contacts the target once, a perfect jet keeps contact to its cap.
 	var wake_hits := ticks if jet else 1.0/TURN
 	var stream := p.trail*wake_hits*(Trail.PERFECT_POWER+Trail.Rules.NOVA/4.0 if jet else 1.0)
-	if r.has(35): stream += p.trail*r.magnitude(35)*0.01*Budget.comet_rate(hz)
-	if r.has(87): stream += p.trail*r.magnitude(87)/cd(87)
-	if r.has(93): stream += p.trail*r.magnitude(93)/100.0/TURN
+	stream += Budget.trail_procs(r,hz)
+	if r.has(87): stream += p.base_trail*r.magnitude(87)/cd(87)
 	if r.has(97):
 		stream += FX.Exhaust.nova_damage(r)*wake_hits/ceili(cd(97)*wake_hits)
-	var dot := dots(r,hz,wake_hits)
+	var dot := dots(r,hz,wake_hits,main[3])
 	var contacts := rams(r)
 	var solo: float = main[0]+stream+dot+contacts
 	# Single-target damage includes the victim once. Three neighbours

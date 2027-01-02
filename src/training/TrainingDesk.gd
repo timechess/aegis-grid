@@ -133,7 +133,7 @@ func run(i: int) -> void:
 			flow.lab.current_plan = Field.plan(targets.choice)
 			flow._start(0,false)
 			flow.lab.audio.notify("ui_launch",1.10)
-			if not flow.lab.steady: flow.gate.release()
+			flow.training_entry()
 	queue_redraw()
 
 func begin_edit() -> void:
@@ -393,8 +393,7 @@ func _footer() -> void:
 		var lit := highlights.over(box)
 		var point := box.position+Vector2(26.,40.)
 		var shade := UI.RED if lit else DIM
-		glass.arc(point,13.,-.86,4.36,shade,1.8)
-		glass.trace(point,[Vector2(-11,-5),Vector2(-4,-13),Vector2(1,-3)],shade,2.)
+		glass.nav_mark(point,"reset",shade,38.,lit)
 		glass.write(point+Vector2(38,9),Msg.training_desk_clear_all,24,184.,shade)
 		var count := 0
 		var upgrades := 0

@@ -74,6 +74,8 @@ static func first_port(lab: Node) -> void:
 static func launch(lab: Node, index: int, faction: int, stage := 3) -> void:
 	lab.campaign = loadout(index,faction,stage)
 	lab.flow.launch(lab.campaign.voyage)
+	# A disabled test viewport has no automatic presentation clock.
+	preload("res://tests/presentation/BridgeDriver.gd").passage(lab)
 
 # Tests that exercise an isolated boss explicitly provide that formation.
 static func plan(id: int, isolated := true) -> Run.Voyage:

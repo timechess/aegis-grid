@@ -66,9 +66,11 @@ var open := 0.0
 var opening_speed := 0.13
 var orientation := 0.0
 var focus_point := Vector2.ZERO
+var empowered := false
 
 func start(d: Variant, body: Unit) -> void:
 	core = body
+	empowered = d.trial!=null and d.trial.picks.has(Duel.Trial.Rules.BOSS[body.k])
 	part_basis = d.voyage.part_basis if d.voyage and d.voyage.cooperative else core.cap
 	regalia.enabled = d.voyage!=null and d.voyage.enhanced
 	if regalia.enabled: regalia.next = d.voyage.interval(regalia.next)
@@ -246,6 +248,7 @@ func interrupt(d: Variant, duration: int, at: Vector2) -> void:
 	# A stagger cancels this boss's attack, not the independently
 	# telegraphed hazards of escorts that are still fighting.
 	for i in range(d.zones.size()-1,-1,-1):
+		if d.zones[i].independent: continue
 		var owner := d.zones[i].owner as Unit
 		if not owner or owner==core or owner.owner==core: d.zones.remove_at(i)
 	signal_fx(d,"stagger",at,core.face)
@@ -330,7 +333,10 @@ func change_phase(d: Variant) -> void:
 	core.etch = Unit.Pacts.Etching.new()
 	core.scorch = Unit.HeatLoad.new()
 	if d.mods: d.mods.shed_marks(core)
-	d.zones.clear()
+	if d.trial:
+		for i in range(d.zones.size()-1,-1,-1):
+			if not d.zones[i].independent: d.zones.remove_at(i)
+	else: d.zones.clear()
 	d.active.clear()
 	cleanup(d)
 	phase_field = null
@@ -378,6 +384,7 @@ func step(d: Variant, ship: Model) -> void:
 			if frame==phase_field.windup:
 				d.style.visual.emit("downbeat",phase_field.voice_position(),core.face)
 		transition -= 1
+		if transition==0 and d.trial: d.trial.phase_end(d)
 		if transition==0 and phase_field:
 			# A hull may be passing through a pilot as it becomes solid.
 			# Allow a short exit without extending immunity to other attacks.
@@ -445,6 +452,9 @@ func queue_hit(u: Unit, amount: int, derived: bool) -> int:
 
 func receive(d: Variant, u: Unit, amount: int) -> void:
 	if u.hp<=0 or amount<=0 or transition>0: return
+	if d.trial:
+		amount = d.trial.absorb(d,u,amount)
+		if amount<=0: return
 	if u.part_slot>=0:
 		queue_hit(u,amount,d.secondary_break)
 		return
@@ -460,8 +470,10 @@ func receive(d: Variant, u: Unit, amount: int) -> void:
 		if u.hp-amount<=floor_hp:
 			d.ledger.damage(u.hp-floor_hp)
 			u.hp = floor_hp
+			if d.trial: d.trial.reserve_wave(d)
 			change_phase(d)
 			return
 	d.ledger.damage(mini(u.hp,amount))
 	u.hp -= amount
+	if d.trial and u==core: d.trial.reserve_wave(d)
 	if u.hp<=0: d.kill(u)

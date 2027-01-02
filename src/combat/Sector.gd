@@ -170,11 +170,14 @@ func make(k: String, p: Vector2, hp: int, parent: Unit=null, offset:=Vector2.ZER
 	u.parent = parent
 	u.offset = offset
 	u.attack = voyage.damage(k) if voyage and Stats.main_hull(k) else attack(parent)
+	if trial: trial.install(u,battle)
 	units.append(u)
 	return u
 
 func deploy(k: String, pos: Vector2, index: int) -> Unit:
 	var hp := voyage.hp(k)
+	if trial and k not in BOSSES:
+		hp = roundi(hp*[1.,2.,2.5][trial.tier("veterancy")])
 	var u := make(k,pos,hp)
 	encountered.emit(k)
 	shot = u.attack
@@ -200,6 +203,7 @@ func deploy(k: String, pos: Vector2, index: int) -> Unit:
 			make("pod",u.p+off,part_hp,u,off)
 			u.hp -= part_hp
 		u.cap = u.hp
+		if trial: trial.install(u,battle)
 	return u
 
 func _next() -> void:
@@ -381,6 +385,9 @@ func begin(ship: Model, tick: int, activate: bool, _center := Vector2.ZERO, _hal
 		entrance_step()
 		return
 	if not relief or not relief.opening: battle += 1
+	if trial:
+		trial.advance(self,ship)
+		trial.update_units(self)
 	if audit: audit.step(boss)
 	reinforce(ship)
 	_advance_marks()
@@ -814,13 +821,20 @@ func resolve_zones(ship: Model, start := ship.pos) -> void:
 		if z.expired():
 			zones.remove_at(i)
 			continue
+		if z.period>0 and (z.age-z.windup+1)%z.period!=0: continue
 		if z.crosses(start,ship.pos,HIT_RADIUS):
 			var bare := audit!=null and shield<=0
 			var edge := bare and not z.crosses(start,ship.pos,Journal.Audit.INNER_RADIUS)
 			var prior := taken
-			z.spent = true
+			z.spent = z.period==0
 			if z.plate: z.plate.spent = true
+			# Residual heat has its own pulse clock. It must not create a
+			# grace period that masks another patch six frames later.
+			var previous_guard := protected_ticks
 			hurt(attack(z.owner)*z.hurt_scale,Kind.FIELD,z.closest(ship.pos)-ship.pos)
+			if z.period>0: protected_ticks = previous_guard
+			if trial and not z.independent and z.owner and (z.owner==boss.core or z.owner.owner==boss.core):
+				trial.stolen(self)
 			if bare and taken>prior: audit.field(z.passage,edge)
 	if boss and boss.core.hp>0 and boss.core.stunned_until<time: boss.collide(self,ship,start)
 
@@ -916,7 +930,16 @@ func burn(trail: Trail) -> void:
 func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 	var old := shield
 	var old_armor := armor
+	var prior := taken
+	var outer: float = mods.outer if trial and mods and mods.now<mods.until else 0.
+	if trial and craft and craft.locked: amount *= [1.,1.5,2.5][trial.tier("backlash")]
 	var success := super.hurt(amount,kind,direction)
+	if trial:
+		# A loss on the outer shield counts. Immunity and deferred damage
+		# do not. Leave the normal hull / shield hit statistics untouched.
+		trial.lost_on_hit = taken>prior or (outer>0. and mods.outer<outer)
+		if kind==Kind.CONTACT and ram_unit and (ram_unit==boss.core or ram_unit.owner==boss.core):
+			trial.stolen(self)
 	if success: ledger.loss(old+old_armor-shield-armor)
 	if audit and success:
 		audit.row.enemy_shield += maxf(0,old-shield)
@@ -926,6 +949,11 @@ func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 
 func kill(u: Unit, derived := false) -> void:
 	if u.dead: return
+	if trial:
+		if u.trial.protected and u.hp>0: return
+		if trial.hold(self,u,derived): return
+		if u==boss.core: trial.withdraw(self)
+		else: trial.escort_lost(self,u)
 	var previous := secondary_break
 	secondary_break = previous or derived
 	_destroy(u,secondary_break)
@@ -980,7 +1008,7 @@ func _destroy(u: Unit,derived: bool) -> void:
 		sentry = u.p
 		# Snapshot the living joints before escort withdrawal clears them.
 		style.effect.emit("collapse",u.p,u.face)
-		if voyage and voyage.expedition_offset:
+		if trial or (voyage and voyage.expedition_offset):
 			# Escorts withdraw. No kills, damage credit or death triggers.
 			for escort in units:
 				if escort!=u:
@@ -999,7 +1027,8 @@ func _destroy(u: Unit,derived: bool) -> void:
 
 # Fractional resistance is conserved per target. Tiny rapid-fire hits cannot
 # ignore a draft by rounding to one, or lose more than a point to rounding.
-func adjusted(u: Unit, amount: int) -> int:
+func adjusted(u: Unit, amount: int, source := -1, channel := "") -> int:
+	if trial: return trial.scale(self,u,amount,source,channel)
 	# A broken guard opens this unit only. Keep its pre-existing fractional
 	# credit for the next armored hit without taxing or rounding exposed hits.
 	if amount<=0 or not voyage or voyage.received==1 or u.exposed>0: return amount
@@ -1008,9 +1037,9 @@ func adjusted(u: Unit, amount: int) -> int:
 	u.fraction = value-whole
 	return whole
 
-func apply_damage(u: Unit, amount: int, derived := false, source := -1) -> void:
+func apply_damage(u: Unit, amount: int, derived := false, source := -1, channel := "") -> void:
 	if u.hp<=0: return
-	amount = adjusted(u,amount)
+	amount = adjusted(u,amount,source,channel)
 	if amount<=0: return
 	var start := u.hp
 	var pending := shared_damage+(boss.part_total if boss else 0)
@@ -1018,8 +1047,9 @@ func apply_damage(u: Unit, amount: int, derived := false, source := -1) -> void:
 		# The escort's plating is part of its leader's budget. Credit
 		# damage once, with no overflow or reward for a withdrawing craft.
 		var lead := u.owner as Unit
-		var actual := mini(amount,mini(start,lead.hp))
 		if lead.guard>0: return
+		if trial: amount = trial.absorb(self,u,amount)
+		var actual := mini(amount,mini(start,lead.hp))
 		u.hp -= actual
 		lead.hp -= actual
 		if source>=0:
@@ -1034,6 +1064,7 @@ func apply_damage(u: Unit, amount: int, derived := false, source := -1) -> void:
 		boss.receive(self,u,amount)
 		secondary_break = previous
 	else:
+		if trial: amount = trial.absorb(self,u,amount)
 		u.hp -= amount
 		if source>=0: ledger.damage(mini(start,amount))
 		if u.hp<=0: kill(u,derived)
@@ -1051,13 +1082,14 @@ func shield_side(u: Unit, point: Vector2, muzzle: Vector2) -> Vector2:
 	return u.p.direction_to(point)
 
 func hit_unit(u: Unit, point: Vector2, normal: Vector2, rapid: bool, base := Pacts.CANNON, kind := Source.MAIN,
-		derived := false, extra := 0.0, imprint := false, muzzle := Vector2.INF) -> bool:
+		derived := false, extra := 0.0, imprint := false, muzzle := Vector2.INF, channel := "") -> bool:
 	if u.hp<=0 or not u.vulnerable: return false
 	var side := u.p.direction_to(point)
 	var factor := 1.0
 	if u.guard>0 or (u.k in Light.TYPES and u.owner.guard>0): factor = 0.0
 	elif boss and (u==boss.core or u.owner==boss.core):
 		factor = boss.resistance(u,kind,side,derived)
+	if trial and trial.protected(u): factor = 0.
 	if factor>0 and u.k=="B" and u.exposed==0 and shield_side(u,point,muzzle).dot(u.face)>0.28:
 		factor *= 0.11
 		u.load += 1
@@ -1087,8 +1119,9 @@ func hit_unit(u: Unit, point: Vector2, normal: Vector2, rapid: bool, base := Pac
 			if prior_marks<pacts.etch_limit() and u.etch.stacks==pacts.etch_limit(): mods.accent("cut_latch")
 			mods.growth.etched(u)
 			mods.flight.spread(u)
-	if not rapid and kind==Source.MAIN and u.k not in Light.TYPES: power(hit_charge())
-	apply_damage(u,amount,derived,kind)
+	if not rapid and kind==Source.MAIN and u.k not in Light.TYPES and not (trial and trial.picks.has("throttle")):
+		power(hit_charge())
+	apply_damage(u,amount,derived,kind,"etch_resist" if imprint else channel)
 	return true
 
 func _retire_destroyed() -> void:
@@ -1292,7 +1325,7 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 		# physical. Reuse the quiet guard arc, never a damage or hitstop cue.
 		if not accepted and armor>0 and not pressed and at>0 and (motion-(u.p-u.prev)).dot(n)>300.0*Model.DT:
 			style.visual.emit("blocked",u.p-n*u.radius,-n)
-		if accepted and u.k in ["C","V"]:
+		if accepted and (not breach or ram_ok) and u.k in ["C","V"]:
 			u.ray = 0
 			u.exposed = 45
 		# Immunity and the impact cooldown suppress rewards and damage only.
@@ -1309,6 +1342,8 @@ func _resolve_hulls(ship: Model, start: Vector2) -> void:
 			ship.clip_rebound(n)
 		else:
 			ship.rebound_from_hull(n,(u.p-u.prev)/Model.DT)
+			if breach and not ram_ok and armor>0:
+				style.open_redirect(ship)
 		var tail := ship.vel*Model.DT*(1.0-at)
 		var into := (tail-(u.p-center)).dot(n)
 		tail -= n*maxf(0.0,into)
@@ -1343,6 +1378,7 @@ func _apply_contact(amount: float, source: int, normal: Vector2, victim: Threat)
 	var before := taken
 	var bare := audit!=null and shield<=0
 	super._apply_contact(amount,source,normal,victim)
+	if trial and victim and victim.motif==Stats.BOSSES.find("O")+1: trial.stolen(self)
 	if bare and taken>before and victim and source in [Kind.DIRECT,Kind.ROW]:
 		audit.shot(victim,craft.pos,Vector2.ZERO if mirror else arena_size)
 	if victim and victim.radius==35 and taken>before: heat_hit = true

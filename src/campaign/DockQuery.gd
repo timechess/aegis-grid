@@ -4,6 +4,16 @@ const Run := preload("DockRun.gd")
 const P := preload("res://src/build/Pacts.gd")
 const DATA := preload("res://src/build/Modules.gd").DATA
 
+# Check the actual grant after Share, other producers and repeats. A
+# reservation is useless if another source fills the last few layers first.
+static func reserved_departure(r: Run) -> Run:
+	if r.locked_port() or r.p.lock_layers or r.p.funds<2 or not r.effect_enabled(79): return null
+	if not r.triggers_left(79) or r.p.layers[P.FOLD]>=P.LAYER_CAP: return null
+	var q := Run.new()
+	r.copy_port_to(q)
+	q.port.settle(2)
+	return q if int(q.gains.get(79,0))>int(r.gains.get(79,0)) else null
+
 static func _single_target(r: Run,n: int) -> int:
 	var t: int = DATA[n].get("target",-99)
 	if t>=0: return t

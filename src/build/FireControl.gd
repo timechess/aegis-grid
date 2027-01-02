@@ -30,7 +30,6 @@ var wing_start := -1000
 var wing_shot := -1000
 var wing_end := -1
 var wing_clock := 0.0
-var wing_value := 0.0
 # 085 / 099
 var pierce_end := -1
 var voices: Array[Vector2] = []
@@ -72,25 +71,26 @@ func wings() -> int:
 func _wing(trigger: bool,active: bool) -> void:
 	if not r.has(74): return
 	if now>=wing_end:
-		if active and stars<3:
+		if active and stars<Mod.WING_LIMIT:
 			star_ticks += 1
-			if star_ticks>=48:
+			if star_ticks>=Mod.WING_CHARGE:
 				stars += 1
 				star_ticks = 0
 				fx.accent("star_load")
 		loose = 0 if trigger or not stars else loose+1
-		if loose<12: return
+		if loose<Mod.WING_DELAY: return
 		wing_start = now
 		wing_clock = 1.0
 		wing_end = now+stars*60
-		wing_value = p.shot(lab.duel.pulse>0,ship.redline())*r.magnitude(74)/100.0
 		stars = 0
 		loose = 0
+	var rapid: bool = lab.duel.pulse>0
+	var power := ship.redline()
 	while wing_clock>=1.0:
 		wing_shot = now
-		lab.star_pair(wing_value,wings())
+		lab.star_pair(Mod.wing_damage(p,r.quality(74),rapid,power),wings())
 		wing_clock -= 1.0
-	wing_clock += P.BASE_HZ*p.fire_rate(lab.duel.pulse>0,ship.redline())/60.0
+	wing_clock += P.BASE_HZ*p.fire_rate(rapid,power)/60.0
 
 func _trio(trigger: bool,active: bool) -> void:
 	if not r.has(99): return
@@ -142,7 +142,7 @@ func direct(u: Unit,point: Vector2,info: Dictionary,_part: bool) -> void:
 	_facet(fx.hull_of(u),point)
 	if now<comet_end and now>=comet_ready:
 		comet_ready = now+Run.DATA[35].cd
-		var value: float = p.trail*r.magnitude(35)*0.01
+		var value: float = p.base_trail*r.magnitude(35)*0.01
 		var shell: Dictionary = fx.blast(point,260,value,"f2ab67",35)
 		shell.axis = info.get("dir",ship.gun)
 	if info.has("moon"):

@@ -320,6 +320,7 @@ func collide(d: Variant, ship: Model, _start := ship.pos) -> void:
 	if ghost_active and not ghost_spent and ghost.distance_to(ship.pos)<Duel.HIT_RADIUS+ECHO_RADIUS:
 		ghost_spent = true
 		d.hurt(d.attack(core),Duel.Kind.FIELD,ghost-ship.pos)
+		if d.trial: d.trial.stolen(d)
 
 func part(_d: Variant, u: Unit, _ship: Model) -> void:
 	u.spin += 0.022

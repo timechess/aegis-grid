@@ -44,11 +44,13 @@ static func snapshot(value: Dictionary) -> Dictionary:
 
 static func capture(run: Run, stop: String) -> Dictionary:
 	if run.rush:
-		assert(not run.rush.practice and stop==("interval" if run.rush.finished else "battle"))
+		assert(stop==("interval" if run.rush.finished else "battle"))
 		var trial := {"ruleset":RULESET,"mode":run.mode,"run_id":run.run_id,"stop":stop,"fleet":seed_of(run.fleet_rng),
 			"cleared":run.rush.cleared,"order":run.rush.order.duplicate(),"losses":run.rush.losses.duplicate(),
 			"transition":run.transition.duplicate(true)}
 		if not run.rush.loadout.is_empty(): trial.loadout = run.rush.loadout.duplicate(true)
+		trial.contracts = run.rush.contracts.duplicate()
+		trial.survivors = run.rush.survivors
 		return trial
 	assert(stop in Schema.STOPS)
 	var result := Fields.capture(run,Schema.PORT)
@@ -120,7 +122,8 @@ static func restore(saved: Dictionary) -> Run:
 	run.mode = data.get("mode",Plan.Mode.STANDARD)
 	if run.mode==Plan.Mode.RUSH:
 		var rush := Run.BossRush.new()
-		rush.prepare_ship(run,data.get("loadout",{}))
+		rush.prepare_ship(run,data.get("loadout",{}),data.get("contracts",{}))
+		rush.survivors = data.get("survivors","")
 		run.run_id = data.run_id
 		run.transition = data.transition
 		rewind_rng(run.fleet_rng,data.fleet)

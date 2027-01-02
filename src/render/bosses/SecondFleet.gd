@@ -84,7 +84,7 @@ func wake(points: Array[Vector2], p: Vector2, width: float, tint: Color, rim: Co
 		var h := normals[i]*0.048
 		strip(curve_points[i]-h,curve_points[i]+h,Color(rim,peak[i]*0.78),Color(tint,peak[i]*0.42),i==0)
 
-func newcomers(d: Variant, b: Flight, weight: float, p: Vector2, scale_: float, flash: float, charge: float, accent: float) -> void:
+func newcomers(d: Variant, b: Flight, weight: float, p: Vector2, scale_: float, flash: float, charge: float, accent: float, steady: bool) -> void:
 	if b is Crab:
 		var a := b as Crab
 		for u in a.jaws:
@@ -98,6 +98,8 @@ func newcomers(d: Variant, b: Flight, weight: float, p: Vector2, scale_: float, 
 			stamp(q,a.aim.angle(),0.9)
 			pincer(0.45+a.grip*0.52,u.flash/6.0)
 			stamp()
+			if a.time-a.welded<24 and (a.hot_side==0 or a.hot_side==u.flank):
+				_weld(h,q,a.time-a.welded+weight,steady)
 		stamp(p,a.orientation,scale_)
 		crab(lerpf(a.grip,0.95,charge),maxf(a.exhaust,charge+0.21*accent),flash,a.jaws.is_empty())
 	elif b is Lyre:
@@ -114,6 +116,7 @@ func newcomers(d: Variant, b: Flight, weight: float, p: Vector2, scale_: float, 
 			disc(q,13,BLACK)
 			lamp(q,8+peg.flash,ink)
 			recall(q,42,r.length-r.skill_tick)
+		for i in r.pins.size(): _post(r,i,steady)
 		stamp(p,0.069*sin(t*2.14),scale_)
 		lyre(maxf(r.pluck,0.84*accent),r.tonic+PI*charge,flash)
 	elif b is Moth:
@@ -124,12 +127,57 @@ func newcomers(d: Variant, b: Flight, weight: float, p: Vector2, scale_: float, 
 		if y.twin and y.twin.hp>0:
 			var q := y.twin.at(weight)
 			stamp(q,-PI/2+y.twin.face.angle(),scale_*0.71)
-			moth(y.fold,0,y.twin.flash/6.0,true)
+			moth(y.fold,0,y.twin.flash/6.0,not y.inverted,y.empowered)
 			stamp()
-			sigil(q,89,ICE if y.twin.vulnerable else IRIS,t)
+			sigil(q,89,AMBER if y.inverted else (ICE if y.twin.vulnerable else IRIS),t)
 			recall(q,104,y.length-y.skill_tick)
 		stamp(p,y.orientation-PI/2,scale_)
-		moth(lerpf(y.fold,0.92,charge),maxf(y.flicker,0.56*accent),flash,false)
+		moth(lerpf(y.fold,0.92,charge),maxf(y.flicker,0.56*accent),flash,y.inverted,y.empowered)
+
+# The independent strings end in brass winding posts. The three exposed
+# facets tighten on the common strike, separate from destructible pegs.
+func _post(r: Lyre,i: int,steady: bool) -> void:
+	var p := r.post(i)
+	var f := r.score_tick%r.GROUP
+	var v := p.direction_to(r.pins[i])
+	var load := smoothstep(i*r.SHORT,r.STRIKE,f)
+	var release := smoothstep(r.STRIKE,r.STRIKE+32,f)
+	var beat := load*(1.-release)
+	var radius := 23. if steady else 19.+5.*beat
+	var theta := v.angle()
+	var age := f-r.STRIKE if f>=r.STRIKE else f-i*r.SHORT
+	if age<16 and not steady and not economy:
+		var pulse := smoothstep(0,16,age)
+		for j in 3:
+			var a := theta+j*TAU/3.
+			arc(p,radius+8.+22.*pulse,Color(GOLD,.88*(1.-pulse)),3.1,a-.65,a+.65)
+	var rim := BRASS.lerp(GOLD,beat)
+	halo(p,70.+beat*33.,Color(GOLD,.28+.24*beat))
+	bezel(p,radius,6.,-.93,rim,IVORY)
+	arc(p,radius-8.,TURQUOISE,2.)
+	for j in 3:
+		var a := theta+TAU*j/3.+(.0 if steady else beat*.56)
+		var n := dir(a)
+		jewel(p+n*radius,a,11.,5.6,rim,IVORY)
+	var h := v.orthogonal()*6.
+	plate(p+v*(radius*.78),p+h,p-v*10.,p-h,MALACHITE,ICE,1.8)
+	edge(p-v*4.,p+v*(radius*.68),IVORY,2.3)
+
+# Fresh seams follow the rebuilt joint even while the claw is moving.
+func _weld(hinge: Vector2,q: Vector2,age: float,steady: bool) -> void:
+	var f := clampf(age/24.,0.,1.)
+	var fade := 1.-smoothstep(.08,1.,f)
+	var v := q.direction_to(hinge)
+	var p := q+v*35.
+	halo(p,107.,Color(REDHOT,fade*.84))
+	arc(p,23.,Color(AMBER,fade),3.8,v.angle()-1.3,v.angle()+1.3)
+	if steady or economy: return
+	for i in 11:
+		var w := v.rotated((i-5)*.31)
+		var distance := (64.+(i*38)%67)*sqrt(f)
+		var e := p+w*distance
+		var h := w.orthogonal()*(1.5+1.3*fade)
+		tri(e-h,e+h,e-w*(18.+19.*fade),Color(IVORY,fade),Color(GOLD,fade),Color(REDHOT,0.))
 
 # Jaws are real, independently destructible targets. All linkages are
 # recessed steel so they cannot be mistaken for the hot rail projected
@@ -495,16 +543,26 @@ func mirror_plane(root: Vector2, a: Vector2, b: Vector2, end: Vector2, phase: fl
 		if not economy:
 			edge(root.lerp(end,mid-0.055),root.lerp(side,mid-0.055),Color(hue,0.42),1.5)
 
-func moth(fold: float, flicker: float, flash: float, ghost: bool) -> void:
+func moth(fold: float, flicker: float, flash: float, ghost: bool, polar := false) -> void:
 	var accent := ICE if ghost else ROSE
 	var rim := SEA if ghost else IRIS
 	var blue := MALACHITE if ghost else PERIWINKLE
 	var purple := TURQUOISE if ghost else VIOLET
+	# The enhanced pair keeps its enamel, dark seams and silver facets.
+	# Swap the colour of the material itself, including wing veins and eyes.
+	if polar:
+		accent = Color("adf7ff") if ghost else Color("ffdb89")
+		rim = Color("78cfff") if ghost else Color("ffc353")
+		blue = Color("315ca4") if ghost else Color("8d4926")
+		purple = Color("4caee1") if ghost else Color("e18b2c")
 	var ink := purple.lerp(IVORY,flash)
 	var beat := 0.47+0.53*sin(t*3.7+float(ghost)*PI)
 	var spread := (1.0-0.50*fold)*(0.78+beat*0.22)
 	var pearl := Color("b4fff2") if ghost else Color("f5c9ff")
 	var depth := Color("04384a") if ghost else Color("24164e")
+	if polar:
+		pearl = Color("e7ffff") if ghost else Color("fff4cf")
+		depth = Color("071e53") if ghost else Color("3b1c32")
 	for side: int in [-1,1]:
 		var s := side*spread
 		var root := Vector2(side*11,-13)

@@ -11,6 +11,15 @@ const STOCK := [0,8,10,14,14,12,10]
 # Printed majors are rarer in the upper tiers. No pity counters or
 # inventory-dependent draw weights. The same finite supply funds rewards.
 const MAJOR_STOCK := [0,8,8,5,5,4,3]
+static var OBTAIN_MODELS := DATA.keys().filter(func(n: int) -> bool: return DATA[n].get("when","")=="obtain")
+
+# Permanent eligibility only. A low shop tier, sold-out inventory or an
+# empty cargo bay must never take away a future replay opportunity.
+static func replay_targets(restrictions: Array) -> Array:
+	return OBTAIN_MODELS.filter(func(n: int) -> bool: return blocked_by(n,restrictions).is_empty())
+
+static func supported(n: int,restrictions: Array) -> bool:
+	return n!=123 or not replay_targets(restrictions).is_empty()
 
 static func valid_bans(ids: Array) -> bool:
 	if ids.size()!=MAJOR_BANS+MINOR_BANS: return false

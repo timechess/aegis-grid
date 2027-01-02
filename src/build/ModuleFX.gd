@@ -185,19 +185,19 @@ func nearest(at: Vector2,distance := INF,except: DuelUnit = null) -> DuelUnit:
 			found = u
 	return found
 
-func damage(u: Variant, value: float, origin: Vector2) -> bool:
+func damage(u: Variant, value: float, origin: Vector2, channel := "") -> bool:
 	if value<=0 or u.hp<=0: return false
-	return lab.sector.hit_unit(u,origin,Vector2.ZERO,true,value,Source.SIDE,true)
+	return lab.sector.hit_unit(u,origin,Vector2.ZERO,true,value,Source.SIDE,true,0.,false,Vector2.INF,channel)
 
 # A beam or explosion may sweep a ship and several of its attached hitboxes.
 # Resolve the hull once if present. Exposed parts outside it remain valid hits.
-func area_damage(targets: Array[DuelUnit], value: float, origin: Vector2, main_scale := 1.0, contacts: Variant = null) -> void:
+func area_damage(targets: Array[DuelUnit], value: float, origin: Vector2, main_scale := 1.0, contacts: Variant = null,channel := "") -> void:
 	for u in targets:
 		# Mines, bells and other detached objectives have owners too. Only
 		# physically attached pods and spine segments share the hull here.
 		if (u.parent and u.parent in targets) or (u.k=="scale" and u.owner in targets): continue
 		var point := u.p
-		if damage(u,value*main_scale if main_scale!=1 and lab.sector._main(u) else value,origin) and contacts!=null:
+		if damage(u,value*main_scale if main_scale!=1 and lab.sector._main(u) else value,origin,channel) and contacts!=null:
 			contacts.append(point)
 
 func blast(a: Vector2, radius: float, value: float, color: String, kind := 0,life := 16) -> Dictionary:
@@ -217,7 +217,8 @@ func blast(a: Vector2, radius: float, value: float, color: String, kind := 0,lif
 			ring.end = now+ring.life
 		else: accent("piston_tap")
 	if kind==35: ring.contacts = []
-	area_damage(targets,value,a,1.0,ring.get("contacts"))
+	var channel := "ram_resist" if kind==75 else ("wake_resist" if kind in [35,87] else "cannon_resist")
+	area_damage(targets,value,a,1.0,ring.get("contacts"),channel)
 	return ring
 
 # A muzzle may cross the seam while the hull is still in the arena.
@@ -276,10 +277,11 @@ func beam(a: Vector2, b: Vector2, value: float, color: String, first := false, s
 		elif entry<best:
 			best = entry
 			victim = u
+	var channel := "laser_resist" if kind in [52,93,99,126,146,151,164] else "cannon_resist"
 	if victim:
 		b = a.lerp(b,best)
-		damage(victim,value,a)
-	elif not first: area_damage(targets,value,a)
+		damage(victim,value,a,channel)
+	elif not first: area_damage(targets,value,a,1.,null,channel)
 	if kind==99:
 		for ray in rays:
 			if ray.kind==99 and ray.end-ray.life==now and ray.a==a and ray.b.distance_squared_to(b)<1.0:
@@ -375,7 +377,7 @@ func block(point: Vector2, segment: int, dir: Vector2, drifted: bool) -> void:
 		if first_block:
 			growth.record(Event.FIRST_INTERCEPT)
 			first_block = false
-		if lab.duel.shield<p.shield and ready(161) and growth.earn(161,point,dir):
+		if lab.duel.shield<p.shield and ready(161) and growth.afterglow(point,dir):
 			cooldown[161] = now+Run.DATA[161].cd
 			terminal.restore(4)
 	if drifted: growth.record(Event.TRAIL_INTERCEPT,point,dir,1.0,str(segment))
@@ -433,7 +435,7 @@ func part_hit(u: Variant, dots: int, point: Vector2, info: Dictionary) -> void:
 	primary(u,dots,point,info,true)
 	if u.guard>0: return
 	flight.carried_hit(point,info)
-	return_shot(point,info)
+	return_shot(point,info,u)
 
 func hit(u: Variant, dots: int, point: Vector2, info: Dictionary) -> void:
 	primary(u,dots,point,info,false)
@@ -444,7 +446,7 @@ func hit(u: Variant, dots: int, point: Vector2, info: Dictionary) -> void:
 	if u.guard>0: return
 	flight.chord_hit(u)
 	etch.primary(u,info.get("main",p.base))
-	return_shot(point,info)
+	return_shot(point,info,u)
 
 # One launch pays heat and shield once. Each intersected hull receives a real direct hit.
 func laser(info: Dictionary) -> void:
@@ -462,8 +464,8 @@ func laser(info: Dictionary) -> void:
 	for u: DuelUnit in targets:
 		if not valid(u) or u.parent in hits or (u.k=="scale" and u.owner in hits): continue
 		var point := a.lerp(b,hits[u])
-		var value: float = info.main*terminal.bonus(info.hot)*guns.distance_bonus(u.p)
-		if not lab.sector.hit_unit(u,point,-info.dir,info.rapid,value,Source.MAIN,false,info.get("moon",0.0),false,a): continue
+		var value: float = info.laser_damage*terminal.bonus(info.hot)*guns.distance_bonus(u.p)
+		if not lab.sector.hit_unit(u,point,-info.dir,info.rapid,value,Source.MAIN,false,info.get("moon",0.0),false,a,"laser_resist"): continue
 		cuts.append(point)
 		if lab.sector._main(u): hit(u,u.etch.stacks,point,info)
 		elif u.k not in lab.sector.Light.TYPES and (u.owner or u.parent): part_hit(u,u.etch.stacks,point,info)
@@ -475,8 +477,12 @@ func laser(info: Dictionary) -> void:
 	else: glow(a,b,"9fdef1",radius,13,101)
 	rays.back().contacts = cuts
 
-func return_shot(point: Vector2, info: Dictionary) -> void:
+func return_shot(point: Vector2, info: Dictionary, target: DuelUnit) -> void:
 	if info.shield and ready(100):
+		# Wide beams can first touch a hull while their centre is outside
+		# the arrow's reach. Anchor that return to the contacted surface.
+		if info.get("laser",0)==85 and point.distance_to(target.p)>=target.radius+Hull.ARROW_RADIUS-0.01:
+			point = target.p+target.p.direction_to(point)*target.radius
 		glow(point,info.start,"ffe094",Hull.ARROW_RADIUS,Hull.RETURN_WAIT,100,float(info.get("main",p.base))*use(100)/100)
 		if info.has("seam"):
 			rays.back().seam = info.seam
@@ -593,6 +599,7 @@ func pulse(_full: bool) -> void:
 			accent("bridge_slide")
 		ship.bridge_active = bridge_live
 	elif pulse_age:
+		terminal.close_overdrive(d.pulse_cost)
 		flight.unspool()
 		if ship.bridge_active: bridge_close = now
 		ship.bridge_active = false

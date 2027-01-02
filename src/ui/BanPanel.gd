@@ -153,7 +153,7 @@ func open(current: Run,in_draft := false) -> void:
 	chart.arrange(run)
 	for t in P.NAMES.size(): remaining[t] = chart.stock[t].size()
 	for n: int in Run.DATA:
-		if n not in run.blocked: counts[Run.DATA[n].tier] += 1
+		if run.in_supply(n): counts[Run.DATA[n].tier] += 1
 	offset = ((size-Vector2(1920,1080))*.5).round()
 	sky.selection = Vector2.ZERO
 	sky.inherit_view(flow.bridge if flow else null,flow.lab.preferences.economy if flow else true)
@@ -290,7 +290,7 @@ func _header(view: int) -> void:
 	line(139.,59.,126.,95.,Color(SILVER,.78),1.7)
 	legend(plate+Vector2(72.,7.),target,50,310.)
 	if not draft: _reserve()
-	var left := L.msg("ban_panel_excluded")%run.blocked.size()
+	var left := L.msg("ban_panel_excluded")%run.excluded_count()
 	if draft: left = L.t(Msg.factions_this_run)
 	elif view==EXCLUSIONS: left = L.t(Msg.ban_panel_overview)
 	var right := Msg.ban_panel_bridge if not run.wave else Msg.ban_panel_close
@@ -300,14 +300,9 @@ func _header(view: int) -> void:
 		var hover := slot.has_point(pointer)
 		var tint := Frost if hover else Pale
 		var at := slot.position+Vector2(34.,slot.size.y*.5)
-		if back:
-			var tip := at-Vector2(15.+4.*float(hover),0.)
-			draw_polyline(PackedVector2Array([tip+Vector2(12,-11),tip,tip+Vector2(12,11)]),tint,2.,true)
-			draw_line(tip,at+Vector2(17,0),tint,2.,true)
-		else:
-			for j in 3:
-				var a := at+Vector2(0,8*j-8)
-				draw_polyline(PackedVector2Array([a+Vector2(-16,-5),a+Vector2(0,2),a+Vector2(16,-5)]),tint,1.8,true)
+		var mark := "back" if right==Msg.ban_panel_back_to_strategies else "close"
+		if right==Msg.ban_panel_bridge: mark = "bridge"
+		Navigation.paint(self,at,mark if back else "index",41.,tint,hover)
 		label(at.x+34.,at.y+9.,right if back else left,24,tint,marks.caption_width(slot.size.x,false))
 		if hover: rule(at.x-10.,at.y+24.,slot.size.x-63.,AMBER)
 
@@ -331,9 +326,8 @@ func command(b: Rect2,text: String,available: bool,down: bool) -> void:
 	for edge: float in [0.,PI]:
 		arc(pivot,42.+shift,edge-span,edge+span,tint,2.)
 		arc(pivot,37.+shift,edge+span+.11,edge+PI-span-.11,Color(lit,.69),1.3)
-	var x := pivot.x+float(over)*4.+float(down)*3.
-	var y := pivot.y
-	slab([x-8.,y-16.,x+16.,y,x-8.,y+16.,x-1.,y],[lit,lit,lit,lit])
+	var mark := "apply" if b==Strategy.OK else "launch"
+	Navigation.paint(self,pivot,mark,44. if down else 49.,lit,over)
 
 func _draw() -> void:
 	if not visible or not run: return

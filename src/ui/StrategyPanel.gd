@@ -7,6 +7,7 @@ const Msg: Dictionary = Lex.ZH.messages
 # share a single coordinate space in solo, autovoyage and the team lobby.
 const Field := preload("BriefingField.gd")
 const L := preload("FlightText.gd")
+const Forecast := preload("DockForecast.gd")
 const Run := preload("res://src/campaign/DockRun.gd")
 const S := Run.Strategy
 const Crest := preload("StrategyMarks.gd")
@@ -185,6 +186,7 @@ func _point(point: Vector2) -> int:
 	return 0
 
 func _available(c: Variant) -> bool:
+	if not S.selectable(focus,c.run.bans): return false
 	if not c.team: return true
 	var room: Room = c.flow.coop.party.room
 	return room.strategy_turn()==c.flow.coop.me and not room.strategy_owner(focus)
@@ -291,8 +293,7 @@ func _crew(c: Variant,room: Room,me: int) -> void:
 		var lit: bool = PASS.has_point(c.pointer)
 		var at := PASS.position
 		var tint := GOLD if lit else DIM
-		c.draw_polyline(PackedVector2Array([at+Vector2(30.,34.),at+Vector2(40.,44.),at+Vector2(30.,54.)]),tint,2.2,true)
-		c.line(at.x+46.,at.y+34.,at.x+46.,at.y+54.,tint,2.1)
+		c.Navigation.paint(c,at+Vector2(36.,44.),"skip",32.,tint,lit)
 		c.legend(at+Vector2(64.,54.),Msg.strategy_panel_pass,27,112.,WHITE if lit else DIM)
 		c.rule(at.x+11.,at.y+70.,155.,GOLD if lit else DIM)
 
@@ -342,7 +343,8 @@ func _contact(c: Variant,id: int,room: Room) -> void:
 	var grade: int = room.s.pilots[owned].frame if owned else S.frame(wins[id])
 	var card: Dictionary = S.CARDS[id]
 	var tag: int = c.run.actions.faction(id)
-	var blocked: bool = c.run.actions.blocked(id)
+	var unavailable := not S.selectable(id,c.run.bans)
+	var blocked: bool = unavailable or c.run.actions.blocked(id)
 	var glow := float(id==shown) if c.steady else lift[id]
 	var hue := Color(E.ACCENT[tag]) if tag>=0 else Crest.color(id)
 	var at: Vector2 = positions[id]
@@ -359,7 +361,7 @@ func _contact(c: Variant,id: int,room: Room) -> void:
 		c.arc(at,38.,PI+.84,TAU-.84,Color(MINT,.87*glow),1.35)
 		if selected and bright: c.shine(at+Vector2.from_angle(-2.167+close*1.26)*(42.+close*10.),GOLD,2.65+1.42*close)
 	var tint := Color("92b6cc").lerp(Color.WHITE,1. if bright else glow)
-	tint.a = .36 if owned else (.75 if blocked and not bright else 1.)
+	tint.a = .36 if owned or unavailable else (.75 if blocked and not bright else 1.)
 	# Pass the pointer over the large rating to compare every unowned
 	# strategy in place. The contact names and their hit areas stay fixed.
 	var compare := float(comparing) if c.steady else comparison
@@ -374,15 +376,17 @@ func _contact(c: Variant,id: int,room: Room) -> void:
 		c.arc(at,31.,-PI*.5,TAU*card.defense/S.MAX_DEFENSE-PI*.5,Color(hue,n*.86),2.)
 	if grade:
 		for j in grade: c.diamond(at+Vector2((j-(grade-1)*.5)*9.,36.),5.5,Color(Crest.EDGES[grade]))
-	var ink := WHITE if bright else (DIM if owned else Color("a9bfd1"))
+	var ink := DIM if unavailable else (WHITE if bright else (DIM if owned else Color("a9bfd1")))
 	var x := at.x+52.+5.*glow
-	var y := at.y+(0. if tag>=0 or owned else 11.)
+	var y := at.y+(0. if tag>=0 or owned or unavailable else 11.)
 	c.legend(Vector2(x,y),card.name,36 if bright else 29,174.,ink)
 	if owned:
 		Chart.check_mark(c,Vector2(x+11.,at.y+23.),DIM)
 		c.label(x+35.,at.y+30.,room.s.pilots[owned].name,19,DIM,124.)
 		return
-	if tag>=0:
+	if unavailable:
+		c.label(x,at.y+32.,Msg.replay_absent_short,19,RED,169.)
+	elif tag>=0:
 		var p := Vector2(x+13.,at.y+25.)
 		c.badge(tag,p,28.,Color(E.ACCENT[tag]))
 		c.label(p.x+20.,p.y+8.,Run.P.NAMES[tag],20,RED if blocked else hue,92.)
@@ -443,6 +447,9 @@ func _detail(c: Variant,id: int,room: Room) -> void:
 		c.badge(tag,Vector2(x+19.,487.),40.,Color(E.ACCENT[tag]))
 		c.label(x+52.,495.,L.fmt(Msg.dock_strategy_after_launching_with,[Run.P.NAMES[tag]]),24,RED if blocked else tint,594.)
 		paragraph(c,Vector2(x,543.),708.,card.upgrade,26,WHITE,tint,2)
+	elif id==S.RETEST:
+		var color := tint if S.selectable(id,c.run.bans) else RED
+		paragraph(c,Vector2(x,504.),706.,Forecast.replay_list(c.run),23,color,color,4)
 	if blocked: paragraph(c,Vector2(x,626.),620.,Msg.strategy_panel_this_core_faction_is_restricted_you,22,RED,RED,2)
 
 func draw(c: Variant) -> void:
@@ -457,7 +464,7 @@ func draw(c: Variant) -> void:
 	_suspension(c)
 	for id: int in ids: _contact(c,id,room)
 	_detail(c,shown,room)
-	var eligible := my_turn and not taken and shown==focus
+	var eligible := my_turn and not taken and shown==focus and S.selectable(shown,c.run.bans)
 	if eligible:
 		var action := L.fmt(Msg.strategy_panel_select,[S.CARDS[focus].name])
 		c.command(OK,action,true,c.held=="pick")

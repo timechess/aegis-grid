@@ -67,10 +67,10 @@ func tab(b: Rect2,msg: String,selected: bool,over: bool,pt := 29) -> void:
 func return_link(b: Rect2,over: bool,msg := "") -> void:
 	var p := b.position+Y*b.size.y*.5
 	var ink := WHITE if over else PALE
-	arrow(p+X*(16 if over else 23),ink,-1.)
+	nav_mark(p+X*22.,"bridge" if msg==Msg.ban_panel_bridge else "back",ink,42.,over)
 	write(p+Vector2(55,8),Msg.relay_console_back if msg.is_empty() else msg,24,b.size.x-55,ink)
 
-func launch(b: Rect2,msg: String,over: bool) -> void:
+func launch(b: Rect2,msg: String,over: bool,mark := "launch") -> void:
 	var p := b.end-Vector2(47,b.size.y*.5)
 	var ink := ICE if over else PALE
 	title(Vector2(b.position.x,p.y+13.),msg,36,b.size.x-113.,WHITE,RIGHT)
@@ -81,4 +81,4 @@ func launch(b: Rect2,msg: String,over: bool) -> void:
 	if over:
 		halo(p,86,82,Color(ICE,.21))
 		arc(p,43.,-.58,1.05,ICE,2.)
-	arrow(p+X*(3. if over else 0.),WHITE,1.,.89)
+	nav_mark(p+X*(2. if over else 0.),mark,WHITE,46.,over)

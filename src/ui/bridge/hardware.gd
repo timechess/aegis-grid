@@ -354,8 +354,7 @@ func glyph(p:Vector2,id:String,ink:Color,zoom:=1.,focus:=0.) -> void:
 			arc(Vector2(0,2),19.,-.99,PI+.99,ink,W)
 			line(0,-22.-3.*k,0,3.,ink,W)
 		"back":
-			stroke([-5,-15,-21,0,-5,15],ink,W)
-			line(-21,0,21+5*k,0,ink,W)
+			Navigation.paint(self,Vector2.ZERO,"back",54.,ink,k>.5)
 		"records":
 			stroke([-18,-16,-18,17,23,17],ink,W)
 			for j in 3:
@@ -375,9 +374,7 @@ func glyph(p:Vector2,id:String,ink:Color,zoom:=1.,focus:=0.) -> void:
 				var y:=4.+index*5.-m*10.
 				stroke([-13.,y,0.,y-8.,13.,y],ink,W+.36)
 		"root":
-			arc(Vector2(0.,3.),18.,-PI+.21,-.21,ink,W)
-			stroke([-22,7,-17,15,17,15,22,7],ink,W)
-			stroke([-6,4,0,-6-k*4.,6,4],ink,W)
+			Navigation.paint(self,Vector2.ZERO,"bridge",51.,ink,k>.5)
 		"m0":
 			arc(Vector2.ZERO,15.,-.12,2.26,ink,W)
 			arc(Vector2.ZERO,15.,PI-.12,PI+2.26,ink,W)

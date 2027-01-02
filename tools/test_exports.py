@@ -32,6 +32,26 @@ class ExportChecks(unittest.TestCase):
                     export.build(SimpleNamespace(output=out), self.root)
                 self.assertFalse((self.root / name).exists())
 
+    def test_packages_need_licenses_but_no_player_guides(self):
+        for name in ("LICENSE", "docs/licenses/GODOT_LICENSE.txt", "docs/licenses/GODOT_COPYRIGHT.txt",
+                     "assets/fonts/OFL.txt"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name, encoding="utf-8")
+        licenses = {"LICENSE.txt", "GODOT_LICENSE.txt", "GODOT_COPYRIGHT.txt"}
+        signal = self.root / "signal"
+        signal.mkdir()
+        export.add_licenses(signal)
+        self.assertEqual({p.name for p in signal.iterdir()}, licenses)
+        game = self.root / "web"
+        game.mkdir()
+        export.add_game_notices(game, "1.2.3", SimpleNamespace(itch=False, source_url=None))
+        self.assertEqual({p.name for p in game.iterdir()}, licenses | {"OFL.txt"})
+        args = SimpleNamespace(itch=True, source_url="https://example.org/source.zip")
+        export.add_game_notices(game, "1.2.3", args)
+        self.assertEqual((game / "SOURCE.txt").read_text("utf-8").splitlines(),
+                         ["Aegis-Grid-1.2.3-Source.zip", args.source_url])
+
     def test_verified_archives_and_manifest_share_a_destination(self):
         out = export.output_directory(self.root / "build" / "signal")
         package = self.root / "example.zip"

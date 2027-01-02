@@ -200,9 +200,9 @@ func header() -> void:
 		if over: beam(p+Vector2(42,24),p+Vector2(190,24),1.6,hue,Color(hue,0.))
 	if c.read_only: return
 	if r.bans.size(): button(Layout.PROTOCOLS,"bans",Msg.factions_this_run,"bans")
-	if c.has_receipt(): button(Rect2(1107.,26.,183.,72.),"receipt",Msg.port_stacks,"receipt")
+	if c.has_receipt(): button(Rect2(1107.,26.,183.,72.),"receipt",Msg.port_stacks,"index")
 	button(Layout.STATS,"stats",Msg.dock_ship_stats,"stats")
-	button(Layout.BACK,"exit",Msg.relay_console_leave_room if r.cooperative else Msg.ban_panel_bridge,"exit",PALE,23)
+	button(Layout.BACK,"exit",Msg.relay_console_leave_room if r.cooperative else Msg.ban_panel_bridge,"close" if r.cooperative else "bridge",PALE,23)
 
 func _path(part_id: int,at: Vector2,hit: Vector2,k: float,ink: Color) -> void:
 	var right := part_id>=2
@@ -432,7 +432,7 @@ func depart() -> void:
 		arc(p,42.+4.*k-float(down)*5.,half-span,half+span,ink,2.25)
 		arc(p,37.,half+span+.12,half+PI-span-.12,Color(WHITE,.73),1.5)
 	var tip := p+X*(5.*k+float(down)*2.)
-	c.draw_colored_polygon(PackedVector2Array([tip+Vector2(-8,-16),tip+Vector2(16,0),tip+Vector2(-8,16),tip-X]),WHITE)
+	nav_mark(tip,"apply" if r.cooperative else "launch",WHITE,43. if down else 48.,hot)
 	title(p+Vector2(-281.,14.),action,46,191.,WHITE,RIGHT)
 	if r.uses_defense() and r.defense_limit()>0:
 		defense(Vector2(Layout.MONEY.x,849.),r.defense)

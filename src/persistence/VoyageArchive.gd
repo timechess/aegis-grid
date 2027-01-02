@@ -22,6 +22,9 @@ var records: Array[Dictionary] = []
 # Trial slots refer to victories. Retiring a slot leaves the source intact.
 var trial_slots := PackedStringArray()
 var retired_trials := {}
+# Indexed from successful, permanent receipts, independently of the 19 fit slots.
+var trial_collection := {}
+var best_risk := -1
 var seen := {}
 var warning := ""
 var recovered := false
@@ -36,7 +39,7 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	# Import histories, even when a ruleset change has retired the voyage.
 	# A broken generation must not resurrect an older version.
 	var source := version
-	var compatible := ["0.10.1","0.10.0","0.9.3",FIRST_EXPEDITION,"0.9.1","0.9.0","0.8.0","0.7.1","0.7.0"]
+	var compatible := ["0.10.2","0.10.1","0.10.0","0.9.3",FIRST_EXPEDITION,"0.9.1","0.9.0","0.8.0","0.7.1","0.7.0"]
 	if version==str(ProjectSettings.get_setting("application/config/version")) and version not in compatible:
 		compatible.push_front(version)
 	if version in compatible:
@@ -61,6 +64,13 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	revision = best.get("seq",0)
 	progress = best.get("progress",{})
 	records.assign(best.get("records",[]))
+	trial_collection.clear()
+	best_risk = -1
+	if mode==Run.Mode.RUSH:
+		for row in records:
+			if not row.get("trial_clear",false): continue
+			Run.BossRush.Rules.archive_clear(trial_collection,row.contracts)
+			best_risk = maxi(best_risk,row.risk)
 	trial_slots = best.get("trial_slots",PackedStringArray()) if mode==Run.Mode.RUSH else PackedStringArray()
 	retired_trials = best.get("retired_trials",{}) if mode==Run.Mode.RUSH else {}
 	if mode==Run.Mode.SURVIVAL and source in compatible: _expedition_catalogues(directory,source)
@@ -113,6 +123,10 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 	if not payload.get("progress") is Dictionary or not payload.get("records") is Array or not payload.get("seen") is Dictionary: return {}
 	for row: Variant in payload.records:
 		if row is not Dictionary or row.get("run_id","") is not String: return {}
+		if mode==Run.Mode.RUSH and (row.has("contracts") or row.has("trial_clear")):
+			if not Run.BossRush.Rules.valid(row.get("contracts")): return {}
+			if row.get("risk") is not int or row.risk<0 or row.get("cleared") is not int: return {}
+			if not is_same(row.get("trial_clear"),row.cleared>=Stats.BOSSES.size()): return {}
 	if payload.has("trial_slots") or payload.has("retired_trials"):
 		if payload.get("trial_slots") is not PackedStringArray or payload.get("retired_trials") is not Dictionary: return {}
 		if payload.trial_slots.size()>TRIAL_CAPACITY: return {}
@@ -205,10 +219,8 @@ func remember(run: Run, stop: String) -> bool:
 	if run.run_id=="": return true
 	if mode!=run.mode: return false
 	if run.rush:
-		if run.rush.practice: return false
-		if stop=="battle":
-			if run.rush.cleared!=0 or run.rush.finished: return false
-		elif stop!="interval" or not run.rush.finished: return false
+		if stop!="interval" or not run.rush.finished: return false
+		if not run.rush.cleared or run.rush.losses.size()!=1+(run.rush.cleared-1)%Stats.BOSSES.size(): return false
 	# A second close or focus change can reach the same checkpoint.
 	# Keep the older rollback generation until there is something to write.
 	var next := Checkpoint.capture(run,stop)
@@ -219,6 +231,28 @@ func remember(run: Run, stop: String) -> bool:
 
 func resume() -> Run:
 	return Checkpoint.restore(progress) if progress.size() else null
+
+# The only playable trial checkpoint is the break between bosses. Commit
+# consumption before starting combat, even for a pre-contract opener.
+func consume_trial() -> bool:
+	if mode!=Run.Mode.RUSH: return false
+	if progress.is_empty(): return true
+	var previous := progress
+	var pending := dirty
+	progress = {}
+	dirty = true
+	if not flush():
+		progress = previous
+		dirty = pending
+		return false
+	# A damaged generation must not bring a spent checkpoint back to life.
+	dirty = true
+	if flush(): return true
+	# No sortie was launched. Keep the interval available for another save
+	# attempt or a second try at writing both consumed generations.
+	progress = previous
+	dirty = true
+	return false
 
 func retire(run: Run) -> void:
 	if run.run_id=="" or mode!=run.mode: return
@@ -277,11 +311,25 @@ func record_team(run: Run,state: Dictionary,me: int) -> bool:
 
 # Keep one report per run. A resume, rescue or new wave updates the same row.
 func record_attempt(run: Run) -> void:
-	if mode!=run.mode or run.run_id=="" or (run.rush and run.rush.practice): return
+	if mode!=run.mode or run.run_id=="": return
 	var old: Dictionary = records[0] if not records.is_empty() else {}
 	var report := {"run_id":run.run_id,"difficulty":run.difficulty,"date":Time.get_datetime_string_from_system(false,true)}
 	if run.rush:
 		report.cleared = run.rush.cleared
+		report.version = version
+		report.risk = run.rush.risk
+		report.contracts = run.rush.contracts.duplicate()
+		report.trial_clear = report.cleared>=Stats.BOSSES.size()
+		if not run.rush.loadout.is_empty():
+			# Preserve the original stacks and cargo, even after source retirement.
+			report.build = run.rush.loadout.duplicate(true)
+			report.strategy = report.build.strategy
+			report.frame = report.build.frame
+		run.rush.newly_collected = 0
+		if report.trial_clear:
+			report.cleared_at = old.get("cleared_at",report.date) if old.get("run_id")==run.run_id else report.date
+			run.rush.newly_collected = Run.BossRush.Rules.archive_clear(trial_collection,report.contracts)
+			best_risk = maxi(best_risk,report.risk)
 		report.boss = run.voyage.boss_key
 		report.order = run.rush.order.slice(0,run.rush.losses.size())
 		report.losses = run.rush.losses.duplicate()

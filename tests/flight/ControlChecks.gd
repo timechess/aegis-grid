@@ -438,7 +438,7 @@ func hangar() -> void:
 	var initial := run.defense
 	lab.flow.dock.execute("launch")
 	check(run.voyage==plan and run.offers==goods and not lab.pilot,"manual launch")
-	if lab.flow.bridge.departing: key(KEY_SPACE)
+	Console.passage(lab)
 	key(KEY_R)
 	check(run.defense==initial and not lab.duel.finished,"no accidental loss during flight")
 	lab.waiting = false
