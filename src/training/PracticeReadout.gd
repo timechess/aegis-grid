@@ -14,7 +14,8 @@ const Book := Field.Book
 const Hull := preload("res://src/training/TrialArt.gd")
 const SOURCE := [Msg.practice_readout_fire,Msg.practice_readout_side,Msg.practice_readout_prism,Msg.practice_readout_trail,Msg.practice_readout_dot,Msg.practice_readout_ram]
 const PALETTE := ["81eaff","a7a9ff","41e6c6","ffb05b","b2e38b","f88999"]
-const FONT := Chart.FONT
+const UI := preload("res://src/ui/port/OpticalDesk.gd")
+var reader := UI.new()
 const LABEL := Color("adc2d5")
 const GOLD := Color("ffca79")
 const U := Vector2.UP
@@ -23,9 +24,9 @@ const D := Vector2.DOWN
 var craft := Hull.new()
 
 func _text(p: Vector2,s: String,pt: int,ink: Color,width: float,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	s=L.t(s)
-	pt=L.fitted(FONT,s,width,pt)
-	c.draw_string(FONT,p,s,align,width,pt,ink)
+	reader.c = c
+	if s.is_valid_float(): reader.num(p,s,pt,width,ink,align)
+	else: reader.write(p,s,pt,width,ink,align,UI.Face.display() if pt>=26 else UI.Face.body())
 
 func _source(m: Meter,i: int,p: Vector2,w: float,alpha: float,verbose: bool) -> void:
 	var amount := m.sources[i]
@@ -70,26 +71,12 @@ func _source(m: Meter,i: int,p: Vector2,w: float,alpha: float,verbose: bool) -> 
 
 func live(canvas: Control,m: Meter,hits: int,center: float,top: float,side: float) -> void:
 	c=canvas
-	# Bridge the same sloped upper corners as the hull and speed plates.
+	reader.c = canvas
 	var mid := Vector2(center,0)
-	var p := mid-R*334
-	var q := mid+R*334
-	var a := p+Vector2(39,110)
-	var b := q+Vector2(-39,110)
-	sheet(p,q,a,b,Color(SHELL,0.84*top),Color(VOID,0.46*top))
-	edge(a,b,Color(COLD,0.39*top),1.55)
-	edge(mid+D*12,mid+D*56,Color(COLD,0.31*top),1.4)
+	reader.halo(mid+D*30,487.,159.,Color(UI.DEEP,.9*top))
 	for j: int in [-1,1]:
-		var start := mid+R*(j*334)
-		var end := start+Vector2(-39*j,110)
-		edge(start,end,Color(COLD,0.44*top),1.6)
-		edge(end,end-R*j*69,Color(GLASS,0.84*top),2.8)
-		edge(end-R*j*6,end.lerp(start,0.31)-R*j*6,Color(COLD,0.35*top),3.4)
-	var pad := Rect2(28,126,333,337)
-	film(pad,Color(SHELL,0.78*side),Color(VOID,0.53*side))
-	edge(pad.position,pad.position+R*333,Color(COLD,0.39*side),1.8)
-	edge(pad.position,pad.position+R*64,Color(GLASS,side),3.2)
-	flush()
+		reader.beam(mid+D*63,mid+D*63+R*305*j,1.45,Color(UI.ICE,.48*top),Color(UI.ICE,0.))
+	reader.spark(mid+D*63,Color(UI.ICE,top),.78)
 	for i in 2:
 		var tone := Color(GLASS if i==0 else GOLD,top)
 		var left := mid+R*(-278+i*303)
@@ -98,12 +85,19 @@ func live(canvas: Control,m: Meter,hits: int,center: float,top: float,side: floa
 	if m.events:
 		var brief := L.msg("practice_readout_damage_s_gun_hits")%[m.total,m.elapsed/60.0,hits]
 		_text(mid+Vector2(-279,88),brief,21,Color(ICE,top),558,HORIZONTAL_ALIGNMENT_CENTER)
-	else: _text(mid+Vector2(-279,88),Msg.practice_readout_timer_starts_on_first_hit,21,Color(ICE,top),558,HORIZONTAL_ALIGNMENT_CENTER)
-	_text(Vector2(47,164),Msg.practice_readout_damage,23,Color(GOLD,side),170)
-	for j in 3:
-		var start := Vector2(303+j*10,160)
-		edge(start,start+Vector2(6,-13),Color(GLASS,side*(0.3+0.3*j)),4)
-	for i in 6: _source(m,i,Vector2(47,204+i*46),292,side,false)
+	else: return
+	var row := 0
+	for i in 6:
+		if m.sources[i]>0.: row+=1
+	if not row: return
+	var depth := 55.+row*46.
+	reader.beam(Vector2(0,128.+depth*.5),Vector2(395,128.+depth*.5),depth,Color(UI.DEEP,.86*side),Color(UI.DEEP,0.))
+	reader.title(Vector2(46,164),Msg.practice_readout_damage,24,260.,Color(UI.ICE,side))
+	row=0
+	for i in 6:
+		if m.sources[i]<=0.: continue
+		_source(m,i,Vector2(47,204+row*46),292,side,false)
+		row+=1
 
 # 180 samples at 60 Hz. Read the circular buffer in chronological order,
 # right-aligned even if the first hit happened less than three seconds ago.
@@ -121,7 +115,7 @@ func _graph(m: Meter) -> void:
 	for sample in values: peak=maxf(peak,sample)
 	var upper := maxf(peak,1.0)
 	var box := Rect2(543,276,447,112)
-	film(box,Color(VOID,0.79),Color(VOID,0.34))
+	reader.halo(box.get_center(),329.,107.,Color(UI.ICE,.046))
 	for i in 4:
 		var p := box.position+D*(i*box.size.y/3)
 		edge(p,p+R*box.size.x,Color(COLD,0.24),1.2)
@@ -143,7 +137,8 @@ func _graph(m: Meter) -> void:
 
 func meter(canvas: Control,m: Meter,hits: int) -> void:
 	c=canvas
-	_text(Vector2(164,209),Msg.practice_readout_damage_report,26,ICE,320)
+	reader.c=canvas
+	reader.title(Vector2(164,209),Msg.practice_readout_damage_report,29,320.,UI.WHITE)
 	_text(Vector2(597,209),L.msg("practice_readout_total_s")%[m.total,m.elapsed/60.0],22,GLASS,397,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 2:
 		var p := Vector2(164,280+i*69)
@@ -183,13 +178,9 @@ func _contact(d: Field,k: String,y: float,duo: bool,origin: Vector2) -> void:
 	var r := 83.0 if duo else 119.0
 	var x := 405.0 if duo else 513.0
 	var w := 994-x
-	disc(aim,r,Color(VOID,0.63))
-	halo(aim,r*1.57,Color(tone,0.23 if up else 0.07))
-	arc(aim,r,tone if up else RIM,1.8)
-	for i in 32:
-		var dir := Vector2.from_angle(i*TAU/32)
-		edge(aim+dir*r*1.03,aim+dir*r*(1.13 if i%4==0 else 1.07),Color(tone if up else RIM,0.64),1.9)
-	flush()
+	reader.c=c
+	reader.steady=true
+	reader.sight(aim,r,tone if up else UI.SOFT,-.65)
 	if up:
 		var scale_ := 1.46 if duo else 2.16
 		c.draw_set_transform(origin+aim,-0.29,Vector2.ONE*scale_)
@@ -236,7 +227,8 @@ func _contact(d: Field,k: String,y: float,duo: bool,origin: Vector2) -> void:
 func paused(canvas: Control,d: Field,origin: Vector2,hits: int) -> void:
 	c=canvas
 	var team := d.waves[d.wave]
-	_text(Vector2(164,209),Msg.practice_readout_opponents,26,ICE,309)
+	reader.c=canvas
+	reader.title(Vector2(164,209),Msg.practice_readout_opponents,29,309.,UI.WHITE)
 	var header := L.msg("practice_readout_hits_hits_taken")%[hits,d.taken]
 	if d.waves.size()>1:
 		header=L.t(Msg.drill_scope_flight if d.wave==0 else Msg.drill_scope_flight_2)+"     /     "+header

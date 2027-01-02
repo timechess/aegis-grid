@@ -97,7 +97,7 @@ func draft(defaults := false) -> RefCounted:
 static func allowed(i: int,code: int) -> bool:
 	if code<0: return i<FLIGHT_ACTIONS and -code in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]
 	if code==KEY_R: return i==4 # Also retry in flight.
-	if code in [KEY_T,KEY_V,KEY_C,KEY_G,KEY_U]: return false
+	if code in [KEY_T,KEY_V,KEY_C,KEY_G]: return false
 	if code in [KEY_SPACE,KEY_SHIFT]: return i<FLIGHT_ACTIONS
 	if code>=KEY_0 and code<=KEY_9: return i<FLIGHT_ACTIONS
 	return code>=KEY_A and code<=KEY_Z

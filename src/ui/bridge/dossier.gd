@@ -1,83 +1,39 @@
 extends "res://src/ui/bridge/hardware.gd"
 func keycap(x:float,y:float,w:float,title:String,id:String,on:=false,fs:=23) -> void:
-	var hot_:=(area(Rect2(x,y-36,w,61),id) or armed==id) and id!=""
-	var hi:=on or hot_
-	var press:=id==armed and id!=""
-	var upper:=Color("284965") if hi else Color("1c2c3e")
-	var low:=Color("0e2439") if hi else Color("080e17")
-	var a:=x
-	var b:=x+w
-	var u:=y-32.
-	var v:=y+21.
-	var metal:=Color("31495e")
-	var deep:=Color("02060d")
-	# Separate dark key well, side wall, travel stop, cap edge and light pipe.
-	var well:=points([a-2,u+8,a+8,u-2,b-8,u-2,b+2,u+8,b+2,v-6,b-7,v+4,a+7,v+4,a-2,v-6])
-	draw_colored_polygon(well,deep)
-	stroke([a-2,u+11,a-2,v-5,a+7,v+5,b-7,v+5,b+2,v-5,b+2,u+9],Color(metal,.82),1.33)
-	a+=3.
-	b-=3.
-	u+=2.+(4. if press else .0)
-	v+=.0 if press else -4.
-	if press:upper=Seal
-	slab([a,u+8,a+8,u,b-8,u,b,u+8,b,v-8,b-8,v,a+8,v,a,v-8],[upper,upper,upper,upper,low,low,low,low])
-	stroke([a,v-10,a,u+8,a+8,u,b-8,u,b,u+8,b,v-10],Color(Lit if hi else Dim,.71 if hi else .41),1.38)
-	stroke([a,v-9,a+9,v,b-9,v,b,v-9],Color(Dim,.36 if hi else .19),1.22)
-	line(a+15,u+3.,b-15,u+3.,Color(Dim,.17))
-	var ink:=Frost if hot_ else (Lit if hi else Color("acc3d3"))
-	var value:=localize(title)
-	var face:=Faces.display() if fs>=30 else F
-	var decorated:=w>91. and face.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x<=w-58.
-	if decorated:
-		for j in 3:
-			var h:=(v+u)*.5+j*6.-6.
-			line(b-21,h,b-8,h,deep,2.7)
-			line(b-21,h+1.,b-8,h+1.,Color(Dim,.52),1.14)
-		var lamp_x:=a+10.
-		line(lamp_x,u+12.,lamp_x,v-12.,deep,6.)
-		line(lamp_x,u+12.,lamp_x,v-12.,Ice if hi else Line,2.3)
-		if hi:halo(Vector2(lamp_x,y-6),18.,34.,Color(Ice,.53))
-	if hi:
-		beam(Vector2(a+10,u),Vector2(b-18.,u),1.41,Lit,Color(Ice,.15))
-	var center:=(v+u)*.5
+	var bounds:=Rect2(x,y-36,w,61)
+	var over:=area(bounds,id) and id!=""
+	var down:=armed==id and id!=""
+	var p:=bounds.get_center()
+	var influence:=0.
+	if not prefs.steady and hovered.is_finite():
+		influence=1.-smoothstep(0.,136.,hovered.distance_to(p))
+	var strength:=maxf(float(over or on or down),influence)
+	var ink:=Dim.lerp(Frost,strength)
+	var light:=Ice.lerp(CyanStar,strength)
+	var half:=w*.5-5.-float(down)*6.
+	var height:=21.+strength*5.-float(down)*4.
+	var cut:=6.+10.*influence
+	draw_set_transform(p)
+	var left:=Color(iceblue,.13+strength*.23)
+	var right:=Color(Ice,.03+.09*strength)
+	slab([-half,-height+cut,-half+cut,-height,half,-height,half,height-cut,half-cut,height,-half,height],
+		[left,left,right,right,left,left])
+	stroke([-half,height,-half,-height+cut,-half+cut,-height,-half+cut+14,-height],Color(light,.64+.32*strength),1.6)
+	stroke([half,-height,half,height-cut,half-cut,height,half-cut-11,height],Color(light,.42+.54*strength),1.4)
+	beam(Vector2(-half,height),Vector2(half-cut,height),1.4,Color(light,.54),Color(light,.07))
+	if on or over:
+		var pos:=Vector2(lerpf(-half,half-cut,.5+.5*sin(2.5*anim)),height)
+		shine(pos,light,2.1)
 	if title in ["‹","›"]:
-		var cx:=(a+b)*.5
-		var dir_:=1. if title=="›" else -1.
-		stroke([cx-dir_*5.,center-8.,cx+dir_*4.,center,cx-dir_*5.,center+8.],ink,2.8)
+		var s:=1 if title=="›" else -1
+		stroke([-5*s,-9,4*s,0,-5*s,9],ink,2.6)
 	else:
-		var width:=w-(58. if decorated else 16.)
-		var point:=Language.fitted(face,value,width,fs)
-		draw_string(face,Vector2(roundf(x+(w-width)*.5),roundf(center+point*.34)),value,HORIZONTAL_ALIGNMENT_CENTER,width,point,ink)
-func main_key(x:float,y:float,w:float,title:String,id:String,legend:String) -> void:
-	if id=="engage":
-		ignition(x,y,w,title,legend)
-		return
-	var hilite:=area(Rect2(x,y-61,w,118),id)
-	var focus:=id==armed or hilite
-	var thrust:=.62 if focus else .0
-	# Two spring loaded jaws run into the keyway when the main relay closes.
-	var h:=y-45
-	var b:=y+45
-	var l:=x+4
-	var r:=x+w-4
-	var bright:=Frost if focus else Lit
-	var panel:=Color("224c6d") if focus else Color("17324c")
-	var cold:=Color("050e1c")
-	var tip:=Color("496477")
-	slab([l,h+21,l+22,h,r,h,r,b-22,r-21,b,l,b],[panel,panel,Seal,Ink,cold,Ink])
-	stroke([l,b,l,h+21,l+22,h,r,h,r,b-22,r-21,b,l,b],tip,2.)
-	var inset:=23.+thrust*8.
-	beam(Vector2(l+24,h+3),Vector2(r-2,h+3),1.87,Ice,Color(iceblue,.04))
-	for side:int in [-1,1]:
-		var ref_:=l+inset if side<0 else r-inset
-		var n:=-side
-		line(ref_,y-15,ref_,y+15,bright,4.)
-		halo(Vector2(ref_,y),16+thrust*8,52,Color(Ice,.47))
-		for j in 3:
-			var xx:=ref_+n*(14.+j*8.+sin(tick*2.15-j*.31)*2.)
-			line(xx,y-13.,xx-6*n,y+13,Color(Ice,.61-.13*j),2.)
-	label(l,y+1,title,31,bright,w-8,1)
-	tag(l,y+29,legend,14,Ice,w-8,1,small)
+		var value:=localize(title)
+		var face:=Faces.display() if fs>=30 else F
+		var size_px:=Language.fitted(face,value,w-26.,fs)
+		draw_string(face,Vector2(-w*.5+13,roundf(size_px*.34)),value,HORIZONTAL_ALIGNMENT_CENTER,w-26.,size_px,ink)
+	draw_set_transform(Vector2.ZERO)
+
 func side_title(title:String,code:String,x:=1161.,y:=283.) -> void:
 	tag(x,y-39,code,17,Ice,-1,0,head)
 	label(x,y+14,title,40,Pale)
@@ -271,7 +227,7 @@ func dossier() -> void:
 	# Index slots follow the base of the optical drum.
 	var caption: String = NAMES[page]
 	if glossary: caption = Lex.line("dossier_glossary",Copy.english)
-	label(335,267,caption,26,Lit,181.)
+	if glossary:label(335,267,caption,26,Lit,181.)
 	for i in count:
 		var j := first+i
 		var idx:Variant=all[j]
@@ -441,8 +397,8 @@ func _readout(key: Variant, prefix: String, memo: int, total: int) -> void:
 		var rank := (Lex.line("build_panel_tier",Copy.english))%Copy.ROMAN[card.tier]
 		label(x+377,324,rank+"   /   "+Copy.t(card.kind),22,Ice,191.,2)
 		if card.tags.is_empty():
-			var roll := Lex.line("dossier_roll_available_faction",Copy.english)
-			label(x,383,roll,22,Lit,339.)
+			var mark := Copy.msg("dossier_roll_available_faction" if key==ArchiveIndex.Run.TRANSFER else "squad_art_unaffiliated")
+			label(x,383,mark,22,Lit,339.)
 		for j: int in card.tags.size():
 			var t: int = card.tags[j]
 			var b := x+168*j

@@ -3,23 +3,11 @@ extends RefCounted
 const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
 
-const GRADES := ["D","C","B","A","S","SS","SSS"]
-const NAMES := [Msg.flight_style_launch,Msg.flight_style_flow,Msg.flight_style_daring,Msg.flight_style_ace,Msg.flight_style_radiant,Msg.flight_style_supernova,Msg.flight_style_singularity]
-const LIMITS := [0,80,180,320,510,760,1040]
 signal effect(kind: String, at: Vector2, axis: Vector2)
 # A boss can pair an existing visual with a separate positional sound.
 signal visual(kind: String, at: Vector2, axis: Vector2)
 var now := 0
-var points := 0
-var scoring := true
-var rank := 0
-var peak := 0
-var best := 0
-var last := -300
-var recent := {}
 var counts := {}
-var notice := ""
-var streak := 0
 var ignition := -100
 # The first eight steps still belong to the impact. An early second press
 # is remembered, but holding the original press can never queue a launch.
@@ -40,7 +28,6 @@ var last_repair := -300
 var last_block := -300
 var last_graze := -300
 var grazes := 0
-var last_attack := -300
 var last_drift := -300
 var dash_echo := 0
 var chain := 0
@@ -53,18 +40,9 @@ var bank := -1
 var speed_fx := 0.0
 var guards := 0
 
-func add(tag: String, value: int) -> void:
-	var repeat := now-int(recent.get(tag,-300))<150
-	if tag==Msg.game_gun_hit and repeat and streak>4 and now-last_drift>180 and now-last_ram>180: return
-	if scoring: points += roundi(value*(0.25 if repeat else 1.0))
-	recent[tag] = now
+# Lessons count actual manoeuvres. Ram chains belong to impact physics.
+func record(tag: String) -> void:
 	counts[tag] = int(counts.get(tag,0))+1
-	streak += 1
-	last = now
-	notice = tag
-	while rank<6 and points>=LIMITS[rank+1]: rank += 1
-	peak = maxi(rank,peak)
-	best = maxi(best,points)
 
 func returning() -> bool:
 	return now<return_until
@@ -78,13 +56,9 @@ func cancel_redirect() -> void:
 func begin(ship: Variant, push: Vector2, shielded := true, rapid := false) -> Vector2:
 	now += 1
 	redirected = false
-	if now-last>180:
-		points = 0
-		rank = 0
-		streak = 0
 	if now-last_ram>CHAIN_GAP: chain = 0
 	# Keep the inclusive chain window and the shorter re-hit cooldown.
-	# Instance ids from earlier endless encounters cannot affect either.
+	# Instance ids from earlier encounters cannot affect either.
 	if now%CHAIN_GAP==0 and not targets.is_empty():
 		for id: int in targets.keys():
 			if now-targets[id]>CHAIN_GAP: targets.erase(id)
@@ -108,7 +82,7 @@ func begin(ship: Variant, push: Vector2, shielded := true, rapid := false) -> Ve
 	redirected = true
 	return_until = now+RETURN_FLIGHT
 	dash_echo = now+16
-	add(Msg.pilot_flow_relaunch,95)
+	record(Msg.pilot_flow_relaunch)
 	return direction
 
 func move(ship: Variant, drift: bool) -> void:
@@ -119,7 +93,7 @@ func move(ship: Variant, drift: bool) -> void:
 		last_drift = now
 		if ship.pacts.active(ship.pacts.FLAME): ship.refuel(5)
 		var good: bool = ship.perfect_turn
-		add(Msg.pilot_flow_perfect_drift if good else Msg.flight_style_drift,150 if good else 50)
+		record(Msg.pilot_flow_perfect_drift if good else Msg.flight_style_drift)
 		if good:
 			bank = now+90
 			ship.refuel(8)
@@ -173,8 +147,8 @@ func impact(d: Variant, ship: Variant, id: int, axis: Vector2) -> bool:
 	redirect = now+RETURN_WINDOW
 	ship.boost_cd = 0
 	if not d.ramming: return true
-	add(Msg.pilot_flow_precision_ram if perfect else Msg.pilot_flow_ram,250 if perfect else 65)
-	if chain>1: add(Msg.flight_style_chain_launch,120)
+	record(Msg.pilot_flow_precision_ram if perfect else Msg.pilot_flow_ram)
+	if chain>1: record(Msg.flight_style_chain_launch)
 	effect.emit("slam" if perfect else "dash_hit",ship.pos,axis)
 	if perfect:
 		d.shock(ship.pos,id)

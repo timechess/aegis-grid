@@ -320,7 +320,7 @@ func restore_heat(fraction: float,was_locked: bool,elapsed: int) -> void:
 	locked = was_locked
 	quiet = elapsed
 	if locked and energy>0:
-		# An endless refit can add or remove a Frost Clip. Preserve cooling
+		# Changing equipment can add or remove a Frost Clip. Preserve cooling
 		# progress instead of applying the old tick count to the new clock.
 		quiet = COOL_WAIT+roundi(fraction*(lock_steps-COOL_WAIT))
 	elif not locked and energy<=0 and not pacts.advanced(Pacts.HEAT):

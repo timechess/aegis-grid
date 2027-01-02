@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded,blend_add;
+uniform vec2 extent=vec2(1920.,1080.);
 uniform vec2 nozzle;
 uniform vec2 course;
 uniform float aperture;
@@ -40,7 +41,7 @@ vec3 plume(vec2 p, float seed){
  return (trail+lip)*power;
 }
 void fragment(){
- vec2 q=UV*vec2(1920.,1080.)-nozzle;
+ vec2 q=UV*extent-nozzle;
  vec2 n=vec2(-course.y,course.x)*aperture*2.125;
  vec3 c=plume(q-n,.0)+plume(q+n,13.53);
  COLOR=vec4(c,COLOR.a);

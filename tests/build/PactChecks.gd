@@ -125,13 +125,26 @@ func _ready() -> void:
 	for t: int in [P.AIM,P.VOLLEY,P.COOL]:
 		lab.loadout.pieces[t] = 3
 		lab.loadout.layers[t] = 250
+	lab.loadout.compile_stats()
 	await capture_frame("Pacts-desk",lab._display.bind(1.0))
 	for t: int in [P.SEAT,P.SOLO]:
-		var locked := desk.origin+desk.tile(t).position+Vector2(472,40)
+		var locked := desk.origin+desk.layer_field(t).get_center()
 		click(locked)
 		click(locked,MOUSE_BUTTON_WHEEL_UP)
 		check(desk.build.pieces[t]==0 and not desk.editing,"non-stacking column is read-only")
-	var point := desk.origin+desk.tile(P.AIM).position+Vector2(470,40)
+	var point := desk.origin+desk.layer_field(P.AIM).get_center()
+	desk.focus = P.AIM
+	click(desk.origin+desk.dial(false).get_center()+Vector2(111.,0.))
+	check(desk.build.pieces[P.AIM]==4,"increase the focused hardware count")
+	click(desk.origin+desk.dial(false).get_center()-Vector2(32.,0.))
+	check(desk.build.pieces[P.AIM]==3,"reduce the focused hardware count")
+	var prior_bonus := desk.build.bonus
+	click(desk.origin+desk.dial(true).get_center()+Vector2(111.,0.))
+	check(desk.build.layers[P.AIM]==260,"increase the focused layer count")
+	check(desk.build.bonus>prior_bonus,"training recomputes the preview before the next redraw")
+	click(desk.origin+desk.dial(true).get_center()-Vector2(32.,0.))
+	check(desk.build.layers[P.AIM]==250,"reduce the focused layer count")
+	check(is_equal_approx(desk.build.bonus,prior_bonus),"undoing the layer change restores the exact preview")
 	click(point,MOUSE_BUTTON_RIGHT)
 	check(not desk.editing and desk.build.layers[P.AIM]==250,"right button cannot change levels")
 	click(point,MOUSE_BUTTON_WHEEL_UP,true)

@@ -18,7 +18,7 @@ var duration := 0.0
 var label := ""
 var detail := ""
 var tint := Chart.MINT
-var compact := false
+var departure := false
 var auto_clear := false
 
 func _ready() -> void:
@@ -41,35 +41,28 @@ func _begin(delay: float, span: float, reduced: bool) -> void:
 	queue_redraw()
 
 static func finale(plan: Voyage) -> bool:
-	return plan.id==15 and not plan.endless and plan.mode in [Voyage.Mode.STANDARD,Voyage.Mode.AUTO]
+	return plan.id==15 and plan.mode in [Voyage.Mode.STANDARD,Voyage.Mode.AUTO]
 
-func enter(plan: Voyage, reduced: bool, continuing := false) -> void:
+func enter(plan: Voyage,reduced: bool,from_port := false) -> void:
+	departure = from_port
 	clearing = false
 	auto_clear = false
-	compact = continuing
 	var target := plan.boss_key
 	tint = Chart.MINT
 	label = Lex.line("wave_cue_battle_start",L.english)
 	if plan.mode==Voyage.Mode.RUSH:
 		detail = L.t(Voyage.Stats.caption(target))
-	elif plan.endless>0 and plan.mode!=Voyage.Mode.SURVIVAL:
-		detail = L.msg("campaign_text_endless")%plan.endless
 	else:
-		detail = (Lex.line("port_view_wave",L.english))%(plan.id+plan.endless)
+		detail = (Lex.line("port_view_wave",L.english))%(plan.id+plan.expedition_offset)
 	if target!="":
 		if plan.groups[0]==target: label = Lex.line("wave_cue_boss_battle",L.english)
 		if plan.mode!=Voyage.Mode.RUSH: detail += "   ·   "+L.t(Voyage.Stats.caption(target))
 		if finale(plan):
 			label = Lex.line("wave_cue_final_battle",L.english)
 		tint = Chart.GOLD
-	# Endless formations share the field. One compact announcement covers
-	# both events inside the next formation's 52 or 72 safe ticks.
-	var short := plan.endless>0 and target==""
-	if continuing:
-		label = L.msg("pilot_flow_wave_clear")
-		detail = (Lex.line("wave_cue_next",L.english))+detail
-		_begin(0.0,0.76 if short else 1.06,reduced)
-	elif short:
+	# Expedition escort waves use a shorter entry.
+	var short := plan.expedition_offset>0 and target==""
+	if short:
 		_begin(0.12,0.68,reduced)
 	else:
 		_begin(0.21,0.90,reduced)
@@ -77,7 +70,7 @@ func enter(plan: Voyage, reduced: bool, continuing := false) -> void:
 func clear_field(message: String, boss: bool, reduced: bool, plan: Voyage = null) -> float:
 	auto_clear = plan!=null and plan.mode==Voyage.Mode.AUTO and finale(plan) and not plan.cooperative
 	clearing = true
-	compact = false
+	departure = false
 	label = L.t(message)
 	detail = ""
 	tint = Chart.GOLD if boss else Chart.MINT
@@ -102,8 +95,13 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if age<0: return
 	var u := 1.0 if steady else smoothstep(0,0.34,age)
-	var zoom := (0.55 if compact else 0.76)*(0.948+0.052*u)
-	draw_rect(Rect2(Vector2.ZERO,size),Color("041323",0.18 if compact else 0.38))
+	if departure:
+		var p := size*.5+Vector2(0.,-296.-18.*(1.-u))
+		Chart.glow(self,p,Vector2(506.,76.),Color(tint,.08))
+		L.draw(self,Type.display(),p+Vector2(-350.,10.),detail,HORIZONTAL_ALIGNMENT_CENTER,700.,31,Chart.WHITE)
+		return
+	var zoom := 0.76*(0.948+0.052*u)
+	draw_rect(Rect2(Vector2.ZERO,size),Color("041323",0.38))
 	draw_set_transform(size/2,0,Vector2.ONE*zoom)
 	Arrival.dial(self,age,not steady,tint)
 	if auto_clear: _route_arc()

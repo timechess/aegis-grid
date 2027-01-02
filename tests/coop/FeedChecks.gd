@@ -1175,6 +1175,69 @@ class MarketPeer extends "res://src/coop/Party.gd":
 		messages.get_or_add(id,[]).append(Wire.unpack(Wire.pack(event)))
 		return true
 
+func fitting_packets() -> void:
+	var sender := MarketPeer.new()
+	sender.self_id = 1
+	sender.room.create("refit",1,"A",914)
+	sender.room.add(2,"B")
+	var state := sender.room.s
+	state.stage = "dock"
+	state.seq = 4
+	state.wave = 3
+	state.pilots[1].life = 24
+	state.pilots[2].life = 27
+	var viewer := MarketPeer.new()
+	viewer.room = sender.room
+	viewer.self_id = 2
+	var run := Game.Run.new()
+	run.cooperative = true
+	run.set_bans([1,3,4,6,9,13,16])
+	run.wave = 3
+	run.slots[0] = run.card(46,true)
+	run.slots[1] = run.card(107)
+	run.slots[7] = run.card(72)
+	run.slots[9] = run.card(28)
+	run.p.layers[0] = 41
+	run.p.layers[5] = 56
+	run.rebuild()
+	sender.publish_fittings(run)
+	var packet: Array = sender.messages[2][0]
+	viewer._message(1,packet)
+	var sheet := viewer.fitting_of(1)
+	check(sheet.size()==2 and sheet[0].size()==8 and sheet[0][0]==[46,true,run.tags(0),true],"only the eight fitted sockets, with rank and badges")
+	check(sheet.size()==2 and sheet[1]==[[0,41,3,false],[7,0,2,false]],"active layers include zero and exclude dormant stacks")
+	check(viewer.dock_inbox.is_empty() and sender.dock_viewers.is_empty() and not viewer.watching,"inspection is independent of market viewing")
+	for bad: Array in [[4000,true,[],true],[1,4,[],false],[1,false,[19],false],[1,true,"",true]]:
+		var malformed := packet.duplicate(true)
+		malformed[3][0][0] = bad
+		viewer._message(1,malformed)
+		check(viewer.fitting_of(1)==sheet,"invalid module cannot replace an accepted fitting")
+	for bad: Array in [[0,-4,3,false],[7,5,1,false],[6,1,10,false],[22,2,2,false]]:
+		var malformed := packet.duplicate(true)
+		malformed[3][1][0] = bad
+		viewer._message(1,malformed)
+		check(viewer.fitting_of(1)==sheet,"invalid stack cannot replace an accepted fitting")
+	run.slots[9] = {}
+	run.p.funds = 400
+	sender.publish_fittings(run)
+	check(sender.messages[2].size()==1,"private cargo or money changes do not publish a new fitting")
+	run.slots[7] = {}
+	run.rebuild()
+	sender.publish_fittings(run)
+	check(sender.messages[2].size()==2,"immediate update on a changed mount")
+	viewer._message(1,sender.messages[2][1])
+	check(viewer.fitting_of(1)[0][7].is_empty() and viewer.fitting_of(1)[1]==[[7,0,2,false]],"unequip removes the deactivated protocol")
+	sender.now += 2200
+	sender.publish_fittings(run)
+	check(sender.messages[2].size()==3,"reconnect catches up without an inventory change")
+	state.seq += 1
+	viewer._message(1,packet)
+	viewer._message(1,["fittings","other",state.seq,sheet])
+	viewer._message(3,["fittings",state.id,state.seq,sheet])
+	check(viewer.fitting_of(1).is_empty() and not viewer.fittings.has(3),"room and phase scope reject old or unknown pilots")
+	viewer._forget_seat(1)
+	check(viewer.fittings.is_empty(),"departing pilots leave no cached fitting")
+
 func market_quotes() -> void:
 	var port := preload("res://src/coop/PortView.gd").new()
 	add_child(port)
@@ -1319,6 +1382,7 @@ func _ready() -> void:
 	rebound_replay()
 	lost_input_replay()
 	dock_packets()
+	fitting_packets()
 	market_quotes()
 	graphical = DisplayServer.get_name()!="headless"
 	add_child(lab)

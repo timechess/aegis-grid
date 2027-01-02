@@ -4,8 +4,8 @@ const Save := preload("res://src/persistence/Checkpoint.gd")
 const Fields := Save.Fields
 const Schema := Save.Schema
 const Run := Save.Run
-const SPECIAL := ["difficulty","survival","rush","pilot_ticks","pilot_since","defense",
-	"fleet_rng","stock_rng","p","voyage","burden","ledger","before","berth"]
+const SPECIAL := ["difficulty","survival","rush","transition","pilot_ticks","pilot_since","defense",
+	"fleet_rng","stock_rng","p","voyage","burden","ledger","before","berth","last_stacks"]
 const TRANSIENT := ["port","actions","lane","unpacking","last_loss","final_reserve","clock_origin",
 	"timed_out","excluded","owners","yard_target","yard_layers","last_discovery"]
 const DERIVED := ["armor","shield","armor_regen","shield_regen","immune","heat","fuel","cost",
@@ -58,7 +58,7 @@ func _ready() -> void:
 	r.voyage = Save.Plan.new(1,rng)
 	r.spent = rng.randi_range(1,100)
 	r.p.funds = rng.randi_range(1,100)
-	r.ledger.score = rng.randi_range(1,100)
+	r.ledger.dealt = rng.randi_range(1,100)
 	r.burden.hull = rng.randf_range(1,2)
 	var saved := Save.capture(r,"dock")
 	verify_types(saved,saved,Schema.PORT,"port")
@@ -71,6 +71,18 @@ func _ready() -> void:
 	saved.plan.hit_scale = r.voyage.hit_scale
 	var restored := Save.restore(bytes_to_var(var_to_bytes(saved)))
 	check(restored!=null and Save.capture(restored,"dock")==saved,"Checkpoint round trip")
+	check(not saved.has("last_stacks") and restored.last_stacks.is_empty(),"old saves need no receipt")
+	r.last_stacks = {"wave":1,"launch":4,"discarded":true,"equipped":true,"factions":[[3,7,54]],"modules":[[5,7,3]]}
+	var charged := Save.capture(r,"dock")
+	r.last_stacks.clear()
+	var returned := Save.restore(charged)
+	check(returned and returned.last_stacks==charged.last_stacks and Save.capture(returned,"dock")==charged,
+		"store a detached receipt without adding it to the economy forecast")
+	charged.last_stacks.factions[0][1] = -1
+	check(returned.last_stacks.factions[0][1]==7,"a live receipt is detached from its save")
+	var damaged := Save.restore(charged)
+	check(damaged and damaged.last_stacks.is_empty() and Save.capture(damaged,"dock")==saved,
+		"corrupt optional display data cannot invalidate a healthy dock")
 	r.p.team_support = {Run.P.REPAIR:[3,125]}
 	r.voyage.boss_hit = 4.5
 	check(Save.capture(r,"dock")==saved,"cooperative benefits and boss scaling never enter a solo checkpoint")

@@ -1,3 +1,10 @@
+uniform vec2 field_size=vec2(1920.,1080.);
+uniform float polarize=0.;
+// Flight only. The limb runs aft ahead of the stars behind it.
+uniform vec2 transit=vec2(0.);
+uniform float bank=0.;
+uniform float scan_y=1126.;
+
 // Let the weather and the planet move against a steady distant field.
 vec3 space(vec2 p, float blur, float pixel) {
 	float seed=sky_id.y;
@@ -13,6 +20,7 @@ vec3 space(vec2 p, float blur, float pixel) {
 	vec2 q=(source-vec2(940.,503.))/691.;
 	vec2 key=vec2(seed,seed*.739);
 	vec2 dust=source+key*47.;
+	vec2 passing=dust+transit*.23;
 	float k=mod(sky_id.x,4.);
 	vec2 warp=vec2(fb(q*1.9+key),fb(q.yx*2.+key))-.5;
 	float curl=fb(q*5.+warp+key)-.5;
@@ -28,7 +36,7 @@ vec3 space(vec2 p, float blur, float pixel) {
 	float haze=galactic*stars*.53;
 	float field=clamp(haze+1.10*density+.023,.0,2.24);
 	vec2 distal=mat2(vec2(.8,.6),vec2(-.6,.8))*dust;
-	vec3 near_stars=grains(dust+registration*8.,27.3,blur,t*1.17,pixel)*2.62
+	vec3 near_stars=grains(passing+registration*8.,27.3,blur,t*1.17,pixel)*2.62
 		+grains(distal+registration*15.,62.6,blur,t*.83,pixel)*3.32;
 	vec3 fine_stars=grains(dust,6.8,blur,t*.54,pixel)*(.50+1.21*field)
 		+grains(distal.yx-37.,13.93,blur,t*.67,pixel)*(1.38+1.48*field)
@@ -41,7 +49,7 @@ vec3 space(vec2 p, float blur, float pixel) {
 	}
 	light+=vec3(.34,.43,.68)*haze*.068;
 	light+=fine_stars*extinction*(.87+.24*clumps)+near_stars*(.94+.38*field);
-	vec2 cell=(dust + registration*13.)/248.;
+	vec2 cell=(passing + registration*13.)/248.;
 	vec2 id=floor(cell);
 	vec2 local=(fract(cell)-.21-.58*vec2(hash(id+2.2),hash(id-19.2)))*248.;
 	float scale=.28+1.35*pow(hash(id-8.36),4.);
@@ -61,7 +69,6 @@ vec3 space(vec2 p, float blur, float pixel) {
 // Longitude and illumination vary, but surface relief, coasts and cities
 // are anchored to one globe. Only the high clouds move across the map.
 const float F=5600.;
-
 vec3 latitude_map(vec2 uv, float light, float specular) {
 	float basin=fb(uv*.81+7.);
 	float crags=fb(uv*4.7+basin*2.4);
@@ -111,8 +118,8 @@ vec3 planet(vec2 p, float edge, float sun, vec2 bearing) {
 	float cosine=dot(normal,ray);
 	float day=smoothstep(-.17,.15,cosine)*(.143+.79*pow(max(.0,cosine),.71));
 	float specular=pow(max(0.,dot(normal,normalize(ray+vec3(.0,.0,1.)))),87.);
-	float shift=mod(atan(normal.x,-normal.y)+world_phase.x+local_time(time_s,.55)*.00056+1.5,TAU)-1.5;
-	vec2 uv=vec2(shift*6.,asin(normal.z)*10.);
+	float shift=mod(atan(normal.x,-normal.y)+world_phase.x+bank+local_time(time_s,.55)*.00056+1.5,TAU)-1.5;
+	vec2 uv=vec2(shift*6.,asin(clamp(normal.z,-1.,1.))*10.);
 	vec3 c=latitude_map(uv,day,specular);
 	// Blend across the wrap instead of introducing a map seam.
 	if(shift>4.12) {
@@ -130,8 +137,8 @@ vec3 planet(vec2 p, float edge, float sun, vec2 bearing) {
 }
 
 void fragment(){
-	vec2 frag=UV*vec2(1920,1080);
-	vec2 p=(frag-centre)/zoom;
+	vec2 frag=(UV-.5)*field_size+vec2(960.,540.);
+	vec2 p=(frag-centre+transit)/zoom;
 	float pixel=length(dFdx(p));
 	float edge=PLANET-length(p);
 	float blur=1.-focus;
@@ -139,18 +146,21 @@ void fragment(){
 	vec2 d=p-bearing*PLANET;
 	float sun=length(d);
 	float limb=abs(edge);
-	vec3 col;
-	if(edge>0.) col=planet(p,edge,sun,bearing);
-	else col=space(p+ANCHOR,blur*4.,pixel);
+	// With the atlas active the lens transmits only the distant stellar
+	// plane. Keep its exact dust and star registration across the change.
+	vec3 col=vec3(0.);
+	float exposed=polarize*smoothstep(.0,28.,scan_y-frag.y);
+	if(edge<=0. || exposed>0.) col=space(p+ANCHOR-transit*(.80/zoom),blur*4.,pixel);
+	if(edge>0. && exposed<1.) col=mix(planet(p,edge,sun,bearing),col,exposed);
 	float facing=max(.0,dot(normalize(p),bearing));
 	float high=.27+.49*facing+.16*world_phase.w;
 	high*=mix(.52,1.,smoothstep(-4.9,-.8,world_phase.y))+.35*world_phase.w;
-	col+=vec3(.02,.18,.44)*glow(limb,32.)*high;
-	col+=vec3(.083,.514,.92)*glow(limb,5.3)*high+vec3(.61,.77,.91)*glow(limb,1.53)*(.096+high);
+	vec3 air=vec3(.02,.18,.44)*glow(limb,32.)*high;
+	air+=vec3(.083,.514,.92)*glow(limb,5.3)*high+vec3(.61,.77,.91)*glow(limb,1.53)*(.096+high);
 	vec3 light=vec3(1.,.48,.13)*glow(sun,84.)*.87+vec3(1.,.78,.32)*glow(sun,20.)*1.22;
 	light+=vec3(1.,.62,.21)*glow(limb,3.)*glow(sun,210.)*2.;
 	light+=vec3(1.,.75,.41)*glow(d.y,1.9)*glow(d.x,213.)*.34;
-	col+=light*world_phase.w;
+	col+=(air+light*world_phase.w)*(1.-exposed);
 	col*=1.-.32*pow(length((UV-.5)*1.42),2.);
 	// Roll off glints and the bright limb without lifting the black sky.
 	vec3 excess=max(col-.72,vec3(0.));

@@ -8,13 +8,14 @@ const Run := preload("res://src/campaign/DockRun.gd")
 const P := Run.P
 const D := Run.DATA
 
-enum Kind { NONE, STRATEGY, FACTIONS, EXIT, REPORT, ORDERS, LEDGER, MODULE, CONFIGURE, TRANSFER, RECAST, DIRECT }
+enum Kind { NONE, STRATEGY, FACTIONS, EXIT, REPORT, LEDGER, MODULE, CONFIGURE, TRANSFER, RECAST, DIRECT, STATS, INTEL }
 
 class Option:
 	var label: String
 	var action: String
 	var target: int
 	var module_id: int
+	var preview := []
 	var key: String
 
 	func _init(text: String, op: String, index: int, id: int) -> void:
@@ -28,12 +29,16 @@ var kind := Kind.NONE
 var module_id := 0
 var tags := []
 var show_terms := false
+var grant := -1
+var offer := -1
 var options: Array[Option] = []
 
-func open(panel: Kind, id := 0, badges: Array = []) -> void:
+func open(panel: Kind, id := 0, badges: Array = [], issued := -1) -> void:
 	kind = panel
 	module_id = id
 	tags = badges
+	grant = issued
+	offer = -1
 	show_terms = false
 	options.clear()
 
@@ -42,15 +47,19 @@ func close() -> void:
 
 func title() -> String:
 	match kind:
+		Kind.STATS: return Msg.dock_ship_stats
+		Kind.INTEL: return Msg.handbook_incoming
 		Kind.STRATEGY: return Msg.dock_strategy
 		Kind.FACTIONS: return Msg.dock_factions
 		Kind.EXIT: return Msg.build_panel_exit_run
-		Kind.REPORT: return Msg.dock_battle_report
-		Kind.ORDERS: return Msg.dock_orders
+		Kind.REPORT: return Msg.port_stacks
 		Kind.LEDGER: return Msg.dock_ledger
 		Kind.MODULE: return Msg.port_view_module_file
-		Kind.CONFIGURE: return D[module_id].name
-		Kind.TRANSFER: return L.fmt(Msg.dock_add_pick_a_fitted_module,[P.NAMES[tags[0]]])
+		Kind.CONFIGURE:
+			if module_id==18: return Msg.dock_switch_reward
+			if module_id==59: return Msg.dock_pick_source
+			return Msg.dock_pick_target
+		Kind.TRANSFER: return L.fmt(Msg.dock_add_pick_a_fitted_module,[P.NAMES[grant]])
 		Kind.RECAST: return L.msg("dock_recast_order_choose_a_standard_module")
 		Kind.DIRECT: return L.msg("dock_relic_hunt_choose_a_faction_to")
 	return ""
@@ -66,6 +75,15 @@ func _part(r: Run, slot: int, action: String) -> void:
 		if not r.owns_slot(slot): text += L.msg("dock_dupe")
 	options.append(Option.new(text,action,slot,id))
 
+# Drive the cargo readout, fitted socket and full file from the same copy.
+static func slot_action(r: Run, slot: int) -> String:
+	var id := r.at(slot)
+	if not id or r.locked_port(): return ""
+	if slot>=8 and D[id].get("stored",false): return "use_token"
+	if id in Run.DIRECTED and r.owns_slot(slot) and r.can_assign(id):
+		return "configure %d"%slot
+	return ""
+
 func use_token(r: Run, slot: int) -> void:
 	match r.at(slot):
 		Run.TRANSFER:
@@ -73,7 +91,7 @@ func use_token(r: Run, slot: int) -> void:
 			if targets.is_empty():
 				r.note = Msg.dock_no_fitted_module_can_take_this
 				return
-			open(Kind.TRANSFER,Run.TRANSFER,[r.slots[slot].badge])
+			open(Kind.TRANSFER,Run.TRANSFER,[],r.slots[slot].badge)
 			for i: int in targets: _part(r,i,"transfer")
 		28:
 			var targets := r.recast_targets()

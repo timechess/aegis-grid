@@ -615,12 +615,9 @@ func autopilot() -> void:
 	flow.rest()
 	flow.dock.arrival.finish()
 	flow.dock.execute("launch")
-	check(flow.bridge.departing and lab.pilot!=null,"real autopilot departure")
-	advance(.8)
-	check(ann.active=="" and ann.next=="","voice waits for the flyby")
-	flow.bridge.finish_departure(true)
+	check(not flow.bridge.departing and lab.pilot!=null,"real autopilot departure from the projection")
 	advance(.32)
-	check(ann.active.begins_with("auto_launch_warm_"),"skip uses immediate transfer timing")
+	check(ann.active.begins_with("auto_launch_warm_"),"flight voice starts on direct handover")
 	silence()
 	lab.tick=240
 	lab.sector.intro=0
@@ -705,7 +702,7 @@ func autopilot() -> void:
 	advance(.95)
 	check(ann.active=="" and ann.next=="","expedition does not announce a fictional defense value")
 	flow.title()
-	flow.begin_rush("K",0,true)
+	flow.begin_rush(Build.trial_fit(),"K",0,true)
 	flow.bridge.finish_departure(true)
 	advance(.38)
 	check(ann.active.begins_with("manual_hard_sys_"),"boss trial uses the high-threat launch")
@@ -716,7 +713,7 @@ func challenge_transitions() -> void:
 	for trial: String in ["rush","practice","survival"]:
 		silence()
 		if trial=="survival": flow.begin_survival(Run.Voyage.NORMAL)
-		else: flow.begin_rush("K" if trial=="practice" else "")
+		else: flow.begin_rush(Build.trial_fit(),"K" if trial=="practice" else "")
 		var d := lab.sector
 		for batch in 6:
 			if d.finished: break

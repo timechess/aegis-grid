@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Room := preload("Room.gd")
+const Brief := preload("FittingBrief.gd")
 const Wire := preload("Wire.gd")
 const Radio := preload("Radio.gd")
 const HEARTBEAT := 650
@@ -31,6 +32,8 @@ var viewers := {}
 var dock_viewers := {}
 var dock_inbox := []
 var dock_sent := {}
+var fittings := {}
+var fittings_sent := {}
 var emotes := {}
 var watching := 0
 var last_watch := -1
@@ -317,6 +320,10 @@ func _message(k: int, msg: Array) -> void:
 			# exactly the original number of fields in a dock snapshot.
 			if msg.size()==2 and msg[1] is int and dock_viewers.has(k) and dock_viewers[k].seq==msg[1]:
 				dock_viewers[k].quotes = true
+		"fittings":
+			if not joined() or room.s.stage!="dock" or not room.s.pilots.has(k) or k==self_id: return
+			if msg.size()!=4 or not msg[1] is String or msg[1]!=room.s.id or not msg[2] is int or msg[2]!=room.s.seq: return
+			if Brief.valid(msg[3]): fittings[k] = [msg[2],msg[3]]
 		"dock_view":
 			if not joined() or room.s.stage!="dock" or watching!=k or room.s.pilots[self_id].life!=0: return
 			if not room.s.pilots.has(k) or room.s.pilots[k].life<=0: return
@@ -428,6 +435,26 @@ func _forget_seat(id: int) -> void:
 	viewers.erase(id)
 	dock_viewers.erase(id)
 	dock_sent.erase(id)
+	fittings.erase(id)
+	fittings_sent.erase(id)
+
+func fitting_of(id: int) -> Array:
+	if not joined() or room.s.stage!="dock" or not room.s.pilots.has(id): return []
+	if not fittings.has(id) or fittings[id][0]!=room.s.seq: return []
+	return fittings[id][1]
+
+# Spectator market subscriptions remain restricted to eliminated pilots.
+# A changed fitting is sent at the transaction boundary. A slow heartbeat
+# also catches clients which joined the dock a few frames later.
+func publish_fittings(run: Brief.Run) -> void:
+	if not joined() or room.s.stage!="dock" or paused or not run: return
+	if room.s.pilots[self_id].life>0 and run.wave!=room.s.wave: return
+	var event := ["fittings",room.s.id,room.s.seq,Brief.capture(run)]
+	for id: int in room.s.order:
+		if id==self_id: continue
+		var last: Array = fittings_sent.get(id,[])
+		if last and last[0]==event and now-last[1]<2000: continue
+		if _send(id,event): fittings_sent[id] = [event,now]
 
 # Reliable, atomic shop results. Re-send after a subscription or reconnection.
 func publish_dock(snapshot: Array, quotes: Array) -> void:

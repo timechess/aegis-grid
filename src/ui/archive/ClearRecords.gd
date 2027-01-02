@@ -7,17 +7,17 @@ var art := preload("res://src/ui/ModuleArt.gd").new()
 const D := preload("res://src/build/Modules.gd").DATA
 const Ordeals := preload("res://src/campaign/Ordeals.gd")
 const Stats := preload("res://src/enemies/EnemyStats.gd")
-const Logbook := preload("res://src/campaign/FlightLog.gd")
-const Medal := preload("res://src/ui/SortieArt.gd")
-const Plate := preload("res://src/ui/ModulePlate.gd")
-const ICON := preload("res://src/render/FactionBadges.gd").BADGES
+const Emblem := preload("../bridge/TrialFormation.gd").Emblem
+const Lens := preload("../port/Projection.gd")
+const Defense := preload("../DefenseDial.gd")
+const Contact := preload("res://src/coop/BossContact.gd")
+const HUB := Vector2(1170,485)
 const Portrait := preload("Bestiary.gd")
 const Art := preload("res://src/render/FleetArt.gd")
 const Pennant := preload("res://src/ui/StrategyMarks.gd")
 const TEAM_TABS := [Msg.clear_records_loadout,Msg.clear_records_stacks,Msg.clear_records_crew]
-const TABS := [Msg.clear_records_loadout,Msg.clear_records_stacks,Msg.clear_records_ordeals,Msg.clear_records_score]
+const TABS := [Msg.clear_records_loadout,Msg.clear_records_stacks,Msg.clear_records_ordeals]
 const PER_PAGE := 6
-const ROWS := 8
 
 # Only for reading clear reports. Resuming a voyage uses the live loadout rules.
 const RETIRED := {9:{"name":Msg.clear_records_next_manifest,"tier":1,"tags":[12, 16]},
@@ -49,40 +49,45 @@ class LegacyPacts extends P:
 var selected := 0
 var page := 0
 var section := 0
-var extra := false
 var mode: int = Run.Mode.STANDARD
 var route: Array[Art] = []
 var _portraits := 0
+var vessel: Lens
+var accents: Dictionary = {}
+var settling := 0.
 
 func _ready() -> void:
 	super()
 	for i in Stats.BOSSES.size():
-		var ship := Art.new()
+		var ship := Contact.new()
 		ship.hide()
 		add_child(ship)
 		route.append(ship)
 
 func open(kind: int = Run.Mode.STANDARD) -> void:
 	mode = kind
+	accents.clear()
 	super()
 	select(0)
+	if not vessel and mode!=Run.Mode.RUSH and not list().is_empty():
+		vessel = Lens.new()
+		add_child(vessel)
+		vessel.hide()
 
 func list() -> Array:
-	return flow.session.profile(mode).records
+	return flow.session.profile(mode).reports()
 
 func select(i: int) -> void:
+	settling = 1. if glass.steady else 0.
 	selected = clampi(i,0,maxi(0,list().size()-1))
-	extra = false
 	page = 0
 	section = 0
 	queue_redraw()
 
 func current() -> Dictionary:
-	var record: Dictionary = list()[selected]
-	return record.endless if extra else record
+	return list()[selected]
 
 static func legacy_build(record: Dictionary, build: Dictionary) -> bool:
-	# A later endless sortie can update just its build on a pre-0.9 clear.
 	return record.get("version","") in ["0.7.1","0.8.0"] and not build.has("honor_mask")
 
 static func prior_catalog(kind: int, record: Dictionary) -> bool:
@@ -116,10 +121,8 @@ static func report_card(n: int, legacy: bool,prior := false) -> Dictionary:
 	return card
 
 func pages() -> int:
-	if mode==Run.Mode.RUSH: return 1+current().get("previous",[]).size()
-	if section<2 or (mode in [Run.Mode.STANDARD,Run.Mode.AUTO] and current().has("team")): return 1
-	var entries: Array = current().history if section==2 else current().awards
-	return maxi(1,ceili(entries.size()/float(ROWS)))
+	if mode==Run.Mode.RUSH and not list().is_empty(): return 1+current().get("previous",[]).size()
+	return 1
 
 func choose(action: String) -> void:
 	if list().is_empty(): return
@@ -127,16 +130,15 @@ func choose(action: String) -> void:
 	match action.get_slice(" ",0):
 		"select":
 			if j!=selected: select(j)
-		"mode":
-			if list()[selected].get("endless",{}).is_empty() or extra==(j==1): return
-			extra = j==1
-			page = 0
 		"panel":
 			if j==section or j<0 or j>=_tabs(): return
 			section = j
 			page = 0
-		"page": page = clampi(page+j,0,pages()-1)
+		"page":
+			page = clampi(page+j,0,pages()-1)
+	settling = 1. if glass.steady else 0.
 	if flow: flow.lab.audio.notify("ui_page")
+	queue_redraw()
 
 func _tabs() -> int:
 	if mode==Run.Mode.RUSH: return 0
@@ -151,148 +153,7 @@ func key_pressed(key: Key) -> void:
 		KEY_LEFT,KEY_RIGHT:
 			if mode==Run.Mode.RUSH: choose("page 1" if key==KEY_RIGHT else "page -1")
 			elif _tabs()>1: choose("panel %d"%posmod(section+(1 if key==KEY_RIGHT else -1),_tabs()))
-		KEY_TAB: choose("mode %d"%int(not extra))
 		KEY_PAGEUP,KEY_PAGEDOWN: choose("page 1" if key==KEY_PAGEDOWN else "page -1")
-
-func _draw() -> void:
-	if not visible: return
-	_portraits = 0
-	_draw_page()
-	for i in range(_portraits,route.size()): route[i].hide()
-
-func _draw_page() -> void:
-	var history := list()
-	var attempt := mode in [Run.Mode.RUSH,Run.Mode.SURVIVAL]
-	var summary := "" if history.is_empty() or attempt else L.msg("clear_records_total_clears")%history.size()
-	background(Msg.clear_records_records if mode==Run.Mode.STANDARD else Run.Voyage.ROUTES[mode],summary)
-	if history.is_empty():
-		var p := Vector2(960,455)
-		for i in 3:
-			draw_arc(p,107+i*35,-2.8+0.34*i,2.6+0.34*i,92,Color(MINT,0.35-i*0.09),2,true)
-		Medal.insignia(self,p,Color("7797ad"),false)
-		text(0,691,Msg.clear_records_no_runs_yet if attempt else Msg.clear_records_no_clears_yet,39,WHITE,1920,HORIZONTAL_ALIGNMENT_CENTER)
-		return
-	var saved: Dictionary = history[selected]
-	draw_history(history,saved)
-	if attempt:
-		_best(history[0].best)
-		if mode==Run.Mode.RUSH: _trial(saved)
-		else: _expedition(saved)
-		_page_keys()
-		return
-	var view := current()
-	var legacy := legacy_build(saved,view.build)
-	var prior := prior_catalog(mode,saved)
-	draw_report(saved,view)
-	var tabs: Array = TEAM_TABS if saved.has("team") else TABS
-	var pitch := 1292.0/tabs.size()
-	for i in tabs.size(): tab(Rect2(566+i*pitch,309,pitch-11,59),"panel %d"%i,tabs[i],i==section)
-	match section:
-		0: modules(view.build,legacy,prior)
-		1: factions(view.build,legacy)
-		2:
-			if saved.has("team"): crew(view)
-			else: contracts(view,legacy,prior)
-		3: score_rows(view.awards)
-	_page_keys()
-
-func _page_keys() -> void:
-	if pages()>1:
-		if page>0: tab(Rect2(1392,939,139,53),"page -1",Msg.dock_strategy_previous)
-		mid(Rect2(1531,939,174,53),"%d / %d"%[page+1,pages()],22)
-		if page+1<pages(): tab(Rect2(1705,939,139,53),"page 1",Msg.dock_strategy_next)
-
-func draw_history(history: Array,saved: Dictionary) -> void:
-	var first := selected-selected%PER_PAGE
-	var count := mini(PER_PAGE,history.size()-first)
-	var stride := 84 if count>4 else 110
-	for i in range(first,first+count):
-		var item: Dictionary = history[i]
-		var b := Rect2(66,170+(i-first)*stride,442,stride-9)
-		var over := i!=selected and hot(b,"select %d"%i)
-		registers.entry(b,MINT,i==selected,over)
-		if mode in [Run.Mode.RUSH,Run.Mode.SURVIVAL]:
-			_attempt_row(item,b)
-			continue
-		var score: int = item.endless.get("score",item.get("score",0))
-		var plan: int = item.get("strategy",0)
-		var y := b.get_center().y
-		var start := 92
-		if Run.Strategy.valid(plan):
-			Pennant.paint(self,plan,Vector2(104,y),48,Color.WHITE,item.get("frame",0))
-			start = 140
-		text(start,y-7,item.date,19,DIM,213)
-		text(355,y-7,Msg.clear_records_multiplayer if item.has("team") else _level(item),19,MINT,126,HORIZONTAL_ALIGNMENT_RIGHT)
-		if item.has("team"):
-			text(start,y+24,Msg.clear_records_co_op_clear,22,WHITE,155)
-		else: text(start,y+25,L.msg("dock_pts")%score,24,WHITE,189)
-		var mark: String = L.msg("clear_records_endless_w")%item.endless.wave if item.endless.size() else Msg.clear_records_main_run
-		if Run.Strategy.valid(plan): mark = Run.Strategy.CARDS[plan].name
-		text(322,y+23,mark,20,GOLD,159,HORIZONTAL_ALIGNMENT_RIGHT)
-	var grouped := history.size()>PER_PAGE
-	if grouped:
-		if first>0: tab(Rect2(66,948,128,48),"select %d"%(first-PER_PAGE),Msg.clear_records_previous)
-		mid(Rect2(192,948,190,48),"%d / %d"%[selected+1,history.size()],20,DIM)
-		if first+PER_PAGE<history.size(): tab(Rect2(380,948,128,48),"select %d"%(first+PER_PAGE),Msg.clear_records_next)
-	if mode in [Run.Mode.RUSH,Run.Mode.SURVIVAL]: return
-	var top := 206+stride*count
-	var available := (920 if grouped else 995)-top
-	text(69,top,Msg.clear_records_main_run_boss_route,21,DIM)
-	draw_line(Vector2(302,top-7),Vector2(505,top-7),FRAME,1.5)
-	# The same four ships stay visible in a compact grid for long lists.
-	var compact := available<406
-	var step := (available-14.0)/(2 if compact else 4)
-	for i in mini(Run.Voyage.BOSS.size(),saved.bosses.size()):
-		var key: String = saved.bosses[i]
-		var cell := Vector2(66+(i%2)*222 if compact else 86,top+14+step*((i>>1 if compact else i)+0.5))
-		var radius := minf(step*0.39,39 if compact else 72)
-		var p := cell+Vector2(45 if compact else 89,0)
-		var hue := GOLD if i==3 else MINT
-		if not compact and i<3:
-			draw_line(p+Vector2.DOWN*radius,p+Vector2.DOWN*(step-radius),Color(MINT,0.38),1.8,true)
-		_portrait(key,p,radius,hue)
-		var x := cell.x+(98 if compact else 195)
-		text(x,p.y-8,L.msg("build_panel_wave")%Run.Voyage.BOSS[i],19,DIM)
-		text(x,p.y+23,Stats.ROWS[key][0],22 if compact else 28,GOLD if i==3 else WHITE)
-
-func _portrait(key: String,p: Vector2,radius: float,hue: Color) -> void:
-	var ship := route[_portraits]
-	_portraits += 1
-	var box: Rect2 = Portrait.FOOTPRINT[key]
-	Chart.glow(self,p,Vector2.ONE*radius*1.6,Color(hue,0.17))
-	draw_arc(p,radius,0,TAU,64,Color(hue,0.40),1.5,true)
-	for side in 2: draw_arc(p,radius+4,side*PI-0.3,side*PI+0.3,11,hue,2,true)
-	ship.rotation = Portrait.ROTATE[key]
-	ship.scale = Vector2.ONE*radius*1.68/maxf(box.size.x,box.size.y)
-	ship.position = offset+p-box.get_center()*ship.scale
-	ship.set_preview(key)
-	ship.show()
-
-func _attempt_row(item: Dictionary,b: Rect2) -> void:
-	var trial := mode==Run.Mode.RUSH
-	var level: String = L.msg("instruments_round")%_round(item) if trial else _level(item)
-	var result := L.t(Msg.mode_panel_streak if trial else Msg.clear_records_waves_cleared)%item.cleared
-	var y := b.get_center().y
-	text(92,y-7,item.get("date",""),20,DIM,226)
-	text(320,y-7,level,19,MINT,161,HORIZONTAL_ALIGNMENT_RIGHT)
-	text(92,y+26,result,27,WHITE,237)
-	if trial:
-		text(319,y+24,Stats.caption(item.boss),21,GOLD,162,HORIZONTAL_ALIGNMENT_RIGHT)
-	else:
-		text(316,y+24,L.msg("dock_bosses")%item.bosses,21,GOLD,165,HORIZONTAL_ALIGNMENT_RIGHT)
-
-func _best(best: Dictionary) -> void:
-	var trial := mode==Run.Mode.RUSH
-	var top := 750 if not trial else 817
-	draw_line(Vector2(66,top-42),Vector2(505,top-42),FRAME,1.5)
-	text(86,top,Msg.clear_records_personal_best,24,GOLD)
-	if trial:
-		text(86,top+70,L.msg("mode_panel_streak")%best.get(Run.Voyage.NORMAL,0),46,WHITE,381)
-		return
-	for i in 3:
-		var y := top+49+i*48
-		text(86,y,Run.Voyage.LEVELS[i],22,DIM,180)
-		text(261,y,L.msg("clear_records_waves_cleared")%best[i] if best.has(i) else "-",23,WHITE,222,HORIZONTAL_ALIGNMENT_RIGHT)
 
 # Keep the original label on completed runs, including retired levels.
 static func _level(item: Dictionary) -> String:
@@ -304,73 +165,6 @@ static func _level(item: Dictionary) -> String:
 static func _round(item: Dictionary) -> int:
 	# The last boss may have ended the streak. A round contains at most one loss.
 	return maxi(0,item.cleared-item.order.size()+1)/Stats.BOSSES.size()+1
-
-func _trial(item: Dictionary) -> void:
-	var fights: Dictionary = item if page==0 else item.previous[-page]
-	var circuit := _round(item)-page
-	var start := (circuit-1)*Stats.BOSSES.size()
-	text(580,214,L.msg("instruments_round")%circuit,37,WHITE)
-	text(1334,212,L.msg("mode_panel_bosses_defeated")%item.cleared,29,GOLD,481,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(566,247),Vector2(1849,247),FRAME,1.5)
-	for i: int in fights.order.size():
-		var y := 307+i*89
-		var failed: bool = start+i>=item.cleared
-		var tone := Color("ff987e") if failed else GOLD
-		registers.etching(Rect2(566,y-40,1283,80),tone,false)
-		text(602,y+9,"%02d"%(start+i+1),25,DIM,104)
-		_portrait(fights.order[i],Vector2(768,y),36,tone)
-		text(857,y+10,Stats.caption(fights.order[i]),29,WHITE,356)
-		text(1250,y+9,L.msg("clear_records_armor_lost")%fights.losses[i],24,DIM,275)
-		text(1540,y+9,Msg.clear_records_lost if failed else Msg.practice_readout_defeated,25,tone,266,HORIZONTAL_ALIGNMENT_RIGHT)
-
-func _expedition(item: Dictionary) -> void:
-	text(578,224,L.msg("mode_panel_waves_bosses")%[item.cleared,item.bosses],34,WHITE,1230)
-	if not item.has("build"): return # Older reports only kept the two totals.
-	for i in 2: tab(Rect2(566+i*646,302,634,60),"panel %d"%i,TABS[i],i==section)
-	if section==0: modules(item.build,false,prior_catalog(mode,item))
-	else: factions(item.build,false)
-
-func draw_report(saved: Dictionary,view: Dictionary) -> void:
-	var overtime: bool = not saved.endless.is_empty()
-	if overtime:
-		tab(Rect2(566,170,145,52),"mode 0",Msg.clear_records_main_run,not extra)
-		tab(Rect2(724,170,135,52),"mode 1",Msg.clear_records_endless,extra,GOLD)
-	else:
-		draw_set_transform(offset+Vector2(699,215),0.0,Vector2.ONE*0.77)
-		Medal.insignia(self,Vector2.ZERO,GOLD,false)
-		draw_set_transform(offset)
-	var left := 886
-	var label := Msg.clear_records_score_2 if extra else Msg.instruments_clear
-	if saved.has("team"):
-		text(left,198,Msg.clear_records_co_op_clear,20,DIM)
-		text(left,246,L.msg("clear_records_flew_through_wave")%saved.last_wave,28,GOLD,292)
-	else:
-		text(left,198,label,20,DIM)
-		text(left,246,L.msg("dock_pts")%view.score,36 if view.score<1000000000 else 21,GOLD,292)
-	if overtime:
-		text(566,268,L.msg("clear_records_endless_2")%(view.score-saved.score) if extra else L.msg("clear_records_total")%saved.endless.score,21,DIM,313)
-	var captions := [Msg.instruments_damage_dealt,Msg.clear_records_taken,Msg.clear_records_bosses if extra else Msg.clear_records_rescues]
-	var values := [str(view.dealt),"%.1f"%view.taken,str(view.bosses if extra else saved.get("rescues",0))]
-	if saved.has("team"):
-		captions[0] = Msg.clear_records_final_boss_damage
-		captions[1] = Msg.clear_records_crew_size
-		values[1] = str(saved.team.size())
-		for member: Dictionary in saved.team:
-			if member.self: values[0] = str(member.damage)
-	if not extra and saved.has("defense"):
-		captions[2] = Msg.defense_dial_defense
-		values[2] = str(saved.defense)
-		if Run.Strategy.valid(saved.get("strategy",0)): values[2] += " / %d"%Run.Strategy.limit(saved.strategy)
-	for i in 3:
-		var x := 1214+i*222
-		draw_line(Vector2(x-24,181),Vector2(x-24,248),FRAME,1.5)
-		text(x,198,captions[i],20,DIM)
-		text(x,246,values[i],30 if values[i].length()<11 else 17,WHITE,207)
-	var plan: int = saved.get("strategy",0)
-	if Run.Strategy.valid(plan):
-		Pennant.paint(self,plan,Vector2(1214,280),39,Color.WHITE,saved.get("frame",0))
-		text(1246,288,L.fmt(Msg.clear_records_strategy,[Run.Strategy.CARDS[plan].name]),21,WHITE,504)
-	if extra: text(left,281,L.msg("clear_records_endless_wave")%view.wave,20,MINT)
 
 # Added emblems stay with their name when a heavily modified module wraps.
 static func tag_layout(words: PackedStringArray,span := 489) -> Dictionary:
@@ -390,187 +184,461 @@ static func tag_layout(words: PackedStringArray,span := 489) -> Dictionary:
 			return {"points":points,"size":font_size,"double":row>0}
 	return {"points":points,"size":12,"double":true}
 
-func modules(build: Dictionary, legacy: bool, prior: bool) -> void:
-	var p := report_pacts(build,legacy)
-	for i in 8:
-		var slot: Dictionary = build.slots[i]
-		var x := 672+(i%2)*591
-		var y := 398+(i>>1)*113
-		var b := Rect2(x,y,578,100)
-		if i%2==0: text(566,y+59,Run.PART[i>>1],22,DIM,100)
-		if slot.is_empty():
-			panel(b,BG)
-			draw_line(b.get_center()-Vector2(16,0),b.get_center()+Vector2(16,0),FRAME,2)
-			continue
-		var card := report_card(slot.id,legacy,prior)
-		var tone := art.fleet(card.tags,art.NEUTRAL)
-		Plate.bevel(self,b,tone,card.tier,false,slot.elite)
-		art.paint(self,offset,slot.id,Vector2(x+60,y+50),72,card.tags,card.tier)
-		var badges := report_badges(card.tags,slot.get("added",[]))
-		var hovered := b.has_point(pointer)
-		var words := PackedStringArray()
-		var layout := {}
-		if hovered:
-			for j in badges.size():
-				words.append(("+" if j>=card.tags.size() else "")+L.t(P.NAMES[badges[j]]))
-			layout = tag_layout(words,445)
-		var y1 := y+(36 if hovered and layout.double else 45)
-		text(x+115,y1,card.name,26,GOLD if slot.elite else WHITE,293)
-		art.Marks.rank(self,card.tier,Vector2(x+529,y1-10),23)
-		if slot.elite: text(x+410,y1,Msg.build_panel_elite,20,GOLD,87,HORIZONTAL_ALIGNMENT_RIGHT)
-		if hovered:
-			for j in badges.size():
-				var t: int = badges[j]
-				var at: Vector2 = Vector2(x+115,y+(60 if layout.double else 78))+layout.points[j]
-				text(at.x,at.y,words[j],layout.size,Color(EffectText.ACCENT[t]) if p.active(t) else DIM)
+
+func _process(delta: float) -> void:
+	if not visible: return
+	super(delta)
+	settling = 1. if glass.steady else minf(1.,settling+delta*4.6)
+
+func _draw() -> void:
+	if not visible: return
+	_portraits = 0
+	var history := list()
+	if vessel and (section!=0 or history.is_empty() or not history[selected].has("build")): vessel.hide()
+	background(Msg.clear_records_records if mode==Run.Mode.STANDARD else Run.Voyage.ROUTES[mode])
+	if history.is_empty(): _empty()
+	else:
+		_history(history)
+		_record(history[selected],history[0])
+	for i in range(_portraits,route.size()): route[i].hide()
+	draw_set_transform(Vector2.ZERO)
+
+func _empty() -> void:
+	var mid := Vector2(960,445)
+	glass.sight(mid,146.,COOL,-.74+glass.time*.12)
+	glass.arc(mid,103.,0.,TAU,Color(COOL,.28))
+	for n in 3:
+		var a := .76+n*TAU/3.
+		var p := mid+Vector2.from_angle(a)*103.
+		glass.dot(p,4.3,COOL)
+		glass.line(mid+(p-mid)*.21,p,Color(COOL,.33))
+	glass.seal(mid,"bans",COOL)
+	var caption := Msg.clear_records_no_runs_yet if mode in [Run.Mode.SURVIVAL,Run.Mode.RUSH] else Msg.clear_records_no_clears_yet
+	glass.title(Vector2(402,705),caption,39,1116.,WHITE,UI.MID)
+
+func _sigil(i: int,item: Dictionary) -> Emblem:
+	if not accents.has(i):
+		var fit: Dictionary = item.build
+		accents[i] = Emblem.new(fit,report_pacts(fit,legacy_build(item,fit)))
+	return accents[i]
+
+func _plan(item: Dictionary) -> String:
+	var plan: int = item.get("strategy",0)
+	return Run.Strategy.CARDS[plan].name if Run.Strategy.valid(plan) else Msg.clear_records_main_run
+
+func _solo_sigil(saved: Dictionary) -> void:
+	var badge := _sigil(0,saved)
+	var center := Vector2(265.,429.)
+	var tone := COOL
+	if badge.lead>=0: tone = Color(EffectText.ACCENT[badge.lead]).lerp(WHITE,.3)
+	glass.sight(center,128.,tone,-.75+glass.time*.086)
+	if badge.lead>=0:
+		glass.badge(badge.lead,center,156.)
+	else: glass.seal(center,"strategy",tone)
+	var name: String = P.NAMES[badge.lead] if badge.lead>=0 else _plan(saved)
+	glass.title(Vector2(70,630),name,37,390.,WHITE,UI.MID)
+	glass.write(Vector2(70,691),L.msg("build_panel_stacks")%badge.total,28,390.,tone,UI.MID)
+	var span := minf(51.,337./maxi(1,badge.protocols.size()))
+	for j in badge.protocols.size():
+		var p := Vector2(265.+(j-(badge.protocols.size()-1)*.5)*span,770.)
+		glass.badge(badge.protocols[j],p,minf(40.,span*.91))
+	if saved.has("team"):
+		glass.write(Vector2(70,844),Msg.clear_records_co_op_clear,24,390.,MINT,UI.MID)
+
+func _constellation(build: Dictionary,pacts: P,order: Array[int]) -> void:
+	var cols := order.size() if order.size()<4 else ceili(order.size()*.5)
+	var rows := 1 if order.size()<4 else 2
+	for i in order.size():
+		var id := order[i]
+		var row := floori(i/float(cols))
+		var k := i%cols
+		var count := mini(cols,order.size()-row*cols)
+		var span := 404. if rows==1 else 373.
+		var x := 1174.+span*(k-(count-1)*.5)
+		var y := 460.-49.*sin(k*PI/maxi(1,count-1)) if rows==1 else 341.+309.*row
+		var p := Vector2(x,y)
+		var r := 117. if rows==1 else 86.
+		var tone := Color(EffectText.ACCENT[id]).lerp(WHITE,.27)
+		glass.sight(p,r,tone,-.68+glass.time*.09+.3*i)
+		glass.badge(id,p,r*1.19)
+		if pacts.advanced(id): glass.seal(p+Vector2(.76,-.68)*r,"up",GOLD)
+		glass.module_title(p+Vector2(-164.,r+50.),P.NAMES[id],31,328.,WHITE,UI.MID)
+		var label := L.msg("build_panel_stacks")%build.layers[id] if id not in [P.SOLO,P.SEAT] else Msg.training_desk_fixed
+		glass.write(p+Vector2(-164.,r+98.),label,27,328.,tone,UI.MID)
+
+func _history(history: Array) -> void:
+	var first := selected-selected%PER_PAGE
+	var count := mini(history.size()-first,PER_PAGE)
+	var classic := mode not in [Run.Mode.RUSH,Run.Mode.SURVIVAL]
+	var pitch := minf(141.,683./count)
+	if classic:
+		glass.write(Vector2(99,154),L.msg("clear_records_total_clears")%history.size(),22,356.,DIM)
+		if history.size()==1:
+			_solo_sigil(history[0])
+			return
+	elif mode==Run.Mode.RUSH:
+		glass.write(Vector2(99,154),Msg.clear_records_personal_best,22,353.,UI.GOLD)
+	for j in count:
+		var i := first+j
+		var item: Dictionary = history[i]
+		var on := selected==i
+		var spread := j/float(maxi(1,count-1))
+		var x := 123.-49.*sin(spread*PI)
+		var y := 255.+j*pitch+minf(123.,(6.-count)*27.)
+		if not classic: y += 25.
+		var b := Rect2(x-31.,y-53.,408.,106.)
+		var over := i!=selected and hot(b,"select %d"%i)
+		var pin := Vector2(x+31.,y)
+		var badge := -1
+		var short := ""
+		var caption := ""
+		if classic:
+			var sigil := _sigil(i,item)
+			badge = sigil.lead
+			short = L.msg("build_panel_stacks")%sigil.total
+			caption = _plan(item)
+		elif mode==Run.Mode.RUSH:
+			caption = L.msg("mode_panel_streak")%item.cleared
+			short = Stats.caption(item.boss)
 		else:
-			var dx := 115.0
-			for j in badges.size():
-				var t: int = badges[j]
-				if j==card.tags.size():
-					text(x+dx,y+81,"+",21,MINT)
-					dx += 23
-				draw_texture_rect(ICON[t],Rect2(x+dx,y+54,33,33),false,Color(EffectText.ACCENT[t]) if p.active(t) else DIM)
-				dx += 42
-	if mode==Run.Mode.SURVIVAL: return
-	cargo_rack(build.cargo,legacy,prior)
-	text(566,1003,L.msg("faction_core"),22,GOLD,142)
-	var left := 724
-	for t in 6:
-		if not p.active(t): continue
-		var tone := Color(EffectText.ACCENT[t])
-		draw_texture_rect(ICON[t],Rect2(left,975,34,34),false,tone)
-		text(left+40,1001,L.fmt(Msg.clear_records_pattern,[P.NAMES[t],build.layers[t]]),20,tone,144)
-		left += 184
-	if left==724: text(left,1003,Msg.training_desk_inactive,20,DIM)
+			caption = L.msg("clear_records_waves_cleared")%item.cleared
+			short = L.t(_level(item))
+			if item.has("build"): badge = _sigil(i,item).lead
+		var tone := COOL if badge<0 else Color(EffectText.ACCENT[badge]).lerp(WHITE,.22)
+		var radius := 45. if on else (40. if over else 36.)
+		if on or over:
+			glass.halo(pin,106.,98.,Color(tone,.19))
+			glass.beam(pin,pin+Vector2(338,0),75,Color(tone,.127),Color(tone,0.))
+			glass.arc(pin,radius+6.,2.07,3.58,tone,2.)
+			glass.spark(pin+Vector2.from_angle(3.58)*(radius+6.),tone,.82)
+		glass.arc(pin,radius,0.,TAU,Color(tone,.93 if on else .38),1.5)
+		if badge>=0: glass.badge(badge,pin,radius*1.34,1. if on else .83)
+		elif classic and Run.Strategy.valid(item.get("strategy",0)):
+			_strategy(item.strategy,pin,radius*1.45,item.get("frame",0))
+		else: glass.num(pin-Vector2(42,-11),"%02d"%(i+1),31,84.,tone,UI.MID)
+		glass.module_title(pin+Vector2(78,-3),caption,29 if on else 26,268.,WHITE if on or over else UI.PALE)
+		glass.write(pin+Vector2(78,32),short,22,169.,tone if on else DIM)
+		if item.has("team"): glass.write(pin+Vector2(244.,32.),Msg.clear_records_multiplayer,20,105.,MINT)
+	if history.size()>PER_PAGE:
+		if first>0: page_arrow(Vector2(113,943),"select %d"%(first-PER_PAGE),-1)
+		var groups := ceili(history.size()/float(PER_PAGE))
+		glass.num(Vector2(177,954),"%02d   /   %02d"%[floori(first/float(PER_PAGE))+1,groups],30,175.,WHITE,UI.MID)
+		if first+PER_PAGE<history.size(): page_arrow(Vector2(412,943),"select %d"%(first+PER_PAGE),1)
 
-func cargo_rack(cargo: Array, legacy: bool, prior: bool) -> void:
-	text(566,892,Msg.dock_run_cargo,22,GOLD)
-	text(566,929,"%d / 10"%(10-cargo.count({})),20,DIM)
-	for i in 10:
-		var slot: Dictionary = cargo[i]
-		var b := Rect2(655+i%5*239,854+55*int(i/5.0),231,45)
-		if slot.is_empty():
-			Chart.plate(self,b,BG,FRAME,8)
-			draw_line(b.get_center()-Vector2(11,0),b.get_center()+Vector2(11,0),FRAME,2)
-			continue
-		var card := report_card(slot.id,legacy,prior)
-		var tone := art.fleet(card.tags,art.NEUTRAL)
-		Chart.plate(self,b,SURFACE.lerp(tone,0.04),GOLD if slot.elite else FRAME.lerp(tone,0.36),8)
-		art.paint(self,offset,slot.id,b.position+Vector2(29,22),43,card.tags,card.tier)
-		text(b.position.x+59,b.position.y+30,card.name,20,GOLD if slot.elite else WHITE,161)
+func _record(saved: Dictionary,latest: Dictionary) -> void:
+	if mode==Run.Mode.RUSH:
+		_trial(saved,latest.best)
+		return
+	var tabs: Array = TEAM_TABS if saved.has("team") else TABS
+	var count := _tabs()
+	var start := 1163.-142.*count
+	for i in count:
+		var b := Rect2(start+284.*i,29.,279.,86.)
+		glass.tab(b,tabs[i],section==i,hot(b,"panel %d"%i),31)
+	if mode==Run.Mode.SURVIVAL:
+		_expedition(saved,latest.best)
+		if not saved.has("build"): return
+	else: _route(saved)
+	var legacy := legacy_build(saved,saved.build)
+	var prior := prior_catalog(mode,saved)
+	match section:
+		0:
+			if _modules(saved.build,legacy,prior): return
+		1: _factions(saved.build,legacy)
+		2:
+			if saved.has("team"): _crew(saved)
+			else: _contracts(saved,legacy,prior)
+	if mode!=Run.Mode.SURVIVAL: _summary(saved)
+	else: _totals(saved)
 
-func factions(build: Dictionary, legacy: bool) -> void:
-	var p := report_pacts(build,legacy)
-	var index := 0
-	for t in 18:
-		if mode==Run.Mode.SURVIVAL and not p.active(t): continue
-		var x := 566+(index%3)*431
-		var y := 400+(index/3)*96
-		index += 1
-		var lit := p.active(t)
-		var tone := Color(EffectText.ACCENT[t])
-		var ink := tone if lit else DIM
-		var b := Rect2(x,y,414,84)
-		registers.etching(b,tone if lit else Color("3d5162"),p.advanced(t))
-		if p.advanced(t): Chart.glow(self,Vector2(x+46,y+42),Vector2.ONE*65,Color(tone,0.19))
-		draw_texture_rect(ICON[t],Rect2(x+18,y+14,56,56),false,ink if lit else Color(ink,0.53))
-		var hover := b.has_point(pointer)
-		if not hover and not lit and not p.count_for(t) and not build.layers[t]:
-			text(x+89,y+51,P.NAMES[t],24,DIM,272)
-			continue
-		var count := L.msg("ban_panel_count")%p.count_for(t) if mode!=Run.Mode.SURVIVAL else ""
-		if hover:
-			var note := Msg.training_desk_upgraded if p.advanced(t) else (Msg.training_desk_active if lit else Msg.training_desk_inactive)
-			count = L.t(note) if count.is_empty() else L.fmt(Msg.clear_records_count,[p.count_for(t),note])
-		text(x+89,y+(51 if count.is_empty() else 36),P.NAMES[t],24,ink,191)
-		if count: text(x+89,y+66,count,19,WHITE if lit else DIM,190)
-		if lit:
-			var mark := Vector2(x+70,y+61)
-			draw_circle(mark,14,BG)
-			if p.advanced(t):
-				for dy in 2:
-					var tip := mark+Vector2(0,dy*7-7)
-					draw_polyline(PackedVector2Array([tip+Vector2(-8,6),tip,tip+Vector2(8,6)]),GOLD,2.5,true)
-			else: Chart.check_mark(self,mark,MINT)
-		var layers := Msg.training_desk_fixed if t in [P.SEAT,P.SOLO] else L.msg("build_panel_stacks")%build.layers[t]
-		text(x+216,y+53,layers,24,WHITE if lit else DIM,172,HORIZONTAL_ALIGNMENT_RIGHT)
-	if index==0: text(582,454,Msg.build_panel_no_active_factions,24,DIM)
+func _strategy(id: int,p: Vector2,span: float,frame: int) -> void:
+	if not Run.Strategy.valid(id): return
+	var tint := Pennant.color(id).lerp(WHITE,.39)
+	var edge := GOLD if frame else tint
+	glass.arc(p,span*.67,-.76,4.81,Color(edge,.46),1.7)
+	draw_texture_rect(Pennant.seal(id),Rect2(p-Vector2.ONE*span*.5,Vector2.ONE*span),false,tint)
 
-func contracts(view: Dictionary, legacy: bool, prior: bool) -> void:
+func _summary(saved: Dictionary) -> void:
+	var tone := COOL
+	var plan: int = saved.get("strategy",0)
+	_strategy(plan,Vector2(604,182),61.,saved.get("frame",0))
+	if Run.Strategy.valid(plan): tone = Pennant.color(plan).lerp(WHITE,.39)
+	glass.title(Vector2(672,199),_plan(saved),38,304.,tone)
+	var captions := [Msg.instruments_damage_dealt,Msg.clear_records_taken,Msg.clear_records_rescues]
+	var values := [str(saved.dealt),"%.1f"%saved.taken,str(saved.get("rescues",0))]
+	if saved.has("team"):
+		captions[0] = Msg.clear_records_final_boss_damage
+		captions[1] = Msg.clear_records_crew_size
+		values[1] = str(saved.team.size())
+		for member: Dictionary in saved.team:
+			if member.self: values[0] = str(member.damage)
+	for j in 3:
+		var x := 1095.+j*273.
+		if j==2 and saved.has("defense"):
+			Defense.beacon(self,Vector2(x+34.,182),MINT,1.78)
+			glass.num(Vector2(x+78.,199),str(saved.defense),48,110.,WHITE)
+		else:
+			glass.write(Vector2(x,165),captions[j],21,254.,DIM)
+			glass.num(Vector2(x,211),values[j],39,244.,WHITE)
+
+func _portrait(key: String,p: Vector2,radius: float,hue: Color) -> void:
+	var ship := route[_portraits]
+	_portraits += 1
+	var box: Rect2 = Portrait.FOOTPRINT[key]
+	glass.halo(p,radius*2.1,radius*2.06,Color(hue,.15))
+	glass.arc(p,radius,-.56,5.4,Color(hue,.46),1.35)
+	glass.arc(p,radius+4.,2.17,3.41,Color(hue,.8),1.7)
+	ship.rotation = Portrait.ROTATE[key]
+	ship.scale = Vector2.ONE*radius*1.68/maxf(box.size.x,box.size.y)
+	ship.position = offset+p-box.get_center()*ship.scale
+	ship.material.set_shader_parameter("line_phase",glass.time)
+	ship.material.set_shader_parameter("scan_center",get_global_transform()*(offset+p))
+	ship.set_preview(key)
+	ship.show()
+
+func _route(saved: Dictionary) -> void:
+	var prev := Vector2.ZERO
+	for i in mini(Run.Voyage.BOSS.size(),saved.bosses.size()):
+		var key: String = saved.bosses[i]
+		var p := Vector2(611.+i*334.,941.+sin(i*PI/3.)*32.)
+		var tone := GOLD if i==3 else COOL
+		if i: glass.beam(prev+Vector2(241,0),p-Vector2(61,0),1.35,Color(tone,.08),Color(tone,.51))
+		_portrait(key,p,51.,tone)
+		glass.write(p+Vector2(75,-9),L.msg("build_panel_wave")%Run.Voyage.BOSS[i],21,195.,DIM)
+		glass.module_title(p+Vector2(75,29),Stats.ROWS[key][0],27,183.,tone if i==3 else UI.PALE)
+		prev = p
+
+func _modules(build: Dictionary,legacy: bool,prior: bool) -> bool:
+	if not vessel: return false
+	var phase := smoothstep(0.,1.,settling)
+	var hover := -1
+	var places := [Vector2(757,289),Vector2(707,532),Vector2(1636,315),Vector2(1587,549)]
+	# The archived build is read-only. Its attachment points and optics
+	# are those of the port model, with no live inventory or drag state.
+	var picked := -1
+	for i in 8:
+		var pin: Vector2 = places[i>>1]+Vector2((i%2-.5)*174.,86.)
+		if Rect2(pin-Vector2(83.,58.),Vector2(166.,149.)).has_point(pointer) and not build.slots[i].is_empty():
+			hover = i
+			picked = i>>1
+	var center := HUB+glass.sky.gaze*7.
+	vessel.position = offset+center
+	vessel.rotation = .69+.12*(1.-phase)+glass.sky.gaze.x*.029
+	vessel.scale = Vector2.ONE*(4.83-.27*(1.-phase))
+	vessel.modulate.a = .43+.57*phase
+	vessel.expose(glass.time,1.,picked,.73 if picked>=0 else 0.,glass.sky.gaze)
+	vessel.show()
+	for part in 4:
+		var p: Vector2 = places[part]
+		var point := vessel.anchor(part)-offset
+		var side := 1. if part<2 else -1.
+		var elbow := p+Vector2(side*160.,0.)
+		var tone := GOLD if picked==part else COOL
+		var shaft := Color(tone,.87 if picked==part else .53)
+		var arm := point.direction_to(elbow)
+		glass.line(p+Vector2(64.*side,0),elbow,shaft)
+		glass.line(elbow,point+arm*12.,Color(UI.DEEP,.88),4.1)
+		glass.line(elbow,point+arm*12.,shaft)
+		glass.dot(point,11.,Color(UI.DEEP,.78))
+		glass.arc(point,10.,0.,TAU,tone,1.7)
+		glass.dot(point,3.4,tone)
+		glass.title(p+Vector2(-62.,10),Run.PART[part],30,124.,WHITE,UI.MID)
+		for j in 2:
+			var slot := part*2+j
+			var at := p+Vector2((j-.5)*174.,86.)
+			_module(at,build.slots[slot],legacy,prior,hover==slot,false)
+	if mode!=Run.Mode.SURVIVAL:
+		var cargo_hover := _cargo(build.cargo,legacy,prior)
+		if cargo_hover>=0: hover = cargo_hover+8
+	if hover>=0:
+		var socket: Dictionary = build.slots[hover] if hover<8 else build.cargo[hover-8]
+		_module_info(socket,legacy,prior,report_pacts(build,legacy))
+	return hover>=0
+
+func _module(at: Vector2,slot: Dictionary,legacy: bool,prior: bool,over: bool,compact: bool) -> void:
+	if slot.is_empty():
+		glass.line(at-Vector2(15,0),at+Vector2(15,0),Color(DIM,.45),2.)
+		return
+	var card := report_card(slot.id,legacy,prior)
+	var tags := report_badges(card.tags,slot.get("added",[]))
+	var tone := art.fleet(tags,art.NEUTRAL)
+	var side := 71. if compact else 97.
+	if over: side += 6.
+	glass.halo(at,side*1.09,side*1.02,Color(tone,.3 if over else .12))
+	art.paint(self,offset,slot.id,at,side,tags,card.tier)
+	if over: glass.arc(at,side*.6,-.64,4.75,COOL,1.8)
+	if slot.elite: glass.seal(at+Vector2(-.46,.39)*side,"up",GOLD)
+	if compact: return
+	art.Marks.rank(self,card.tier,at+Vector2(67,-32),19.)
+	glass.module_title(at+Vector2(-84.,80.),card.name,23,168.,GOLD if slot.elite else WHITE,UI.MID)
+	if tags.is_empty(): return
+	var span := minf(30.,139./tags.size())
+	for j in tags.size():
+		var q := at+Vector2((j-(tags.size()-1)*.5)*span,105.)
+		glass.badge(tags[j],q,minf(26.,span),.89)
+		if j>=card.tags.size(): glass.dot(q+Vector2(10,-8),2.7,MINT)
+
+func _cargo(cargo: Array,legacy: bool,prior: bool) -> int:
+	var count := cargo.size()-cargo.count({})
+	glass.write(Vector2(579,815),Msg.dock_run_cargo,25,124.,UI.PALE)
+	glass.num(Vector2(708,817),"%d / %d"%[count,cargo.size()],27,99.,DIM)
+	var hover := -1
+	for i in cargo.size():
+		var p := Vector2(870.+i*102.,806.-sin(i*PI/9.)*13.)
+		var over := Rect2(p-Vector2(47,46),Vector2(94,92)).has_point(pointer)
+		if over and not cargo[i].is_empty(): hover = i
+		_module(p,cargo[i],legacy,prior,over,true)
+	return hover
+
+func _module_info(slot: Dictionary,legacy: bool,prior: bool,pacts: P) -> void:
+	var card := report_card(slot.id,legacy,prior)
+	var badges := report_badges(card.tags,slot.get("added",[]))
+	var words := PackedStringArray()
+	for j in badges.size():
+		words.append(("+" if j>=card.tags.size() else "")+L.t(P.NAMES[badges[j]]))
+	var at := Vector2(562.,186.)
+	art.paint(self,offset,slot.id,at+Vector2(57,0),85.,badges,card.tier)
+	glass.module_title(at+Vector2(135.,-3),card.name,32,409.,GOLD if slot.elite else WHITE)
+	var tag := L.msg("clear_records_tier_module")%L.ROMAN[card.tier]
+	if slot.elite: tag += "    "+L.t(Msg.build_panel_elite)
+	glass.write(at+Vector2(135.,33.),tag,21,370.,DIM)
+	var layout := tag_layout(words,689)
+	for j in badges.size():
+		var t: int = badges[j]
+		var pos: Vector2 = at+Vector2(549.,3. if layout.double else 8.)+layout.points[j]
+		glass.write(pos,words[j],layout.size,684.-layout.points[j].x,Color(EffectText.ACCENT[t]) if pacts.active(t) else DIM)
+
+func _factions(build: Dictionary,legacy: bool) -> void:
+	var pacts := report_pacts(build,legacy)
+	var order: Array[int] = []
+	for i in P.NAMES.size():
+		if mode!=Run.Mode.SURVIVAL or pacts.active(i): order.append(i)
+	if order.is_empty():
+		glass.title(HUB-Vector2(448,0),Msg.build_panel_no_active_factions,31,896.,DIM,UI.MID)
+		return
+	if mode==Run.Mode.SURVIVAL and order.size()<=6:
+		_constellation(build,pacts,order)
+		return
+	var rows := ceili(order.size()/3.)
+	for index in order.size():
+		var i := order[index]
+		var j := floori(index/3.0)
+		var column := index%3
+		var pivot := Vector2(591.+column*434.,318.+(6-rows)*46.+93.*j-24.*(column%2))
+		pivot.x += 24.*sin(j*PI/5.)+17.*(1.-settling)
+		var enabled := pacts.active(i)
+		var lit := Rect2(pivot-Vector2(46,41),Vector2(397,83)).has_point(pointer)
+		var tone := Color(EffectText.ACCENT[i]).lerp(WHITE,.23)
+		var level: int = build.layers[i]
+		var count := pacts.count_for(i)
+		var show_data := enabled or lit or level>0 or count>0
+		var ink := tone if enabled else (DIM if show_data else UI.SOFT)
+		var radius := 36. if enabled or lit else 29.
+		if enabled or lit:
+			glass.halo(pivot,radius*2.46,radius*2.24,Color(ink,.21))
+			glass.beam(pivot,pivot+Vector2(354,0),55.,Color(ink,.093),Color(ink,0.))
+		glass.arc(pivot,radius,0.,TAU,Color(ink,.86 if enabled else .28))
+		glass.badge(i,pivot,radius*1.34,1. if show_data else .49)
+		if pacts.advanced(i): glass.seal(pivot+Vector2(30,-23),"up",GOLD)
+		glass.module_title(pivot+Vector2(63.,-1. if show_data else 8.),P.NAMES[i],25,165.,WHITE if enabled or lit else ink)
+		if not show_data: continue
+		var label := Msg.training_desk_upgraded if pacts.advanced(i) else (Msg.training_desk_active if enabled else Msg.training_desk_inactive)
+		var detail := L.t(label) if mode==Run.Mode.SURVIVAL else L.fmt(Msg.clear_records_count,[count,label])
+		glass.write(pivot+Vector2(63.,29.),detail,19,196.,ink)
+		if i in [P.SEAT,P.SOLO]: glass.write(pivot+Vector2(238.,8.),Msg.training_desk_fixed,20,97.,DIM,UI.RIGHT)
+		else: glass.num(pivot+Vector2(245.,13.),str(level),36,87.,ink,UI.RIGHT)
+
+func _contracts(view: Dictionary,legacy: bool,prior: bool) -> void:
 	var entries: Array = view.history
-	if not entries.size(): text(566,454,Msg.clear_records_no_endless_ordeals_yet if extra else Msg.clear_records_no_ordeals_yet,24,DIM)
-	for j in range(page*ROWS,mini((page+1)*ROWS,entries.size())):
+	if entries.is_empty():
+		glass.title(HUB+Vector2(-422,51),Msg.clear_records_no_ordeals_yet,33,844.,DIM,UI.MID)
+		return
+	for j in entries.size():
 		var c: Dictionary = entries[j]
-		var name := L.fmt("%s %s",[Ordeals.KINDS[c.kind],["I","II","III"][c.grade]])
-		if extra:
-			var y := 393+66*(j%ROWS)
-			registers.etching(Rect2(566,y,1283,58),Color("607c8e"),false)
-			text(585,y+38,L.msg("port_view_wave")%c.endless,21,DIM)
-			text(715,y+38,name,21,GOLD)
-			text(884,y+38,CampaignText.ordeal(c),20)
-			text(1272,y+38,L.msg("clear_records_active_factions")%c.layers,19,MINT,350)
-			text(1625,y+38,L.msg("clear_records_score_3")%c.score,20,WHITE,197,HORIZONTAL_ALIGNMENT_RIGHT)
-			continue
-		var y := 396+j*183
 		var n: int = c.get("recipient",c.id) if c.id==Run.TRANSFER else c.id
 		var card := report_card(n,legacy,prior)
-		var tone := art.fleet(card.tags,art.NEUTRAL)
+		var tone := art.fleet(card.tags,art.NEUTRAL).lerp(WHITE,.33)
 		var reward: String = L.t(card.name)
 		if c.id==Run.TRANSFER: reward += " + "+L.t(P.NAMES[c.tag])
-		registers.etching(Rect2(566,y,1283,164),tone,false)
-		var edge := Color("efa78e")
-		for i in int(c.grade)+1:
-			var point := Vector2(598+i*11,y+22)
-			draw_line(point,point+Vector2(-7,17),edge,5,true)
-		text(644,y+39,L.msg("build_panel_wave")%c.wave,21,DIM)
-		text(592,y+84,name,27,edge)
-		text(592,y+128,CampaignText.ordeal(c),23,WHITE)
-		draw_line(Vector2(1021,y+22),Vector2(1021,y+142),FRAME,1.5)
-		Plate.dial(self,Vector2(1138,y+82),59,tone)
-		art.paint(self,offset,n,Vector2(1138,y+82),84,card.tags,card.tier)
-		text(1260,y+43,Msg.clear_records_added_badge if c.id==Run.TRANSFER else L.msg("clear_records_tier_module")%L.ROMAN[card.tier],19,DIM)
-		text(1260,y+87,reward,24 if EffectText.text_width(reward,24)<=313 else 20,tone,313)
-		text(1260,y+125,L.msg("clear_records_credits")%c.funds,21,MINT)
-		text(1500,y+73,L.msg("clear_records_score_4")%Logbook.multiplier(1.0+c.score/100.0),24,GOLD,316,HORIZONTAL_ALIGNMENT_RIGHT)
-		# Read the actual next receipt. Each bonus applies after the boss.
-		for award: Dictionary in view.awards:
-			if award.wave==c.wave+1:
-				text(1500,y+116,L.fmt(Msg.clear_records_from_wave,[award.wave,Logbook.multiplier(award.rate)]),20,DIM,316,HORIZONTAL_ALIGNMENT_RIGHT)
-				break
+		var x := 1188.+(j-(entries.size()-1)*.5)*418.
+		var y := 450.-(52. if j==1 else 0.)
+		var p := Vector2(x,y)
+		glass.sight(p,103.,tone,-.69+j*.41+glass.time*.09)
+		art.paint(self,offset,n,p,146.,card.tags,card.tier)
+		glass.write(p-Vector2(154.,135.),L.msg("build_panel_wave")%c.wave,23,308.,DIM,UI.MID)
+		glass.module_title(p+Vector2(-196,158),reward,29,392.,WHITE,UI.MID)
+		art.Marks.rank(self,card.tier,p+Vector2(-56.,199.),25.)
+		glass.coin(p+Vector2(2.,198.),GOLD)
+		glass.num(p+Vector2(26.,207.),"+%d"%c.funds,29,107.,GOLD)
+		var name := L.fmt("%s  %s",[Ordeals.KINDS[c.kind],["I","II","III"][c.grade]])
+		glass.title(p+Vector2(-199.,288.),name,30,398.,UI.RED,UI.MID)
+		var text := EffectText.effect_lines(CampaignText.ordeal(c),381.,22)
+		for line in text.size():
+			glass.write(p+Vector2(-194.,331.+line*32.),text[line],22,388.,UI.PALE,UI.MID)
+		if c.id==Run.TRANSFER:
+			glass.write(p+Vector2(-154.,243.),Msg.clear_records_added_badge,20,308.,MINT,UI.MID)
 
-	if not extra and not entries.is_empty():
-		var base := 0
-		for a: Dictionary in view.awards: base += roundi(a.base)
-		draw_line(Vector2(566,949),Vector2(1849,949),FRAME,1.5)
-		text(588,994,L.msg("clear_records_base_score")%base,22,DIM)
-		text(1050,994,L.msg("clear_records_multiplier_bonus")%(view.score-base),22,MINT)
-		text(1490,994,L.msg("clear_records_clear")%view.score,24,GOLD,327,HORIZONTAL_ALIGNMENT_RIGHT)
-
-func crew(view: Dictionary) -> void:
-	for i: int in view.team.size():
+func _crew(view: Dictionary) -> void:
+	var count: int = view.team.size()
+	glass.write(Vector2(1352.,284.),Msg.clear_records_final_boss_damage,22,400.,DIM,UI.RIGHT)
+	for i in count:
 		var entry: Dictionary = view.team[i]
-		var y := 402+131*i
-		var tone := GOLD if entry.self else MINT
-		registers.etching(Rect2(566,y,1283,116),tone,entry.self)
-		Pennant.paint(self,entry.strategy,Vector2(632,y+57),82,Color.WHITE,entry.frame)
-		text(698,y+48,entry.name,24,WHITE,324)
-		text(698,y+85,Run.Strategy.CARDS[entry.strategy].name if Run.Strategy.valid(entry.strategy) else Msg.clear_records_retired_strategy,22,tone,324)
-		text(1074,y+44,Msg.defense_dial_defense,20,DIM)
-		text(1074,y+85,"%d / %d"%[entry.life,Run.Strategy.limit(entry.strategy)],26,WHITE)
-		text(1356,y+44,Msg.clear_records_final_boss_damage,20,DIM,400)
-		text(1356,y+85,str(entry.damage),26,WHITE)
+		var tone := GOLD if entry.self else COOL
+		var y := 375.+(4-count)*61.+i*139.
+		var x := 647.+40.*cos(i*PI/1.5)
+		var p := Vector2(x,y)
+		_strategy(entry.strategy,p,73.,entry.frame)
+		glass.module_title(p+Vector2(90.,-2.),entry.name,31,375.,WHITE)
+		var name: String = Run.Strategy.CARDS[entry.strategy].name if Run.Strategy.valid(entry.strategy) else Msg.clear_records_retired_strategy
+		glass.write(p+Vector2(90.,36.),name,23,372.,tone)
+		Defense.beacon(self,Vector2(1281.,y),MINT,1.39)
+		glass.num(Vector2(1321.,y+14.),str(entry.life),38,120.,MINT)
+		glass.num(Vector2(1452.,y+15.),str(entry.damage),40,301.,WHITE,UI.RIGHT)
+		glass.beam(p+Vector2(84.,59.),Vector2(1791.,y+59.),1.4,Color(tone,.41),Color(tone,0.))
 
-func score_rows(entries: Array) -> void:
-	if not entries.size(): text(566,454,Msg.clear_records_defeat_endless_bosses_to_earn_points,24,DIM)
-	for j in range(page*ROWS,mini((page+1)*ROWS,entries.size())):
-		var c: Dictionary = entries[j]
-		var y := 393+66*(j%ROWS)
-		var boss: bool = c.boss!=""
-		registers.etching(Rect2(566,y,1283,58),GOLD if boss else Color("435970"),boss)
-		if boss: Chart.flare(self,Vector2(741,y+30),12,GOLD)
-		text(585,y+38,L.msg("build_panel_wave")%(c.endless if extra else c.wave),21,GOLD if boss else DIM)
-		var label: String = Stats.ROWS[c.boss][0] if c.boss!="" else Run.Voyage.NAMES[c.wave]
-		text(774,y+38,label,22,WHITE)
-		text(1093,y+38,L.fmt(Msg.clear_records_base,[String.num(c.base,4),Logbook.multiplier(c.rate)]),20,DIM,445)
-		text(1450,y+38,L.msg("clear_records_pts")%c.points,24,MINT,369,HORIZONTAL_ALIGNMENT_RIGHT)
+func _trial(item: Dictionary,best: Dictionary) -> void:
+	var fights: Dictionary = item if page==0 else item.previous[-page]
+	var circuit := _round(item)-page
+	var start := (circuit-1)*Stats.BOSSES.size()
+	var n: int = fights.order.size()
+	glass.title(Vector2(607.,207.),L.msg("instruments_round")%circuit,44,515.,WHITE)
+	glass.write(Vector2(1154.,197.),L.msg("mode_panel_bosses_defeated")%item.cleared,27,635.,GOLD,UI.RIGHT)
+	glass.write(Vector2(272.,154.),L.msg("mode_panel_streak")%best.get(Run.Voyage.NORMAL,0),24,229.,WHITE)
+	for i in n:
+		var top := n>4 and i<3
+		var index := i if n<=4 or top else i-3
+		var k := n if n<=4 else (3 if top else n-3)
+		var x := 1180.+316.*(index-.5*(k-1))
+		var y := 472. if n<=4 else (368. if top else 680.)
+		var p := Vector2(x,y-19.*sin(PI*index/maxi(1,k-1)))
+		var failed: bool = start+i>=item.cleared
+		var tone := UI.RED if failed else COOL
+		var span := 90. if n>4 else 121.
+		_portrait(fights.order[i],p,span,tone)
+		glass.num(p+Vector2(-span-31.,-span*.72),"%02d"%(start+i+1),23,57.,tone,UI.MID)
+		if i+1<n and k!=index+1:
+			glass.beam(p+Vector2(span+12.,0.),p+Vector2(306.-span,0.),1.4,Color(tone,.47),Color(tone,0.))
+		var row := p+Vector2(-148.,span+42.)
+		glass.module_title(row,Stats.caption(fights.order[i]),28,296.,WHITE,UI.MID)
+		glass.write(row+Vector2(0.,40.),L.msg("clear_records_armor_lost")%fights.losses[i],21,296.,tone,UI.MID)
+		if failed: glass.write(p+Vector2(64.,-span*.73),Msg.clear_records_lost,21,94.,UI.RED,UI.MID)
+	if pages()>1:
+		if page>0: page_arrow(Vector2(1019,976),"page -1",-1)
+		glass.num(Vector2(1082,985),"%02d    /    %02d"%[page+1,pages()],30,200.,WHITE,UI.MID)
+		if page+1<pages(): page_arrow(Vector2(1341,976),"page 1",1)
+
+func _totals(item: Dictionary) -> void:
+	glass.title(Vector2(573.,203.),L.msg("mode_panel_waves_bosses")%[item.cleared,item.bosses],38,1218.,WHITE,UI.MID)
+
+func _expedition(item: Dictionary,best: Dictionary) -> void:
+	if not item.has("build"):
+		glass.sight(HUB,206.,COOL,-.65+.08*glass.time)
+		glass.num(HUB-Vector2(134,-7),str(item.cleared),97,268.,WHITE,UI.MID)
+		glass.write(HUB+Vector2(-139,75),L.msg("dock_bosses")%item.bosses,26,278.,COOL,UI.MID)
+	glass.title(Vector2(560.,969.),Msg.clear_records_personal_best,28,257.,UI.PALE)
+	for i in 3:
+		var x := 838.+i*342.
+		var ink := GOLD if i==item.get("difficulty",-1) else WHITE
+		glass.write(Vector2(x,932.),Run.Voyage.LEVELS[i],22,295.,DIM,UI.MID)
+		var value := L.msg("clear_records_waves_cleared")%best[i] if best.has(i) else "—"
+		glass.write(Vector2(x,985.),value,29,295.,ink,UI.MID)

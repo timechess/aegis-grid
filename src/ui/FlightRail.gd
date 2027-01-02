@@ -30,7 +30,7 @@ func hull_plate(alpha: float) -> void:
 		var p := Vector2(21+i*8,2)
 		edge(p,p+Vector2(-4,10),Color(WARM,(1.0-0.25*i)*alpha),4)
 
-func _insignia(o: Vector2,shield: bool,ink: Color) -> void:
+func insignia(o: Vector2,shield: bool,ink: Color) -> void:
 	var up := Vector2(0,-13)
 	var bottom := o-up
 	var top := o+up
@@ -51,7 +51,7 @@ func _insignia(o: Vector2,shield: bool,ink: Color) -> void:
 
 func reserve(left: float,shield: bool,ratio: float,tint: Color) -> void:
 	var alpha := tint.a
-	_insignia(Vector2(left+13,36),shield,tint)
+	insignia(Vector2(left+13,36),shield,tint)
 	var p := Vector2(left+149,30)
 	var count := 5 if shield else 10
 	var pitch := 98.0/count

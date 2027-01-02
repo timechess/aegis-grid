@@ -1,24 +1,15 @@
-extends "res://src/ui/bridge/art.gd"
+extends "res://src/ui/bridge/Ascent.gd"
 # The pilot HUD and the hull are the same 2D nodes as in combat.
 const ShipPacts:=preload("res://src/build/Pacts.gd")
-const Ship:=preload("res://src/render/Starfighter.gd")
 const HUD:=preload("res://src/render/DiegeticHUD.gd")
 const ArenaShader:=preload("res://assets/shaders/Space.gdshader")
 const CENTER:=Vector2(960,540)
-var age:=-1.
-var u:=0.
 var fighter:=preload("res://src/render/FlightHull.gd").new()
 var ring:=HUD.new()
 var sky:=ColorRect.new()
 var flame:=ColorRect.new()
 var close_up:=Ship.new()
 var sky_mat:=ShaderMaterial.new()
-var size_factor:=1.
-var follow:=0.
-var location:=Vector2.ZERO
-var rotation_flight:=0.
-var direction:=Vector2.ZERO
-var steady:=false
 var arc_segment:=0.
 const HANDOVER:=4.625
 var landing:=CENTER
@@ -61,11 +52,6 @@ func _ready() -> void:
 	add_child(fighter)
 	fighter.set_process(false)
 	add_child(ring)
-func centerline(t:float) -> Vector2:
-	var proj:=1.-exp(-1.88*maxf(-.16,t))
-	return Vector2(-455.+2224.*proj,1448.-1273.*proj-153.*proj*proj)
-func scale_at(t:float) -> float:
-	return 1.+23.7*exp(-pow(maxf(t,.0)*2.329,1.59))
 # Preserve the silhouette of the planet while the flight chart closes over it.
 # This is the first passage's centre and radius in the game's Space shader.
 const GLOBE:=CENTER+Vector2(.47+.10*cos(2.1),.34*sin(1.8))*1080.
@@ -79,7 +65,7 @@ func register_chart(origin:Vector2,zoom:float) -> void:
 	sky.position=origin-GLOBE*sky.scale
 func advance(t:float) -> void:
 	age=t
-	u=age-2.355
+	u=age-IGNITION
 	follow=smoothstep(.964,2.08,u)
 	fighter.visible=u>=.74
 	rotation_flight=lerpf(1.017-.068*smoothstep(.18,.9,u),attitude,smoothstep(.94,2.08,u))
@@ -126,21 +112,6 @@ func advance(t:float) -> void:
 	sky_mat.set_shader_parameter("pilot",(location-CENTER)/size_end)
 
 	queue_redraw()
-func ion(side:int,life:float) -> void:
-	var port:=Ship.NOZZLE*Vector2(side,1.)
-	var p:=location+port.rotated(rotation_flight)*size_factor
-	var n:=direction.orthogonal()
-	var reach:=(2140.*(1.-follow)+86.*follow)*smoothstep(.05,.65,u)*(1.-smoothstep(1.26,2.61,u))
-	reach*=clampf(1620./size_factor,.4,1.)
-	if reach<=1. or life<.002:return
-	var width:=maxf(1.,size_factor*4.3)
-	var gleam:=1.+.065*sin(age*88+side*1.7)
-	var vector:=-direction*reach
-	var deflect:=n*reach*.009
-	for j in 24:
-		var f:=fposmod(j*.618+u*(.781+.03*(j%6)),1.)
-		var q:=p+vector*f+deflect*f*f+n*(side*width+f*38.*sin(9.1*j+side))
-		beam(q,q+vector*.029,1.+.06*width,Color(Ice,(1.-f)*life*.71),Color(Ice,0.))
 func _draw() -> void:
 	var open:=exp(-absf(age-1.345)*27.)
 	var rise:=smoothstep(1.06,1.39,age)*(1.-smoothstep(1.4,1.99,age))

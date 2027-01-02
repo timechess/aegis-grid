@@ -32,7 +32,7 @@ func check_result(stage: int) -> void:
 func switch_example() -> void:
 	var f := lab.flow
 	f.title()
-	Console.path(lab,["launch","solo"])
+	Console.path(lab,["solo"])
 	f.bridge.panel.act("lesson")
 	key(KEY_6)
 	check(lab.demo and lab.lesson==6,"number jumps from the single flight school to a later demo")
@@ -179,7 +179,17 @@ func run_gate_drill() -> void:
 	pointer(targets.row(3).get_center())
 	key(KEY_ESCAPE)
 	check(not targets.selecting and desk.visible and targets.choice==3 and original.pieces[0]>0,"target selection retains equipment")
-	pointer(targets.TAB.get_center())
+	var tab: Rect2 = targets.TABS[1]
+	check(tab.get_center().y==61 and tab.end.y<110 and not tab.intersects(targets.TABS[0]),"target switch aligns with the header and clears its lower edge")
+	pointer(Vector2(tab.get_center().x,tab.end.y+8))
+	check(not targets.selecting,"the old overhanging button area is inert")
+	pointer(Vector2(tab.get_center().x,tab.position.y+10))
+	check(targets.selecting,"the top edge of the aligned target tab is clickable")
+	pointer(tab.get_center())
+	check(targets.selecting,"reselecting the active target tab retains the preview")
+	pointer(targets.TABS[0].get_center())
+	check(not targets.selecting,"the loadout tab closes the target selector")
+	pointer(tab.get_center())
 	check(targets.selecting,"target tab supports pointer input")
 	pointer(desk.action(2).get_center())
 	check(lab.training and lab.sector and not lab.duel.dummy and not lab.campaign and lab.sector.units[0].k=="W","start a live gate drill")
@@ -228,7 +238,7 @@ func first_launch() -> void:
 	await snap("title")
 	var prefs_path := "user://intro-"+Crypto.new().generate_random_bytes(8).hex_encode()+".cfg"
 	lab.preferences.open(prefs_path,"zh")
-	check(Console.path(lab,["launch","multi","m0"]),"open crew route")
+	check(Console.path(lab,["multi","m0"]),"open crew route")
 	check(flow.session.prompt=="lesson" and not flow.coop.visible,"first multiplayer entry suggests flight training")
 	key(KEY_ESCAPE)
 	Console.settle(lab)
@@ -453,7 +463,7 @@ func _ready() -> void:
 	browse_guide()
 	var book := flow.book
 	await training_desk()
-	Console.path(lab,["launch","solo"])
+	Console.path(lab,["solo"])
 	flow.bridge.panel.act("lesson")
 	for stage in range(1,8):
 		if stage<=3:

@@ -11,7 +11,9 @@ const Prompt := preload("LinkPrompt.gd")
 const SCREEN := Vector2(1920,1080)
 const WAKE := 11.17
 const MUSIC_IN := 9.58
-const LOOK_TIME := 1.12
+const LOOK_TIME := .80
+const RELEASE_TIME := 1.35
+const SCAN_TIME := .35
 var flow: Control
 # The instrument itself has a fixed aperture. Mask the expanded viewport
 # behind it so the combat sky cannot leak past the optics during POST.
@@ -67,7 +69,7 @@ func _ready() -> void:
 	optics_online.connect(_remember_sky)
 	add_child(ui)
 	add_child(flight)
-	glass=_sheet(preload("glass.gdshader"))
+	glass=_sheet(preload("visor.gdshader"))
 	panel.flow=flow
 	flow.lab.audio.silenced.connect(panel.sfx.silence)
 	panel.route_selected.connect(flow.route)
@@ -121,8 +123,10 @@ func present(cold_start:=false, quick:=false) -> void:
 	panel.lift=0.
 	panel.settle_s=-100.
 	panel.access_at=-100.
-	panel.last_layout=""
 	panel.launching_at=-100.
+	panel.view=Vector2.ZERO
+	panel.hovered=Vector2.INF
+	panel.restore=0
 	panel.change("home",true)
 	elapsed=0. if cold_start else maxf(16.5,elapsed)
 	quick_start=cold_start and quick
@@ -172,7 +176,7 @@ func cover() -> void:
 func look_up() -> void:
 	if go<0. or reverse or departing or closing:return
 	ui.hint_since=elapsed-7.23
-	return_from=ui.tilt
+	return_from=clampf((elapsed-go)/(.16 if panel.prefs.steady else LOOK_TIME),0.,1.)
 	reverse=true
 	go=elapsed
 	panel.release()
@@ -203,11 +207,11 @@ func depart(port:bool) -> void:
 	panel.release()
 	panel.locked=true
 	departing=true
+	panel.launching_at=elapsed
 	from_port=port
 	go=elapsed-2.
 	reverse=false
 	age=0.
-	panel.launching_at=elapsed
 	activate()
 	flight.align_to(flow.lab)
 	paint()
@@ -314,29 +318,47 @@ func paint() -> void:
 	var t := elapsed-7.23
 	# The arrival settles once. Keep the horizon at rest while reading.
 	var drift := 0. if panel.prefs.steady else exp(-maxf(0.,t-2.)*.88)*(1.-smoothstep(7.,10.,t))
-	var k := smoothstep(0.,.16 if panel.prefs.steady else LOOK_TIME,elapsed-go) if go>=0. else 0.
+	var duration:=.16 if panel.prefs.steady else (RELEASE_TIME if reverse else LOOK_TIME)
+	var crossing:=(elapsed-go)/duration if go>=0. else 0.
 	if reverse:
-		k=return_from*(1.-k)
-		if k<=0.:
+		crossing=return_from-crossing
+		if crossing<=0.:
 			reverse=false
 			go=-1.
+	# Share one focal boundary with the window and the near optics. During
+	# departure and a normal look up, the glass loses its tint together.
+	var cover_amount:=clampf((crossing-.027)*LOOK_TIME/SCAN_TIME,0.,1.)
+	var polarize:=smoothstep(.148,.337,crossing)
+	var k:=clampf((crossing-.414)/.586,0.,1.)
+	var scanning:=not (departing or panel.prefs.steady) and (not reverse or return_from<.465)
+	if reverse and not scanning:
+		cover_amount=smoothstep(.0,.51,crossing)
+		polarize=smoothstep(.062,.439,crossing)
+	if panel.prefs.steady:
+		cover_amount=clampf(2.*crossing,0.,1.)
+		polarize=cover_amount
+		k=clampf(2.*crossing-1.,0.,1.)
 	ui.launching=departing
 	flight.visible=departing
 	if departing:
-		k=0. if from_port else 1.-smoothstep(.24,1.36,age)
+		# Extinguish the plotted world before refocusing the real horizon.
+		k=0. if from_port else 1.-smoothstep(.24,.89,age)
+		cover_amount=0. if from_port else 1.-smoothstep(.89,1.36,age)
+		polarize=cover_amount
 		flight.advance(age)
 		modulate.a=1.-smoothstep(Passage.HANDOVER-.16,Passage.HANDOVER+.16,age)
 		shade.modulate.a=1.-smoothstep(3.94,4.12,age)
 		if age>4.:queue_redraw()
-	ui.tilt=k
+	ui.tilt=maxf(k,smoothstep(0.,.28,crossing))
 	ui.t=t
-	ui.zoom=1.+.062*drift+.034*k
-	ui.origin=Vector2(1530.-3*k-78.*drift,1570.+140.*drift-540*k)
+	var push_in:=.0 if panel.prefs.steady else smoothstep(0.,.628,crossing)
+	if departing:push_in*=1.-smoothstep(.03,.89,age)
+	ui.zoom=1.+.062*drift+.043*push_in
+	ui.origin=Vector2(1530.-78.*drift,1570.+140.*drift)+Vector2(25.,8.)*push_in
 	if flight.visible:
-		var push:=smoothstep(.49,1.67,age)
-		var settle:=smoothstep(1.49,2.92,age)
-		ui.zoom+=.112*push-.22*settle
-		ui.origin+=Vector2(32,97)*push-Vector2(121,216)*settle
+		var view:=Passage.window(age,ui.origin,ui.zoom)
+		ui.origin=Vector2(view.x,view.y)
+		ui.zoom=view.z
 	if flight.visible and age>3.03:
 		var lock:=smoothstep(3.03,4.435,age)
 		ui.origin=ui.origin.lerp(flight.GLOBE,lock)
@@ -347,33 +369,36 @@ func paint() -> void:
 	var prime := elapsed<.18 or (prompt.awaiting and prompt.time<.12)
 	stage.visible=t>1.91 or prime
 	lens.visible=t<4.04
+	stage.material.set_shader_parameter("focus",smoothstep(2.4,3.53,t))
+	lens.material.set_shader_parameter("t",t)
+	panel.clock(elapsed,k)
+	var scan_y:=lerpf(-46.,1126.,cover_amount) if scanning else 1126.
+	stage.material.set_shader_parameter("scan_y",scan_y)
+	stage.material.set_shader_parameter("bank",.036*push_in)
+	stage.material.set_shader_parameter("polarize",polarize)
 	stage.material.set_shader_parameter("centre",ui.origin)
 	stage.material.set_shader_parameter("time_s",sky_time)
 	stage.material.set_shader_parameter("zoom",ui.zoom)
-	stage.material.set_shader_parameter("focus",smoothstep(2.4,3.53,t))
-	lens.material.set_shader_parameter("t",t)
-	# clock() leaves the deck transform untouched while the panel is hidden.
-	# Draw its shell only once this frame's transform is ready.
-	panel.clock(elapsed,k)
-	glass.visible=panel.visible
-	glass.material.set_shader_parameter("tilt",k)
-	glass.material.set_shader_parameter("time",panel.anim)
+	glass.visible=cover_amount>0. or panel.visible
+	if glass.visible:
+		var optics:ShaderMaterial=glass.material
+		optics.set_shader_parameter("cover_amount",cover_amount)
+		optics.set_shader_parameter("scan_y",scan_y)
+		optics.set_shader_parameter("sweeping",scanning and not reverse and cover_amount<1.)
+		optics.set_shader_parameter("solar_angle",panel.solar_angle)
+		optics.set_shader_parameter("spectrum",panel.spectrum)
+		optics.set_shader_parameter("link",k)
+		optics.set_shader_parameter("time",panel.anim)
+		optics.set_shader_parameter("gaze",panel.view)
+		optics.set_shader_parameter("transfer",panel.gate*(-1. if panel.backwards else 1.))
+		optics.set_shader_parameter("detail",panel.detail_shade)
+		optics.set_shader_parameter("world",panel.world_frame())
+		optics.set_shader_parameter("intensity",panel.exposure)
+		optics.set_shader_parameter("azimuth",panel.longitude+(panel.engaged-panel.HOME_STOPS.solo)*.188+panel.gate*.091)
+		optics.set_shader_parameter("rim",panel.ring)
+		optics.set_shader_parameter("bank",panel.bank)
+		optics.set_shader_parameter("contact",panel.focus_angle)
+		optics.set_shader_parameter("pitch",panel.roll_tilt)
+		optics.set_shader_parameter("economy",panel.prefs.economy)
 	sight.acquire(panel,not departing and k>.981 and not closing)
-	glass.material.set_shader_parameter("deck_scale",panel.scale)
-	glass.material.set_shader_parameter("deck_offset",panel.position)
-	glass.material.set_shader_parameter("sunlight",StarFields.sunlight(sky_index,ui.origin,ui.zoom))
-	glass.material.set_shader_parameter("center",panel.hub)
-	glass.material.set_shader_parameter("radius",panel.radius)
-	glass.material.set_shader_parameter("rotor",panel.spin)
-	glass.material.set_shader_parameter("heading",panel.bearing)
-	var count:=panel.menu().size()
-	glass.material.set_shader_parameter("keys",count)
-	glass.material.set_shader_parameter("spread",panel.to_polar(1,count)-panel.to_polar(0,count) if count>=2 else .32)
-	glass.material.set_shader_parameter("keypush",panel.latch)
-	glass.material.set_shader_parameter("induction",0. if panel.prefs.steady else clampf((elapsed-panel.key_travel)/.18,0.,1.))
-	glass.material.set_shader_parameter("reveal",panel.phase)
-	glass.material.set_shader_parameter("power",panel.power)
-	glass.material.set_shader_parameter("motion",panel.heat)
-	glass.material.set_shader_parameter("rimlight",smoothstep(.03,.31,age)*(1.-smoothstep(.45,1.,age)))
-	glass.material.set_shader_parameter("sight",panel.view)
 	ui.queue_redraw()

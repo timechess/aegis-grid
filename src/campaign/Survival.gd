@@ -45,14 +45,14 @@ func start(run: Variant) -> void:
 	_launch(run,1)
 
 static func wave(run: Variant) -> int:
-	return run.wave+run.voyage.endless
+	return run.wave+run.voyage.expedition_offset
 
 func cleared(run: Variant) -> int:
 	return wave(run)-int(choices.is_empty())
 
 func bosses(run: Variant) -> int:
 	var done := cleared(run)
-	var wins := maxi(0,done-15)/Plan.ENDLESS_PERIOD
+	var wins := maxi(0,done-15)/Plan.EXPEDITION_PERIOD
 	for goal: int in Plan.BOSS:
 		if done>=goal: wins += 1
 	return wins
@@ -62,7 +62,7 @@ func _launch(run: Variant,number: int) -> void:
 	run.wave = mini(number,15)
 	var extra: int = number-run.wave
 	var boss := str(run.schedule[Plan.BOSS.find(number)]) if number in Plan.BOSS else ""
-	run.voyage = Plan.new(run.wave,run.fleet_rng,boss,null,extra,maxi(0,extra-1)/Plan.ENDLESS_PERIOD,{},run.difficulty,Plan.Mode.SURVIVAL)
+	run.voyage = Plan.new(run.wave,run.fleet_rng,boss,null,extra,maxi(0,extra-1)/Plan.EXPEDITION_PERIOD,{},run.difficulty,Plan.Mode.SURVIVAL)
 	run.uses.clear()
 	run.progress.clear()
 	run.gains.clear()
@@ -82,22 +82,22 @@ static func band(number: int) -> int:
 	if number<MINOR_UNLOCK: return 0
 	if number<MAJOR_UNLOCK: return 1
 	if number<14: return 2
-	if number<15+Plan.ENDLESS_PERIOD: return 3
+	if number<15+Plan.EXPEDITION_PERIOD: return 3
 	return 4
 
 static func stack_size(number: int) -> int:
 	if number<15: return 15*(1+band(number))
-	return 60+15*mini(2,(number-15)/Plan.ENDLESS_PERIOD)
+	return 60+15*mini(2,(number-15)/Plan.EXPEDITION_PERIOD)
 
 static func amount(card: Dictionary) -> int:
 	return card.amount
 
 static func valid_save(data: Dictionary) -> bool:
-	if data.stop not in ["battle","rescue","reward"] or data.endless or data.fitting: return false
+	if data.stop not in ["battle","rescue","reward"]: return false
 	if data.wave<=0 or data.before.is_empty() or not data.p.lock_layers or data.p.pieces.size()!=18: return false
 	if data.get("rewards") is not Array or data.rewards.size()!=(3 if data.stop=="reward" else 0): return false
-	if data.plan.get("endless") is not int or data.plan.endless<0 or (data.wave<15 and data.plan.endless>0): return false
-	var number: int = data.wave+data.plan.endless
+	if data.plan.get("expedition_offset") is not int or data.plan.expedition_offset<0 or (data.wave<15 and data.plan.expedition_offset>0): return false
+	var number: int = data.wave+data.plan.expedition_offset
 	var p := P.new()
 	p.layers = data.p.layers
 	p.pieces = data.p.pieces

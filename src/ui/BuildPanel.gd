@@ -2,7 +2,6 @@ extends Control
 
 const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
-const Hints := preload("res://src/ui/CombatHints.gd")
 const CHANGE := Rect2(461,900,536,69)
 var practice := preload("res://src/training/PracticeReadout.gd").new()
 const CampaignText := preload("res://src/ui/CampaignText.gd")
@@ -13,8 +12,8 @@ const P := Run.P
 const Chart := preload("StarChart.gd")
 const Dial := preload("DefenseDial.gd")
 const L := Chart.L
-const Port := preload("PortConsole.gd")
-var controls := Port.new()
+const Glass := preload("port/OpticalDesk.gd")
+var glass := Glass.new()
 const Text := preload("EffectText.gd")
 const Effects := preload("PactEffects.gd")
 const ICONS := preload("res://src/render/FactionBadges.gd").BADGES
@@ -28,7 +27,6 @@ const R := Vector2.RIGHT
 const D := Vector2.DOWN
 const PACT := 18
 const SHIP := Vector2(242,417)
-const BOX := Rect2(98,70,1724,940)
 const BUTTONS := [Rect2(1079,900,323,69),Rect2(1422,900,334,69),Rect2(164,900,260,69)]
 var flow: Control
 var run: Run
@@ -46,8 +44,13 @@ var offset: Vector2:
 var refresh := 0.0
 
 func _ready() -> void:
+	glass.mount(self)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	model.showroom = true
+	var film := ShaderMaterial.new()
+	film.shader = preload("bridge/hull.gdshader")
+	film.set_shader_parameter("schematic",.9)
+	model.material = film
 	add_child(model)
 	model.set_process(false)
 	model.scale = Vector2.ONE*1.92
@@ -60,10 +63,8 @@ func _layout() -> void:
 	model.set_preview(0.0,0.0)
 
 func open() -> void:
+	if not flow.wave_cue.clearing: flow.wave_cue.finish()
 	run = flow.lab.campaign
-	if run and run.rush:
-		run = null
-		return
 	p = run.p if run else flow.lab.duel.pacts
 	factions.clear()
 	cargo.clear()
@@ -82,6 +83,9 @@ func open() -> void:
 	focus = PACT+factions.front() if factions else (-1 if entries.is_empty() else entries.front())
 	choice = 0
 	pointer = Vector2.INF
+	glass.sky.visible = flow.lab.halted
+	if glass.sky.visible: glass.begin(flow.bridge,flow.lab.steady,flow.lab.economy)
+	else: glass.steady = true
 	model.visible = not flow.lab.training or factions.is_empty()
 	_layout()
 	show()
@@ -99,7 +103,11 @@ func close() -> void:
 	flow.queue_redraw()
 
 func _process(dt: float) -> void:
-	if not visible or not flow.coop.visible: return
+	if not visible or flow.settings.visible: return
+	if glass.sky.visible:
+		glass.advance(dt)
+		return
+	if not flow.coop.visible: return
 	# A multiplayer room can still advance counters behind the manifest.
 	refresh -= dt
 	if refresh<=0:
@@ -132,7 +140,11 @@ func _entry(i: int) -> Rect2:
 	if i<8: return Rect2(435+290*(i%2),225+103*(i/2),277,92)
 	if i<PACT: return Rect2(342+cargo.find(i)*66,636,62,80)
 	var k := factions.find(i-PACT)
-	if factions.size()<=8: return Rect2(1062,222+61*k,697,61)
+	if factions.size()<=8:
+		var step := minf(105.,472./maxi(factions.size(),1))
+		var y := 227.+k*step
+		var drift := 51.*cos(k*PI/maxi(1,factions.size()-1))
+		return Rect2(1116.+drift,y+minf(111.,(464.-factions.size()*step)*.5),634.-drift,step)
 	var rows := (factions.size()+1)/2
 	return Rect2(1055+368*(k/rows),220+54*(k%rows),343,54)
 
@@ -183,7 +195,7 @@ func _step(delta: int) -> void:
 	if entries: focus = entries[posmod(entries.find(focus)+delta,entries.size())]
 
 func _label(x: float,y: float,s: String,pt := 24,ink := WHITE,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,Port.Type.display() if pt>=27 else Port.Type.body(),Vector2(x,y),s,align,w,pt,ink)
+	L.draw(self,Glass.Face.display() if pt>=27 else Glass.Face.body(),Vector2(x,y),s,align,w,pt,ink)
 
 func _icon(t: int,center: Vector2,side: int,ink: Color) -> void:
 	draw_texture_rect(ICONS[t],Rect2(center-Vector2.ONE*side*0.5,Vector2.ONE*side),false,ink)
@@ -194,13 +206,14 @@ func _source() -> String:
 	var route: String = Run.Voyage.ROUTES[run.mode]
 	if run.cooperative and run.mode==Run.Mode.STANDARD: route = Msg.build_panel_co_op_voyage
 	var stage := L.msg("build_panel_wave")%run.wave
-	if run.survival: stage = L.msg("build_panel_wave")%Run.Survival.wave(run)
-	elif run.fitting: stage = L.msg("build_panel_endless_prep")
-	elif run.endless and run.voyage: stage = L.msg("build_panel_endless")%run.voyage.endless
+	if run.rush: stage = L.msg("mode_panel_streak")%run.rush.cleared
+	elif run.survival: stage = L.msg("build_panel_wave")%Run.Survival.wave(run)
 	return L.t(route)+"    /    "+stage
 
 func _header() -> void:
-	_label(163,141,Msg.build_panel_ship_loadout,43)
+	glass.title(Vector2(163,133),Msg.build_panel_ship_loadout,47,282. if L.english else 219.)
+	glass.beam(Vector2(165.,162.),Vector2(1770.,162.),1.5,Color(glass.ICE,.46),Color(glass.ICE,.0))
+	glass.spark(Vector2(165.,162.),glass.ICE,.81)
 	_label(463 if L.english else 393,134,_source(),24,MINT,673)
 	if flow.coop.visible:
 		var room: Variant = flow.coop.party.room
@@ -208,13 +221,13 @@ func _header() -> void:
 		var handle_text: String = room.s.pilots[flow.coop.me].name
 		draw_string(Chart.FONT,Vector2(1110,136),handle_text,HORIZONTAL_ALIGNMENT_RIGHT,375,L.fitted(Chart.FONT,handle_text,375,25),DIM)
 		if room.s.stage=="boss" and room.reserve():
-			Dial.draw(self,Vector2(1529,137),time,room.reserve())
+			Dial.draw(self,Vector2(1529,137),time,room.reserve(),1.,0,true)
 		elif time>0:
 			var t := ceili(time/1000.0)
 			_label(1580,138,"%02d:%02d"%[t/60,t%60],30,GOLD,176,HORIZONTAL_ALIGNMENT_RIGHT)
 	elif flow.lab.halted:
 		if run and run.uses_defense():
-			Dial.draw(self,Vector2(1310,137),run.clock_left(flow.lab.tick),run.final_reserve,1.0,run.defense)
+			Dial.draw(self,Vector2(1310,137),run.clock_left(flow.lab.tick),run.final_reserve,1.0,run.defense,true)
 		_label(1434,138,Msg.pilot_flow_paused,29,GOLD,321,HORIZONTAL_ALIGNMENT_RIGHT)
 	if not flow.lab.training:
 		var amount := entries.size()-cargo.size()-factions.size()
@@ -222,7 +235,7 @@ func _header() -> void:
 		_label(847,209,"%d  /  8"%amount,25,MINT,150,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label(1064,209,Msg.build_panel_active_factions,26)
 	_label(1576,209,str(factions.size()),25,MINT,180,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(1030,185),Vector2(1030,703),LINE,1.5,true)
+	glass.beam(Vector2(1030,185),Vector2(1030,703),1.3,Color(glass.ICE,.22),Color(glass.ICE,0.))
 
 func _rig() -> void:
 	if flow.lab.training:
@@ -230,12 +243,7 @@ func _rig() -> void:
 		else: practice.meter(self,flow.lab.duel.meter,flow.lab.hits)
 		_stats(164,684,837)
 		return
-	Chart.glow(self,SHIP,Vector2(171,195),Color(MINT,0.15))
-	for i in 24:
-		var a := i*TAU/24
-		var ray := Vector2.from_angle(a)
-		draw_line(SHIP+ray*94,SHIP+ray*(104 if i%6==0 else 98),LINE,1.5,true)
-		if i%6==0: draw_arc(SHIP,87,a+0.07,a+PI*0.5-0.07,26,LINE,1.6,true)
+	glass.sight(SHIP,91.,glass.ICE,-.73+.12*glass.time)
 	for part in 4:
 		var y := 271+103*part
 		var ink := DIM if not run or (not run.at(2*part) and not run.at(2*part+1)) else MINT
@@ -253,7 +261,7 @@ func _rig() -> void:
 			var n := run.at(i)
 			var center := box.get_center()
 			var counted := run.counts_growth(n)
-			var ink := GOLD if run.slots[i].elite else MINT
+			var ink := GOLD if _elite(i) else MINT
 			if i==focus: Chart.glow(self,center,Vector2(66,48),Color(ink,0.4))
 			art.paint(self,offset,n,center-D*13 if counted else center,49 if counted else 58,[])
 			if counted:
@@ -270,13 +278,16 @@ func _stats(x: float,y: float,w: float) -> void:
 		_label(a+123,y,Effects.points([p.armor,p.shield,p.fuel][j]),25,[WHITE,MINT,Color("96c5ff")][j],span-123,HORIZONTAL_ALIGNMENT_RIGHT)
 		if j<2: draw_line(Vector2(a+span+23,y-24),Vector2(a+span+23,y+6),LINE,1.3,true)
 
+func _elite(slot: int) -> bool:
+	return run.slots[slot].elite or (run.rush and slot in run.events.get("temporary",[]))
+
 func _status(slot: int,n: int) -> String:
 	if not run.owns_slot(slot): return Msg.build_panel_dupe if run.has(n) else Msg.training_desk_inactive
 	if not run.effect_enabled(n): return L.fmt(Msg.build_panel_fit_in_slot,[Run.PART[Run.EFFECT_SLOT[n]]])
 	var card: Dictionary = Run.DATA[n]
-	if (run.fitting or run.endless) and not run.survival and card.kind in [Msg.modules_trade,Msg.modules_stacks,Msg.modules_utility]: return Msg.build_panel_faction_bonuses_remain
+	if run.rush and card.kind in [Msg.modules_trade,Msg.modules_stacks,Msg.modules_utility]: return Msg.build_panel_faction_bonuses_remain
 	var s := L.msg("build_panel_tier")%L.ROMAN[card.tier]
-	if run.slots[slot].elite: s += "   "+L.msg("build_panel_elite")
+	if _elite(slot): s += "   "+L.msg("build_panel_elite")
 	return s
 
 func _ratio(n: int) -> String:
@@ -302,15 +313,13 @@ func _module(slot: int) -> void:
 	var at := b.position
 	var n := run.at(slot) if run else 0
 	if not n:
-		Chart.plate(self,b,Color("0b131a"),Color("2c3a43"),10)
 		var hub := b.get_center()
 		for leg: Vector2 in [D,R]: draw_line(hub-leg*10,hub+leg*10,LINE,2,true)
 		return
 	var online := run.owns_slot(slot) and run.effect_enabled(n)
-	var ink := GOLD if run.slots[slot].elite else MINT
+	var ink := GOLD if _elite(slot) else MINT
 	var hot := slot==focus
-	Chart.plate(self,b,Color("213541") if hot else Color("17252e"),ink if hot else LINE,10)
-	if hot: draw_line(at+R*10,at+R*85,ink,3,true)
+	if hot: glass.channel(b,ink,true,false)
 	art.paint(self,offset,n,at+Vector2(46,46),76,[])
 	_label(at.x+94,at.y+39,Run.DATA[n].name,25,WHITE if online else DIM,176)
 	if run.owns_slot(slot) and run.counts_growth(n):
@@ -328,7 +337,6 @@ func _factions() -> void:
 			var pt := origin+R*(i-2.5)*86
 			_icon(i,pt,65,Color(DIM,0.27))
 		_label(1062,529,Msg.build_panel_no_active_factions,25,DIM,697,HORIZONTAL_ALIGNMENT_CENTER)
-		if flow.lab.training: _label(1062,584,Msg.build_panel_choose_factions_and_stacks_in_loadout,22,MINT,697,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var compact := factions.size()>8
 	for t in factions:
@@ -336,19 +344,23 @@ func _factions() -> void:
 		var box := _entry(PACT+t)
 		var a := box.position+D*(box.size.y*0.5)
 		var hot := focus==PACT+t
+		var radius := 20. if compact else minf(38.,box.size.y*.39)
+		var badge := a+R*(28 if compact else 43)
 		if hot:
-			draw_rect(box,Color(ink,0.103))
-			draw_line(box.position,box.position+D*box.size.y,ink,3)
-		if not hot: draw_line(box.end-R*box.size.x,box.end,Color(LINE,0.59),1.1,true)
-		_icon(t,a+R*(28 if compact else 38),41 if compact else 49,ink)
-		var start := 55 if compact else 83
-		_label(a.x+start,a.y+9,P.NAMES[t],23 if compact else 26,WHITE,153 if compact else 271)
+			glass.beam(badge,badge+R*(box.size.x-53.),box.size.y*.77,Color(ink,.145),Color(ink,0.))
+			glass.halo(badge,radius*2.61,radius*2.61,Color(ink,.21))
+			glass.arc(badge,radius+4.,2.52,4.23,ink,2.4)
+			glass.spark(badge+Vector2.from_angle(2.52)*(radius+4.),ink,.75)
+		glass.arc(badge,radius,0.,TAU,Color(ink,.87 if hot else .44))
+		glass.badge(t,badge,radius*1.41)
+		var start := 59 if compact else 106
+		_label(a.x+start,a.y+9,P.NAMES[t],23 if compact else 26,WHITE,145 if compact else 180)
 		if p.effect_advanced(t):
-			var pin := a+R*(216 if compact else 363)
+			var pin := a+R*(216 if compact else 302)
 			for shift: int in [-4,4]:
 				var peak := pin+D*(shift-3)
 				draw_polyline(PackedVector2Array([peak+Vector2(-9,6),peak,peak+Vector2(9,6)]),GOLD,2.8,true)
-			if not compact: _label(pin.x+22,a.y+8,Msg.training_desk_upgraded,22,GOLD,154)
+			if not compact: _label(pin.x+23,a.y+8,Msg.training_desk_upgraded,22,GOLD,118)
 		if t not in [P.SEAT,P.SOLO]:
 			var w := 98 if compact else 146
 			var stacks := p.effect_layers(t)
@@ -358,7 +370,7 @@ func _factions() -> void:
 func _details() -> void:
 	var b := Rect2(162,725,1594,144)
 	if focus<0:
-		Chart.plate(self,b,Color("131f27"),LINE,12)
+		glass.channel(b,glass.ICE,true,false)
 		_label(201,808,Msg.build_panel_stock_ship,30)
 		_label(636,805,Msg.build_panel_gun_damage,25,DIM,208)
 		_label(877,805,Effects.points(p.base),28,MINT)
@@ -367,8 +379,8 @@ func _details() -> void:
 		return
 	var pact := focus>=PACT
 	var t := focus-PACT
-	var ink := Color(Text.ACCENT[t]) if pact else (GOLD if run.slots[focus].elite else MINT)
-	Chart.plate(self,b,Color("111c24").lerp(ink,0.042),Color(ink,0.36),11)
+	var ink := Color(Text.ACCENT[t]) if pact else (GOLD if _elite(focus) else MINT)
+	glass.beam(b.position,b.position+R*b.size.x,1.45,Color(ink,.52),Color(ink,0.))
 	var icon := Vector2(245,797)
 	Chart.glow(self,icon,Vector2(117,89),Color(ink,0.17))
 	var title: String
@@ -376,7 +388,8 @@ func _details() -> void:
 	var body: String
 	var row := 790
 	if pact:
-		_icon(t,icon,92,ink)
+		glass.sight(icon,55.,ink,-.41-.07*glass.time)
+		glass.badge(t,icon,79.)
 		title = P.NAMES[t]
 		rank = L.t(Msg.training_desk_upgraded if p.effect_advanced(t) else Msg.training_desk_active)
 		if t not in [P.SEAT,P.SOLO]: rank += "     "+L.msg("build_panel_stacks")%p.effect_layers(t)
@@ -390,7 +403,7 @@ func _details() -> void:
 		art.paint(self,offset,n,icon,109,[])
 		title = card.name
 		rank = _status(focus,n)
-		body = L.effect(n,run.slots[focus].elite)
+		body = L.effect(n,_elite(focus))
 		if run.owns_slot(focus) and run.counts_growth(n):
 			_label(324,763,rank,20,ink,316)
 			rank = CampaignText.trigger_status(run,n)
@@ -408,39 +421,40 @@ func _details() -> void:
 		Text.amounts(self,line,s,pt,WHITE,ink)
 		line.y += pt+10
 
+func _command(box: Rect2,label: String,lit: bool,kind: String) -> void:
+	var hue := glass.GOLD if kind=="resume" else glass.ICE
+	var tone := hue if lit else glass.PALE
+	glass.channel(box,hue,lit,box.has_point(pointer))
+	var at := box.position+Vector2(45,35)
+	if kind=="settings": Chart.sliders(self,at,tone)
+	elif kind=="resume": glass.arrow(at,tone)
+	else: glass.seal(at,"exit",tone)
+	glass.title(at+Vector2(38.,9.),label,26,box.size.x-89.,WHITE if lit else glass.PALE)
+
 func _footer() -> void:
-	controls.c = self
-	var tip := ""
-	if flow.lab.halted:
-		if run and not flow.lab.pilot and flow.lab.sector:
-			var field: Variant = flow.lab.sector
-			tip = field.boss.regalia.tip if field.boss and field.boss.regalia.left>0 else Hints.describe(field)
-		if run and flow.session.warning()!="": tip = flow.session.warning()
-		if tip: _label(453,943,tip,L.fitted(Port.Type.body(),L.t(tip),596,21),GOLD,597)
+	if flow.lab.halted and run:
+		var warning: String = flow.session.warning()
+		if warning: glass.write(Vector2(453.,943.),warning,21,597.,GOLD)
 	if flow.lab.training:
-		controls.command(CHANGE,L.msg("build_panel_end_drill_and_change_loadout"),false,CHANGE.has_point(pointer),WHITE,24)
-	var saved := Msg.pilot_flow_save_exit_to_title if run else Msg.pilot_flow_return
-	if flow.coop.visible: saved = Msg.relay_console_leave_room
+		_command(CHANGE,Msg.build_panel_end_drill_and_change_loadout,CHANGE.has_point(pointer),"resume")
+	var saved := Msg.pilot_flow_save_exit_to_title if run else Msg.ban_panel_bridge
+	if run and run.rush and run.rush.practice: saved = Msg.pilot_flow_end_practice
+	elif flow.coop.visible: saved = Msg.relay_console_leave_room
 	elif flow.dock.visible: saved = Msg.build_panel_exit_run
 	var back := Msg.pilot_flow_resume if flow.lab.halted else Msg.relay_console_back
 	if flow.modes.visible: back = Msg.build_panel_back_to_supplies
-	var labels := [back,saved]
+	var labels := [back,saved,Msg.menu_settings]
 	for i in _buttons():
-		var box: Rect2 = BUTTONS[i]
-		var lit := i==choice
-		if i==2:
-			var tint := Port.FROST if lit else DIM
-			controls.key(box,Port.ACTIVE,lit,box.has_point(pointer))
-			Chart.sliders(self,box.position+Vector2(59,35),tint)
-			_label(box.position.x+88,944,Msg.menu_settings,26,tint,box.size.x-112,HORIZONTAL_ALIGNMENT_CENTER)
-		else:
-			controls.command(box,L.t(labels[i]),i==0,lit,DIM)
+		_command(BUTTONS[i],labels[i],i==choice,["resume","exit","settings"][i])
 
 func _draw() -> void:
 	if not visible: return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("030b13ce"))
-	draw_set_transform(offset)
-	Chart.console(self,BOX,96)
+	if glass.sky.visible: glass.screen()
+	else:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("020a15f0"))
+		draw_set_transform(offset)
+		glass.halo(Vector2(257.,440.),1260.,1090.,Color("21557854"))
+		glass.halo(Vector2(1377.,388.),1662.,951.,Color("17456634"))
 	_header()
 	_rig()
 	_factions()

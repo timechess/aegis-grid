@@ -127,7 +127,7 @@ func assignment() -> Array:
 	return a
 
 func remote(n: int, local: int) -> int:
-	if r.strategy!=S.REMOTE or r.endless or r.fitting: return local
+	if r.strategy!=S.REMOTE: return local
 	var a := assignment()
 	if a.size()==2 and r.owns_slot(a[0]) and r.owns_slot(a[1]):
 		if r.at(a[0])==n: return a[1]

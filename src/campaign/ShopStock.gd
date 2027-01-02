@@ -31,8 +31,8 @@ static func supply(n: int) -> int:
 # Bans control supply only. A minor never disappears from a surviving card.
 # Each printed card has at most one major. All-minor cards need one open tag.
 static func blocked_by(n: int, restrictions: Array) -> Array:
-	if n==TRANSFER: return []
 	var printed_tags: Array = DATA[n].tags
+	if printed_tags.is_empty(): return []
 	if printed_tags[0]<6:
 		return [printed_tags[0]] if printed_tags[0] in restrictions else []
 	for t: int in printed_tags:

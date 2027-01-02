@@ -171,6 +171,13 @@ func _process(_dt: float) -> bool:
 			elif now-started>=LocalList.STALE/2: finish("missing withdrawal")
 		6:
 			if a.state.stage!="battle" or b.state.stage!="battle": return false
+			# Both pilots must finish the synchronized departure before the first salvo.
+			if a.party.room.departure_left()>0 or b.party.room.departure_left()>0:
+				for ui: Session in [a,b]:
+					if ui.party.room.departure_left()<=0: continue
+					ui.lab._physics_process(1.0/60)
+					if ui.lab.tick!=0: return fail("combat advanced in transit")
+				return false
 			for ui: Session in [a,b]:
 				if not ui.lab.pilot or ui.lab.current_plan.mode!=Session.Run.Mode.AUTO: return fail("missing pilot")
 				# The only launch inputs here are the two players' ready votes.

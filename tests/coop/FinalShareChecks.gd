@@ -387,11 +387,14 @@ func interface() -> void:
 	var panel := lab.flow.builds
 	lab.flow.wave_cue.enter(lab.sector.voyage,false)
 	event.keycode = KEY_ESCAPE
-	ui.handle(event)
+	lab.flow.handle(event)
+	lab.set_halt(true)
+	check(not lab.halted and not lab.waiting and not ui.party.paused,"local pause requests cannot freeze a shared boss")
 	check(panel.visible and not lab.flow.wave_cue.visible and not lab.flow.gate.visible,"opening the manifest clears launch overlays")
 	check(P.WAVE in panel.factions and P.VOLLEY in panel.factions and panel.p.effect_layers(P.VOLLEY)==125,"in-flight loadout includes shared stacks")
 	check(panel.p.effect_advanced(P.WAVE) and panel.p.effect_layers(P.WAVE)==129 and panel.p.layers[P.WAVE]==15,"shared tier does not change the personal bank")
-	panel.close()
+	lab.flow.handle(event)
+	check(not panel.visible and not ui.hands_off() and not lab.halted,"Escape releases the manifest without pausing the shared boss")
 	var field := lab.sector
 	var remaining := r.remaining()
 	var hp: int = r.s.core.hp
@@ -438,6 +441,38 @@ func interface() -> void:
 	field.armor -= 1
 	ui._return_if_due()
 	check(field.armor==field.pacts.armor-1,"same snapshot cannot heal twice")
+
+	# Resolving this ship's final build is local. Another pilot closing the
+	# room must not answer the archive question or return us to the title.
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	var s := lab.flow.session
+	for i in s.Archive.TRIAL_CAPACITY:
+		var row := Build.victory(i%6)
+		row.run_id = "crew-old-"+str(i)
+		s.archive.records.append(row)
+	s.collect_trial_builds()
+	var library := s.profile(Run.Mode.RUSH)
+	var prior := library.trial_slots.duplicate()
+	lab.campaign.strategy = r.s.pilots[1].strategy
+	for i in 5:
+		if r.s.stage=="boss": check(act(r,2,"combat",[enemies(r,2),false,r.s.core.phase,r.s.core.cap,{}]),"teammate finishes the last boss")
+	check(r.s.stage=="end" and r.s.win,"crew victory")
+	ui._transition()
+	var decision := lab.flow.clearance
+	check(not lab.flow.clear_pending() and ui.defeating and s.incoming_trial.get("team",false),"crew reward waits for the finale")
+	ui._finish_defeat()
+	lab.flow._process(.05)
+	check(decision.visible and ui.visible and not lab.flow.bridge.visible,"crew result asks for a local replacement")
+	ui.party.closed = true
+	ui._process(.05)
+	check(ui.visible and decision.visible and library.trial_slots==prior,"closing the room does not choose for the pilot")
+	event.keycode = KEY_ENTER
+	lab._input(event)
+	lab._input(event)
+	for i in 4: lab.flow._process(.1)
+	check(not decision.visible and library.trial_slots[0]=="crew-"+r.s.id and library.retired_trials.has(prior[0]),"one crew victory occupies exactly the selected slot")
+	ui._process(.05)
+	check(not ui.visible and not decision.visible and lab.flow.bridge.visible,"dismiss the closed room after the decision")
 	await lab.audio.shutdown()
 
 func _ready() -> void:

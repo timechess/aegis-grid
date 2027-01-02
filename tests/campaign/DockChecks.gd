@@ -48,13 +48,13 @@ func check_bans() -> void:
 	check(103 not in example.blocked and example.available_tags(103)==[2,16],"all remaining tags survive")
 	check(157 in example.blocked and 157 in example.excluded[7] and 157 in example.excluded[8],"all-minor card with no open tags")
 	check(example.available_tags(113)==[8,10],"pure minor keeps restricted tag when another remains open")
-	check(4 in example.blocked and example.available_tags(10)==[3,9],"minor-only order is banned but an open Etch chassis remains available")
+	check(4 not in example.blocked and example.available_tags(4).is_empty() and example.available_tags(10)==[3,9],"Star Chart is independent of its former minor")
 	check(11 in example.excluded[4],"major alone blocked")
 	check(example.available_tags(85)==[0,6] and 13 not in example.blocked,"major permits its only minor")
 	var stock := example.faction_stock(8)
 	check(113 in stock[Run.DATA[113].tier-1] and 121 not in stock[5],"restricted secondary keeps dual-tag stock but not transfers")
 	example.pool[85] = 0
-	check(85 not in example.faction_stock(0)[Run.DATA[85].tier-1] and 121 in example.faction_stock(0)[5],"exhausted models drop out, allowed random transfer is listed")
+	check(85 not in example.faction_stock(0)[Run.DATA[85].tier-1] and 121 not in example.faction_stock(0)[5],"exhausted models and unassigned certificates stay off protocol charts")
 	example.offers.append(85)
 	check(85 in example.faction_stock(0)[Run.DATA[85].tier-1],"the shelf can return its last copy")
 	for i in 4: example.slots[i] = example.card([65,85,1,2][i])
@@ -73,7 +73,7 @@ func check_bans() -> void:
 		var invalid := 0
 		for n: int in Run.DATA:
 			var tags: Array = Run.DATA[n].tags
-			var allowed: bool = n==Run.TRANSFER or (tags[0] not in initial if tags[0]<6 else tags.any(func(t: int) -> bool: return t not in initial))
+			var allowed: bool = tags.is_empty() or (tags[0] not in initial if tags[0]<6 else tags.any(func(t: int) -> bool: return t not in initial))
 			if (n not in run.blocked)!=allowed: invalid += 1
 		check(invalid==0,"eligibility")
 		for tier in range(1,7):
@@ -150,6 +150,17 @@ func check_thaw_hint() -> void:
 	light._process(0.06)
 	light._process(1.0)
 	check(not light.thawing() and shown[0]==1,"a stationary pointer receives the freeze hint once")
+	light.market.reset(true)
+	light._process(.23)
+	var frost := light.market.frost(5,6)
+	check(frost>light.market.frost(0,6) and frost<1.,"a quiet shelf freezes from the command side")
+	light.market.reset(false)
+	check(is_equal_approx(light.market.frost(5,6),frost),"reversing a partial freeze keeps the glass continuous")
+	light._process(.65)
+	check(is_zero_approx(light.market.frost(5,6)),"the last sheet clears")
+	light.market.reset(true)
+	light._process(.61)
+	check(is_equal_approx(light.market.frost(0,6),1.),"the whole row locks even with no purchases in flight")
 	light.begin(false,true)
 	light.market.reset(false)
 	check(not light.thawing(),"reduced motion does not wait for a disabled animation")
@@ -172,7 +183,7 @@ func _ready() -> void:
 	check_card_copy(ui)
 	await check_hangar(ui,r)
 	await check_strategy_keys(ui,r)
-	check_dispatch(ui,r)
+	check_module_actions(ui,r)
 	await check_choices(ui,r)
 	await check_purchase(ui,r)
 	check_drag_drop(ui,r)
@@ -186,6 +197,7 @@ func _ready() -> void:
 	check_combat_loadouts(ui)
 	check_stack_values()
 	check_packed_cargo()
+	await check_port_actions(ui)
 	await lab.audio.shutdown()
 	lab.queue_free()
 	await get_tree().process_frame
@@ -196,10 +208,13 @@ func check_card_copy(ui: Dock) -> void:
 	var digits := RegEx.create_from_string("[0-9]+(?:\\.[0-9]+)?")
 	var missing := ""
 	var chs := "全部收起未激活当前效果再次点击购买拖动货舱插件装入舰体首档效果"
-	# Baseline clearance depends only on font size, not card, locale or count.
-	for sz in range(16,26):
-		check(ui.choice_baseline(sz)-ui.FONT.get_ascent(sz)>=ui.CHOICE_BADGE_Y+ui.CHOICE_BADGE_SIZE+20,"badge gap at %d pt"%sz)
-	check(ui.choice_hit(0,1).size==ui.choice_hit(0,2).size and ui.choice_inset(1)==ui.choice_inset(2),"single and paired choices share a width")
+	for count in range(1,6):
+		var previous := Rect2()
+		for i in count:
+			var box := ui.choice_hit(i,count)
+			check(not box.intersects(previous) and box.end.y<ui.award.STRIP and box.end.x<1920 and box.position.x>0,"choice clears the effect strip and adjacent modules")
+			previous = box
+	check(ui.choice_hit(0,1).size==ui.choice_hit(0,2).size,"single and paired choices share a width")
 	for id: int in Run.DATA:
 		var d: Dictionary = Run.DATA[id]
 		chs += d.name+d.story+d.normal+d.elite+EffectText.rule_text(id)+EffectText.limits(d)
@@ -231,18 +246,12 @@ func check_card_copy(ui: Dock) -> void:
 			check(EffectText.text_width(limits,21)<=289,"relay reward limit %d EN %s"%[id,english])
 			for elite: bool in [false,true]:
 				check(EffectText.text_width(EffectText.limits(d,-1,elite),18)<=277,"compare limit %d elite %s EN %s"%[id,elite,english])
-			for cols in range(2,6):
-				var span_x := ui.choice_hit(0,cols).size.x-2*ui.choice_inset(cols)
-				var sz := ui.choice_size(cols,id)
-				var baseline := ui.choice_baseline(sz)
-				var end := ui.effect_text(0,baseline,span_x,id,false,sz,true)
-				check(end-sz-17+ui.FONT.get_descent(sz)<=684,"choice %d columns %d EN %s"%[id,cols,english])
-				# Wide choices share one footer line. Narrow choices stack the two labels.
-				var footer := EffectText.text_width(limits,20)
-				if usage:
-					var used := EffectText.text_width(usage,20)
-					footer = used+16+footer if cols<=3 else maxf(used,EffectText.text_width(limits,18))
-				check(footer<=span_x,"choice footer %d columns %d EN %s"%[id,cols,english])
+			var sz := ui.award.brief_size(id)
+			var width := ui.award.BRIEF_WIDTH
+			var rows := EffectText.effect_lines(Lab.L.effect(id),width,sz)
+			check(rows.size()<=3,"focused effect fits %d EN %s"%[id,english])
+			for line in rows: check(EffectText.text_width(line,sz)<=width+2,"focused effect width %d EN %s"%[id,english])
+			check(EffectText.text_width(limits,22)<=1000 and EffectText.text_width(usage,22)<=1000,"focused footer fits %d EN %s"%[id,english])
 		Lab.L.english = false
 	for term: String in EffectText.TERMS:
 		chs += term+EffectText.TERMS[term]
@@ -264,14 +273,21 @@ func check_card_copy(ui: Dock) -> void:
 
 func check_hangar(ui: Dock,r: Run) -> void:
 	check(ui.arrival.visible and ui.arrival.funds==r.p.funds,"initial arrival")
-	check(ui.ship.get_script()==preload("res://src/render/Starfighter.gd") and ui.ship.showroom,"dock uses the detailed menu starfighter")
-	var mooring := ui.PortFX.CENTER+Vector2(0,8)
-	var span := ui.ship.scale*Vector2(46,46)
-	check(mooring.x-span.x>ui.slot_rect(1).end.x and mooring.x+span.x<ui.slot_rect(2).position.x,"wing tips clear both pairs of mounts")
-	check(mooring.y-span.y>95 and mooring.y+span.y<445,"hull fits between the header and hold")
+	check(ui.ship.model.get_script()==preload("res://src/render/Starfighter.gd") and ui.ship.model.showroom,"project the same detailed menu starfighter")
+	var mooring := ui.arrival.BERTH
+	check(ui.arrival.PARKED.x*82.>660. and mooring.x>ui.size.x*.35,"the ship is the primary subject")
+	ui.arrival._process(ui.arrival.duration*.736)
+	check(ui.arrival.coat>0. and ui.arrival.coat<1. and not ui.arrival.seat,"physical hull becomes a projection before input appears")
+	ui.arrival.finish()
+	for part in 4:
+		var at := ui.ship.anchor(part)-ui.offset
+		check(at.y>95. and at.y<ui.Layout.HOLD.position.y and at.x>349. and at.x<1450.,"actual hull attachment inside the projection field")
+		for slot in 18:
+			check(not ui.slot_rect(slot).has_point(at),"hull anchor clear of item buttons")
 	for i in 18:
 		var socket := ui.slot_rect(i)
 		for j in i: check(not socket.intersects(ui.slot_rect(j)),"mounts have independent hit targets")
+		if i<8: continue # Mounts are only interactive with the shop folded or during a drag.
 		for count_: int in [4,5,6]:
 			for col in count_:
 				check(not socket.intersects(ui.offer_rect(col,count_)),"working across the supply rail must not trigger refits")
@@ -302,15 +318,22 @@ func check_strategy_keys(ui: Dock,r: Run) -> void:
 			await paint()
 			check(ui.key_at(ui.orders.BAR.get_center())=="strategy","strategy badge opens the order sheet")
 			save_frame(name_+"-port")
-			ui.execute("exit" if paid else "dispatch")
+			check(ui.key_at(ui.Layout.PROTOCOLS.get_center())=="bans","the header control only opens this run’s restrictions")
+			if not paid:
+				ui.selected = 8
+				ui.queue_redraw()
+				await paint()
+				var command := ui.readout.action_rect(ui.readout.cargo_box(8))
+				check(ui.key_at(command.get_center())=="configure 8","cargo panel targets the selected copy")
+			ui.execute("exit" if paid else "configure 8")
 			await paint()
 			if paid:
 				check(ui.key_at(Vector2(790,657))=="title" and ui.key_at(Vector2(1113,657))=="close","leave and stay are distinct exit choices")
 				save_frame(name_+"-exit")
 			else:
-				check(ui.key_at(Vector2(400,300))=="config 18" and ui.key_at(Vector2(1490,300))=="config 18","dispatch row and inset key share a target")
-				check(ui.key_at(Vector2(1490,490)).is_empty(),"a missing order has no active key")
-				save_frame(name_+"-dispatch")
+				check(ui.dialog.module_id==18 and ui.dialog.options.size()==2,"the plugin goes straight to its two options")
+				check(ui.key_at(Vector2(1120,495))=="set 0" and ui.key_at(Vector2(1120,645))=="set 1","each reward has its own target")
+				save_frame(name_+"-reward")
 			ui.execute("close")
 			ui.execute("strategy")
 			ui.execute("order_pick 0")
@@ -355,7 +378,7 @@ func check_strategy_keys(ui: Dock,r: Run) -> void:
 	Lab.L.english = english
 	ui.queue_redraw()
 
-func check_dispatch(ui: Dock,r: Run) -> void:
+func check_module_actions(ui: Dock,r: Run) -> void:
 	var statement := Run.new()
 	ui.r = statement
 	for name_: String in ["拨款","出售","分红","苦难奖励"]: statement.credit(name_,2)
@@ -369,33 +392,33 @@ func check_dispatch(ui: Dock,r: Run) -> void:
 		check(EffectText.text_width(Run.P.NAMES[t]+" +999",20)<=175,"layer receipt width %d"%t)
 	for n: int in ui.DIRECTED:
 		var protocol: Dictionary = Run.DATA[n]
-		check(ui.unavailable(n)=="未持有","absent protocol %d"%n)
+		check(not statement.can_assign(n),"absent module %d"%n)
 		for body: String in [protocol.normal,protocol.elite]:
 			check(EffectText.effect_lines(body,704,21).size()<=3,"dispatch effect height %d"%n)
 		var pos := 10 if protocol.cargo else 0
 		statement.rolls = 1
 		statement.slots[pos] = statement.card(n)
 		statement.rebuild()
-		check(ui.unavailable(n).is_empty(),"enabled protocol %d"%n)
+		check(ui.Dialog.slot_action(statement,pos)=="configure %d"%pos,"active copy controls its target %d"%n)
 		if n==18:
-			ui.execute("config 18")
+			ui.execute("configure 10")
 			var panel := ui.dialog
 			check(panel.kind==ui.Kind.CONFIGURE and panel.module_id==18 and panel.options.size()==2,"dispatch panel retains its source and both targets")
 			check(panel.assigned_index(statement)==0 and panel.options[1].key=="set 1","default order and alternate target")
 			ui.execute(panel.options[1].key)
 			check(statement.config.get(18)==1 and not ui.modal_open() and panel.options.is_empty(),"commit the selected order before discarding dialog state")
-			ui.execute("config 18")
+			ui.execute("configure 10")
 			check(panel.assigned_index(statement)==1,"reopen on the assigned target")
 			ui.execute("set 0")
 			check(not statement.config.has(18),"default order resets the assignment")
 		statement.uses[n] = protocol.cap
 		if n==73:
-			check(ui.unavailable(n).is_empty() and not statement.eligible_economy(n),"can edit the next order without refreshing this dock's allowance")
+			check(statement.can_assign(n) and not statement.eligible_economy(n),"can edit the next order without refreshing this dock's allowance")
 			check("下港" in ui.Forecast.dispatch_status(statement,n),"the assignment is marked for the next visit")
 			statement.wave = 15
-			check(not ui.unavailable(n).is_empty(),"no future orders at the final dock")
+			check(not statement.can_assign(n),"no future orders at the final dock")
 			statement.wave = 0
-		else: check(not ui.unavailable(n).is_empty(),"spent protocol %d"%n)
+		else: check(not statement.can_assign(n),"spent protocol %d"%n)
 		statement.rolls = 0
 		statement.uses.clear()
 		statement.slots[pos] = {}
@@ -415,10 +438,9 @@ func check_choices(ui: Dock,r: Run) -> void:
 	ui.queue_redraw()
 
 func check_purchase(ui: Dock,r: Run) -> void:
-	ui.execute("all")
-	check(ui.faction_order().size()==18,"all factions")
+	check(ui.faction_order(true).size()==18 and ui.faction_order().is_empty(),"an unrestricted catalogue never expands the empty active list")
 	await paint()
-	ui.execute("all")
+	check(not ui.zones.any(func(z: Array) -> bool: return z[1]=="all"),"no duplicate catalogue toggle above the protocol rail")
 	check(r.wave==1 and r.p.funds==4 and r.offers.size()==4,"initial")
 	# This interaction specifically exercises a draggable module.
 	r.replace_offer(0,1)
@@ -485,7 +507,7 @@ func check_return(ui: Dock,r: Run) -> void:
 	ui.execute("offer 1")
 	check(ui.armed_id>0 and r.at(8)==0,"refreshed stock needs confirmation")
 	ui.execute("launch")
-	check(lab.fx!=null and lab.stage_id==1 and lab.flow.bridge.departing,"first launch")
+	check(lab.fx!=null and lab.stage_id==1 and not lab.flow.bridge.departing,"first launch uses the dock camera")
 	preload("res://tests/presentation/BridgeDriver.gd").key(lab,KEY_SPACE)
 	for i in 240: lab.advance(Z,R,true,Z)
 	for batch in lab.sector.waves.size():
@@ -494,9 +516,11 @@ func check_return(ui: Dock,r: Run) -> void:
 		lab.sector.intro = 0
 		lab.advance(Z,R,false,Z)
 	check(lab.duel.finished,"clear")
-	lab.flow._choose(0)
+	lab._process(lab.feedback.finish_delay+.02)
 	check(ui.arrival.visible and ui.arrival.funds==r.p.funds,"next arrival")
 	ui.arrival._process(2.0)
+	check(ui.arrival.visible and ui.arrival.speed>.8 and ui.arrival.coat==0. and ui.arrival.distance>2200.,"the hull is still physical after two seconds of travel")
+	ui.arrival._process(ui.arrival.duration-2.+.01)
 	check(not ui.arrival.visible,"automatic transition")
 	check(ui.visible and r.wave==2,"return")
 
@@ -730,3 +754,42 @@ func check_packed_cargo() -> void:
 	check(market.slots[0].elite and market.pending[0].choices.size()==3,"triple")
 	check(market.choose(0),"claim a discovery after merging")
 	check(market.pending.is_empty() and market.at(8)>0,"discover")
+
+func check_port_actions(ui: Dock) -> void:
+	var r := Run.new()
+	r.fleet_rng.seed = 159
+	r.stock_rng.seed = 256
+	r.enter()
+	r.p.funds = 10
+	r.offers.assign([146,19,81,121,57,82])
+	for i in 10: r.slots[i+8] = r.card(39)
+	r.slots[0] = r.card(35)
+	r.slots[1] = r.card(44)
+	r.slots[2] = r.card(93)
+	r.rebuild()
+	ui.open(r,true)
+	await paint()
+	ui.execute("offer 0")
+	ui.execute("offer 0")
+	check(ui.armed_id==0 and r.offers[0]==146 and r.p.funds==10,"full hold allows inspection without arming purchase")
+	ui.execute("offer 5")
+	ui.execute("offer 5")
+	check(ui.dialog.kind==ui.Kind.DIRECT and not ui.dialog.options.is_empty(),"instant protocol choice is available at capacity")
+	if ui.dialog.kind==ui.Kind.DIRECT:
+		var cost := r.price(5)
+		ui.execute(ui.dialog.options[0].key)
+		check(r.p.funds==10-cost and r.space()<8,"instant reroll pays once and keeps cargo intact")
+	await paint()
+	if DisplayServer.get_name()=="headless":
+		ui.zones = [[ui.slot_rect(8),"slot 8"],[ui.slot_rect(5),"slot 5"]]
+	else:
+		ui.execute("shop")
+		await paint()
+	for i in 10:
+		drag(ui,ui.slot_rect(8).get_center(),ui.slot_rect(5).get_center())
+		drag(ui,ui.slot_rect(5).get_center(),ui.slot_rect(8).get_center())
+	check(r.at(8)==39 and r.at(5)==0,"consecutive refits keep their hit targets")
+	var proceeds := r.sell_value(8)
+	var cash := r.p.funds
+	drag(ui,ui.slot_rect(8).get_center(),ui.Layout.STORE.get_center())
+	check(r.at(8)==0 and r.p.funds==cash+proceeds,"sell drop credits the exact quote once")

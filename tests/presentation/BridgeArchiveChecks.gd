@@ -152,6 +152,7 @@ func press(id: String) -> void:
 func check_filters() -> void:
 	await frame()
 	if rendered:
+		check(not zone("back").intersects(zone("filter")),"archive filter stays clear of the back button")
 		await press("more")
 		check(panel.detail==1,"read the module log")
 	var saved := lab.preferences.keys.duplicate()

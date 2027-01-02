@@ -17,7 +17,7 @@ const FADE_SECONDS := 1.0
 const MENU_FADE := 1.25
 const BOSS_FADE := 0.80
 
-var grade := 0
+var drive := 0.0
 var rhythm := 0.0
 var lead := 0.0
 var current := -1
@@ -207,8 +207,8 @@ func update_mix(cue: int, delta: float, pulse: bool, dip_db: float, quiet: bool,
 	pulse_db = move_toward(pulse_db,lift if pulse else 0.0,delta*(14 if pulse else 5))
 	var group := active.stream as AudioStreamSynchronized
 	var combat := cue>=Cue.VECTOR
-	rhythm = move_toward(rhythm,2.0 if combat and (grade>=3 or pulse) else 0.0,delta*4)
-	lead = move_toward(lead,2.3 if combat and (grade>=4 or pulse) else 0.0,delta*4)
+	rhythm = move_toward(rhythm,2.0 if combat and (drive>=0.45 or pulse) else 0.0,delta*4)
+	lead = move_toward(lead,2.3 if combat and (drive>=0.75 or pulse) else 0.0,delta*4)
 	focus = move_toward(focus,intensity if cue>=Cue.ARBITER else 0.0,delta*1.4)
 	# Lift the pitched parts above the cannon without adding the same gain
 	# to the bass and kick on Drive and Pulse.
@@ -217,7 +217,7 @@ func update_mix(cue: int, delta: float, pulse: bool, dip_db: float, quiet: bool,
 	group.set_sync_stream_volume(2,rhythm+1.6*focus)
 	group.set_sync_stream_volume(3,pulse_db+1.3*focus)
 	var level := -9.75 if combat else -8.0
-	# Offset part of the added stem energy at high grades and in overdrive.
+	# Offset part of the added stem energy at high speed and in overdrive.
 	# The melodic lift stays audible without drowning the fast cannon.
 	if combat: level -= 0.20*(lead+rhythm)+0.25*pulse_db
 	var incoming := db_to_linear(level-duck_db)*sin(fade*PI/2)

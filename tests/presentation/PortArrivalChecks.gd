@@ -20,12 +20,63 @@ func click(at: Vector2) -> void:
 		event.pressed = down
 		lab.flow.handle(event)
 
+func cancel_press(at: Vector2,repeat := false) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.pressed = true
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.double_click = repeat
+	lab.flow.handle(event)
+	if not repeat: event.position = Vector2(951,861)
+	event.pressed = false
+	lab.flow.handle(event)
+
+func review() -> void:
+	var b := lab.flow.bans
+	var chart := b.chart
+	var r := b.run
+	var restrictions := r.bans.duplicate()
+	check(chart.major.size()==3 and chart.silent.size()==3 and chart.secondary.size()==8 and chart.limited.size()==4,"separate core and partial restrictions")
+	for t in Run.P.NAMES.size():
+		var count := 0
+		for n: int in Run.DATA:
+			if t in r.available_tags(n): count += 1
+		check(b.remaining[t]==count and chart.stock[t].size()==count,"surviving modules for protocol %d"%t)
+		check(chart._point(b,chart.position[t])==t,"each projected protocol has its own hit area")
+	var live := chart.major[0]
+	click(chart.position[live]+b.offset)
+	check(not b.details and chart.pinned==live,"lock the inventory of an open core")
+	Driver.key(lab,KEY_DOWN)
+	check(chart.pinned in chart.secondary,"moving down reaches the open secondary track")
+	Driver.key(lab,KEY_UP)
+	check(chart.pinned==live,"moving up returns to the nearest core")
+	var cut := chart.silent[0]
+	click(chart.position[cut]+b.offset)
+	check(b.details and chart.pinned==cut and not b.remaining[cut],"restricted core opens its own column")
+	Driver.key(lab,KEY_DOWN)
+	check(chart.item==r.excluded[cut].front(),"inspect first restricted item")
+	Driver.key(lab,KEY_UP)
+	check(chart.item==r.excluded[cut].back(),"inspect last restricted item")
+	Driver.key(lab,KEY_TAB)
+	check(not b.details and not chart.item and chart.pinned<0,"leaving the list releases its focus")
+	cancel_press(b.CTA.get_center()+b.offset)
+	check(not b.selecting and r.bans==restrictions and not r.strategy,"releasing outside cannot advance")
+	if not lab.steady:
+		b._process(.1)
+		b._process(.1)
+		Driver.key(lab,KEY_TAB)
+		b._process(.025)
+		Driver.key(lab,KEY_TAB)
+		check(not b.details and b.previous!=b.EXCLUSIONS,"a double switch never paints an unseen sheet at full intensity")
+	else:
+		check(b.previous<0 and not b.is_processing(),"steady mode has no lingering motion")
+
 func parked() -> void:
 	var d := lab.flow.dock
 	var a := d.arrival
 	var pos := a.BERTH+(a.size-a.FRAME)*0.5
 	check(not a.visible and not a.is_processing(),"arrival released input")
-	check(d.ship.position.is_equal_approx(pos) and d.ship.scale.is_equal_approx(a.PARKED) and is_zero_approx(d.ship.rotation),"no transform retained on the fitted hull")
+	check(d.ship.position.is_equal_approx(pos) and d.ship.scale.is_equal_approx(a.PARKED) and is_equal_approx(d.ship.rotation,a.ATTITUDE),"the fitted projection settles at its anchor")
 
 func opening(kind: int,reduced: bool) -> void:
 	var f := lab.flow
@@ -42,23 +93,66 @@ func opening(kind: int,reduced: bool) -> void:
 	var stock := 0
 	for count in b.counts: stock += count
 	check(stock==Run.DATA.size()-r.blocked.size(),"tier counts reflect this draw")
+	review()
 	click(b.TOGGLE.get_center()+b.offset)
 	check(b.details and not b.selecting,"inspect excluded modules")
 	click(b.CTA.get_center()+b.offset)
 	check(b.selecting and not b.details and not r.strategy,"selector follows the detailed view")
 	var p := b.plans
-	var ids := S.candidates([])
+	cancel_press(p.OK.get_center()+b.offset,true)
+	cancel_press(p.OK.get_center()+b.offset)
+	check(b.selecting and not r.strategy and not r.wave,"the advancing double click and a cancelled click cannot commit the first strategy")
+	var ids := p.ids.duplicate()
+	var ordered := ids.duplicate()
+	ordered.sort()
+	check(ordered==S.candidates([]),"every current strategy appears exactly once")
+	check(not p.PASS.intersects(p.OK) and not p.PASS.intersects(b.TOGGLE),"pass, inspect and confirm use separate targets")
+	for i in ids.size():
+		for j in range(i):
+			check(not p.cell(ids[i]).intersects(p.cell(ids[j])),"curved strategy rows have unique click targets %d/%d"%[i,j])
+	var look := InputEventMouseMotion.new()
+	look.position = p.cell(S.REMOTE).get_center()+b.offset
+	f.handle(look)
+	if not reduced:
+		b._process(.034)
+		check(not p.preview and p.focus!=S.REMOTE,"crossing a contact cannot replace the locked strategy")
+		b._process(.06)
+	check(p.preview==S.REMOTE and p.focus!=S.REMOTE,"a settled pointer previews without committing")
+	look.position = p.OK.get_center()+b.offset
+	f.handle(look)
+	check(not p.preview and p.focus==ids[0],"pointing at commit restores the locked strategy")
 	for j in ids.size():
 		var point := p.cell(ids[j]).get_center()
+		check(p._point(point)==ids[j] and not p.cell(ids[j]).intersects(p.OK),"strategy hit area stays off the commit control")
 		click(point+b.offset)
 		check(p.focus==ids[j] and p.serial(ids[j])=="%02d"%(j+1) and not r.strategy,"selectable position %d"%j)
 	Driver.key(lab,KEY_ESCAPE)
 	check(b.visible and not b.selecting and r.bans==draw,"review preserves draw")
 	Driver.key(lab,KEY_ENTER)
 	Driver.key(lab,KEY_RIGHT)
-	check(b.selecting and p.focus==ids[0],"wrap across live strategies")
+	check(b.selecting and p.focus==p.groups[0][-2],"the lowest core wraps horizontally to the nearest active contact")
 	Driver.key(lab,KEY_DOWN)
-	check(p.focus==ids[p.GRID_COLS],"row navigation")
+	check(p.focus==p.groups[0][-1],"last active strategy")
+	Driver.key(lab,KEY_DOWN)
+	check(p.focus==ids[0],"wrap within an arc")
+	Driver.key(lab,KEY_RIGHT)
+	check(p.focus==p.groups[1][0],"neighboring track follows the current bearing")
+	Driver.key(lab,KEY_LEFT)
+	check(p.focus==ids[1],"return to the closest contact on the longer arc")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.position = Vector2(1122,827)+b.offset
+	wheel.pressed = true
+	for j in ids.size():
+		f.handle(wheel)
+		check(p.focus==ids[posmod(-j,ids.size())] and not r.strategy,"wheel traverses every contact without committing")
+	look.position = p.DEFENSE.get_center()+b.offset
+	f.handle(look)
+	check(p.comparing and p.focus==ids[1] and not r.strategy,"the defense readout compares the roster without changing selection")
+	click(Vector2(p.MINOR_X,71)+b.offset)
+	check(not b.selecting and not p.comparing and b.chart.pinned==b.chart.limited[0],"go straight from the header to a restricted protocol")
+	Driver.key(lab,KEY_ENTER)
+	check(b.selecting and p.focus==ids[1] and r.bans==draw,"reviewing a protocol preserves the draft")
 	click(p.cell(S.BARRIER).get_center()+b.offset)
 	click(p.OK.get_center()+b.offset)
 	var a := d.arrival
@@ -68,7 +162,24 @@ func opening(kind: int,reduced: bool) -> void:
 	if reduced:
 		check(not a.is_processing() and d.ship.position.is_equal_approx(mooring),"reduced motion keeps the ship still")
 	else:
-		check(a.is_processing() and d.ship.position.y>mooring.y and is_zero_approx(d.ship.rotation),"new hull on a vertical lift")
+		check(a.is_processing() and d.ship.position.y>mooring.y and d.ship.position.x<mooring.x and d.ship.scale.x>a.PARKED.x and a.coat==0.,"uncoated foreground flyby")
+		a._process(1.27)
+		d._process(1.27)
+		check(a.u<0. and a.seat==0. and not d.sky.lens.visible and not a.drive,"the console has uncovered the original window before ignition")
+		a._process(a.IGNITION+.2-a.elapsed)
+		var bridge_flight := f.bridge.flight
+		check(a.location.is_equal_approx(bridge_flight.centerline(.2)) and is_equal_approx(a.size_factor,bridge_flight.scale_at(.2)),"preserve the physical bridge flyby through ignition")
+		a._process(1.5)
+		d._process(a.elapsed-1.27)
+		var flight_speed := a.speed
+		var transit: Vector2 = d.sky.stage.material.get_shader_parameter("transit")
+		var window: Vector2 = d.sky.stage.material.get_shader_parameter("centre")
+		var radius: float = d.sky.stage.material.get_shader_parameter("zoom")*1048.
+		check(a.coat==0. and (window-transit).y-radius>1080. and transit.length()>1000.,"clear the physical horizon before any part of the hull becomes holographic")
+		a._process(.31)
+		check(a.drive>.4 and a.coat>0. and a.coat<.3,"bow picks up the projection under full thrust")
+		a._process(.6)
+		check(a.speed>flight_speed and a.coat>.55 and a.coat<1. and a.seat==0.,"acceleration continues while the wings become holographic")
 		Driver.key(lab,KEY_SPACE)
 	parked()
 	var cash := r.p.funds
@@ -99,19 +210,39 @@ func return_to_port() -> void:
 			d.execute("claim 0")
 			if r.pending.size(): d.execute("choice 0")
 		if stage==14:
-			check(r.wave==15 and not a.visible and f.approach.visible,"only the dedicated final approach")
-			f.approach.finish()
-			break
+			check(r.wave==15 and a.visible and not f.approach.visible,"same projected arrival before the final wave")
 		a.set_process(false)
 		check(a.visible and a.wave==r.wave and a.funds==r.p.funds and not d.drafting,"credited return after wave %d"%(r.wave-1))
 		check(d.ship.rotation>0 and d.ship.position.x<a.BERTH.x+(a.size.x-a.FRAME.x)/2,"return enters from the flight line")
-		a._process(a.duration*0.52)
-		check(d.ship.position.is_equal_approx(a.ALIGN+(a.size-a.FRAME)*0.5),"clamp before seating")
-		if stage==1: click(d.PortFX.ACTION.get_center()+d.offset)
+		a._process(a.duration*0.64)
+		check(a.coat>.0 and a.coat<1. and a.seat==0. and d.ship.position.y>a.BERTH.y+(a.size.y-a.FRAME.y)*.5,"sweep the moving hull before revealing controls")
+		if stage==1: click(d.Layout.LAUNCH.get_center()+d.offset)
 		else: a._process(a.duration)
 		parked()
 		check(d.visible and not f.bridge.departing,"skip never presses launch")
 	f.title()
+
+func track_edges() -> void:
+	var d := lab.flow.dock
+	var a := d.arrival
+	var run := lab.campaign
+	for corner: Vector2 in [Vector2(.04,.06),Vector2(.92,.05),Vector2(.05,.94),Vector2(.96,.93)]:
+		var from := Transform2D(corner.angle()*2.3,corner*d.size)
+		a.begin(run,true,from,a.RETURN)
+		check(a.duration>=3. and a.duration<=4. and a.cruise and d.ship.transform.is_equal_approx(from),"return starts on the last pose without teleporting")
+		a._process(.26*a.duration)
+		var start := d.ship.position
+		var slow := a.speed
+		a._process(.21*a.duration)
+		var mid := d.ship.position
+		check(a.speed>slow and a.coat==0. and a.drive>.4 and a.distance>1500. and start.distance_to(mid)>230.,"return reaches cruising speed before the sweep")
+		a._process(.19*a.duration)
+		check(a.coat>.2 and a.coat<.9 and a.drive>0. and a.seat==0.,"the projection sweeps the moving ship")
+		a._process(.22*a.duration)
+		var end := d.ship.position
+		check(a.coat==1. and a.direction.is_equal_approx(a.COURSE) and (mid-start).normalized().dot(a.COURSE)>.9999 and (end-mid).normalized().dot(a.COURSE)>.9999,"one continuous heading from ignition through projection")
+		a._process(a.duration)
+		parked()
 
 func act(room: Party.Room,seat: int,command: String,data := []) -> bool:
 	return room.apply(seat,room.s.seq,room.s.pilots[seat].ack+1,command,data)
@@ -142,10 +273,13 @@ func team() -> void:
 	if previous!=1:
 		click(panel.plans.OK.get_center()+panel.offset)
 		check(room.strategy_turn()==previous and not room.s.pilots[1].strategy,"cannot pick out of turn")
+	if previous!=1: panel.view_pool()
 	for turn in 4:
 		if room.strategy_turn()==1: break
 		check(act(room,room.strategy_turn(),"pass"),"advance the queue")
 	crew.serial = room.s.seq
+	panel.open_team(room.s)
+	check(panel.selecting and panel.run.bans==restrictions,"the captain's turn reopens the same draft")
 	click(panel.plans.PASS.get_center()+panel.offset)
 	check(1 in room.s.draft.passed,"captain passes once")
 	for turn in 3:
@@ -161,8 +295,12 @@ func team() -> void:
 		crew._port()
 		var a := f.dock.arrival
 		check(a.visible and a.duration<a.DURATION and a.wave==1 and a.funds==lab.campaign.p.funds,"short team arrival")
+		f.comms._process(0.)
+		check(not f.comms.visible or f.comms.self_modulate.a==0.,"no radio button on the unprojected cockpit")
 		Driver.key(lab,KEY_SPACE)
 		parked()
+		f.comms._process(0.)
+		check(f.comms.visible and f.comms.self_modulate.a==1.,"radio available on the dock terminal")
 		check(not room.s.pilots[1].ready,"skip does not toggle team readiness")
 	f.dock.hide()
 	crew.hide()
@@ -176,6 +314,7 @@ func run() -> void:
 	root.add_child(lab)
 	lab.set_physics_process(false)
 	opening(Run.Mode.STANDARD,false)
+	if not _report.failures: track_edges()
 	if not _report.failures: return_to_port()
 	if not _report.failures: opening(Run.Mode.AUTO,true)
 	lab.flow.title()

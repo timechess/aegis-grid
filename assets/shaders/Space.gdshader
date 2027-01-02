@@ -1,6 +1,9 @@
 shader_type canvas_item;
 render_mode unshaded;
 uniform vec2 shift;
+// An optical pan of the entire field, including the distant horizon.
+// Zero throughout live combat.
+uniform vec2 camera_pan = vec2(0.0);
 uniform bool economy = false;
 // The bridge departure uses this sky too. Only the arena lowers the limb and dust.
 uniform bool combat = false;
@@ -329,7 +332,7 @@ uniform vec2 wound;
 
 void fragment(){
 	vec2 raw = (UV-0.5)*extent;
-	vec2 pos = mat2(vec2(cos(roll),sin(roll)),vec2(-sin(roll),cos(roll)))*raw;
+	vec2 pos = mat2(vec2(cos(roll),sin(roll)),vec2(-sin(roll),cos(roll)))*raw+camera_pan;
 	vec2 at = pos+shift;
 	vec2 rel = at-pilot;
 	vec3 wave = vec3(0.);

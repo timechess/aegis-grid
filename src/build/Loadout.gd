@@ -24,9 +24,10 @@ static func tags(card: Dictionary,bans: Array) -> Array:
 static func resolve(p: P, slots: Array, owners: Dictionary, blocked: Dictionary,
 		bans: Array, temporary: Array, earned_pieces: bool) -> void:
 	owners.clear()
-	# In survival, pieces are awarded directly and never come from badges.
-	if not earned_pieces: p.pieces.fill(0)
-	p.honor_mask = 0x3f
+	# Expedition awards and archived clears already carry their exact counts.
+	if not earned_pieces:
+		p.pieces.fill(0)
+		p.honor_mask = 0x3f
 	p.promoted = -1
 	for i in slots.size():
 		var n: int = slots[i].get("id",0)

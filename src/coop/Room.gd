@@ -12,10 +12,10 @@ const Voyage := Rules.Voyage
 const BATTLES := ["battle","boss","relay"]
 const PICKS := Snapshot.PICKS
 const START_MS := Rules.FORMATION_TICKS*1000/60
-const LONGEST_MS := START_MS+Rules.BOSS_MS+1000*Rules.CAPACITY*Plans.MAX_DEFENSE
+const LONGEST_MS := Rules.DEPARTURE_MS+START_MS+Rules.BOSS_MS+1000*Rules.CAPACITY*Plans.MAX_DEFENSE
 const INTRO_MS := 2100 # Leave a late defender time to see their own clear.
-const REPORT_MS := 4400 # Clear crest, then the per-pilot stack breakdown.
-const BREAK_MS := 1950 # Collapse and crest before the five-second standings.
+const REPORT_MS := 4400 # Clearance and flight back to the dock.
+const BREAK_MS := 1950 # Finish the boss collapse before the return passage.
 const RANK_MS := 5000
 const DAMAGE_MS := 250
 const SEND_LEAD_MS := 55
@@ -70,6 +70,14 @@ func revive_left(id: int) -> int:
 
 func port_locked() -> bool:
 	return s.get("stage","")=="dock" and remaining()<=Rules.PORT_LOCK_MS
+
+# The optical flight precedes formation ticks. It is separate from the
+# defense budget and therefore follows pause/reconnect on the room clock.
+func departure_left() -> int:
+	match s.get("stage",""):
+		"battle": return maxi(0,remaining()-START_MS-Rules.BATTLE_MS)
+		"boss": return maxi(0,remaining()-START_MS-Rules.BOSS_MS-reserve()*1000)
+	return 0
 
 func approach_left() -> int:
 	if s.stage!="dock" or s.wave!=15: return 0
@@ -316,6 +324,7 @@ func _remove_share(id: int) -> void:
 		s.seq += 1
 
 func _launch() -> void:
+	var passage := Rules.DEPARTURE_MS if s.stage=="dock" else 0
 	var crew := active()
 	var support := Share.combined(s.draft) if s.stage=="share" and crew.size()>1 else {}
 	if s.stage=="share": s.draft.clear()
@@ -326,7 +335,7 @@ func _launch() -> void:
 		s.pilots[id].status = "fly"
 		s.pilots[id].ready = false
 	if head()=="":
-		_stage("battle",Rules.BATTLE_MS+START_MS)
+		_stage("battle",Rules.BATTLE_MS+START_MS+passage)
 		return
 	var hp := Rules.boss_hp(head(),s.wave,s.crew,s.difficulty)
 	s.core = {"key":head(),"cap":hp,"hp":hp,"phase":1,"parts":{},"damage":{},"names":{},"plans":{},"frames":{}}
@@ -342,7 +351,7 @@ func _launch() -> void:
 		s.lanes[id].cap = hp
 		s.lanes[id].basis = Rules.boss_hp(head(),s.wave,1,s.difficulty)
 		if s.wave==15: s.lanes[id]["boss_hit"] = Rules.final_damage(s.crew,s.difficulty)
-	_stage("boss",Rules.BOSS_MS+START_MS+reserve()*1000)
+	_stage("boss",Rules.BOSS_MS+START_MS+reserve()*1000+passage)
 
 # The same atomic report can include the last kills, a shell hit and the
 # pilot's death. Never let the loss beat a killing hit in that report.

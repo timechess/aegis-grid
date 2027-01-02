@@ -312,7 +312,7 @@ func check_arena(scale: float) -> void:
 	var field := lab.sector
 	var span := field.arena_size
 	var view := lab.get_viewport_rect().size
-	var stage := str(field.voyage.id)+"+"+str(field.voyage.endless)
+	var stage := str(field.voyage.id)+"+"+str(field.voyage.expedition_offset)
 	check(is_equal_approx(span.y,1260.*scale),"arena height "+stage)
 	check((span*lab.camera.current_zoom).is_equal_approx(view),"camera fits the whole arena "+stage)
 	check(field.half_size.is_equal_approx(span*.5),"spawn bounds follow the camera "+stage)
@@ -337,7 +337,7 @@ func arena_progression() -> void:
 	lab.flow.launch(Sector.Voyage.new(9,rng,"",null,0,0,lane))
 	check_arena(1.30)
 	for wins: int in [0,1,2,12]:
-		lab.flow.launch(Sector.Voyage.new(15,rng,"",null,1+wins*Sector.Voyage.ENDLESS_PERIOD,wins))
+		lab.flow.launch(Sector.Voyage.new(15,rng,"",null,1+wins*Sector.Voyage.EXPEDITION_PERIOD,wins,{},Sector.Voyage.NORMAL,Sector.Voyage.Mode.SURVIVAL))
 		check_arena(1.40 if wins==0 else (1.45 if wins==1 else 1.50))
 	lab.flow.launch(Sector.Voyage.new(4,rng,"K",null,0,30,{},Sector.Voyage.NORMAL,Sector.Voyage.Mode.RUSH))
 	check_arena(1.25)

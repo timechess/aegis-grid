@@ -1,0 +1,220 @@
+extends "../ModulePlates.gd"
+
+# 65 · 遗言译码
+static func final_signal(p: Pen) -> void:
+	p.at(3.84,1.84,0,0.94)
+	p.turn(-16)
+	p.face("M25 13H82L103 35V59H88L80 49L69 55L60 39L54 57L43 44L25 50Z")
+	p.fill("M26 14H81L101 35H85L73 25H39V46L26 49Z",STEEL)
+	p.seam("M49 29H71M64 36H87",RIM,2)
+	p.face("M25 67L40 60L53 77L64 60L75 75L94 63L103 71V100L89 114H25Z")
+	p.fill("M26 98H79L101 84V99L88 113H26Z",STEEL)
+	p.seam("M37 104H70M76 103H87",INK,1.8)
+	p.end()
+	p.line("M11 69H30L38 51L46 79L56 63L64 86L77 37L84 62H116",INK,10)
+	p.line("M11 69H30L38 51L46 79L56 63L64 86L77 37L84 62H116",MINT,4)
+	p.seam("M73 90H83M87 90H105M78 95H96",MINT,2)
+	p.end()
+
+# 66 · 拦潮笛
+static func surge_whistle(p: Pen) -> void:
+	p.turn(-28)
+	p.face("M16 48H97L110 53V70H75C75 109 22 111 17 81Z")
+	p.fill("M16 48H97L109 54H31Q18 77 37 94Q19 91 16 76Z")
+	p.fill("M67 58H109V70H67Z",STEEL)
+	p.disk(45,72,17,INK)
+	p.ring(45,72,15,SEAM,2)
+	p.disk(45,72,8,MINT)
+	p.line("M57 45L67 58M90 60V70",BODY,4)
+	p.seam("M20 40H56M80 76H96M48 102H63",SEAM,1.6)
+	p.end()
+	for i in 3:
+		p.at(i*14,0)
+		p.fill("M14 19H22L21 35L18 41L14 35Z",MINT)
+		p.end()
+	p.arc(82,67,16,-21,68,RIM,3)
+	p.arc(82,67,27,-14,57,SEAM,2.7)
+
+# 67 · 蓝焰税契
+static func azure_levy(p: Pen) -> void:
+	p.turn(-11)
+	p.face("M16 21H78L99 42V107L85 100L74 107L60 100L48 107L33 100L17 107Z")
+	p.fill("M16 21H78L98 42H76V30H27V89L17 98Z",STEEL)
+	p.line("M33 42H62M33 53H52M33 64H43",RIM,3)
+	p.seam("M32 76H49M32 82H56M31 89H66",SEAM,1.5)
+	p.end()
+	p.face("M77 24C95 44 90 55 98 59L105 45C128 87 92 108 73 92C51 78 66 60 62 49L72 54Q81 43 77 24Z",INK,ICE,3)
+	p.fill("M85 56Q111 91 83 91Q67 88 75 66L83 73Z",ICE)
+	p.etch("M78 29H53V33M17 112H56",RIM,1.4)
+
+# 68 · 寒炉铭文
+static func cold_furnace(p: Pen) -> void:
+	p.turn(-12)
+	p.face("M18 85V56A46 43 0 0 1 110 56V85L98 104H30Z")
+	p.face("M31 84V54A33 31 0 1 1 97 54V84Z",INK,SEAM,2)
+	p.fill("M19 63V54Q24 14 64 13V22Q29 26 31 62Z")
+	p.fill("M108 55V85L97 104H90V94H28L19 84H97V56Z",STEEL)
+	for i in 7:
+		p.turn(i*25-75,64,57)
+		p.line("M64 14V24",BODY,2)
+		p.end()
+	for i in 2:
+		p.flip(i)
+		p.line("M42 41L46 71M35 49L44 55L52 47M37 61L45 66L52 59",ICE,3.7)
+		p.seam("M34 69L40 76H51M51 39L54 43",SEAM,1.6)
+		p.end()
+	p.fill("M56 66L64 30L72 66L64 75Z",HEAT)
+	p.line("M29 84H99M21 105H107",RIM,3)
+	p.seam("M42 90H86M58 96H70",INK,1.7)
+	p.seam("M19 112H57M72 112H109",SEAM,2)
+	p.end()
+
+# 69 · 切线骑枪
+static func tangent_lance(p: Pen) -> void:
+	p.disk(49,76,30,BODY)
+	p.arc(49,76,32,-21,288,STEEL,6)
+	p.arc(49,76,42,42,226,ICE,3.5)
+	p.arc(49,76,22,33,208,SEAM,1.8)
+	p.ship(44,76,.55,58)
+	p.turn(41,66,56)
+	p.face("M60 112V53L48 45L65 3L82 45L70 53V112Z")
+	p.fill("M65 3V53L48 45ZM61 53H65V112H61Z")
+	p.fill("M66 8L73 43L66 35Z",STEEL)
+	p.line("M53 52L65 60L77 52",ICE,3.2)
+	p.seam("M56 62V91M74 64V83",SEAM,2)
+	p.end()
+	p.spark(103,20,10,WHITE)
+
+# 70 · 清仓委托
+static func clearance_order(p: Pen) -> void:
+	p.face("M18 52L52 35L91 52V93L53 111L18 93Z")
+	p.fill("M19 52L52 35L90 52L53 69Z",STEEL)
+	p.fill("M18 53L28 58V87L53 101V111L18 93Z")
+	p.seam("M53 70V101M63 72L82 63M63 79L82 70",SEAM,2)
+	p.line("M29 70L45 77M29 77L45 84M29 84L45 91",RIM,3)
+	p.fill("M52 45V23H87V12L115 31L87 51V39H65V52Z",GOLD)
+	p.seam("M46 14V32L20 45M9 62V87",SEAM,2)
+
+# 71 · 复燃菌落
+static func rekindling_colony(p: Pen) -> void:
+	p.face("M13 87L46 60L67 69L91 43L115 56L99 99L59 110L35 93Z")
+	p.fill("M14 87L46 60L67 69L91 43L115 56L100 65L90 59L68 84L46 75L25 92Z",STEEL)
+	p.seam("M38 86L66 98L95 76M52 103L65 105L88 98",SEAM,2)
+	p.line("M17 91L37 63L26 52M37 63L45 36M37 63L58 79L68 50M58 79L87 76L99 44",HEAT,3)
+	for i in 8:
+		p.at([22,44,69,95,33,57,84,93][i],[41,25,41,34,60,68,62,84][i],0,[.88,1.16,.84,.77,.76,1.1,1.,.61][i])
+		p.fill("M-7 6Q-11 1-6-9L-3-4L1-16Q18 8 1 9Z",HEAT)
+		p.fill("M-3 4L1-5L5 4L1 7Z",GOLD)
+		p.end()
+
+# 72 · 日蚀计量
+static func eclipse_meter(p: Pen) -> void:
+	p.turn(-32)
+	p.disk(60,64,36,GOLD)
+	p.disk(51,64,34,INK)
+	p.arc(51,64,35,96,264,STEEL,3)
+	p.arc(60,64,45,69,291,RIM,4)
+	for i in 7:
+		p.turn(30*i-90,60,64)
+		p.line("M60 11V26",STEEL,3)
+		p.end()
+	for i in 6:
+		p.turn(25*i-64,60,64)
+		p.fill("M92 64L104 59L118 64L104 69Z",HEAT)
+		p.seam("M102 64H114",GOLD,2)
+		p.end()
+	p.face("M25 57H58L70 64L58 71H25Z",BODY,RIM,2)
+	p.fill("M25 58H54V64H25Z")
+	p.end()
+
+# 73 · 联营委托
+static func joint_venture(p: Pen) -> void:
+	for i in 2:
+		p.turn(180*i)
+		p.face("M15 33L28 20H66L78 34L62 48H34V71L21 84L15 77Z")
+		p.fill("M15 33L28 20H66L72 27H35L24 38V77L15 77Z")
+		p.seam("M36 35H61M27 45V66",SEAM,1.8)
+		p.end()
+	p.line("M41 89L91 39",GOLD,5)
+	p.credit(42,88,17)
+	p.ring(87,39,18,RIM,3)
+	p.spark(87,39,13,MINT)
+	p.etch("M13 23L23 13H56M115 105L105 115H72",SEAM,1.6)
+
+# 74 · 孤脉连星
+static func afterfire(p: Pen) -> void:
+	p.face("M49 30H79V88L64 110L49 88Z")
+	p.fill("M50 30H78V42H60V98L50 87Z")
+	p.seam("M54 59H74M54 66H74M54 73H74",SEAM,2)
+	p.fill("M56 16H72V26H56Z",STEEL)
+	for i in 2:
+		p.flip(i)
+		p.face("M14 56L35 59V74L48 84V99L23 91Z")
+		p.fill("M15 57H34V71H20Z",STEEL)
+		p.line("M25 50V32",HEAT,4)
+		p.fill("M19 30L25 16L31 30Z",HEAT)
+		p.line("M19 44V37M31 53V46",HEAT,3)
+		p.seam("M25 81L43 89M27 98L41 102",RIM,1.7)
+		p.end()
+
+# 75 · 无损勋环
+static func flawless_halo(p: Pen) -> void:
+	p.disk(64,64,36,INK)
+	p.ring(64,64,37,STEEL,4)
+	for i in 4:
+		p.turn(90*i)
+		p.arc(64,64,48,-32,32,ICE,4.5)
+		p.arc(64,64,54,-22,22,SEAM,1.8)
+		p.fill("M96 64L103 56L111 64L103 72Z")
+		p.end()
+	p.ship(64,70,.87)
+	p.spark(64,37,12,GOLD)
+	p.line("M46 43L35 33M82 43L93 33",GOLD,3)
+	p.etch("M30 50L23 46M98 50L105 46",SEAM,1.6)
+
+# 76 · 满弦时计
+static func wound_clock(p: Pen) -> void:
+	p.turn(18)
+	p.face("M22 42L48 26H80L106 42V84L80 108H48L22 84Z")
+	p.fill("M23 42L48 26H80L106 42L90 46L79 36H49L32 47ZM24 76L50 98H80L94 89L79 108H48L23 84Z",STEEL)
+	p.face("M43 12H55V19H73V12H85V31H43Z")
+	p.disk(64,66,31,INK)
+	p.ring(64,66,30,RIM,3)
+	p.line("M65 67C69 60 59 58 57 64C52 77 76 84 79 66C83 43 46 38 42 68Q41 83 53 88",LILAC,4)
+	p.line("M64 65V38M64 65L84 77",RIM,4)
+	p.disk(64,66,6,SILVER)
+	p.seam("M30 52H36M93 52H101M36 84L41 81M92 81L97 86",SEAM,1.6)
+	p.end()
+
+# 77 · 双面石版
+static func two_faced_tablet(p: Pen) -> void:
+	p.at(7.68,7.68,0,0.88)
+	p.turn(-13)
+	p.face("M19 19H66L74 27V98L66 106H19L12 98V27Z")
+	p.fill("M13 27L19 19H66L72 26H25V104H19L13 98Z",STEEL)
+	p.line("M35 37H56L35 56H52M35 69L44 80L55 69M34 89H55",MINT,3)
+	p.face("M76 27L110 18L115 29V92L76 106Z")
+	p.fill("M77 29L86 26V102L77 105Z")
+	p.seam("M92 43L106 38M92 53L106 48M92 63L106 58M92 73L106 68",SEAM,2)
+	p.seam("M20 40V86",BODY,1.6)
+	p.end()
+	p.arc(65,63,52,47,101,MINT,3.8)
+	p.end()
+
+# 78 · 半仓远日
+static func half_tank_sun(p: Pen) -> void:
+	p.disk(83,45,23,GOLD)
+	p.fill("M60 46H106A23 23 0 0 1 60 46Z",INK)
+	p.ring(83,45,23,GOLD,2.8)
+	p.ring(83,45,31,SEAM,2.2)
+	p.line("M69 52H97M70 58H92",GOLD,2.3)
+	p.seam("M65 41H102M72 35H94",INK,1.7)
+	p.line("M82 10V22M106 24L112 18M103 61L115 69",RIM,3)
+	p.face("M23 34H52V44L65 57V101L57 109H19L11 101V57L23 44Z")
+	p.fill("M19 50L24 45H52L58 51H24V99L12 100V57Z")
+	p.fill("M20 25H55V37H20Z",STEEL)
+	p.fill("M26 74H59V99H26Z",MINT)
+	p.line("M29 82H41M29 90H41",INK,2)
+	p.line("M68 97Q104 98 108 78",MINT,4)
+	p.ship(102,82,.43,34)
+	p.seam("M16 114H59M24 31H52M38 61H51M38 66H51",SEAM,1.6)

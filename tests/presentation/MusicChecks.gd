@@ -158,7 +158,7 @@ func mix_priorities() -> void:
 	var music := audio.music
 	audio.silence()
 	audio.set_levels([100,100,100])
-	music.grade = 0
+	music.drive = 0.
 	music.intensity = 0.0
 	audio.score(Cue.ARBITER,1.5,false,false,1,0,"K")
 	var base := music.active.volume_db
@@ -285,13 +285,13 @@ func _ready() -> void:
 		if cue>=Cue.ARBITER: check(music.fade>0 and music.fade<0.2,"gradual boss entrance")
 		if cue>=Cue.VECTOR:
 			var keys := group.get_sync_stream_volume(1)
-			music.grade = 3
+			music.drive = .5
 			music.update_mix(cue,1.0,false,0.0,false)
-			check(group.get_sync_stream_volume(2)>0 and group.get_sync_stream_volume(1)==keys,"A rhythm")
-			music.grade = 4
+			check(group.get_sync_stream_volume(2)>0 and group.get_sync_stream_volume(1)==keys,"cruising rhythm")
+			music.drive = .95
 			music.update_mix(cue,1.0,false,0.0,false)
-			check(group.get_sync_stream_volume(1)>keys,"S lead")
-			music.grade = 0
+			check(group.get_sync_stream_volume(1)>keys,"high speed lead")
+			music.drive = 0.
 			music.update_mix(cue,1.0,false,0.0,false)
 			check(group.get_sync_stream_volume(2)==0 and group.get_sync_stream_volume(1)==keys,"fade to original")
 		var length := group.get_sync_stream(0).get_length()

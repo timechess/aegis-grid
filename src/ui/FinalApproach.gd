@@ -4,8 +4,7 @@ const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
 
 const Chart := preload("StarChart.gd")
-const L := preload("FlightText.gd")
-const Archive := preload("archive/Bestiary.gd")
+const L := Chart.L
 const Crew := preload("res://src/coop/SquadArt.gd")
 const Room := Crew.Room
 const Rules := Room.Rules
@@ -16,10 +15,11 @@ const MID := HORIZONTAL_ALIGNMENT_CENTER
 const GOLD := Chart.GOLD
 const WHITE := Chart.WHITE
 const ICE := Chart.MINT
-const FIRE := Color("fd864f")
 var flow: Variant
-var sky := ShaderMaterial.new()
-var opponent := Archive.Art.new()
+var sky := preload("PortSky.gd").new()
+var deck := preload("../coop/CrewDeck.gd").new()
+var opponent := preload("../coop/BossContact.gd").new()
+const Dial := preload("DefenseDial.gd")
 var pilots: Array[Dictionary] = []
 var total := 0
 var elapsed := 0.0
@@ -28,23 +28,11 @@ var steady := false
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	var field := ColorRect.new()
-	sky.shader = preload("res://assets/shaders/Horizon.gdshader")
-	sky.set_shader_parameter("route",3)
-	field.material = sky
-	field.mouse_filter = MOUSE_FILTER_IGNORE
-	field.show_behind_parent = true
-	add_child(field)
-	field.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	deck.c = self
+	add_child(sky)
 	add_child(opponent)
 	resized.connect(_pose)
 	finish()
-
-func solo(head: String, points: int) -> void:
-	pilots.clear()
-	total = points
-	_begin(head,false)
-	set_process(true)
 
 # Use the room deadline even after a lost packet or captain transfer. Only
 # active ships contribute. Spectators see exactly the same chart.
@@ -61,14 +49,14 @@ func follow(room: Room) -> void:
 			var pilot: Dictionary = room.s.pilots[id]
 			pilots.append({"id":id,"name":pilot.name,"life":pilot.life,"strategy":pilot.strategy,"frame":pilot.get("frame",0)})
 			total += pilot.life
-	if not linked: _begin(room.head(),true)
+	if not linked: _begin(room.head())
 	_seek(DURATION-ms*0.001)
 
-func _begin(head: String, team: bool) -> void:
-	linked = team
+func _begin(head: String) -> void:
+	linked = true
 	elapsed = 0.0
 	steady = flow.lab.steady
-	opponent.rotation = Archive.ROTATE[head]
+	sky.configure(flow.bridge,flow.lab.economy)
 	opponent.set_preview(head)
 	flow.lab.audio.notify("ui_chart")
 	show()
@@ -80,14 +68,6 @@ func _seek(seconds: float) -> void:
 	if elapsed>=DURATION: finish()
 	else: _pose()
 
-func _process(delta: float) -> void:
-	_seek(elapsed+delta)
-
-func handle(event: InputEvent) -> void:
-	if linked: return
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: finish()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE]: finish()
-
 func finish() -> void:
 	hide()
 	set_process(false)
@@ -96,15 +76,11 @@ func finish() -> void:
 func _pose() -> void:
 	if not visible or opponent.preview=="": return
 	var t := _time()
-	sky.set_shader_parameter("canvas_size",size)
-	sky.set_shader_parameter("clock",t)
 	var reveal := smoothstep(1.28,2.12,t)
-	var rect: Rect2 = Archive.FOOTPRINT[opponent.preview]
-	var ratio := minf(735/rect.size.x,548/rect.size.y)
-	opponent.scale = Vector2.ONE*ratio*lerpf(0.88,1.0,reveal)
-	opponent.position = size*0.5-Vector2(960,540)+SUN-rect.get_center()*opponent.scale+Vector2(0,7*sin(t*1.5))
-	opponent.modulate = Color("191122").lerp(WHITE,reveal)
-	opponent.set_preview(opponent.preview,0.65+0.49*t)
+	sky.clock = flow.bridge.sky_time
+	sky.project(.0,Vector2.ZERO,1.,.0,.0,.29)
+	var center := (size-Vector2(1920.,1080.))*.5+SUN+Vector2(.0,7.*sin(t*1.5))
+	opponent.project(opponent.preview,center,385.+125.*reveal,t,.12+.88*reveal)
 	modulate.a = 1.0-smoothstep(DURATION-0.25,DURATION,elapsed)
 	self_modulate.a = 1.0-smoothstep(DURATION-0.54,DURATION-0.22,elapsed)
 	opponent.modulate.a = self_modulate.a
@@ -113,20 +89,17 @@ func _pose() -> void:
 func _time() -> float:
 	return 2.9 if steady else elapsed
 
-func _mid(p: Vector2, text: String, pt: int, color: Color, width: float) -> void:
-	Chart.L.draw(self,Type.display() if pt>=27 else Type.body(),p-Vector2(width*0.5,0),text,MID,width,pt,color)
-
 func _draw() -> void:
 	var t := _time()
 	draw_rect(Rect2(Vector2.ZERO,size),Color("030a17",0.19))
 	draw_set_transform(size/2-Vector2(960,540))
-	var hub := Vector2(780,509) if linked else Vector2(520,505)
-	var radius := 202.0 if linked else 264.0
+	deck.heading(15,Msg.voyage_terminus,GOLD,896.)
+	var hub := Vector2(780.,509.)
+	var radius := 202.0
 	var ignite := smoothstep(1.42,1.78,t)
 	var flash := ignite*(1.0-smoothstep(1.78,2.5,t))
 	Chart.glow(self,hub,Vector2.ONE*560,Color(ICE,0.09+0.12*flash))
-	if linked:
-		for i in pilots.size(): _pilot(i,hub,radius,t)
+	for i in pilots.size(): _pilot(i,hub,radius,t)
 	_dial(hub,radius,t,flash)
 	_target(t,ignite,flash)
 
@@ -148,49 +121,42 @@ func _pilot(i: int, hub: Vector2, radius: float, t: float) -> void:
 	if not flow.comms.sticker(self,pilot.id,pos,103,alpha): Crew.portrait(self,pos,pilot.id,pilot.strategy,36,ink,alpha,pilot.frame)
 	var pt := L.fitted(Type.body(),pilot.name,166,25)
 	draw_string(Type.body(),pos+Vector2(55,9),pilot.name,HORIZONTAL_ALIGNMENT_LEFT,176,pt,Color(WHITE,alpha))
-	Chart.label(self,pos+Vector2(233,12),str(pilot.life),36,Color(ink,alpha),54,HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.beacon(self,pos+Vector2(228.,0.),Color(ink,alpha))
+	deck.num(pos+Vector2(248.,11.),str(pilot.life),34,55.,Color(WHITE,alpha))
 	Chart.glow(self,head,Vector2(37,28),Color(ink,0.51*alpha))
 	Chart.flare(self,head,10+6*sin(PI*join),Color(ink,alpha))
 
 func _dial(hub: Vector2, r: float, t: float, flash: float) -> void:
 	var blend := smoothstep(0.10,0.7,t)
-	draw_circle(hub,r,Color("061822",0.81*blend))
-	draw_circle(hub,r+15,Color(ICE,0.21*blend),false,1.7,true)
-	draw_circle(hub,r-26,Color(ICE,0.15*blend),false,1.5,true)
-	for j in 120:
-		var ray := Vector2.from_angle(TAU*j/120)
-		draw_line(hub+ray*(r-9),hub+ray*(r-19 if j%5==0 else r-14),Color(ICE,0.47*blend),1.6,true)
+	Chart.glow(self,hub,Vector2(733.,715.),Color(ICE,.09*blend))
+	deck.arc(hub,r+15.,.0,TAU,Color(ICE,.24*blend),1.52)
+	deck.arc(hub,r-16.,.0,TAU,Color(ICE,.15*blend),1.32)
 	var angle := -PI*0.5
 	var score := 0.0
-	for i in maxi(1,pilots.size()):
-		var life: int = pilots[i].life if linked else total
-		var ink: Color = Crew.COLORS[pilots[i].id-1] if linked else ICE
+	for i in pilots.size():
+		var life: int = pilots[i].life
+		var ink: Color = Crew.COLORS[pilots[i].id-1]
 		var share := TAU*life/total
-		var add := smoothstep(0.94+i*0.155,1.34+i*0.13,t) if linked else smoothstep(0.38,1.59,t)
+		var add := smoothstep(0.94+i*0.155,1.34+i*0.13,t)
 		score += life*add
 		if add>0: draw_arc(hub,r,angle+0.012,angle+0.012+(share-0.024)*add,130,ink,6.4,true)
 		angle += share
 	var k := r/207.0
 	var words := Color(ICE,blend)
-	_mid(hub+Vector2(0,-72*k),Msg.defense_dial_defense,roundi(27*k),words,r*1.48)
-	_mid(hub+Vector2(0,50*k),str(roundi(score)),roundi((115+flash*8)*k),Color(WHITE,blend),r*1.5)
-	var base := hub+Vector2(0,111*k)
-	Chart.label(self,base-Vector2(124*k,0),"03:00",roundi(31*k),Color(Chart.DIM,blend),108*k,HORIZONTAL_ALIGNMENT_RIGHT)
-	Chart.label(self,base+Vector2(1,0),"+ %d s"%total,roundi(31*k),Color(GOLD,smoothstep(1.6,1.9,t)),123*k)
+	Dial.beacon(self,hub-Vector2(0.,83.*k),words,1.94)
+	deck.num(hub+Vector2(-r*.72,42.*k),str(roundi(score)),roundi((119+flash*8)*k),r*1.44,Color(WHITE,blend),MID)
+	var base := hub+Vector2(0.,111.*k)
+	deck.num(base-Vector2(112.*k,0.),"03:00",roundi(34*k),104.*k,Color(Chart.DIM,blend),HORIZONTAL_ALIGNMENT_RIGHT)
+	deck.num(base+Vector2(10.*k,0.),"+ %d s"%total,roundi(34*k),125.*k,Color(GOLD,smoothstep(1.6,1.9,t)))
 	Chart.glow(self,hub,Vector2(r*1.75,34),Color(ICE,0.44*flash))
 
 func _target(t: float, ignite: float, flash: float) -> void:
-	Chart.glow(self,SUN,Vector2.ONE*563,Color(FIRE,0.1+0.25*flash))
-	for j in 7:
-		var a := TAU*j/7+t*0.033
-		draw_arc(SUN,393,a+0.07,a+TAU/7-0.07,40,Color(GOLD,0.15+0.38*ignite),1.6,true)
-		Chart.flare(self,SUN+Vector2.from_angle(a)*393,9,Color(GOLD,0.43+0.57*ignite))
 	var reveal := smoothstep(1.28,1.94,t)
-	var at := Vector2(SUN.x,885)
-	var region := L.msg("port_view_wave")%15+"    /    "+L.msg("voyage_terminus")
-	_mid(at,region,27,Color(GOLD,smoothstep(0.04,0.5,t)),490)
-	for dir: int in [-1,1]:
-		var p := at+Vector2((180 if L.english else 152)*dir,-10)
-		draw_line(p,p+Vector2(125*reveal*dir,0),Color(GOLD,0.62*reveal),1.5,true)
-		Chart.flare(self,p,7,Color(GOLD,reveal))
-	_mid(at+Vector2(0,89+20*(1.0-reveal)),Rules.Stats.caption(opponent.preview),68,Color(WHITE,reveal),781)
+	deck.halo(SUN,1024.,932.,Color(deck.ICE,.08+.12*flash))
+	for j in 3:
+		var start := TAU*j/3.+t*.043
+		var end := start+1.91
+		deck.arc(SUN,354.,start,end,Color(ICE,.21+.29*ignite),1.61)
+		deck.arc(SUN,361.,start+.19,start+.82,Color(GOLD,.71*ignite),1.91)
+		if reveal>.0: deck.spark(SUN+Vector2.from_angle(end)*354.,Color(ICE,reveal))
+	deck.title(Vector2(SUN.x-382.,894.+19.*(1.-reveal)),Rules.Stats.caption(opponent.preview),53,764.,Color(WHITE,reveal),MID)

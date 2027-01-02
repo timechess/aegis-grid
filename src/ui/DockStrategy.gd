@@ -2,7 +2,6 @@ extends RefCounted
 
 const Lex := preload("res://src/ui/locale/Catalog.gd")
 const Msg: Dictionary = Lex.ZH.messages
-const CampaignText := preload("res://src/ui/CampaignText.gd")
 
 const L := preload("FlightText.gd")
 const Dialog := preload("DockDialog.gd")
@@ -19,8 +18,9 @@ const WHITE := Chart.WHITE
 const MINT := Chart.MINT
 const DIM := Chart.DIM
 const GOLD := Chart.GOLD
-const BAR := Rect2(783,10,212,69)
-const BADGE := BAR.position+Vector2(54,33)
+const T := preload("AegisTokens.gd")
+const BAR := preload("port/Layout.gd").STRATEGY
+const BADGE := BAR.position+Vector2(30,36)
 const APPLY := Rect2(1226,854,361,72)
 const PAGE := 10
 const DOUBLE := Run.Orders.DOUBLE
@@ -33,28 +33,6 @@ var cursor := -1
 
 static func active(r: Run) -> bool:
 	return r.actions.preview().active and not r.tactics.get("flipped",false)
-
-static func header(c: Variant) -> void:
-	var r: Run = c.r
-	var id := r.strategy
-	if r.actions.preview().is_empty(): return
-	var hue := Crest.color(id)
-	var hot: bool = not c.read_only and c.zone(BAR,"strategy")
-	var options := r.actions.options() if not c.read_only else []
-	var chosen := r.actions.assignment() in options
-	var live := options.size()>0 and not chosen
-	c.hangar.key(BAR,hue,live or chosen,hot)
-	var pos := BAR.position
-	Crest.paint(c,id,BADGE,46,Color.WHITE,r.tactics.get("frame",0))
-	var line := Msg.dock_strategy if c.read_only else r.actions.status(options)
-	var status := Sheet.E.effect_lines(line,113,16)
-	var tall := status.size()==2
-	c.label(pos.x+81,pos.y+(22 if tall else 28),r.actions.preview().name,18 if tall else 21,WHITE,113)
-	var tone := hue if live or chosen else DIM
-	if tall:
-		for i in 2: c.label(pos.x+81,pos.y+39+i*17,status[i],16,tone,113)
-	else: c.label(pos.x+81,pos.y+52,line,17,tone,113)
-	if live: Chart.flare(c,pos+Vector2(201,12),5,hue)
 
 func open(r: Run) -> void:
 	first = -1
@@ -128,7 +106,7 @@ func _fire(c: Variant) -> bool:
 		c.offer = j
 		c.selected = -1
 		c.lights.send(BADGE,c.offer_center(j,r.offers.size()),hue)
-		c.lights.stock(c.offer_rect(j,r.offers.size()))
+		c.lights.stock(c.market_rect(j))
 		notes.append(L.fmt(Msg.dock_strategy_stocked,[D[r.offers[j]].name]))
 	else:
 		for slot: int in pick:
@@ -213,7 +191,8 @@ func _summary(c: Variant,r: Run) -> void:
 	var switched: bool = r.tactics.get("flipped",false)
 	c.draw_line(Vector2(735,232),Vector2(735,932),Chart.LINE,1.5)
 	Chart.glow(c,Vector2(497,323),Vector2(202,164),Color(hue,0.12))
-	Crest.paint(c,id,Vector2(497,319),149,Color.WHITE,r.tactics.get("frame",0))
+	c.lens.orbit(Vector2(497.,315.),88.,hue,true)
+	c.draw_texture_rect(Crest.seal(id),Rect2(432.,250.,130.,130.),false,hue.lerp(Color.WHITE,.48))
 	c.mid(268,449,458,card.name,36,WHITE)
 	var status := _status(r)
 	if status: c.mid(268,493,458,status,21,hue)
@@ -232,7 +211,7 @@ func _summary(c: Variant,r: Run) -> void:
 		else:
 			var note := Sheet.note(id)
 			Sheet.paragraph(c,Vector2(297,768),397,note,20,DIM,hue,4)
-	if r.uses_defense(): c.mid(268,921,458,CampaignText.reserve(r),21,DIM)
+	if r.uses_defense(): c.lens.defense(Vector2(472.,904.),r.defense)
 
 func _pair(c: Variant,r: Run,p: Vector2,hue: Color) -> void:
 	var end := p+Vector2(213,0)
@@ -332,7 +311,8 @@ func _row(c: Variant,r: Run,j: int) -> void:
 func _apply_key(c: Variant,r: Run) -> void:
 	var over: bool = c.zone(APPLY,"order_apply")
 	var held: bool = over and c.pressed=="order_apply"
-	c.hangar.release_key(APPLY,over,held)
+	c.lens.channel(APPLY,c.lens.AMBER,over,held)
+	c.lens.arrow(APPLY.end-Vector2(43.,APPLY.size.y*.5),c.lens.AMBER)
 	var center := APPLY.get_center()+Vector2(0,4 if held else 0)
 	var width := APPLY.size.x-178
 	var cost: int = r.actions.preview().cost
@@ -348,19 +328,42 @@ func _apply_key(c: Variant,r: Run) -> void:
 	Chart.coin(c,Vector2(x+span+25,center.y),GOLD)
 	c.label(x+span+44,center.y+8,str(cost),24,GOLD)
 
+# With no target list, give the strategy itself the full projection.
+func _overview(c: Variant,r: Run) -> void:
+	var card := r.actions.preview()
+	var tag := r.actions.faction(r.strategy)
+	var hue := Crest.color(r.strategy)
+	var at := Vector2(551.,555.)
+	c.lens.orbit(at,184.,hue,true)
+	c.draw_texture_rect(Crest.seal(r.strategy),Rect2(at-Vector2.ONE*128.,Vector2.ONE*256.),false,hue.lerp(WHITE,.51))
+	if tag>=0:
+		var pin := at+Vector2(134.,126.)
+		c.draw_circle(pin,51.,c.lens.DEEP)
+		c.lens.badge(tag,pin,91.)
+	var y := 396. if tag>=0 else 459.
+	c.lens.title(Vector2(866.,y),card.name,59,765.)
+	var status := _status(r)
+	if status: c.lens.write(Vector2(869.,y+58.),status,24,792.,hue)
+	c.lens.beam(Vector2(870.,y+92.),Vector2(1684.,y+92.),1.6,Color(hue,.68),Color(hue,.0))
+	var switched: bool = r.tactics.get("flipped",false)
+	var at_text := Vector2(869.,y+165.)
+	Sheet.paragraph(c,at_text,769.,card.effect,30,DIM if switched else WHITE,hue,3)
+	if tag>=0:
+		var next := L.fmt(Msg.dock_strategy_after_launching_with,[P.NAMES[tag]])
+		c.lens.write(at_text+Vector2(0.,120.),next,22,762.,hue)
+		Sheet.paragraph(c,at_text+Vector2(0.,171.),769.,card.upgrade,27,WHITE if switched else DIM,hue,3)
+	if active(r) and not r.actions.blocked(r.strategy):
+		var reason := r.actions.idle(rows)
+		if L.t(reason)!=status:
+			Sheet.paragraph(c,at_text+Vector2(0.,320. if tag>=0 else 136.),769.,reason,22,DIM,hue,2)
+	if r.uses_defense(): c.lens.defense(at+Vector2(-24.,286.),r.defense)
+
 func draw(c: Variant) -> void:
 	var r: Run = c.r
-	_summary(c,r)
 	if rows.is_empty():
-		var tag: int = r.actions.faction(r.strategy)
-		if tag>=0:
-			c.icon(tag,1110,330,151,Color(Sheet.E.ACCENT[tag]))
-		else:
-			Chart.flare(c,Vector2(1180,423),20,Crest.color(r.strategy))
-			c.mid(782,493,795,Msg.dock_strategy_active if r.actions.preview().active else Msg.strategy_orders_passive,26,DIM)
-		var lines := Sheet.E.effect_lines(r.actions.idle(rows),713,26)
-		for j in lines.size(): c.mid(788,580+j*41,782,lines[j],26,WHITE)
+		_overview(c,r)
 	else:
+		_summary(c,r)
 		c.label(778,268,_headline(r),26,WHITE,557)
 		if first>=0: c.btn(1386,231,192,52,Msg.dock_strategy_choose_again,"order_back",MINT)
 		for j in range(page*PAGE,mini(rows.size(),(page+1)*PAGE)): _row(c,r,j)

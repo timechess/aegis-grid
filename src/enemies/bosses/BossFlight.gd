@@ -236,7 +236,7 @@ func interrupt(d: Variant, duration: int, at: Vector2) -> void:
 		if d.voyage and d.armor>0 and d.voyage.mode!=d.Voyage.Mode.RUSH:
 			d.armor = minf(d.pacts.armor,d.armor+minf(18,(d.pacts.armor-d.armor)*0.14))
 		d.protected_ticks = maxi(18,d.protected_ticks)
-		d.style.add(Msg.boss_flight_guard_broken,160)
+		d.style.record(Msg.boss_flight_guard_broken)
 		d.power(8)
 	breaks += 1
 	skill_tick = length
@@ -458,10 +458,10 @@ func receive(d: Variant, u: Unit, amount: int) -> void:
 	if u==core and phase<=thresholds.size():
 		var floor_hp := floori(core.cap*thresholds[phase-1])
 		if u.hp-amount<=floor_hp:
-			d.ledger.damage(u.hp-floor_hp,d.voyage!=null and d.voyage.endless>0)
+			d.ledger.damage(u.hp-floor_hp)
 			u.hp = floor_hp
 			change_phase(d)
 			return
-	d.ledger.damage(mini(u.hp,amount),d.voyage!=null and d.voyage.endless>0)
+	d.ledger.damage(mini(u.hp,amount))
 	u.hp -= amount
 	if u.hp<=0: d.kill(u)

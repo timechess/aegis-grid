@@ -8,7 +8,7 @@ const Msg: Dictionary = Lex.ZH.messages
 const Party := preload("Party.gd")
 const Routes := preload("Routes.gd")
 const Deck := preload("CrewDeck.gd")
-const Hangar := preload("res://src/ui/HangarArt.gd")
+const Layout := preload("res://src/ui/port/Layout.gd")
 const Chart := preload("res://src/ui/StarChart.gd")
 const L := Chart.L
 const COLS := 6
@@ -42,14 +42,16 @@ var idle_button := Rect2()
 var idle_offset := Vector2.INF
 var idle_hover := false
 var idle_english := false
+var deck := Deck.new()
 
 func _ready() -> void:
+	deck.c = self
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hide()
 
 func available() -> bool:
-	return crew.visible and crew.in_session() and not crew.port_locked() and not crew.party.paused and not crew.confirm_leave
+	return crew.visible and crew.in_session() and not crew.port_locked() and not crew.flow.gate.departing() and not crew.party.paused and not crew.confirm_leave
 
 func _process(_dt: float) -> void:
 	if not available():
@@ -67,6 +69,8 @@ func _process(_dt: float) -> void:
 		atlas = load("res://assets/mascots_192.png")
 		seat = party.self_id
 		selected = 0
+	var dock: Control = crew.flow.dock
+	self_modulate.a = smoothstep(.32,.92,dock.arrival.seat) if dock.visible and dock.arrival.visible else 1.
 	if not visible: show()
 	if position_in_room!=crew.serial:
 		cancel()
@@ -102,19 +106,19 @@ func _battle() -> bool:
 
 func _market() -> bool:
 	if party.room.s.stage!="dock" or crew.flow.approach.visible or not crew.flow.dock.visible: return false
-	return not party.room.s.pilots[seat].ready and not crew.flow.bans.visible and not crew.flow.dock.drafting
+	return not crew.flow.bans.visible and not crew.flow.dock.drafting
 
 func button() -> Rect2:
 	if _battle(): return Rect2(38,984,104,56)
 	if crew.flow.builds.visible: return Rect2(165,900,238,68)
 	if party.room.s.stage=="lobby": return Deck.LOBBY_CHAT
-	if party.room.s.stage=="strategy": return Rect2(1016,34,224,58)
+	if party.room.s.stage=="strategy": return Rect2(1136.,28.,80.,70.)
 	if party.room.s.stage=="share" or party.room.s.stage in Party.Room.PICKS: return Deck.DRAFT_CHAT
-	if _market(): return Hangar.CREW_CHAT
-	return Rect2(50,979,216,60)
+	if _market(): return Layout.CREW_CHAT
+	return Rect2(52.,963.,83.,76.)
 
 func cell(index: int) -> Rect2:
-	var top := sheet.position+Vector2(19,55 if compact else 75)
+	var top := sheet.position+Vector2(19.,38. if compact else 53.)
 	return Rect2(top+Vector2(index%COLS,index/COLS)*pitch,Vector2.ONE*pitch)
 
 func _open(held: bool) -> void:
@@ -160,7 +164,7 @@ func _send(index: int) -> void:
 	cancel()
 
 func handle(event: InputEvent) -> bool:
-	if not available() or party!=crew.party: return false
+	if not available() or self_modulate.a<.8 or party!=crew.party: return false
 	if event is InputEventKey and event.keycode==KEY_T:
 		if not picking and _manual() and crew.lab.preferences.flight_binding(event): return false
 		if event.echo: return true
@@ -230,10 +234,18 @@ func _call_button() -> void:
 	var small := b.size.x<=110
 	var over := b.has_point(pointer) and not _manual()
 	var opacity: float = crew.art._visibility(b,party.watching>0) if small and _battle() else 1.0
-	Deck.chat_button(self,b,over,opacity)
+	var p := b.get_center()
+	var hue := Color(Color("f1fcff" if over else "a7cce1"),opacity)
+	if over: Chart.glow(self,p,Vector2(105.,86.),Color(hue,.14*opacity))
+	if not small:
+		p.x = b.position.x+38.
+		deck.write(p+Vector2(36.,8.),Msg.crew_deck_crew_comms,22,b.size.x-76.,hue)
+	for j in 3: draw_circle(p+R*(j-1)*7.,1.9,hue)
+	draw_arc(p,17.,2.52,8.09,41,hue,1.8,true)
+	draw_polyline(PackedVector2Array([p+Vector2(-14,10),p+Vector2(-16,19),p+Vector2(-4,16)]),hue,1.8,true)
 
 static func market_cell(index: int) -> Rect2:
-	var row := Hangar.CREW_SIGNALS
+	var row := Layout.CREW_SIGNALS
 	var width := row.size.x/Routes.CAPACITY
 	return Rect2(row.position+R*width*index,Vector2(width-6,row.size.y))
 
@@ -241,7 +253,8 @@ func _market_signal(index: int,id: int,callsign: String) -> void:
 	var b := market_cell(index)
 	var color: Color = crew.art.COLORS[id-1]
 	var alpha := _opacity(id)
-	Chart.plate(self,b,Color("102033",0.92*alpha),Color(color,0.39*alpha),6)
+	deck.beam(b.position+D*b.size.y*.5,b.end-D*b.size.y*.5,b.size.y,Color(deck.DEEP,alpha),Color(deck.DEEP,alpha*.41))
+	deck.beam(b.position,b.position+R*b.size.x,1.6,Color(color,alpha),Color(color,0.))
 	var center := b.position+Vector2(30,b.size.y*0.5)
 	sticker(self,id,center,48)
 	var width := b.size.x-70
@@ -251,7 +264,7 @@ func _market_signal(index: int,id: int,callsign: String) -> void:
 func _inbox() -> void:
 	var board: bool = crew.flow.builds.visible
 	var intro: bool = crew.flow.approach.visible
-	var covered: bool = crew.hands_off() or party.paused or intro or crew.flow.gate.visible
+	var covered: bool = crew.hands_off() or party.paused or intro
 	var row := _market() and not board
 	var sharing: bool = party.room.s.stage=="share"
 	var draft: bool = (sharing or party.room.s.stage in Party.Room.PICKS) and not board
@@ -261,11 +274,15 @@ func _inbox() -> void:
 		var pilot: Dictionary = party.room.s.pilots[id]
 		if intro and pilot.life>0: continue
 		if row:
-			_market_signal(index,id,pilot.name)
+			if crew.flow.dock.wing.seat:
+				var p := Vector2(1136.+index*73.,158.)
+				sticker(self,id,p,63.)
+				deck.arc(p,31.,.42,2.7,Color(crew.art.COLORS[id-1],_opacity(id)),2.)
+			else: _market_signal(index,id,pilot.name)
 			index += 1
 			continue
 		var pt := Vector2(48,824-118*index) if board else Vector2(99,854-148*index)
-		if draft: pt = Vector2((1040 if sharing else 551)+145*index,51)
+		if draft: pt = Vector2((1040 if sharing else 1018)+128*index,51)
 		var a := 0.17 if pointer.distance_squared_to(pt)<105*105 and not picking else 1.0
 		var fade := a*_opacity(id)
 		var ink := Color(crew.art.COLORS[id-1],fade)
@@ -275,7 +292,7 @@ func _inbox() -> void:
 		sticker(self,id,pt,side,a)
 		var w := 86 if board else (139 if draft else 156)
 		var nameplate := Rect2(pt+Vector2(-w/2,side/2),Vector2(w,30))
-		Chart.plate(self,nameplate,Color("081218",0.95*fade),Color(ink,0.64*fade),6)
+		deck.halo(nameplate.get_center(),w*1.74,62.,Color(deck.DEEP,.97*fade))
 		var max_w := w-9
 		var font_size := L.fitted(Chart.FONT,pilot.name,max_w,19)
 		if font_size==12 and Chart.FONT.get_string_size(pilot.name,MID,-1,font_size).x>max_w:
@@ -285,24 +302,30 @@ func _inbox() -> void:
 		index += 1
 
 func _picker() -> void:
-	if not compact: draw_rect(Rect2(-crew.offset,size),Color("03090ea4"))
-	var at := sheet.position
+	if not compact: draw_rect(Rect2(-crew.offset,size),Color("020913d8"))
 	var ink: Color = crew.art.COLORS[seat-1]
-	Chart.console(self,sheet,0,ink)
-	var top := at+Vector2(31,42 if compact else 55)
-	Chart.label(self,top,Msg.crew_deck_crew_comms,26 if compact else 33,WHITE,420)
-	var chosen := Color(ink,0.92)
-	if party.emotes.has(seat) and party.now-party.emotes[seat].at<Party.EMOTE_GAP: chosen = DIM
+	var origin := sheet.position
+	var mid := sheet.get_center()
+	var span := sheet.size.x
+	deck.halo(mid,span*1.74,sheet.size.y*1.63,Color(deck.DEEP,.92))
+	if compact:
+		draw_rect(sheet,Color("041121dc"))
+	var a := origin+Vector2(18.,8.)
+	var end := a+R*(span-36.)
+	deck.beam(a,end,1.67,Color(ink,.69),Color(ink,0.))
+	deck.spark(a,ink)
+	if party.emotes.has(seat) and party.now-party.emotes[seat].at<Party.EMOTE_GAP: ink = DIM
 	for i in Party.EMOTE_COUNT:
 		var frame := cell(i)
 		var active := i==selected
 		var pt := frame.get_center()
 		if active:
-			Chart.plate(self,frame.grow(-2),Color("233843"),chosen,11,2.2)
-			Chart.glow(self,pt-D*12,Vector2.ONE*pitch*0.61,Color(ink,0.21))
-		elif i%COLS:
-			draw_line(frame.position+D*11,frame.position+D*(pitch-11),Color(Chart.LINE,0.38),1.2,true)
-		image(self,i,pt,pitch-(8 if active else 24))
+			var rad := pitch*.47
+			deck.halo(pt,rad*3.4,rad*3.3,Color(ink,.2))
+			for side in 2:
+				var angle := -.37+PI*side
+				deck.arc(pt,rad,angle,angle+.74,ink,2.72)
+		image(self,i,pt,pitch-(21 if active else 40))
 
 func _draw() -> void:
 	if not party or not available() or party!=crew.party: return

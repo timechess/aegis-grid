@@ -5,15 +5,6 @@ const Msg: Dictionary = Lex.ZH.messages
 
 const Chart := preload("res://src/ui/StarChart.gd")
 const Dial := preload("res://src/ui/DefenseDial.gd")
-const Table := preload("res://src/ui/StackTable.gd")
-const Sortie := preload("res://src/ui/SortieArt.gd")
-const Archive := preload("res://src/ui/archive/Bestiary.gd")
-const Arrival := preload("res://src/ui/Arrival.gd")
-const Module := preload("res://src/ui/ModuleArt.gd")
-const Effect := preload("res://src/ui/EffectText.gd")
-const Badges := preload("res://src/render/FactionBadges.gd").BADGES
-const Files := preload("res://src/enemies/EnemyFiles.gd")
-const Fleet := preload("res://src/render/FleetArt.gd")
 const L := preload("res://src/ui/FlightText.gd")
 const Room := preload("Room.gd")
 const Rules := Room.Rules
@@ -31,12 +22,14 @@ const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 const COLORS := [MINT,Color("88baff"),GOLD,Color("ff9c77")]
 const STALE_FEED_MS := 850
 var c: Variant
-var module := Module.new()
+var draft := preload("FormationDraft.gd").new()
 var deck := preload("CrewDeck.gd").new()
 var s := {}
 var me := 0
 var t := 0.0
 var sticker_seats: Array[int] = []
+var uses_sky := false
+var rail := preload("../ui/FlightRail.gd").new()
 
 func _text(x: float, y: float, message: String, pt := 24, color := WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var font := Lettering.display() if pt>=30 else Lettering.body()
@@ -48,62 +41,11 @@ func _mid(y: float, message: String, pt := 24, color := WHITE, w := 1350.0) -> v
 
 func _button(b: Rect2,caption: String,key: String,primary := false,ink := BLUE) -> void:
 	c.zones[key] = b
-	deck.command(b,caption,primary,key==c.focus,ink,28 if b.size.y>61 else 22)
+	deck.action(b,caption,key==c.focus,primary,ink)
 
 func _sky() -> void:
-	c.draw_set_transform(Vector2.ZERO)
-	Chart.sky(c,c.size)
-	c.draw_rect(Rect2(Vector2.ZERO,c.size),Color("03122b4d"))
-	c.draw_set_transform(c.offset)
-
-func _veil() -> void:
-	c.draw_rect(Rect2(-c.offset,c.size),Color("050d19dc"))
-
-# Each detent represents one segment of the room clock. Rendering never
-# advances the deadline, including during reconnects and spectator handoffs.
-func _track(at: Vector2,width: float,left: float,ink: Color,marks: int) -> void:
-	var end := at+Vector2.RIGHT*width
-	var cursor := at.lerp(end,clampf(left,0,1))
-	c.draw_line(at,end,LINE,2.0)
-	c.draw_line(at,cursor,ink,3.0)
-	for i in marks+1:
-		var p := at.lerp(end,i/float(marks))
-		var d := Vector2.DOWN*(7 if i%5==0 else 4)
-		c.draw_line(p-d,p+d,Color(ink,0.89 if p.x<=cursor.x else 0.25),1.8)
-	Chart.flare(c,cursor,6,ink)
-
-func _draft_header(title: String,hover: bool) -> void:
-	_sky()
-	deck.film(Rect2(82,14,1756,124),Color("0d2031"),Color("06111d"),true)
-	deck.rail(82,137,1756)
-	deck.flush()
-	var p := Vector2(141,76)
-	var spin := t*0.33
-	for k in 4:
-		var a := spin+k*PI/2
-		c.draw_arc(p,38,a,a+1.26,16,BLUE,2.4,true)
-		c.draw_arc(p,32,a-0.35,a+0.51,14,Color(BLUE,0.43),1.5,true)
-	_text(112,85,"%02d"%s.wave,25,WHITE,58,CENTER)
-	_text(207,93,title,43,WHITE,284)
-	if hover:
-		_text(1090,85,Lex.line("squad_art_one_pick_each_random_order",Lex.english),23,DIM,484,RIGHT)
-		return
-	var stages := [Lex.line("squad_art_modules",Lex.english)]
-	if s.wave<14: stages.append(Lex.line("squad_art_bounties",Lex.english))
-	stages.append(Lex.line("port_view_port",Lex.english))
-	var selected := int(s.stage=="bounty")+int(c.party.room.current_pick()==0)
-	# The four live comms badges occupy x=481..1056 on this rail.
-	for i in stages.size():
-		var anchor := Vector2(1084+181*i,77)
-		if i<stages.size()-1:
-			c.draw_line(anchor+Vector2(140,0),anchor+Vector2(158,0),Color(BLUE,0.75 if i<selected else 0.22),2)
-		var tone := BLUE if i<=selected else DIM
-		if i==selected:
-			c.draw_arc(anchor,14,spin,spin+5.61,27,BLUE,1.8,true)
-			Chart.flare(c,anchor,7,BLUE)
-		elif i<selected: Chart.check_mark(c,anchor,tone)
-		else: c.draw_circle(anchor,6,DIM,false,1.7,true)
-		_text(anchor.x+26,85,stages[i],23,tone,107)
+	uses_sky = true
+	c.project_sky()
 
 func _name(id: int) -> String:
 	if s.pilots.has(id): return s.pilots[id].name
@@ -125,10 +67,18 @@ static func portrait(canvas: Control, p: Vector2, id: int, plan: int, radius: fl
 		return
 	var mark := preload("res://src/ui/StrategyMarks.gd")
 	var tint := Color.WHITE if hue!=DIM else Color("88939e")
-	mark.paint(canvas,plan,p,radius*2.15,Color(tint,alpha),frame)
-	# Keep the seat colour on the pennant rod, even for identical names.
-	var top := p-Vector2(0,radius*0.9)
-	canvas.draw_line(top-Vector2.RIGHT*radius,top+Vector2.RIGHT*radius,Color(hue,alpha),maxf(2.0,radius*0.13),true)
+	var grade := clampi(frame,0,mark.EDGES.size()-1)
+	var rim := Color(mark.EDGES[grade]) if grade and hue!=DIM else hue
+	canvas.draw_circle(p,radius,Color(Color("041224"),alpha*.93),true,-1,true)
+	canvas.draw_arc(p,radius,-1.34,4.48,52,Color(hue,.68*alpha),1.85,true)
+	canvas.draw_arc(p,radius+1.8,.53,2.60,28,Color(rim,alpha),2.55,true)
+	if grade:
+		canvas.draw_arc(p,radius+4.,-2.49,-.66,29,Color(rim,.66*alpha),1.48,true)
+		for i in grade:
+			var pivot := p+Vector2.UP.rotated((i-(grade-1)*.5)*.29)*(radius+4.)
+			canvas.draw_circle(pivot,2.56,Color(rim,alpha),true,-1,true)
+	var side := Vector2.ONE*radius*1.42
+	canvas.draw_texture_rect(mark.seal(plan),Rect2(p-side*.5,side),false,Color(tint,alpha))
 
 func _portrait(id: int,p: Vector2,radius: float,hue: Color,alpha := 1.0) -> void:
 	var plan: int = s.pilots.get(id,{}).get("strategy",s.core.get("plans",{}).get(id,0))
@@ -149,329 +99,141 @@ static func crest(canvas: CanvasItem, p: Vector2, index: int, radius: float, hue
 	for j in index:
 		Chart.flare(canvas,p+Vector2((j-(index-1)*0.5)*radius*0.29,-radius*0.95),radius*0.13,Color(WHITE,alpha))
 
-static func _card_origin(i: int) -> Vector2:
-	return Vector2(96+i%3*584,325+floori(i/3.0)*257)
-
-# Only a bounty draft needs ship canvases. Cards keep their positions across
-# turns, so the live overlay only has to advance their animation clocks.
 func prepare_bounty(cards: Array) -> void:
-	var layer: Node2D = c.previews
-	var used := 0
-	for i in cards.size():
-		var keys: String = cards[i].ships
-		for j in keys.length():
-			if used==layer.get_child_count(): layer.add_child(Fleet.new())
-			var icon: Fleet = layer.get_child(used)
-			used += 1
-			var key := keys[j]
-			var outline: Rect2 = Archive.FOOTPRINT[key]
-			var size := Vector2(75,99) if keys.length()>1 else Vector2(140,118)
-			var factor := minf(size.x/outline.size.x,size.y/outline.size.y)
-			var at := _card_origin(i)+Vector2(142+(j*84-42 if keys.length()>1 else 0),110)
-			icon.position = at-outline.get_center()*factor
-			icon.scale = Vector2.ONE*factor
-			icon.rotation = Archive.ROTATE.get(key,-0.36)
-			icon.set_preview(key,t)
-			icon.show()
-	for j in range(used,layer.get_child_count()): layer.get_child(j).hide()
-
-func _animate_previews() -> void:
-	var layer: Node2D = c.previews
-	layer.position = c.offset
-	for i in layer.get_child_count():
-		var icon: Fleet = layer.get_child(i)
-		if icon.visible: icon.set_preview(icon.preview,t)
+	draft.prepare(c,cards)
 
 func _draft() -> void:
-	var is_module: bool = s.stage=="module"
-	var active: int = c.party.room.current_pick()
-	var title := Lex.line("squad_art_module_draft",Lex.english) if is_module else Lex.line("squad_art_bounty_draft",Lex.english)
-	var order_hover := Rect2(809,163,1032,93).has_point(c.cursor-c.offset)
-	_draft_header(title,order_hover)
-	var detail: int = c.preview
-	if not c.pick_sent and (c.focus.begins_with("pick ") or c.focus.begins_with("inspect ")):
-		detail = c.focus.get_slice(" ",1).to_int()
-	if detail<0:
-		detail = 0
-		for j: int in s.draft.cards.size():
-			var taken: int = s.draft.cards[j].taken
-			if (active and not taken) or (not active and taken==me):
-				detail = j
-				break
-	var line := Lex.line("squad_art_your_turn",Lex.english) if active==me else Lex.line("squad_art_waiting_for",Lex.english)%_name(active)
-	var ms: int = c.party.room.remaining()
-	var duration: int = Rules.TURN_MS[s.stage] if active else Room.REVEAL_MS
-	var ink := (ROSE if ms<=3000 else GOLD) if active else BLUE
-	if not active:
-		line = Lex.line("squad_art_picks_locked_bounties_next",Lex.english) if is_module and s.wave<14 else Lex.line("squad_art_picks_locked_returning_to_port",Lex.english)
-	if active==me:
-		Chart.turn_signal(c,Vector2(95,206),669,c.clock-c.since,c.lab.steady)
-	_text(97,219,line,34,MINT if active==me else WHITE,575)
-	if active: _text(680,219,"%02d s"%ceili(ms/1000.0),32,ink,87,RIGHT)
-	_track(Vector2(98,238),669,float(ms)/duration,ink,20)
-	var turns: Array = s.draft.turns
-	var w := 1032.0/turns.size()
-	for i in turns.size():
-		var id: int = turns[i]
-		var x := 809+i*w
-		var hue: Color = COLORS[id-1]
-		if i<s.draft.cursor: Chart.check_mark(c,Vector2(x+20,205),hue)
-		else: _text(x+3,213,"%02d"%(i+1),19,hue if active==id else DIM,34,CENTER)
-		_text(x+41,214,_name(id),23,hue if active==id else DIM,w-61,CENTER)
-		var start := Vector2(x,238)
-		c.draw_line(start,start+Vector2(w-20,0),hue if active==id else LINE,3.0,true)
-		if active==id:
-			var u := 1.0 if c.lab.steady else smoothstep(0.0,0.35,(duration-ms)*0.001)
-			Chart.flare(c,start+Vector2.RIGHT*(w-20)*u,5+5*sin(u*PI),hue)
-	var subtitle := Lex.line("squad_art_your_module_arrives_at_the_next",Lex.english) if is_module else Lex.line("squad_art_reinforcements_arrive_in_the_second_group",Lex.english)
-	_text(99,287,subtitle,23,DIM,1710)
-	for row in 2: deck.stations(Rect2(84,325+257*row,1752,234),3)
-	for i: int in s.draft.cards.size():
-		var card: Dictionary = s.draft.cards[i]
-		var origin := _card_origin(i)
-		var x := origin.x
-		var y := origin.y
-		var box := Rect2(x,y,560,234)
-		var taken: int = card.taken
-		var pick := "pick %d"%i
-		var selected: bool = i==c.preview
-		var hot := i==detail
-		var selectable: bool = not taken and active==me
-		var hue: Color = COLORS[taken-1] if taken else (GOLD if selected and selectable else MINT)
-		deck.station(box,hue,hot,taken!=0,selected and selectable)
-		c.zones[pick if selectable else "inspect %d"%i] = box
-		var keycap := Rect2(x+19,y+23,38,34)
-		Chart.plate(c,keycap,Chart.INK,hue if hot else LINE,5)
-		_text(keycap.position.x,y+48,str(i+1),21,hue if hot else DIM,38,CENTER)
-		if is_module:
-			var n: int = card.module
-			var item: Dictionary = Rules.DATA[n]
-			Module.Marks.rank(c,item.tier,Vector2(x+513,y+42),28)
-			if item.cargo: Module.cargo_mark(c,Vector2(x+38,y+81))
-			var tags: Array = item.tags
-			var cy := y+106
-			module.paint(c,c.offset,n,Vector2(x+146,cy),128,tags)
-			_text(x+252,cy-10,L.t(item.name),32,WHITE,284)
-			for j in tags.size():
-				var faction: int = tags[j]
-				c.draw_texture_rect(Badges[faction],Rect2(x+252+j*56,cy+12,43,43),false,Color(Effect.ACCENT[faction]))
-			if tags.is_empty(): _text(x+252,cy+45,Lex.line("squad_art_unaffiliated",Lex.english),21,DIM,280)
-		else:
-			var keys: String = card.ships
-			Chart.coin(c,Vector2(x+251,y+63),GOLD)
-			_text(x+278,y+74,"+%d"%card.amount,30,GOLD,244)
-			for j in keys.length():
-				_text(x+240,y+119+j*36,L.t(Rules.Stats.caption(keys[j])),22,WHITE,301)
-		if taken:
-			_portrait(taken,Vector2(x+46,y+204),18,hue)
-			_text(x+82,y+212,_name(taken),21,hue,296)
-			Chart.check_mark(c,Vector2(x+453,y+205),hue)
-		elif selected and selectable:
-			var hint := Lex.line("squad_art_confirmed",Lex.english) if c.pick_sent else Lex.line("squad_art_select_again_to_confirm",Lex.english)
-			_text(x+24,y+212,hint,22,GOLD,497,RIGHT)
-	_draft_detail(is_module,detail)
-	if active: _text(1320,1031,Lex.line("squad_art_auto_pick_on_timeout",Lex.english),21,DIM,500,RIGHT)
+	_sky()
+	draft.draw(c)
 
-func _draft_detail(is_module: bool,index: int) -> void:
-	var panel := Rect2(96,844,1728,146)
-	Chart.plate(c,panel,Color("0b1b29"),LINE,13)
-	var card: Dictionary = s.draft.cards[index]
-	c.draw_line(Vector2(451,869),Vector2(451,965),LINE,2)
-	if is_module:
-		var data: Dictionary = Rules.DATA[card.module]
-		var limit := Effect.limits(data)
-		_text(130,925 if limit=="" else 906,L.t(data.name),27,GOLD,289)
-		if limit!="": _text(130,947,limit,21,DIM,289)
-		var tags := PackedStringArray()
-		for tag: int in data.tags: tags.append(L.t(Effect.P.NAMES[tag]))
-		_text(100,1031,L.list(tags),21,MINT,1100)
-		var lines := Effect.effect_lines(L.effect(card.module),1290,25)
-		for i in lines.size():
-			_text(487,926+(i-(lines.size()-1)*0.5)*36,lines[i],25,WHITE,1296)
-	else:
-		_text(130,906,Lex.line("squad_art_bounty",Lex.english)%card.amount,27,GOLD,288)
-		_text(130,947,Lex.line("squad_art_paid_at_port",Lex.english)%(s.wave+2),21,DIM,290)
-		var ships: String = card.ships
-		for j in ships.length():
-			var key := ships[j]
-			var y := 925+(j-(ships.length()-1)*0.5)*54
-			_text(487,y,L.t(Rules.Stats.caption(key)),23,WHITE,278)
-			_text(790,y,L.t(Files.SKILLS[key][0][0] if Files.SKILLS.has(key) else Msg.boss),22,MINT,241)
-			_text(1050,y,L.t(Files.cue(key)),22,WHITE,733)
-
-# The relay announcement precedes live control. A real settlement instead
-# leaves both columns visible, without a second full-screen dial or tabs.
+# During the handoff each marker represents an actual incoming ship.
 func _relay_intro() -> void:
-	c.draw_set_transform(Vector2.ZERO)
-	c.draw_rect(Rect2(Vector2.ZERO,c.size),Color("050e1af9"))
-	c.draw_set_transform(c.size/2)
+	_sky()
 	var left: int = c.party.room.remaining()
-	var elapsed := maxf(0.0,(Room.INTRO_MS-left)*0.001)
-	var reveal := Arrival.dial(c,elapsed,not c.lab.steady,BLUE)
-	_text(-220,-97,Lex.line("squad_art_wave",Lex.english)%s.wave,27,BLUE,440,CENTER)
-	_text(-231,21+17*(1-reveal),Lex.line("squad_art_joint_defense",Lex.english),72,WHITE,462,CENTER)
-	_text(-210,105,Lex.line("squad_art_pilot",Lex.english)%_name(s.pilot),32,BLUE,420,CENTER)
-	_text(-208,157,Lex.line("squad_art_no_stacks_during_joint_defense",Lex.english),25,GOLD,416,CENTER)
+	var u := clampf(1.-left/float(Room.INTRO_MS),0.,1.)
+	var k := 1. if c.lab.steady else smoothstep(.0,.26,u)
+	var ink: Color = COLORS[s.pilot-1]
+	var center := Vector2(960.,518.)
+	deck.heading(s.wave,Msg.squad_art_joint_defense,ink,890.)
+	deck.sweep(center,205.+(1.-k)*19.,ink,1.-u)
+	deck.halo(center,1000.,1060.,Color(BLUE,.11))
+	var p := center-Vector2(0.,47.)
+	_portrait(s.pilot,p,87.,ink,.31+.69*k)
+	_mid(center.y+111.,_name(s.pilot),44,WHITE,347.)
+	if s.pilot==me: deck.title(Vector2(694.,851.),Msg.squad_art_taking_control,32,532.,ink,CENTER)
+	elif me in s.queue: _mid(854.,L.msg("squad_art_standby_queue")%(s.queue.find(me)+1),26,ink,578.)
 	var first := mini(Rules.LIMIT,s.field.size())
 	for side: int in [-1,1]:
-		var x := side*512.0
+		var x := center.x+side*546.
 		var count: int = first if side<0 else s.field.size()-first
-		var label := Lex.line("squad_art_first_approach",Lex.english) if side<0 else Lex.line("squad_art_in_reserve",Lex.english)
-		_text(x-143,-77,label,24,BLUE,286,CENTER)
-		_text(x-143,-25,"%02d"%count,42,WHITE,286,CENTER)
-		var gap := minf(26,282.0/maxi(1,count))
+		var label := Msg.squad_art_first_approach if side<0 else Msg.squad_art_in_reserve
+		deck.write(Vector2(x-189.,454.),label,26,378.,deck.DIM,CENTER)
+		deck.num(Vector2(x-146.,551.),"%02d"%count,82,292.,WHITE if count else DIM,CENTER)
+		var near := center+Vector2(219.*side,0.)
+		var far := near+Vector2(208.*side,0.)
+		deck.beam(near,far,1.65,ink,Color(ink,.0))
+		if not c.lab.steady and count:
+			deck.spark(far.lerp(near,fposmod(2.*u,1.)),ink,1.25)
+		var gap := minf(30.,310./maxi(count,1))
 		for i in count:
-			var p := Vector2(x+(i-(count-1)*0.5)*gap,48)
-			var a := 1.0 if c.lab.steady else smoothstep(0.02,0.35,elapsed-0.52*i/count)
-			var head := p-Vector2(side*(5.0-27.0*(1-a)),0)
-			var tip := Vector2(0,minf(8,gap*0.42))
-			c.draw_polyline(PackedVector2Array([p+tip,head,p-tip]),Color(BLUE,0.14+a*0.86),2.3,true)
-		if not c.lab.steady:
-			var travel := clampf((elapsed-0.35)/1.6,0,1)
-			if travel>0.01 and travel<0.99: Chart.flare(c,Vector2(side*lerpf(641,306,travel),0),7.0*sin(travel*PI),BLUE)
-	c.draw_set_transform(c.offset)
-	var note := Lex.line("squad_art_taking_control",Lex.english) if s.pilot==me else Lex.line("squad_art_switching_to_joint_defense",Lex.english)
-	if me in s.queue: note = Lex.line("squad_art_standby_queue",Lex.english)%(s.queue.find(me)+1)
-	_mid(906,note,25,WHITE)
-	_track(Vector2(737,936),446,left/float(Room.INTRO_MS),BLUE,20)
+			var j := float(i)/count
+			var expose := 1. if c.lab.steady else smoothstep(.0,.27,u-.23*j)
+			var at := Vector2(x+(i-(count-1)*.5)*gap+side*24.*(1.-expose),616.)
+			var radius := minf(9.,gap*.36)
+			deck.trace(at,[Vector2(0,-radius),Vector2(-side*radius,0),Vector2(0,radius)],Color(ink,expose),2.6)
 
-func _result_header(title: String,subtitle: String,hue: Color,compact := false) -> void:
-	_sky()
-	var view := Rect2(-c.offset,c.size)
-	deck.film(view,Color("03132a59"),Color("02091b8c"))
-	deck.side_rails(view)
-	var origin := Vector2(362,110 if compact else 154)
-	var elapsed: float = c.clock-c.since
-	if s.stage in ["report","end"] and s.report.result=="boss_won": elapsed -= Room.BREAK_MS*0.001
-	var reveal := 1.0 if c.lab.steady else smoothstep(0.0,0.54,elapsed)
-	var scale := 0.90 if compact else 1.02
-	var y := origin.y
-	deck.rule(96,y*2-4,1728,deck.SCALE,0.22)
-	deck.collar(origin,85*scale,hue,(1.0-reveal)*0.22)
-	deck.journey(Vector2(1384,y+36),s.wave,reveal,hue)
-	c.draw_set_transform(c.offset+origin,0,Vector2.ONE*scale)
-	Sortie.insignia(c,Vector2.ZERO,hue,hue==ROSE)
-	c.draw_set_transform(c.offset)
-	_text(596,y+2,title,56 if compact else 62,deck.FROST,744)
-	_text(599,y+56,subtitle,27,hue,748)
-	_text(1384,y-6,L.msg("squad_art_wave")%s.wave,32,deck.FROST,351,RIGHT)
+# A room deadline advances this passage. No settlement or receipt is
+# placed in front of the pilot, including during a boss return.
+func _passage() -> void:
+	if c.flow.dock.approaching_room and c.flow.dock.arrival.visible: return
+	if not c.flow.dock.approaching_room:
+		_sky()
+	var result: String = s.report.result
+	var hue := ROSE if result in ["breach","boss_lost"] else MINT
+	var loss: int = s.report.loss.get(me,0)
+	var note := Lex.line("squad_art_module_draft_next" if result=="boss_won" else "pilot_flow_returning_to_port",Lex.english)
+	if loss: _text(103,955,Lex.line("squad_art_defense",Lex.english)%loss,26,hue,692)
+	_text(103,1009,note,27,WHITE,813)
+	deck.num(Vector2(1560.,1009.),_time(),39,245.,hue,RIGHT)
 
-func _advance_note(note: String,hue: Color,duration: int) -> void:
-	_mid(988,note+"    ·    "+_time(),24,hue)
-	var remaining := clampf(c.party.room.remaining()/float(duration),0,1)
-	_track(Vector2(737,1016),446,remaining,hue,20)
-
-func _result_body() -> void:
-	if c.receipt:
-		var h := Table.height_for(c.receipt,373)
-		var compact := h>315
-		var top := 328+(602-h-40-(190 if compact else 235))*0.5
-		Table.paint(c,Rect2(182,top,1556,h),c.receipt)
-		_roster(top+h+40,compact)
-	else:
-		_roster(457)
-
-func _report() -> void:
-	var hue := MINT
-	var caption := L.msg("pilot_flow_wave_clear")
-	var detail := Lex.line("squad_art_all_pilots_safe",Lex.english)
-	match s.report.result:
-		"perfect":
-			caption = Lex.line("squad_art_perfect_defense",Lex.english)
-			detail = Lex.line("squad_art_defense_intact",Lex.english)
-			hue = GOLD
-		"breach":
-			hue = ROSE
-			caption = Lex.line("squad_art_joint_defense_failed",Lex.english) if s.pilot else Lex.line("squad_art_breach",Lex.english)
-			var loss: int = s.report.loss.get(me,0)
-			detail = Lex.line("squad_art_defense",Lex.english)%loss if loss else Lex.line("squad_art_defense_intact_2",Lex.english)
-	if s.report.earned.get(me,0): detail += Lex.line("squad_art_bounty_2",Lex.english)%s.report.earned[me]
-	_result_header(caption,detail,hue)
-	_result_body()
-	_advance_note(Lex.line("pilot_flow_returning_to_port",Lex.english),MINT,Room.REPORT_MS)
-
-# One quiet chart per encounter. The same chart stays on the voyage result
-# for the final boss. A seat stays identifiable after a departure.
 func _ranking() -> void:
+	_sky()
 	var won: bool = s.report.result=="boss_won"
-	var terminal: bool = s.stage=="end"
 	var hue := GOLD if won else ROSE
-	var title := L.msg("pilot_flow_boss_defeated") if won else Lex.line("squad_art_boss_escaped",Lex.english)
-	if terminal: title = Lex.line("pilot_flow_voyage_complete",Lex.english) if won else Lex.line("squad_art_voyage_failed",Lex.english)
+	var title_ := Msg.pilot_flow_voyage_complete if won else Msg.squad_art_voyage_failed
+	deck.heading(s.wave,title_,hue,1160.)
+	var elapsed: float = c.clock-c.since-(Room.BREAK_MS*.001 if won else 0.)
+	var reveal := 1. if c.lab.steady else smoothstep(.0,.6,elapsed)
 	var rows: Array = c.party.room.ranking()
-	var elapsed: float = c.clock-c.since-(Room.BREAK_MS*0.001 if won else 0.0)
-	var subtitle := L.t(Rules.Stats.caption(s.core.key))
-	if terminal:
-		if won: subtitle += Lex.line("squad_art_defeated",Lex.english)
-		elif s.wave<15: subtitle += Lex.line("squad_art_defense_depleted",Lex.english)
-		elif s.report.get("strength",0)<=0: subtitle += Lex.line("squad_art_overtime_expired",Lex.english)
-		else: subtitle += Lex.line("squad_art_all_ships_lost",Lex.english)
-	_result_header(title,subtitle,hue,true)
-	var bottom := 922.0
-	if c.receipt:
-		var h := Table.height_for(c.receipt,346)
-		Table.paint(c,Rect2(182,bottom-h,1556,h),c.receipt)
-		bottom -= h+22
-	_rank_table(rows,elapsed,bottom)
-	if terminal:
-		_button(Rect2(715,951,490,82),Lex.line("relay_console_leave_room",Lex.english),"exit",true)
-	else:
-		var note := Lex.line("squad_art_module_draft_next",Lex.english) if won else Lex.line("squad_art_no_boss_reward_this_wave",Lex.english)
-		_advance_note(note,hue,Room.RANK_MS)
-
-func _rank_table(rows: Array,elapsed: float,bottom: float) -> void:
-	var top := 232.0
-	var stride := minf(120,(bottom-top-64)/maxi(1,rows.size()))
-	var height := 64+stride*rows.size()
-	var y := (top+bottom-height)*0.5
-	Chart.glass(c,Rect2(182,y,1556,height))
-	deck.frame_light(Vector2(184,y+57),Vector2(1736,y+57),deck.EDGE)
-	deck.flush()
-	_text(207,y+37,L.msg("squad_art_rank"),22,DIM,108,CENTER)
-	_text(454,y+37,L.msg("squad_art_pilot_2"),22,DIM,242)
-	_text(837,y+37,L.msg("squad_art_share_of_boss_hp"),22,WHITE,332)
-	deck.stamp_id(Vector2(1170,y+37),"%d / %d"%[s.core.cap-s.core.hp,s.core.cap],23,DIM,266,RIGHT)
-	_text(1466,y+37,L.msg("squad_art_defense_lost"),22,DIM,222,RIGHT)
+	var p := Vector2(499.,488.)
+	var r := 268.+(1.-reveal)*27.
+	deck.halo(p,1035.,995.,Color(BLUE,.16))
+	deck.arc(p,r,.0,TAU,Color(DIM,.21),4.)
+	for i in 2:
+		var angle := PI*i+t*.051
+		deck.arc(p,r+12.,angle+.08,angle+2.93,Color(BLUE,.27))
+		deck.arc(p,r-13.,angle+1.45,angle+1.86,Color(BLUE,.42),2.12)
+	var cursor := -PI*.5
+	var stride := minf(161.,544./maxi(1,rows.size()))
+	var top := 531.-rows.size()*.5*stride
+	deck.write(Vector2(914.,top-34.),Msg.squad_art_share_of_boss_hp,26,479.,deck.PALE)
+	deck.num(Vector2(1386.,top-32.),"%d / %d"%[s.core.cap-s.core.hp,s.core.cap],27,371.,deck.DIM,RIGHT)
 	for j in rows.size():
-		var progress := 1.0 if c.lab.steady else smoothstep(0,0.40,maxf(0,elapsed-j*0.06))
-		_rank_row(rows[j],y+60+(j+0.5)*stride,stride,progress)
+		var row: Dictionary = rows[j]
+		var ink: Color = COLORS[row.seat-1]
+		var share: float = row.amount/float(s.core.cap)
+		var portion := TAU*share
+		var next := cursor+portion*reveal
+		if portion>.002:
+			deck.arc(p,r,cursor+.005,next-.005,ink,6.)
+			if next>cursor+.035: deck.spark(p+Vector2.from_angle(next)*r,ink,1.16)
+		cursor += portion
+		_rank_row(row,top+(j+.5)*stride,stride,1. if c.lab.steady else smoothstep(.05,.52,elapsed-j*.048))
+	var boss: String = s.core.key
+	c.boss_contact.project(boss,c.offset+p,292.+43.*reveal,t,.15+reveal*.85)
+	deck.module_title(Vector2(135.,843.),Rules.Stats.caption(boss),42,728.,WHITE,CENTER)
+	if not won:
+		var reason := Msg.squad_art_defense_depleted if s.wave<15 else (Msg.squad_art_overtime_expired if s.report.get("strength",0)<=0 else Msg.squad_art_all_ships_lost)
+		_text(150.,896.,L.t(reason).strip_edges().trim_prefix("·").strip_edges(),24,ROSE,698.,CENTER)
+	_button(Rect2(1166.,893.,398.,87.),L.msg("relay_console_leave_room"),"exit",true,BLUE)
 
 func _rank_row(row: Dictionary,y: float,stride: float,progress: float) -> void:
 	var id: int = row.seat
 	var active: bool = s.pilots.has(id)
 	var ink: Color = COLORS[id-1]
 	var first: bool = row.rank==1 and row.amount>0
-	var box := Rect2(191,y-stride/2+2,1538,stride-4)
-	var hue := GOLD if first else ink
-	deck.film(box,Color(hue,0.17 if first else 0.08),Color(deck.BLACK,0.55),true)
-	deck.lamp(box.position,box.position+Vector2(0,box.size.y),hue if first else deck.EDGE,3)
-	if first:
-		deck.tick(Vector2(221,y),5,9,GOLD)
-		deck.halo(Vector2(255,y),72,Color(GOLD,0.14),1.5)
 	var share: float = row.amount/float(s.core.cap)
-	deck.share_bar(Vector2(837,y),445,share*progress,ink)
-	deck.stamp_id(Vector2(217,y+12),"%02d"%row.rank,36,GOLD if first else DIM,88,CENTER)
-	var r := clampf(stride*0.30,20,32)
-	if active: _badge(id,Vector2(372,y-6),r)
-	else: _portrait(id,Vector2(372,y),r,ink)
-	_text(454,y+9,row.name,27,WHITE if active else DIM,272)
+	var x := 918.
+	var a := Vector2(x+211.,y+31.)
+	var z := a+Vector2(627.,.0)
+	deck.beam(a,z,2.4,Color(ink,.29),Color(ink,.13))
+	if share>0.:
+		var end := a.lerp(z,share*progress)
+		deck.beam(a,end,3.2,Color(ink,.46),ink)
+		deck.spark(end,ink)
 	if id==me:
-		Chart.plate(c,Rect2(740,y-17,60,34),Color(MINT,0.08),Color(MINT,0.62),7)
-		_text(743,y+7,L.msg("squad_art_you"),19,MINT,54,CENTER)
-	deck.stamp_id(Vector2(1289,y+12),"%.1f%%"%(row.share/10.0),35,ink,147,RIGHT)
-	var lost: int = s.report.loss.get(id,0)
-	var cost := L.msg("squad_art_left_2")
-	if active: cost = "−%d"%lost if lost else "—"
-	_text(1466,y+9,cost,25,ROSE if lost and active else (WHITE if active else DIM),222,RIGHT)
+		deck.beam(Vector2(x-17.,y),Vector2(x+676.,y),stride*.8,Color(ink,.112),Color(ink,.0))
+	deck.num(Vector2(x,y+13.),"%02d"%row.rank,38,64.,GOLD if first else deck.DIM,CENTER)
+	var pos := Vector2(x+131.,y-6.)
+	if active: _badge(id,pos,38.)
+	else: _portrait(id,pos,38.,ink,.65)
+	_text(a.x,y+0.,row.name,31,WHITE if active else DIM,327.)
+	var loss: int = s.report.loss.get(id,0)
+	if not active: _text(a.x+338.,y,L.msg("squad_art_left_2"),21,DIM,102.,CENTER)
+	elif loss:
+		Dial.beacon(c,Vector2(a.x+357.,y-7.),ROSE)
+		deck.num(Vector2(a.x+377.,y),"-"+str(loss),24,76.,ROSE)
+	deck.num(Vector2(z.x-186.,y+3.),"%.1f%%"%(row.share/10.),42,186.,ink,RIGHT)
 
 func _briefing() -> void:
-	var won: bool = s.win
-	var hue := GOLD if won else ROSE
-	var result := L.msg("pilot_flow_boss_defeated") if won else L.msg("squad_art_fleet_stopped")
-	if s.report.result=="breach" and s.pilot: result = L.msg("squad_art_joint_defense_failed")
-	_result_header(Lex.line("pilot_flow_voyage_complete",Lex.english) if won else Lex.line("squad_art_voyage_ended",Lex.english),result,hue)
-	_result_body()
-	_button(Rect2(715,957,490,82),Lex.line("relay_console_leave_room",Lex.english),"exit",true)
+	_sky()
+	var hue := GOLD if s.win else ROSE
+	var result := Msg.pilot_flow_boss_defeated if s.win else Msg.squad_art_fleet_stopped
+	if s.report.result=="breach" and s.pilot: result = Msg.squad_art_joint_defense_failed
+	deck.heading(s.wave,Msg.pilot_flow_voyage_complete if s.win else Msg.squad_art_voyage_ended,hue,1100.)
+	deck.title(Vector2(341.,321.),result,56,1238.,hue,CENTER)
+	_roster(519.)
+	_button(Rect2(715.,914.,490.,84.),L.msg("relay_console_leave_room"),"exit",true)
 
 # Pick one source for the whole HUD. Sampling per pilot can mix a live
 # frame with the room snapshot when the feed expires mid-draw.
@@ -533,55 +295,61 @@ func _badge(id: int, pos: Vector2, radius: float, alpha := 1.0) -> void:
 	var pulse := 1.0-smoothstep(0.55,1.3,elapsed) if loss and not c.lab.steady else 0.0
 	var value := int(pilot.life)+roundi(loss*(1.0-smoothstep(0.12,0.68,elapsed)))
 	var color := Color(WHITE.lerp(Color("ff5357"),1.0 if out or (loss and c.lab.steady) else pulse),alpha)
-	var chip := pos+Vector2(0,radius)
-	Chart.plate(c,Rect2(chip-Vector2(21,12),Vector2(42,25)),Color(PANEL,alpha),Color(color,0.65*alpha),7)
-	_text(chip.x-20,chip.y+8,str(value),20+roundi(3*pulse),color,40,CENTER)
+	var chip := pos+Vector2(0.,radius+3.)
+	var size_ := 21 if radius<30. else (24 if radius<50. else 32)
+	deck.halo(chip,89.,54.,Color(deck.DEEP,.98*alpha))
+	deck.num(chip+Vector2(-37.,size_*.37),str(value),size_+roundi(3.*pulse),74.,color,CENTER)
 	if loss and not c.lab.steady and elapsed<1.75 and s.report.result not in ["boss_lost","boss_won"]:
 		var fade := 1.0-smoothstep(1.15,1.75,elapsed)
 		var lift := 21*smoothstep(0,1.4,elapsed)
 		_text(pos.x+radius+3,pos.y+8-lift,"−%d"%loss,21 if radius<30 else 29,Color(ROSE,fade),30 if radius<30 else 65)
 
-func _roster(y: float,compact := false) -> void:
+func _roster(y: float) -> void:
 	var counts := _relay_tally(Time.get_ticks_msec())
 	var n: int = s.order.size()
-	var width := minf(470,1556.0/n)
-	deck.stations(Rect2(960-width*n/2,y,width*n,190 if compact else 235),n)
+	var pitch := minf(420.,1457./maxi(n,1))
+	var prev := Vector2.ZERO
 	for i in n:
 		var id: int = s.order[i]
 		var p: Dictionary = s.pilots[id]
-		var h: Color = COLORS[id-1] if p.life>0 else DIM
-		var x := 960-width*n/2+width*i
-		var badge := Vector2(x+width/2,y+(43 if compact else 52))
-		_badge(id,badge,29 if compact else 33)
-		_text(x+24,y+(125 if compact else 145),_name(id),25,h,width-48,CENTER)
+		var hue: Color = COLORS[id-1] if p.life>0 else DIM
+		var offset := i-(n-1)*.5
+		var at := Vector2(960.+offset*pitch,y+34.*offset*offset)
+		if i:
+			var dir := prev.direction_to(at)
+			deck.beam(prev+dir*96.,at-dir*96.,1.82,Color(COLORS[s.order[i-1]-1],.32),Color(hue,.39))
+			if not c.lab.steady: deck.spark(prev.lerp(at,.29+.42*fposmod(t*.5,1.)),hue,.75)
+		prev = at
+		var r := 74. if me==id else 61.
+		if me==id: deck.focus_mark(at,91.,hue)
+		deck.halo(at,411.,415.,Color(hue,.12))
+		_badge(id,at,r)
+		_text(at.x-157.,at.y+151.,_name(id),32,WHITE,314.,CENTER)
 		var status := _status(id,counts)
-		if s.stage in ["report","end"]:
+		if s.stage=="end" and p.life>0:
 			var loss: int = s.report.loss.get(id,0)
-			if loss: status = Lex.line("squad_art_defense",Lex.english)%loss if p.life else Lex.line("squad_art_out",Lex.english)
-			elif p.life>0: status = Lex.line("squad_art_defense_intact_2",Lex.english)
-		var ready: bool = s.stage=="dock" and p.life>0 and p.ready
-		_text(x+24,y+(164 if compact else 193),status,22,MINT if ready else DIM,width-48,CENTER)
+			status = L.msg("squad_art_defense")%loss if loss else L.msg("squad_art_defense_intact_2")
+		_text(at.x-150.,at.y+199.,status,24,hue,300.,CENTER)
 
 func _wait() -> void:
+	_sky()
 	var out: bool = s.pilots[me].life==0
 	var lost: bool = s.pilots[me].status=="down"
-	var title := Lex.line("squad_art_lane_breached",Lex.english) if lost else L.msg("coop_session_lane_clear")
-	var detail := Lex.line("squad_art_waiting_for_the_crew",Lex.english)
-	if lost and s.pilots[me].has("revive_at"): detail = _status(me)
-	if out:
-		title = Lex.line("squad_art_spectating",Lex.english)
-		if s.stage=="dock": detail = Lex.line("squad_art_crew_at_port",Lex.english)
-	if s.stage=="battle" and not out:
-		var left := 0
-		for member: int in s.order:
-			if c.party.room.playing(member): left += 1
-		if lost: detail = Lex.line("squad_art_my_lane_left_awaiting_defense",Lex.english)%c.party.room.count(me)
-		elif me in s.queue: detail = Lex.line("squad_art_still_flying_defense_order",Lex.english)%[left,s.queue.find(me)+1]
-	_result_header(title,detail+"    ·    "+_time(),ROSE if lost else MINT)
-	_result_body()
+	var title_ := Msg.squad_art_lane_breached if lost else Msg.coop_session_lane_clear
+	if out: title_ = Msg.squad_art_spectating
+	deck.heading(s.wave,title_,ROSE if lost else MINT,1024.)
+	var detail := L.msg("squad_art_waiting_for_the_crew")
+	if out and s.stage=="dock": detail = L.msg("squad_art_crew_at_port")
+	elif lost and s.pilots[me].has("revive_at"): detail = _status(me)
+	elif not out and s.stage=="battle":
+		if lost: detail = L.msg("squad_art_my_lane_left")%c.party.room.count(me)
+		elif me in s.queue: detail = L.msg("squad_art_standby_queue")%(s.queue.find(me)+1)
 	if s.stage=="boss" and s.wave==15:
-		Dial.draw(c,Vector2(847,355),c.party.room.remaining(),c.party.room.reserve())
-	if out: _button(Rect2(758,903,404,80),Lex.line("relay_console_leave_room",Lex.english),"confirm")
+		Dial.draw(c,Vector2(1607.,84.),c.party.room.remaining(),c.party.room.reserve())
+	else: deck.num(Vector2(1534.,95.),_time(),47,274.,_timer_ink(),RIGHT)
+	deck.title(Vector2(321.,296.),detail,47,1278.,WHITE,CENTER)
+	_roster(489.)
+	if out: _button(Rect2(758.,903.,404.,80.),L.msg("relay_console_leave_room"),"confirm")
 
 func _bar(finished := false) -> void:
 	var now := Time.get_ticks_msec()
@@ -595,22 +363,30 @@ func _bar(finished := false) -> void:
 		_sky()
 		_mid(513,Lex.line("squad_art_connecting_to_live_view",Lex.english),38,DIM)
 	if watching:
-		Chart.plate(c,Rect2(34,26,500,85),PANEL,LINE)
 		var stalled: bool = c.live.visible and now-c.live.received>STALE_FEED_MS
-		var tag := Lex.line("squad_art_restoring_feed",Lex.english) if stalled else Lex.line("squad_art_live",Lex.english)
-		_text(57,62,tag%_name(c.party.watching),25,GOLD if stalled else MINT,450)
-		var returning: bool = s.pilots[me].has("revive_at")
-		_text(57,94,Lex.line("squad_art_hull_shield",Lex.english)%[c.live.armor,c.live.shield],20,WHITE,252 if returning else 450)
-		if returning: _text(317,94,_status(me),22,GOLD,191,RIGHT)
+		var tag := L.msg("squad_art_restoring_feed" if stalled else "squad_art_live")
+		var tint := GOLD if stalled else MINT
+		deck.beam(Vector2(0.,64.),Vector2(571.,64.),117.,Color(deck.DEEP,.89),Color(deck.DEEP,0.))
+		_text(53.,55.,tag%_name(c.party.watching),26,tint,474.)
+		if c.live.visible:
+			rail.c = c
+			rail.insignia(Vector2(66.,93.),false,WHITE)
+			rail.insignia(Vector2(191.,93.),true,MINT)
+			rail.flush()
+			deck.num(Vector2(91.,102.),str(c.live.armor),26,91.,WHITE)
+			deck.num(Vector2(215.,102.),str(c.live.shield),26,91.,MINT)
+		if s.pilots[me].has("revive_at"): _text(317.,101.,_status(me),22,GOLD,214.,RIGHT)
 	if finished and c.clock-c.since>=1.25: return
 	if boss and (finished or watching or not c.lab.sector or not c.lab.sector.boss):
 		var fraction: float = c.party.published_hp()/float(s.core.cap)
 		var y := 56.0 if watching or finished else 135.0
 		var alpha := 1.0-smoothstep(0.81,1.25,c.clock-c.since) if finished else 1.0
-		Chart.plate(c,Rect2(668,y-31,584,61),Color(PANEL,0.94*alpha),Color(LINE,alpha))
-		_text(694,y+2,Lex.line("squad_art_shared_hp",Lex.english)+"   %d%%"%ceili(fraction*100),21,Color(GOLD,alpha),527,CENTER)
-		c.draw_line(Vector2(697,y+15),Vector2(1223,y+15),Color(LINE,alpha),6)
-		if fraction>0: c.draw_line(Vector2(697,y+15),Vector2(697+526*fraction,y+15),GOLD,6)
+		deck.halo(Vector2(960.,y),991.,135.,Color(deck.DEEP,.9*alpha))
+		_text(687.,y+2.,L.t(Rules.Stats.caption(s.core.key)),24,Color(WHITE,alpha),412.)
+		deck.num(Vector2(1094.,y+3.),"%d%%"%ceili(fraction*100),26,134.,Color(BLUE,alpha),RIGHT)
+		var a := Vector2(689.,y+17.)
+		deck.line(a,a+Vector2(540.,0.),Color(LINE,alpha),4.4)
+		if fraction>0: deck.line(a,a+Vector2(540.*fraction,0.),Color(BLUE,alpha),4.4)
 	if finished: return
 	var counts := _relay_tally(now)
 	var relay := not counts.is_empty()
@@ -627,24 +403,26 @@ func _bar(finished := false) -> void:
 			var key := "switch %d"%id
 			c.zones[key] = box
 			focus = c.focus==key
-		var edge := Color(WHITE,alpha) if focus else Color(hue,0.35*alpha)
-		Chart.plate(c,box,Color(PANEL,0.85*alpha),edge,10,2.5 if focus else 1.5)
-		if watching and c.party.watching==id:
-			c.draw_line(Vector2(41,y+13),Vector2(41,y+51),Color(hue,alpha),4,true)
-		if focus: Chart.chevron(c,Vector2(27,y+32),8,WHITE)
-		_badge(id,Vector2(73,y+24),22,alpha)
-		_text(119,y+28,_name(id),19,Color(hue,alpha),198)
-		_text(119,y+53,_status(id,counts),17,Color(DIM,alpha),140)
+		var locked: bool = watching and c.party.watching==id
+		var at := Vector2(box.position.x,y+32.)
+		deck.beam(at,at+Vector2(316.,.0),65.,Color(deck.DEEP,.89*alpha),Color(deck.DEEP,0.))
+		if focus or locked:
+			deck.channel(box,Color(hue,alpha),locked,focus)
+			Chart.chevron(c,at-Vector2(10.,.0),7.,Color(WHITE,alpha))
+		_badge(id,Vector2(73.,y+23.),22.,alpha)
+		_text(119.,y+27.,_name(id),22,Color(hue,alpha),216.)
+		_text(119.,y+52.,_status(id,counts),18,Color(deck.PALE,alpha*.86),153.)
 		if not boss and s.pilots[id].earned:
-			_text(224,y+53,"+%d"%s.pilots[id].earned,18,Color(GOLD,alpha),87,RIGHT)
+			deck.num(Vector2(270.,y+53.),"+%d"%s.pilots[id].earned,22,46.,Color(GOLD,alpha),RIGHT)
 	var box_time := Rect2(1601,82,276,61)
 	var fade := _visibility(box_time,watching)
-	Chart.plate(c,box_time,Color(PANEL,0.87*fade),Color(LINE,fade))
+	deck.beam(Vector2(1920.,112.),Vector2(1568.,112.),64.,Color(deck.DEEP,.87*fade),Color(deck.DEEP,0.))
 	if pool:
 		Dial.draw(c,Vector2(1626,121),c.party.room.remaining(),pool,fade)
 	else:
-		_text(1620,122,Lex.line("squad_art_defense_2",Lex.english) if relay else Lex.line("squad_art_time",Lex.english),22,Color(DIM,fade),119)
-		_text(1740,124,_time(),30,Color(_timer_ink(),fade),114,RIGHT)
+		if relay:
+			_text(1600.,123.,L.msg("squad_art_defense_2"),22,Color(deck.PALE,fade),126.,RIGHT)
+		deck.num(Vector2(1741.,126.),_time(),36,117.,Color(_timer_ink(),fade),RIGHT)
 	if relay:
 		var total := 0
 		var leaks := 0
@@ -653,31 +431,24 @@ func _bar(finished := false) -> void:
 			total += count
 			if watching and id==me and me!=s.pilot: leaks = count
 		# A cleared pilot needs only the shared formation readout.
-		var panel := Rect2(1495,166,382,131 if leaks else 53)
+		var panel := Rect2(1495.,150.,382.,95. if leaks else 53.)
 		fade = _visibility(panel,watching)
-		Chart.plate(c,panel,Color(PANEL,0.91*fade),Color(LINE,fade))
+		deck.beam(Vector2(1920.,panel.get_center().y),Vector2(1442.,panel.get_center().y),panel.size.y,Color(deck.DEEP,.93*fade),Color(deck.DEEP,0.))
 		var field: Variant = c.live.sector if watching else c.lab.sector
 		var engaged := mini(total,field.escorts()) if field else 0
 		var inbound := mini(total-engaged,field.relief.flights.size()) if field and field.relief else 0
 		var line := Lex.line("squad_art_active_inbound_reserve",Lex.english)
 		# A ship clipping the bottom edge should not erase the entire ledger.
-		fade = _visibility(Rect2(1516,180,336,29),watching)
-		_text(1516,204,line%[engaged,inbound,total-engaged-inbound],21,Color(WHITE,fade),336)
+		fade = _visibility(Rect2(1516.,162.,336.,29.),watching)
+		_text(1516.,186.,line%[engaged,inbound,total-engaged-inbound],22,Color(WHITE,fade),340.,RIGHT)
 		if leaks:
-			fade = _visibility(Rect2(1516,215,336,37),watching)
-			_text(1516,246,Lex.line("squad_art_my_lane_left",Lex.english)%leaks,27,Color(GOLD,fade),336)
-			fade = _visibility(Rect2(1516,256,336,26),watching)
-			_text(1516,278,Lex.line("squad_art_defense_at_risk",Lex.english)%mini(s.pilots[me].life,mini(leaks,Rules.LOSS_CAP)),19,Color(ROSE,fade),336)
-		if c.tail_epoch<0 and c.clock-c.since<1.05:
-			_mid(179,Lex.line("squad_art_on_defense",Lex.english)%_name(s.pilot),29,GOLD,755)
-	if watching:
-		var available := 0
-		for member: int in s.order:
-			if c.party.room.playing(member): available += 1
-		var hint := Lex.line("squad_art_joint_defense_live",Lex.english) if relay else Lex.line("squad_art_live_2",Lex.english)
-		if available>1: hint = Lex.line("squad_art_live_select_a_pilot_to_switch",Lex.english)
-		_mid(1015,hint,22,DIM)
-		if c.observer: _button(Rect2(1615,956,254,68),Lex.line("relay_console_leave_room",Lex.english),"confirm",false,DIM)
+			fade = _visibility(Rect2(1516.,204.,340.,37.),watching)
+			var risk := mini(s.pilots[me].life,mini(leaks,Rules.LOSS_CAP))
+			_text(1516.,229.,L.msg("squad_art_my_lane_left")%leaks,22,Color(GOLD,fade),221.,RIGHT)
+			Dial.beacon(c,Vector2(1774.,220.),Color(ROSE,fade))
+			deck.num(Vector2(1798.,230.),"-"+str(risk),27,61.,Color(ROSE,fade))
+	if watching and c.observer:
+		_button(Rect2(1615.,956.,254.,68.),L.msg("relay_console_leave_room"),"confirm",false,DIM)
 
 func _visibility(rect: Rect2, watching: bool) -> float:
 	rect.position += c.offset
@@ -696,101 +467,152 @@ func _visibility(rect: Rect2, watching: bool) -> float:
 
 func _watch_port() -> void:
 	_sky()
-	_text(98,59,Lex.line("squad_art_dock_view_only",Lex.english),26,MINT,300)
+	deck.heading(s.wave,Msg.squad_art_spectating,BLUE,222.)
 	var x := 405
 	for id: int in c.party.room.active():
 		var key := "switch %d"%id
 		var box := Rect2(x,12,326,78)
 		var hot: bool = id==c.party.watching
 		c.zones[key] = box
-		Chart.control(c,box,COLORS[id-1],hot,c.focus==key)
-		_badge(id,Vector2(x+42,43),24)
-		_text(x+88,46,_name(id),23,WHITE,224)
-		_text(x+88,73,_status(id),18,MINT if s.pilots[id].ready else DIM,224)
+		var ink: Color = COLORS[id-1]
+		deck.channel(box,ink,hot,c.focus==key)
+		_badge(id,Vector2(x+42.,44.),25.)
+		_text(x+88.,54.,_name(id),26,WHITE if hot else deck.PALE,197.)
+		if s.pilots[id].ready: Chart.check_mark(c,Vector2(x+305.,48.),MINT)
 		x += 342
-	_text(1445,62,_time(),32,_timer_ink(),135,CENTER)
+	deck.num(Vector2(1445.,65.),_time(),35,132.,_timer_ink(),CENTER)
 	_button(Rect2(1600,22,222,59),Lex.line("relay_console_leave_room",Lex.english),"confirm",false,DIM)
 	if not c.port_view or not c.port_view.r: _mid(552,Lex.line("squad_art_syncing_dock",Lex.english),30,DIM)
 
+func _wing_portraits() -> void:
+	var wing: int = c.flow.dock.wing.seat
+	var others: Array = s.order.duplicate()
+	others.erase(me)
+	for i in others.size():
+		var id: int = others[i]
+		var pilot: Dictionary = s.pilots[id]
+		var key := "wing %d"%id
+		var at := Vector2(1659.-(others.size()-i-1)*84.,849.)
+		var box := Rect2(at-Vector2(40.,40.),Vector2(80.,80.))
+		c.zones[key] = box
+		var over: bool = c.focus==key
+		var selected := wing==id
+		var hue: Color = COLORS[id-1] if pilot.life else DIM
+		var mark := WHITE if over else hue
+		var r := 34. if over or selected else 31.
+		if over or selected: Chart.glow(c,at,Vector2(130.,119.),Color(hue,.21))
+		_portrait(id,at,r,hue,1. if over or selected else .9)
+		if over or selected: c.draw_arc(at,r+4.,1.02,2.17,15,mark,2.2,true)
+		var ready: bool = pilot.ready and pilot.life>0
+		var dot := at+Vector2(.82,-.57)*r
+		c.draw_circle(dot,5.,MINT if ready else (DIM if pilot.life else ROSE),ready,-1. if ready else 1.8,true)
+		if over:
+			_text(1436.,799.,_name(id),22,mark,282.,CENTER)
+
 func _port() -> void:
-	if c.port_locked(): return
-	var run: Variant = c.lab.campaign
-	if s.pilots[me].ready:
-		_veil()
-		var span := clampf(470*s.order.size(),942,1556)
-		var x := 960-span/2
-		Chart.console(c,Rect2(x-46,222,span+92,637))
-		_text(x+6,323,L.msg("squad_art_waiting_for_launch"),46,deck.FROST,span-255)
-		deck.stamp_id(Vector2(x+span-229,325),_time(),57,_timer_ink(),218,RIGHT)
-		_track(Vector2(x,363),span,clampf(c.party.room.remaining()/float(Rules.PORT_MS),0,1),_timer_ink(),40)
-		_roster(407)
-		if not run.waiting.is_empty():
-			_mid(704,L.msg("squad_art_launching_forfeits_rewards")%run.waiting.size(),25,ROSE,span)
-		_button(Rect2(753,738,414,81),L.msg("relay_console_unready"),"ready")
-	elif not run.pending.is_empty():
-		_text(1334,66,_time(),32,_timer_ink(),165,CENTER)
-	elif c.flow.bans.visible or c.flow.dock.modal_open():
-		var x := 1084 if c.flow.bans.visible else 881
-		Chart.plate(c,Rect2(x,9,158,46),PANEL,LINE)
-		_text(x,42,_time(),26,_timer_ink(),158,CENTER)
+	if c.port_locked() or c.party.paused: return
+	var gate: Control = c.flow.gate
+	if c.flow.dock.wing.seat:
+		_wing_portraits()
+	elif s.pilots[me].ready:
+		var x := 1116.
+		var w := 681.
+		var start: float = 506.-s.order.size()*49.
+		Chart.glow(c,Vector2(1480,521),Vector2(1226,942),Color("061220",.87))
+		_text(x,278,L.msg("squad_art_waiting_for_launch"),39,WHITE,423)
+		c.draw_line(Vector2(x,308),Vector2(x+w,308),Color(BLUE,.56),1.5,true)
+		for i: int in s.order.size():
+			var id: int = s.order[i]
+			var pilot: Dictionary = s.pilots[id]
+			var y := start+i*98.+50.
+			var ink := MINT if pilot.ready and pilot.life>0 else DIM
+			if id!=me:
+				var prompt := "wing %d"%id
+				c.zones[prompt] = Rect2(x,y-46.,w,92.)
+				if c.focus==prompt:
+					Chart.glow(c,Vector2(x+159.,y),Vector2(500.,114.),Color(COLORS[id-1],.19))
+					ink = WHITE
+			_badge(id,Vector2(x+50.,y),29.)
+			_text(x+114.,y+10.,_name(id),28,WHITE if pilot.life>0 else DIM,324.)
+			_text(x+459.,y+10.,_status(id),24,ink,164.,RIGHT)
+			c.draw_circle(Vector2(x+655.,y),5.,ink,pilot.ready,-1. if pilot.ready else 2.,true)
+		var lost: int = c.lab.campaign.expiring_rewards()
+		if lost: _text(x,747,L.msg("squad_art_launching_forfeits_rewards")%lost,22,ROSE,w,CENTER)
+		var key := Rect2(x+180.,779.,321.,76.)
+		c.zones.ready = key
+		var color := WHITE if c.focus=="ready" else BLUE
+		var p := key.get_center()
+		_text(key.position.x,p.y+11.,L.msg("relay_console_unready"),29,color,key.size.x,CENTER)
+		c.draw_line(p+Vector2(-120.,31.),p+Vector2(120.,31.),color,1.8,true)
+	elif c.can_inspect_wing(): _wing_portraits()
+	if gate.mode!=gate.PORT:
+		gate.port_clock.display(c,c,c.party.room.remaining())
 
 func _modal() -> void:
 	c.zones.clear()
-	var title: String
-	var hint: String
+	var title_: String
 	var action := ""
-	var hue := GOLD
+	var tone := GOLD
+	var progress := 1.
+	var reconnect: bool = c.prompt=="reconnect"
 	match c.prompt:
 		"watch":
-			title = L.msg("squad_art_defense_breached")
-			hint = L.msg("squad_art_your_crew_is_still_flying_you")
+			title_ = Msg.squad_art_defense_breached
 			action = L.msg("squad_art_spectate")
-			hue = ROSE
+			tone = ROSE
 		"cancel":
-			title = L.msg("squad_art_leave_room")
-			hint = L.msg("squad_art_leaving_is_final_the_clock_is")
+			title_ = Msg.squad_art_leave_room
 			action = L.msg("squad_art_continue")
 		"reconnect":
-			title = L.msg("squad_art_reconnecting")
-			hint = L.msg("squad_art_clock_paused_s")%ceili(c.party.rejoin_left/1000.0)
-			hue = BLUE
-	var panel := Rect2(420,312,1080,456)
-	if c.awaiting_watch():
-		Chart.glow(c,panel.get_center(),Vector2(1590,820),Color(deck.ACTIVE,0.13))
-	else:
-		_veil()
-	Chart.console(c,panel,0,hue)
-	deck.rule(436,586,1048,deck.SCALE)
-	deck.prompt_dial(Vector2(588,456),c.prompt,hue)
-	_text(748,447,title,50,deck.FROST,706)
-	_text(748,512,hint,26,Color("b4ccde"),706)
+			title_ = Msg.squad_art_reconnecting
+			progress = c.party.rejoin_left/float(c.party.GRACE)
+			tone = BLUE
+	if not c.awaiting_watch(): c.draw_rect(Rect2(-c.offset,c.size),Color("020b17e6"))
+	var p := Vector2(960.,303.)
+	deck.halo(Vector2(960.,510.),1917.,1143.,Color(deck.DEEP,.84))
+	deck.sweep(p,93.,tone,progress)
+	deck.prompt_dial(p,c.prompt,tone,t)
+	deck.title(Vector2(329.,512. if c.prompt=="watch" else 492.),title_,57,1262.,WHITE,CENTER)
+	if reconnect:
+		var seconds := ceili(c.party.rejoin_left*.001)
+		deck.num(Vector2(804.,558.),"%02d:%02d"%[seconds/60,seconds%60],38,312.,tone,CENTER)
+	elif c.prompt=="cancel":
+		_mid(553.,L.msg("squad_art_leaving_is_final_the_clock_is"),24,deck.DIM,832.)
 	var leave := L.msg("relay_console_leave_room")
 	if action.is_empty():
-		_button(Rect2(741,624,438,86),leave,"exit",false,DIM)
+		_button(Rect2(741.,624.,438.,86.),leave,"exit",false,DIM)
 	else:
-		_button(Rect2(490,624,444,86),leave,"exit",false,DIM)
-		_button(Rect2(956,624,474,86),action,c.prompt,true)
+		_button(Rect2(490.,624.,444.,86.),leave,"exit",false,DIM)
+		_button(Rect2(956.,624.,474.,86.),action,c.prompt,true)
 
 func draw() -> void:
 	sticker_seats.clear()
 	deck.c = c
+	uses_sky = false
+	draft.c = c
 	s = c.state
 	me = c.me
 	t = 0.0 if c.lab.steady else c.clock
 	var bounty := false
+	var standings := false
 	c.draw_set_transform(c.offset)
 	if c.console.present():
+		uses_sky = true
 		if s.get("stage","")=="lobby": sticker_seats.assign(s.order)
 	elif s.stage=="strategy": pass # BanPanel underneath draws the shared selector.
 	elif c.awaiting_watch(): _sky()
-	elif s.stage=="share": c.zones.merge(c.sharing.zones)
+	elif s.stage=="share":
+		_sky()
+		c.zones.merge(c.sharing.zones)
 	elif c.defeating: _bar(true)
 	elif c.clearing and s.stage in ["battle","relay","relay_intro","report"]: pass
-	elif s.stage in ["report","end"] and s.report.get("result","") in ["boss_won","boss_lost"]: _ranking()
+	elif s.stage=="end" and s.report.get("result","") in ["boss_won","boss_lost"]:
+		standings = true
+		_ranking()
 	elif s.stage=="end": _briefing()
 	elif c.tail_epoch>=0: _bar()
 	elif s.stage=="relay_intro": _relay_intro()
-	elif s.stage=="report": _report()
+	elif s.stage=="report": _passage()
 	elif s.stage in ["module","bounty"]:
 		_draft()
 		bounty = s.stage=="bounty"
@@ -800,9 +622,9 @@ func draw() -> void:
 	else: _wait()
 	var modal: bool = c.prompt in ["watch","cancel","reconnect"]
 	c.previews.visible = bounty and not modal
-	if c.previews.visible: _animate_previews()
+	c.boss_contact.visible = standings and not modal
 	if modal:
 		_modal()
 	elif c.toast!="" and c.clock<c.toast_until and s.get("stage","") not in ["report","end"]:
-		Chart.plate(c,Rect2(565,956,790,70),PANEL,MINT)
+		deck.halo(Vector2(960.,992.),1300.,123.,Color(deck.DEEP,.96))
 		_mid(1001,c.toast,24,MINT,736)

@@ -304,7 +304,7 @@ func reverse_stars(d: Variant, ship: Model) -> void:
 	d.shield = minf(d.pacts.shield,d.shield+18)
 	d.power(24)
 	ship.refuel(12)
-	d.style.add(Msg.last_hour_rewind,220)
+	d.style.record(Msg.last_hour_rewind)
 	d.style.visual.emit("clock",caught.pos,axis(caught.pos,core.p))
 	# The first frame of the catch window may already have a hand tick.
 	# On a successful counter, resolve that beat at the captured star.

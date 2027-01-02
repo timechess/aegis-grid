@@ -97,7 +97,7 @@ func continuous_navigation() -> void:
 		advance(2.)
 		flow.bridge.panel.page="plugins"
 		advance(2.)
-		flow.bridge.panel.page="log"
+		flow.bridge.panel.page="settings"
 		advance(1.)
 	advance(.3)
 	check(ann.active!="" and ann.last_was_idle,"first story after twenty seconds across active cockpit pages")
@@ -326,7 +326,7 @@ func playback_exit() -> void:
 	await check_stopped("stop the resumed stream")
 	lab.preferences.levels[3] = 0
 	start_story()
-	flow.begin_rush("K",0,true)
+	flow.begin_rush(preload("res://tests/fixtures/BuildFixture.gd").trial_fit(),"K",0,true)
 	check(not ann.visible and ann.active=="" and ann.caption=="","no story text on launch")
 	flow.bridge.finish_departure(true)
 	ann.advance(.3)

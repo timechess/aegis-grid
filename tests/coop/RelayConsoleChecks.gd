@@ -36,7 +36,7 @@ func click(at: Vector2,button := MOUSE_BUTTON_LEFT) -> void:
 		lab._input(event)
 
 func enter(auto_flight: bool) -> bool:
-	if not Driver.path(lab,["launch","multi","m2" if auto_flight else "m0"]) or not ui.visible:
+	if not Driver.path(lab,["multi","m2" if auto_flight else "m0"]) or not ui.visible:
 		check(false,"Bridge to LAN")
 		return false
 	ui.set_process(false)

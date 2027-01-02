@@ -7,7 +7,7 @@ const Msg: Dictionary = Lex.ZH.messages
 const Stats := preload("res://src/enemies/EnemyStats.gd")
 const Ordeals := preload("Ordeals.gd")
 const BOSS := [4,8,14,15]
-const ENDLESS_PERIOD := 4
+const EXPEDITION_PERIOD := 4
 enum Mode { STANDARD, SURVIVAL, AUTO, RUSH }
 const ROUTES := [Msg.voyage_solo_voyage,Msg.voyage_expedition,Msg.voyage_autopilot,Msg.voyage_ace_trial]
 var mode: int = Mode.STANDARD
@@ -51,7 +51,6 @@ var bonus_damage := 1.0
 var received := 1.0
 var total := 0
 var id := 0
-var score_rate := 1.0
 var cooperative := false
 var seat := 0
 var core_hp := 0
@@ -61,12 +60,12 @@ var bounty := 0
 var extra := 0
 var boss_key := ""
 var enhanced := false
-var endless := 0
+var expedition_offset := 0
 var cleared := 0
 var elite_chance := 0.0
 
 # Give the two multi-part fights slightly less weight at the first stop.
-# Later draws are uniform without replacement. Endless draws are independent.
+# Only Deep Space Expedition continues past the scheduled fleet.
 static func opening_boss(rng: RandomNumberGenerator) -> String:
 	var pool := Stats.BOSSES.duplicate()
 	pool.append_array(Stats.BOSSES)
@@ -87,9 +86,19 @@ static func draw_bosses(rng: RandomNumberGenerator) -> Array:
 		result.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
 	return result
 
+func _scaling_wave() -> int:
+	return BOSS[-1] if mode==Mode.RUSH else id
+
 func campaign_damage() -> float:
-	var base: float = EXPEDITION_HIT[id] if mode==Mode.SURVIVAL else HIT_CURVE[id]
-	return base*wave_damage(difficulty,id)*(1.0+0.10*cleared if endless else 1.0)
+	var wave := _scaling_wave()
+	var base: float = EXPEDITION_HIT[wave] if mode==Mode.SURVIVAL else HIT_CURVE[wave]
+	return base*wave_damage(difficulty,wave)*(1.0+0.10*cleared if expedition_offset else 1.0)
+
+func _base_scales() -> void:
+	var wave := _scaling_wave()
+	var base: float = EXPEDITION_HULL[wave] if mode==Mode.SURVIVAL else HULL_CURVE[wave]
+	hull_scale = base*wave_strength(difficulty,wave)
+	hit_scale = campaign_damage()
 
 func scaled(base: float) -> int:
 	return maxi(1,roundi(base*hull_scale*bonus_hull))
@@ -111,12 +120,15 @@ func _init(stage: int, rng: RandomNumberGenerator, head := "", burden: Ordeals=n
 	id = stage
 	mode = game_mode
 	if mode==Mode.RUSH:
-		# Damage grows after each win. Hull grows only after a full circuit.
-		assert(head in Stats.BOSSES and stage==4)
+		# Keep the duel arena and shuffle independent of campaign spawns.
+		# The first opponent is the normal final boss, including its crown.
+		assert(head in Stats.BOSSES)
 		difficulty = NORMAL
 		boss_key = head
-		hit_scale = 1.0+0.10*kills
-		hull_scale = 1.0+0.30*(kills/Stats.BOSSES.size())
+		enhanced = true
+		_base_scales()
+		hit_scale *= 1.0+0.10*kills
+		hull_scale *= 1.0+0.30*(kills/Stats.BOSSES.size())
 		groups.append(head)
 		total = hp(head)
 		return
@@ -124,7 +136,6 @@ func _init(stage: int, rng: RandomNumberGenerator, head := "", burden: Ordeals=n
 		cooperative = true
 		difficulty = clampi(lane.get("difficulty",HARD),EASY,HARD)
 		seat = lane.seat
-		score_rate = 0.0
 		boss_key = head
 		enhanced = stage==15
 		hull_scale = lane.hull
@@ -138,23 +149,19 @@ func _init(stage: int, rng: RandomNumberGenerator, head := "", burden: Ordeals=n
 		for group in groups: total += strength(group)
 		return
 	difficulty = clampi(level,EASY,max_level(mode))
-	endless = number
+	expedition_offset = number if mode==Mode.SURVIVAL else 0
 	cleared = kills
 	if burden:
-		score_rate = burden.score_rate
 		bonus_hull = burden.hull
 		bonus_damage = burden.power
 		received = burden.received
-	var expedition := mode==Mode.SURVIVAL
-	var scale := wave_strength(difficulty,stage)
-	hull_scale = (EXPEDITION_HULL[stage] if expedition else HULL_CURVE[stage])*scale
-	hit_scale = campaign_damage()
+	_base_scales()
 	elite_chance = ELITE_CHANCE[stage]
-	if endless:
+	if expedition_offset:
 		# Scaling advances only after a boss dies. No hidden wave timer.
 		hull_scale *= 1.0+0.18*kills+0.012*kills*kills
 		elite_chance = minf(0.6,elite_chance+0.025*kills)
-		if number%ENDLESS_PERIOD==0:
+		if number%EXPEDITION_PERIOD==0:
 			boss_key = Stats.BOSSES[rng.randi_range(0,Stats.BOSSES.size()-1)]
 			enhanced = kills>=2
 		else:
@@ -177,7 +184,7 @@ func _init(stage: int, rng: RandomNumberGenerator, head := "", burden: Ordeals=n
 	for group in groups: total += strength(group)
 
 func light_wings() -> bool:
-	return not cooperative and not endless and mode in [Mode.STANDARD,Mode.AUTO]
+	return not cooperative and mode in [Mode.STANDARD,Mode.AUTO]
 
 func battle_groups() -> PackedStringArray:
 	return groups
@@ -186,7 +193,7 @@ func formation(count: int, rng: RandomNumberGenerator) -> String:
 	var normals := "SCV" if id==1 else ("SCBTLV" if id==2 else Stats.NORMAL)
 	var elites := Stats.ELITE
 	var result := ""
-	var max_elites := 1 if id<8 else (2 if not endless else 3)
+	var max_elites := 1 if id<8 else (2 if not expedition_offset else 3)
 	var rare := 0
 	for i in count:
 		var elite := rare<max_elites and rng.randf()<elite_chance

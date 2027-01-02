@@ -596,7 +596,6 @@ func mixed() -> void:
 		var phase := mini(3,floori(tick/90.0))
 		sound.boss = ["K","J","D","O"][phase]
 		sound.source_pos = get_viewport().get_visible_rect().size*0.5+Vector2.from_angle(tick*0.02)*230
-		sound.music.grade = 5
 		sound.music.intensity = 0.33*phase
 		# Enter a late pickup so this short stress test exercises the handoff
 		# to the actual looping score, including the effects-bus recovery.

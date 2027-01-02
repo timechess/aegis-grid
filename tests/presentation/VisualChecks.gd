@@ -7,7 +7,7 @@ func menu() -> void:
 	var lab := preload("res://src/app/Game.gd").new()
 	add_child(lab)
 	var panel := lab.flow.bridge.panel
-	for page: String in ["home","launch","solo","multi","db","profile"]:
+	for page: String in ["home","solo","multi","db","profile"]:
 		panel.change(page,true)
 		Console.settle(lab)
 		var rows := panel.menu()
@@ -320,10 +320,15 @@ func hull_damage() -> void:
 
 func inlays() -> void:
 	const Art := preload("res://src/ui/ModuleArt.gd")
+	const Port := preload("res://src/ui/PortMarks.gd")
 	var seen := {}
+	var compact := {}
 	var frames := {}
 	var borders := {}
-	check(Art.Marks.Glyphs.FIGURES.size()==Art.DATA.size()+preload("res://src/ui/archive/ClearRecords.gd").RETIRED.size(),"one glyph per model")
+	const Retired := preload("res://src/ui/archive/ClearRecords.gd").RETIRED
+	check(Art.Marks.Glyphs.FIGURES.size()==Art.DATA.size()+Retired.size(),"one glyph per model")
+	for n: int in Retired:
+		check(Art.Marks.Glyphs.FIGURES.has(n) and Art.Marks.raster(n,56).get_used_rect().has_area(),"archived fittings still render %d"%n)
 	for tier in range(1,7):
 		var frame := Art.Marks.raster(tier,100,true)
 		borders[tier] = frame
@@ -338,12 +343,27 @@ func inlays() -> void:
 		if not n in Art.Marks.Glyphs.FIGURES:
 			check(false,"missing glyph %d"%n)
 			continue
+		# The socket, shelf and inspection lens use different levels of the
+		# same texture. The two small levels must retain their own stroke weights.
+		var mip := Port.pyramid(n)
+		check(mip.get_mipmap_count()==7,"complete module texture %d"%n)
+		var bytes := mip.get_data()
+		for level in 3:
+			var side := 128 >> level
+			var offset := mip.get_mipmap_offset(level)
+			var slice := bytes.slice(offset,offset+side*side*4)
+			check(slice==Art.Marks.raster(n,side).get_data(),"port and archive have the same fitting %d at %d"%[n,side])
 		# Check the live proportions without faction colours or a tier border.
-		if Art.Marks.Glyphs.FIGURES[n] is Dictionary:
-			for size: int in [56,96,288]:
-				var stamp := Art.Marks.raster(n,size)
-				var box := stamp.get_used_rect()
-				check(box.has_area() and Rect2i(1,1,size-2,size-2).encloses(box),"uncropped plate %d at %d"%[n,size])
+		for size: int in [32,56,96,288]:
+			var stamp := Art.Marks.raster(n,size)
+			var box := stamp.get_used_rect()
+			check(box.has_area() and Rect2i(1,1,size-2,size-2).encloses(box),"uncropped plate %d at %d"%[n,size])
+			if size==32:
+				var silhouette := BitMap.new()
+				silhouette.create_from_image_alpha(stamp,.5)
+				var signature := hash(silhouette.convert_to_image().get_data())
+				check(not compact.has(signature),"distinct socket silhouette %d"%n)
+				compact[signature] = n
 		var glyph := Art.Marks.raster(n,86)
 		var bounds := glyph.get_used_rect()
 		var frame: Image = borders[d.tier]
@@ -552,8 +572,28 @@ func language() -> void:
 func token(hit: RegExMatch) -> String:
 	return hit.get_string()
 
+func module_lettering() -> void:
+	const Faces := preload("res://src/ui/bridge/Type.gd")
+	const Cards := preload("res://src/build/Modules.gd").DATA
+	var engine := TextServerManager.get_primary_interface()
+	# A fallback glyph can be present and legible, yet break the shape of
+	# the title. Inspect the shaped run, not just the union of both cmaps.
+	for id: int in Cards:
+		var caption: String = Cards[id].name
+		for face: Font in [Faces.body(),Faces.display(),Faces.legend(caption)]:
+			var line := TextLine.new()
+			line.add_string(caption,face,54)
+			var fonts := {}
+			var valid := true
+			for glyph: Dictionary in engine.shaped_text_get_glyphs(line.get_rid()):
+				fonts[glyph.font_rid] = true
+				if not glyph.index: valid = false
+			check(valid and fonts.size()==1,"one complete face for "+caption)
+	check(Faces.legend("休整港").base_font==Faces.DECK,"keep cut lettering for complete labels")
+
 func _ready() -> void:
 	language()
+	module_lettering()
 	part_advice()
 	strip_geometry()
 	rail_forecast()

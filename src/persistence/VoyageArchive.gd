@@ -12,12 +12,16 @@ const SCHEMA := 1
 const SIGNATURE := "AEG6"
 const FILES := ["voyage-","survival-","auto-","rush-"]
 const FIRST_EXPEDITION := "0.9.2"
+const TRIAL_CAPACITY := 19
 var mode: int = Run.Mode.STANDARD
 var version := str(ProjectSettings.get_setting("application/config/version"))
 var prefix := ""
 var revision := 0
 var progress := {}
 var records: Array[Dictionary] = []
+# Trial slots refer to victories. Retiring a slot leaves the source intact.
+var trial_slots := PackedStringArray()
+var retired_trials := {}
 var seen := {}
 var warning := ""
 var recovered := false
@@ -57,6 +61,8 @@ func open(directory := "user://",kind: int = Run.Mode.STANDARD) -> void:
 	revision = best.get("seq",0)
 	progress = best.get("progress",{})
 	records.assign(best.get("records",[]))
+	trial_slots = best.get("trial_slots",PackedStringArray()) if mode==Run.Mode.RUSH else PackedStringArray()
+	retired_trials = best.get("retired_trials",{}) if mode==Run.Mode.RUSH else {}
 	if mode==Run.Mode.SURVIVAL and source in compatible: _expedition_catalogues(directory,source)
 	seen = best.get("seen",{})
 	dirty = false
@@ -107,6 +113,13 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 	if not payload.get("progress") is Dictionary or not payload.get("records") is Array or not payload.get("seen") is Dictionary: return {}
 	for row: Variant in payload.records:
 		if row is not Dictionary or row.get("run_id","") is not String: return {}
+	if payload.has("trial_slots") or payload.has("retired_trials"):
+		if payload.get("trial_slots") is not PackedStringArray or payload.get("retired_trials") is not Dictionary: return {}
+		if payload.trial_slots.size()>TRIAL_CAPACITY: return {}
+		for key: Variant in payload.retired_trials:
+			if key is not String or key.is_empty() or not is_same(payload.retired_trials[key],true): return {}
+		for id: String in payload.trial_slots:
+			if id.is_empty() or payload.trial_slots.count(id)!=1 or payload.retired_trials.has(id): return {}
 	if not payload.progress.is_empty():
 		if payload.progress.get("mode",Run.Mode.STANDARD)!=mode: return {}
 		var rules: Variant = payload.progress.get("ruleset",1)
@@ -114,8 +127,10 @@ func read_generation(name: String, expected_version := version) -> Dictionary:
 		if rules<Checkpoint.RULESET:
 			payload.progress = {}
 		else:
-			if not Checkpoint.valid(payload.progress): return {}
-			Checkpoint.migrate_level(payload.progress)
+			payload.progress = Checkpoint.upgrade_progress(payload.progress)
+			if not payload.progress.is_empty():
+				if not Checkpoint.valid(payload.progress): return {}
+				Checkpoint.migrate_level(payload.progress)
 	return payload
 
 # Throttle only background writes. Checkpoints and explicit exits always try now.
@@ -129,8 +144,12 @@ func battle_step() -> void:
 func flush() -> bool:
 	if not dirty or prefix=="": return true
 	var seq := revision+1
-	var bytes := var_to_bytes({"schema":SCHEMA,"version":version,"seq":seq,
-		"progress":progress,"records":records,"seen":seen})
+	var payload := {"schema":SCHEMA,"version":version,"seq":seq,
+		"progress":progress,"records":records,"seen":seen}
+	if mode==Run.Mode.RUSH and (not trial_slots.is_empty() or not retired_trials.is_empty()):
+		payload.trial_slots = trial_slots
+		payload.retired_trials = retired_trials
+	var bytes := var_to_bytes(payload)
 	# Even an incomplete file under the new version's name blocks older saves.
 	# Publish the first migrated generation only after it can be read back.
 	var target := path(seq%2)
@@ -155,6 +174,23 @@ func flush() -> bool:
 	warning = ""
 	return true
 
+# Store both sides of a swap in the same generation. A failed write must
+# not make a later, unrelated checkpoint retry the destructive decision.
+func commit_trials(slots: PackedStringArray,retired: Dictionary) -> bool:
+	if mode!=Run.Mode.RUSH or slots.size()>TRIAL_CAPACITY: return false
+	if slots==trial_slots and retired==retired_trials: return true
+	var previous := trial_slots
+	var removed := retired_trials
+	var pending := dirty
+	trial_slots = slots
+	retired_trials = retired
+	dirty = true
+	if flush(): return true
+	trial_slots = previous
+	retired_trials = removed
+	dirty = pending
+	return false
+
 func write_failed() -> bool:
 	retry_steps = 60
 	warning = Msg.voyage_archive_save_failed_check_disk_space_and
@@ -178,7 +214,6 @@ func remember(run: Run, stop: String) -> bool:
 	var next := Checkpoint.capture(run,stop)
 	if not dirty and not migrating and not recovered and progress==next: return true
 	progress = next
-	if run.endless: update_endless(run,false)
 	dirty = true
 	return flush()
 
@@ -187,30 +222,40 @@ func resume() -> Run:
 
 func retire(run: Run) -> void:
 	if run.run_id=="" or mode!=run.mode: return
-	if run.endless: update_endless(run,true)
 	progress = {}
 	dirty = true
 	flush()
 
-func record_clear(run: Run) -> void:
-	if run.run_id=="" or run.mode!=mode or run.survival or run.rush or run.wave!=15 or run.endless or not run.ledger.awards.size(): return
-	if run.ledger.awards[-1].wave!=15: return
+# Keep older generations intact. A missing difficulty never qualifies a
+# build for a new trial, a strategy victory or a slot replacement.
+static func hard_clear(row: Dictionary) -> bool:
+	return is_same(row.get("difficulty"),Run.Voyage.HARD)
+
+func reports() -> Array[Dictionary]:
+	if mode in [Run.Mode.STANDARD,Run.Mode.AUTO]: return records.filter(hard_clear)
+	return records
+
+func record_clear(run: Run, duel: Variant) -> bool:
+	if not run or run.cooperative or run.mode!=mode or mode not in [Run.Mode.STANDARD,Run.Mode.AUTO]: return false
+	if run.run_id.is_empty() or run.wave!=15 or run.difficulty!=Run.Voyage.HARD: return false
+	if not duel.finished or duel.armor<=0 or not run.voyage or duel.voyage!=run.voyage: return false
+	if run.voyage.id!=15 or run.voyage.difficulty!=Run.Voyage.HARD or run.voyage.boss_key.is_empty(): return false
 	for record in records:
-		if record.get("run_id")==run.run_id: return
-	# Freeze this exact victory build. Refit and overtime update a distinct view.
+		if record.get("run_id")==run.run_id: return false
+	# Freeze the equipped modules and cargo as they were at the final kill.
 	records.push_front({"run_id":run.run_id,"date":Time.get_datetime_string_from_system(false,true),
 		"version":version,"difficulty":run.difficulty,"bans":run.bans.duplicate(),"bosses":run.schedule.duplicate(),
 		"strategy":run.strategy,"frame":run.tactics.get("frame",0),
 		"build":build_of(run),"history":run.burden.history.duplicate(true),
-		"awards":run.ledger.awards.duplicate(true),"score":run.ledger.campaign_score,
-		"dealt":run.ledger.dealt,"taken":run.ledger.taken,"rescues":run.rescues,"endless":{}})
+		"dealt":run.ledger.dealt,"taken":run.ledger.taken,"rescues":run.rescues})
 	if run.uses_defense(): records[0].defense = run.defense
 	dirty = true
+	return true
 
-# A room has its own id. Team clears neither overwrite a solo checkpoint
-# nor invent a personal score for the shared boss.
+# A team clear must not replace the pilot's solo checkpoint.
 func record_team(run: Run,state: Dictionary,me: int) -> bool:
 	if not run or not run.cooperative or run.mode!=mode or state.stage!="end" or not state.win or state.wave!=15: return false
+	if not hard_clear(state) or run.difficulty!=Run.Voyage.HARD: return false
 	if not state.pilots.has(me) or not Run.Strategy.valid(run.strategy) or state.pilots[me].strategy!=run.strategy: return false
 	var key: String = "crew-"+state.id
 	for row: Dictionary in records:
@@ -225,8 +270,8 @@ func record_team(run: Run,state: Dictionary,me: int) -> bool:
 	records.push_front({"run_id":key,"date":Time.get_datetime_string_from_system(false,true),
 		"version":version,"difficulty":run.difficulty,"bans":state.bans.duplicate(),"bosses":state.bosses.duplicate(),
 		"strategy":run.strategy,"frame":state.pilots[me].get("frame",0),"team":members,"last_wave":run.wave,
-		"build":build_of(run),"history":run.burden.history.duplicate(true),"awards":[],
-		"dealt":run.ledger.dealt,"taken":run.ledger.taken,"defense":state.pilots[me].life,"endless":{}})
+		"build":build_of(run),"history":run.burden.history.duplicate(true),
+		"dealt":run.ledger.dealt,"taken":run.ledger.taken,"defense":state.pilots[me].life})
 	dirty = true
 	return flush()
 
@@ -260,15 +305,33 @@ func record_attempt(run: Run) -> void:
 	dirty = true
 
 static func build_of(run: Run) -> Dictionary:
-	return {"slots":run.slots.slice(0,8,1,true),"layers":run.p.layers.duplicate(),
+	var build := {"slots":run.slots.slice(0,8,1,true),"layers":run.p.layers.duplicate(),
 		"pieces":run.p.pieces.duplicate(),"honor_mask":run.p.honor_mask,"cargo":run.slots.slice(8,18,1,true)}
+	if run.events.has("temporary"): build.temporary = run.events.temporary.duplicate()
+	if run.tactics.get("flipped",false): build.flipped = true
+	return build
 
-func update_endless(run: Run, ended: bool) -> void:
-	for record in records:
-		if record.get("run_id")!=run.run_id: continue
-		record.endless = {"wave":run.voyage.endless,"bosses":run.ledger.extra_bosses,
-			"score":run.ledger.score,"dealt":run.ledger.extra_dealt,"taken":run.ledger.extra_taken,
-			"history":run.burden.history.slice(record.history.size(),run.burden.history.size(),1,true),
-			"build":build_of(run),"ended":ended,
-			"awards":run.ledger.awards.slice(record.awards.size(),run.ledger.awards.size(),1,true)}
-		break
+# The trial snapshots the winning equipment before any later slot changes.
+func trial_build(record: Dictionary) -> Dictionary:
+	if not hard_clear(record) or mode not in [Run.Mode.STANDARD,Run.Mode.AUTO] or record.get("build") is not Dictionary: return {}
+	var build: Dictionary = record.build
+	var fit := {"source":record.get("run_id"),"mode":mode,"difficulty":record.difficulty,"date":record.get("date",""),
+		"team":record.has("team"),"strategy":record.get("strategy",0),"frame":record.get("frame",0),
+		"bans":record.get("bans",[]),"slots":build.get("slots"),"cargo":build.get("cargo"),
+		"layers":build.get("layers"),"pieces":build.get("pieces"),"honor_mask":build.get("honor_mask",0x3f),
+		"flipped":build.get("flipped",false),"temporary":build.get("temporary",[])}
+	if not build.has("cargo"):
+		fit.cargo = []
+		for i in 10: fit.cargo.append({})
+	if not Checkpoint.Schema.valid_trial_build(fit): return {}
+	# Pre-trial reports encoded medals on the card and the final strategy
+	# state is recoverable from its six-piece requirement.
+	if not build.has("temporary"):
+		for i in 8:
+			if fit.slots[i].get("medal",false): fit.temporary.append(i)
+	if not build.has("flipped") and fit.strategy>=Run.Strategy.FURNACE:
+		var p := Run.P.new()
+		p.pieces = fit.pieces
+		p.honor_mask = fit.honor_mask
+		fit.flipped = p.advanced(Run.Strategy.faction(fit.strategy))
+	return fit

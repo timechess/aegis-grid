@@ -43,7 +43,7 @@ static func path(lab: Node, ids: Array) -> bool:
 	return true
 
 static func solo(lab: Node, kind: int = 0) -> bool:
-	return path(lab,["launch","solo","m"+str(kind)])
+	return path(lab,["solo","m"+str(kind)])
 
 static func confirm(lab: Node) -> void:
 	key(lab,KEY_ENTER)

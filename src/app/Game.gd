@@ -240,7 +240,6 @@ func restart() -> void:
 	if clock_show: clock_show.reset()
 	restore_fire()
 	pilot = null
-	instruments.report.clear()
 	_clip_threats()
 	slow_frames = 0
 	hit_confirm = 0
@@ -281,7 +280,7 @@ func restart() -> void:
 	var sortie := campaign
 	if training or (sortie and sector):
 		if sortie and sector:
-			if not sortie.endless: sortie.reset_battle()
+			sortie.reset_battle()
 			duel.equip(sortie.p)
 		else: duel.equip(loadout.snapshot())
 		ship.equip(duel.pacts)
@@ -321,9 +320,8 @@ func restart() -> void:
 		if sortie:
 			sector.ledger = sortie.ledger
 			sector.fleet_rng = sortie.fleet_rng
-			if sortie.endless and not sortie.transition.is_empty(): restore_endless(sortie.transition)
-			elif sortie.rush and not sortie.transition.is_empty():
-				restore_endless(sortie.transition)
+			if sortie.rush and not sortie.transition.is_empty():
+				restore_trial(sortie.transition)
 				duel.protected_ticks = sortie.transition.protection
 		if flow and campaign and campaign.run_id!="" and not campaign.cooperative:
 			sector.encountered.connect(flow.session.profile(campaign.mode).discover)
@@ -331,7 +329,7 @@ func restart() -> void:
 		if fx: fx.terminal.start()
 		if sortie and not sortie.cooperative and sortie.uses_defense(): sortie.start_clock(tick,sector.intro)
 		if sortie and sortie.mode==Run.Mode.AUTO: begin_auto_flight()
-		if campaign and not campaign.endless and sector.ledger.audit:
+		if campaign and sector.ledger.audit:
 			sector.audit = sector.ledger.audit
 			sector.audit.launch(campaign)
 	set_halt(false)
@@ -342,14 +340,11 @@ func begin_auto_flight() -> void:
 	var cursor := pilot.cursor if pilot else size*0.5+(ship.pos+ship.heading*240.0)*camera.current_zoom
 	pilot = AutoPilot.new(campaign,ship.tune,cursor.clamp(Vector2.ZERO,size-Vector2.ONE))
 
-func restore_endless(state: Dictionary) -> void:
-	# Preserve actual resources at the victory, not a free rest heal. Heat
-	# stays at the same fraction if a new coolant threshold was equipped.
+func restore_trial(state: Dictionary) -> void:
+	# The next boss inherits the resources left at the previous kill.
 	duel.armor = minf(duel.pacts.armor,state.armor)
 	duel.shield = minf(duel.pacts.shield,state.shield)
 	ship.fuel = minf(duel.pacts.fuel,state.fuel)
-	# Older endless saves could overlap paid fire with overdrive. Let
-	# the reactor cool without taking another payment on re-entry.
 	var conflict: bool = state.pulse>0 and (state.energy<=0 or state.locked)
 	ship.restore_heat(state.energy,state.locked or conflict,state.quiet)
 	ship.fire_cd = state.fire_cd
@@ -366,19 +361,6 @@ func restore_endless(state: Dictionary) -> void:
 	duel.sustaining_time = state.sustaining and not conflict
 	duel.safe_ticks = state.safe
 	duel.draw_ticks = state.draw
-	if state.has("motion"):
-		Run.Fields.restore(ship,state.motion,Run.MOTION)
-		Run.Fields.restore(duel.style,state.style,Run.STYLE)
-		duel.protected_ticks = state.protection
-		if fx and state.has("mods"):
-			Run.Fields.restore(fx,state.mods,Run.EFFECTS)
-			if state.has("terminal"): Run.Fields.restore(fx.terminal,state.terminal,fx.terminal.SAVE)
-			if not state.flight.has("deferred"): state.flight.deferred = 0.0
-			Run.Fields.restore(fx.flight,state.flight,Run.TRIGGERS)
-			Run.Fields.restore(fx.guns,state.guns,fx.guns.SAVE)
-			Run.Fields.restore(fx.heat,state.heat,fx.heat.SAVE)
-			Run.Fields.restore(fx.hull,state.hull,fx.hull.SAVE)
-			tick = fx.now
 
 func clear_flight_input() -> void:
 	tap = false
@@ -391,6 +373,9 @@ func clear_flight_input() -> void:
 
 func set_halt(value: bool) -> void:
 	if duel_mode and duel.finished: return
+	# The room owns the simulation clock. Reconnection uses waiting, while
+	# opening the local loadout only takes input away from manual flight.
+	if value and flow and flow.coop.in_session(): return
 	halted = value
 	if value and fx:
 		fx.live_fire = false
@@ -443,6 +428,7 @@ func _notification(what: int) -> void:
 func _lost_focus() -> void:
 	if flow and flow.dock and flow.dock.visible: flow.dock.cancel_pointer()
 	if flow and flow.bridge.departing: flow.bridge.finish_departure(true)
+	if flow and flow.gate.departing(): flow.gate.handoff()
 	if flow and flow.coop.visible:
 		flow.comms.cancel()
 		clear_flight_input()
@@ -662,10 +648,11 @@ func music_cue() -> int:
 	if flow.book.visible: return Music.Cue.DOCK
 	if flow.records.visible or (flow.bridge.visible and flow.bridge.panel.page in flow.bridge.panel.DB): return Music.Cue.ROUTE
 	if flow.bridge.departing and flow.bridge.age<3.4: return Music.Cue.DOCK
+	if flow.gate.departing() and flow.gate.time<2.4: return Music.Cue.DOCK
 	if menu: return Music.Cue.TITLE
 	if lesson>0 and ((demo and lesson<4) or flow.complete): return Music.Cue.DOCK
 	if sector:
-		if sector.voyage and sector.voyage.endless and not sector.boss: return Music.Cue.GUARD
+		if sector.voyage and sector.voyage.expedition_offset and not sector.boss: return Music.Cue.GUARD
 		return Music.battle(stage_id,sector.waves[sector.wave])
 	return Music.Cue.VECTOR
 
@@ -673,7 +660,7 @@ func _process(delta: float) -> void:
 	if clock_show: clock_show.present(delta)
 	if manual and not flow.bridge.silent:
 		var quiet := (halted and not flow.desk.visible) or duel.finished
-		audio.music.grade = duel.style.rank
+		audio.music.drive = duel.style.speed_fx
 		audio.music.intensity = (sector.phase-1.0)/sector.boss.thresholds.size() if sector and sector.boss else 0.0
 		var cue := music_cue()
 		var scored := cue>=Music.Cue.ARBITER and sector and sector.boss and sector.boss.core.k in Music.SCORES
@@ -684,7 +671,7 @@ func _process(delta: float) -> void:
 			sector.phase if scored else 0,sector.boss.transition if scored else 0,
 			sector.boss.core.k if scored else "")
 		if sector and audio.crossing: audio.pan_pass(sector.zones,sector.half_size,fraction)
-	if halted or (flow and flow.bridge.departing): return
+	if halted or (flow and (flow.bridge.departing or flow.gate.departing())): return
 	if pilot and not waiting and not duel.finished:
 		pilot.observe(sector,ship,tick,_short_clock())
 	if manual and tick>0 and not waiting and not duel.finished and fraction<1.0:
@@ -699,10 +686,10 @@ func _process(delta: float) -> void:
 		flow.after_challenge()
 		flow.gate.recover(campaign.mode,steady)
 		return
+	if flow and not menu and duel.finished and feedback.finish_delay<=0 and flow.bound_for_port():
+		flow.land()
+		return
 	if ending and feedback.finish_delay<=0:
-		if campaign and campaign.endless and duel.finished and duel.armor>0 and not campaign.burden.choices.is_empty():
-			flow.show_ordeal(campaign)
-			return
 		if flow and campaign and not campaign.cooperative: flow.dissolve()
 		instruments.queue_redraw()
 		if flow: flow.queue_redraw()
@@ -745,8 +732,8 @@ func _sky() -> void:
 	sync_flight_materials(sector,duel if duel_mode and not duel.finished else null,tick)
 
 func _physics_process(_dt: float) -> void:
-	if halted or not manual or menu or waiting or duel.finished or flow.complete or flow.bridge.departing: return
-	if flow.coop.visible and (not flow.coop.party or flow.coop.local_done or flow.coop.party.paused): return
+	if halted or not manual or menu or waiting or duel.finished or flow.complete or flow.bridge.departing or flow.gate.departing(): return
+	if flow.coop.visible and (not flow.coop.party or flow.coop.local_done or flow.coop.party.paused or flow.coop.party.room.departure_left()>0): return
 	if clock_show and clock_show.hold_world():
 		fx.advance_frozen_lances()
 		_panel_dirty = true
@@ -1060,9 +1047,6 @@ func _hit_shot(shot: PlayerShot, start: Vector2, t: float) -> void:
 			else: duel.power(Duel.HIT_CHARGE)
 		_present("hit",contact,impact,shot.kind==Round.PULSE)
 	if scored and kind==Pacts.Source.MAIN: hits += 1
-	if duel_mode and scored and kind==Pacts.Source.MAIN and tick-duel.style.last_attack>=30:
-		duel.style.last_attack = tick
-		duel.style.add(Msg.game_gun_hit,18)
 
 func _keep_outbound_shot(shot: PlayerShot, start: Vector2) -> bool:
 	# A return shot can wrap once. Ordinary rounds keep a small exit margin.
@@ -1132,7 +1116,6 @@ func _resolve_combat(pre: Vector2,fire: bool) -> void:
 		fx.step()
 	if sector: sector.burn(trail)
 	else: trail.damage(duel)
-	var previous_plan := sector.voyage if sector else null
 	duel.resolve(ship,pre,trail.blocker(duel.active.size()))
 	if lesson>=4 and flow: flow.school.after(self)
 	if sector:
@@ -1140,13 +1123,7 @@ func _resolve_combat(pre: Vector2,fire: bool) -> void:
 		if fx: fx.recovery()
 	if fixed: _wrap_player(true)
 	if campaign and flow and sector and not campaign.cooperative:
-		if campaign.endless and previous_plan!=sector.voyage and not duel.finished:
-			current_plan = sector.voyage
-			if manual: flow.wave_cue.enter(current_plan,steady,true)
-			campaign.capture_resources(ship,duel)
-			flow.session.depart()
-			if campaign.uses_defense(): campaign.start_clock(tick,sector.intro)
-		elif campaign.uses_defense(): campaign.clock_step(tick,duel)
+		if campaign.uses_defense(): campaign.clock_step(tick,duel)
 		# An encounter updates the codex, never the running battle snapshot.
 		flow.session.profile(campaign.mode).battle_step()
 

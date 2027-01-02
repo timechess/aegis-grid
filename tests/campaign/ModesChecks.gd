@@ -88,7 +88,7 @@ func growth() -> void:
 	check(r.survival.choices[0].amount==9 and r.survival.choose(r,0) and r.p.layers[P.TIME]==S.CAP,"trim the final grant")
 	check(S.can_promote(r.p,P.TIME,9),"max stacks still allow promotion")
 	var milestones := [3,4,8,14,15,19,23,103]
-	check(milestones.map(S.stack_size)==[15,30,45,60,60,75,90,90],"wave and endless stack bands")
+	check(milestones.map(S.stack_size)==[15,30,45,60,60,75,90,90],"expedition stack bands")
 
 func gates() -> void:
 	var r := fresh()
@@ -138,7 +138,7 @@ func sequence() -> void:
 			check(is_equal_approx(v.hull_scale,V.EXPEDITION_HULL[step]*0.9) and is_equal_approx(v.hit_scale,V.EXPEDITION_HIT[step]*0.9),"expedition scaling")
 			check(v.enhanced==(step==15) and v.groups.size()==2,"two groups including boss")
 		else:
-			check(v.endless==step-15 and (v.boss_key!="")==((step-15)%4==0),"continued waves")
+			check(v.expedition_offset==step-15 and (v.boss_key!="")==((step-15)%4==0),"continued waves")
 			if step<20: check(is_equal_approx(v.hull_scale,V.EXPEDITION_HULL[15]*0.9),"no campaign multiplier after 15")
 		check(v.groups==base.voyage.groups,"reward choices do not reroll fleets")
 		var previous := r.fleet_rng.state
@@ -196,10 +196,89 @@ func rack() -> void:
 	var current := r.slots.duplicate(true)
 	check(r.survival.choose(r,-1) and r.slots==current,"skip when full")
 
+func archived_trials() -> void:
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	const Lab := preload("res://src/app/Game.gd")
+	var archive := Archive.new()
+	var record := Build.victory(P.RAM)
+	record.strategy = Run.Strategy.FIREPOWER
+	var build: Dictionary = record.build
+	build.temporary = [1]
+	build.slots[1].added = [P.REPAIR]
+	build.pieces[P.REPAIR] = 3
+	build.layers[P.REPAIR] = 130
+	build.pieces[P.WAVE] = 3
+	build.layers[P.WAVE] = 75
+	build.honor_mask = 0x2f
+	record.endless = {"build":Build.victory(P.ETCH).build}
+	var report := record.duplicate(true)
+	var fit := archive.trial_build(record)
+	var run := Run.new()
+	run.run_id = "archived"
+	Run.BossRush.new().start(run,fit)
+	check(run.slots.slice(0,8)==build.slots and run.slots.slice(8)==build.cargo and run.quality(run.at(1))==2,"import hardpoints, cargo and temporary elite ranks from the victory")
+	check(run.p.pieces==build.pieces and run.p.layers==build.layers and run.p.honor_mask==0x2f and run.p.lock_layers,"archive freezes all protocol counts, honors and stacks")
+	check(run.p.armor>P.ARMOR and run.p.shield>P.SHIELD and run.strategy==record.strategy and run.p.cannon_bonus>0,"restore strategy bonuses and raised resource limits")
+	check(run.voyage.boss_key in V.Stats.BOSSES and not run.survival and not run.cooperative and not run.uses_defense(),"a trial carries no other route mechanics")
+	run.slots[1].added.clear()
+	run.p.layers[P.REPAIR] = 0
+	check(record==report and run.rush.loadout.slots[1].added.size()==1,"neither combat nor restart owns a reference into the archive")
+	run.reset_battle()
+	check(run.p.layers[P.REPAIR]==130,"frozen stacks survive a battle reset")
+	var opener := Snapshot.capture(run,"battle")
+	var duplicate := Snapshot.restore(opener)
+	check(duplicate and duplicate.slots[1].added==[P.REPAIR] and duplicate.rush.loadout==fit and duplicate.voyage.boss_key==run.voyage.boss_key,"opener can restore without the source profile")
+	for level: int in [V.EASY,V.NORMAL]:
+		var invalid := opener.duplicate(true)
+		invalid.loadout.difficulty = level
+		check(not Snapshot.valid(invalid),"a lower difficulty build cannot resume")
+		var other := Run.new()
+		check(not Run.BossRush.new().start(other,invalid.loadout) and not other.rush,"a lower difficulty build cannot launch")
+		check(not Run.BossRush.new().start(other,invalid.loadout,"K") and not other.rush,"practice also requires a hard clear")
+	var legacy := opener.duplicate(true)
+	legacy.erase("loadout")
+	check(Snapshot.restore(legacy)!=null,"existing trial checkpoints remain readable")
+	for key: String in ["slots","cargo","layers","pieces","strategy","bans","source","mode"]:
+		var invalid := opener.duplicate(true)
+		invalid.loadout.erase(key)
+		check(not Snapshot.valid(invalid),"reject incomplete trial fit "+key)
+	var lab := Lab.new()
+	add_child(lab)
+	lab.set_process(false)
+	lab.set_physics_process(false)
+	lab.audio.muted = true
+	lab.campaign = duplicate
+	lab.flow.launch(duplicate.voyage)
+	lab.duel.armor -= 110.
+	lab.fx.cooldown[19] = lab.tick+84
+	duplicate.rush.finish(duplicate,lab.ship,lab.duel)
+	var after := Snapshot.capture(duplicate,"interval")
+	check(after.transition.armor>P.ARMOR and after.transition.shield>P.SHIELD and after.losses[0]>100,"a fitted hull can take over 100 damage and still exceed stock caps")
+	var restored := Snapshot.restore(after)
+	check(restored and restored.rush.cleared==1 and restored.slots==duplicate.slots,"save a high-capacity loadout after a kill")
+	if restored:
+		lab.campaign = restored
+		lab.flow.launch(restored.voyage)
+		check(lab.fx.cooldown.get(19)==84 and lab.duel.armor==after.transition.armor and lab.duel.shield==after.transition.shield,"handoff preserves remaining cooldown and actual resources")
+	after.transition.armor = duplicate.p.armor+1.
+	check(not Snapshot.valid(after),"reject armor above this build's cap")
+	lab.queue_free()
+	archive.mode = Run.Mode.AUTO
+	var team := Build.victory(P.HEAT,Run.Mode.AUTO)
+	team.team = [{"name":"crew"}]
+	team.strategy = Run.Strategy.FURNACE
+	var team_fit := archive.trial_build(team)
+	check(team_fit.team and team_fit.flipped and team_fit.mode==Run.Mode.AUTO,"a pre-trial fleet report retains its own six-piece combat strategy")
+	team.build.slots[0].id = -1
+	check(archive.trial_build(team).is_empty(),"an unknown archived module cannot launch")
+	archive.mode = Run.Mode.SURVIVAL
+	check(archive.trial_build(record).is_empty(),"expedition attempts are not campaign clears")
+
 func circuit() -> void:
 	var r := Run.new()
 	r.fleet_rng.seed = 98
-	Run.BossRush.new().start(r)
+	var fit := preload("res://tests/fixtures/BuildFixture.gd").trial_fit()
+	Run.BossRush.new().start(r,fit)
 	for lap in 3:
 		var seen := []
 		for i in 7:
@@ -207,13 +286,15 @@ func circuit() -> void:
 			var boss := plan.boss_key
 			check(boss in V.Stats.BOSSES and boss not in seen and plan.groups.size()==1,"one of each boss")
 			seen.append(boss)
-			check(plan.id==4 and plan.difficulty==V.NORMAL and not plan.enhanced and not plan.endless,"base arena")
-			var hp := roundi(V.Stats.ROWS[boss][V.Stats.HP]*(1.0+0.30*lap))
+			var reference := V.new(15,RandomNumberGenerator.new(),boss,null,0,0,{},V.NORMAL)
+			check(plan.difficulty==V.NORMAL and plan.enhanced and not plan.expedition_offset,"normal final boss with crown")
+			check(plan.interval(120)==reference.interval(120) and plan.groups==PackedStringArray([boss]),"normal cadence with no escort wave")
+			var hp := roundi(V.Stats.ROWS[boss][V.Stats.HP]*reference.hull_scale*(1.0+0.30*lap))
 			check(plan.hp(boss)==hp and plan.total==hp,"hull grows after seven wins")
-			var damage: float = V.Stats.ROWS[boss][V.Stats.DAMAGE]*(1.0+0.10*(7*lap+i))
+			var damage: float = reference.damage(boss)*(1.0+0.10*(7*lap+i))
 			check(is_equal_approx(plan.damage(boss),damage),"damage grows after every win")
 			var retry := Run.new()
-			Run.BossRush.new().start(retry,boss,r.rush.cleared)
+			Run.BossRush.new().start(retry,fit,boss,r.rush.cleared)
 			check(retry.voyage.hp(boss)==hp and is_equal_approx(retry.voyage.damage(boss),damage),"practice matches the fight")
 			r.rush.cleared += 1
 			r.rush.next_fight(r)
@@ -224,5 +305,6 @@ func _ready() -> void:
 	gates()
 	sequence()
 	rack()
+	archived_trials()
 	circuit()
 	finish_suite()

@@ -98,7 +98,6 @@ func clear_view() -> void:
 	r = null
 	selected = -1
 	offer = -1
-	show_all = false
 	change = ""
 	choice_until = 0
 	pointer = Vector2.INF
@@ -117,7 +116,8 @@ func accept(a: Array, state: Dictionary, target := 0) -> void:
 			r.defense = pilot.get("life",r.defense)
 		r.set_bans(state.bans)
 		r.wave = state.wave
-		ship.set_process(false)
+		lens.reset(self,true)
+		sky.configure(null,true)
 		lights.begin(false,false)
 		radar.hide()
 		drag_badge.hide()
@@ -166,7 +166,7 @@ func accept(a: Array, state: Dictionary, target := 0) -> void:
 func inspect_at(pt: Vector2) -> void:
 	if not r or not r.pending.is_empty(): return
 	var key := key_at(pt)
-	if key=="all": show_all = not show_all
+	if key=="shop": lens.toggle()
 	else:
 		var i := key.get_slice(" ",1).to_int()
 		selected = i if key.begins_with("slot ") and r.at(i) else -1
@@ -175,22 +175,5 @@ func inspect_at(pt: Vector2) -> void:
 
 func _draw() -> void:
 	if not visible or not r: return
-	zones.clear()
-	hangar.c = self
-	if not r.pending.is_empty():
-		ship.hide()
-		popup()
-		return
-	hangar.bridge(Rect2(Vector2.ZERO,size))
-	lights.market.reset(r.frozen)
-	lights.elite.clear()
-	label(89,60,L.msg("port_view_port")+"    /    "+L.msg("port_view_wave")%r.wave,30,AQUA)
-	orders.header(self)
-	faction_rows()
-	shelf()
-	fittings()
-	if selected>=0 or offer>=0: inspector()
-	else:
-		label(1508,148,Msg.port_view_module_file,25,TEXT)
-		label(1508,204,Lex.line("port_view_click_a_module_to_inspect",L.english),20,DIM,354)
-	if change and Time.get_ticks_msec()<changed_until: label(1050,60,change,24,YELLOW,812,HORIZONTAL_ALIGNMENT_RIGHT)
+	super._draw()
+	if change and Time.get_ticks_msec()<changed_until: label(966,70,change,24,YELLOW,836,HORIZONTAL_ALIGNMENT_RIGHT)

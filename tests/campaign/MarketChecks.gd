@@ -18,8 +18,9 @@ func distribution() -> void:
 	for n: int in Run.DATA:
 		var d: Dictionary = Run.DATA[n]
 		var tags: Array = d.tags
-		if n==Run.TRANSFER:
-			check(tags.is_empty() and d.tier==6 and d.stored,"dynamic credential")
+		if d.get("consume",false):
+			check(tags.is_empty(),"a consumable has no protocol "+str(n))
+			if n==Run.TRANSFER: check(d.tier==6 and d.stored,"dynamic credential")
 		else:
 			check(tags.size() in [1,2,3] and tags.all(func(t: int) -> bool: return t>=0 and t<P.NAMES.size()),"valid printed badges "+str(n))
 		if d.kind=="战力":
@@ -33,7 +34,7 @@ func distribution() -> void:
 			var limit: int = maxi(1,d.cap)
 			check((d.cap==0)==(d.get("when","") in ["obtain","receive"] or n==77),"uncapped acquisitions and new-item sales "+str(n))
 			check(limit>0 and d.amount>0 and (d.target<0 or d.target in tags),"valid award "+str(n))
-		if n!=Run.TRANSFER and not tags.is_empty():
+		if not tags.is_empty():
 			if tags[0]<6:
 				check((P.REPAIR in tags)==(n in [19,20,34,47,91,92,110,128,166])
 						and (P.WAVE in tags)==(n in [2,3,6,39,60,95,106,108,109,129]),"defensive badges on the designated major models only")
@@ -67,7 +68,7 @@ func pools() -> void:
 			r.set_bans(banned)
 			for t: int in banned:
 				var excluded: int = r.excluded[t].size()
-				if t<6 and excluded!=[13,13,12,14,13,13][t]:
+				if t<6 and excluded!=[13,13,12,13,13,13][t]:
 					check(false,"wrong exclusion count for "+str(banned))
 					return
 				if t>=6: largest = maxi(largest,excluded)
@@ -78,7 +79,7 @@ func pools() -> void:
 			for n: int in Run.DATA:
 				var card: Dictionary = Run.DATA[n]
 				var major := -1
-				var open := n==Run.TRANSFER
+				var open: bool = card.get("consume",false)
 				var limited := false
 				for t: int in card.tags:
 					if t<6: major = t
@@ -92,7 +93,7 @@ func pools() -> void:
 					return
 	check(largest==11 and 360.0/largest>=30,"densest minor exclusion list fits the panel")
 	check(combinations==4200 and carry>0,"all choices of three majors and four minors")
-	check(minimum==80 and maximum==93,"restricted major supply preserved")
+	check(minimum==81 and maximum==95,"restricted supply includes all six consumables")
 	print("Market pools ",combinations," inventories, ",minimum,"..",maximum," models, ",carry," retained restricted minors")
 
 # Advance all fifteen ports with active major and Share badges. Earn nothing
@@ -216,6 +217,44 @@ func economy(elite: bool) -> void:
 	r.buy(0)
 	check(r.pending.size()==1 and not r.uses.has(50) and r.price(1)==4-q,"50 instant purchase at the floor preserves the pass")
 
+func consumable_sources() -> void:
+	const ITEMS := [4,28,42,59,82,Run.TRANSFER]
+	var r := Run.new()
+	# Covers every former printed badge, including the Recast's core.
+	r.set_bans([0,1,3,6,7,12,16])
+	r.stock_rng.seed = 18501
+	for id: int in ITEMS:
+		for n: int in r.pool: r.pool[n] = 0
+		r.pool[id] = 2
+		r.tier = Run.DATA[id].tier
+		check(r.shop_draw(1)==[id] and r.available_tags(id).is_empty(),"single stock item is purchasable %d"%id)
+		for t in P.NAMES.size():
+			check(r.eligible_cards(0,[t],[],true).is_empty(),"no consumable in a directed draw")
+			check(id not in r.faction_stock(t)[r.tier-1],"no consumable on protocol charts")
+		if r.tier>1: r.tier -= 1
+		if Run.DATA[id].tier>1: check(r.shop_draw(1).is_empty(),"tier gate retained")
+		var before := r.stock_rng.state
+		r.discover()
+		check(r.pending.is_empty() and r.pool[id]==2 and r.stock_rng.state==before,"discovery skips unaffiliated stock %d"%id)
+	# With two picks remaining, keep the last valid offer and only replace
+	# the missing pick. No fallback to the neutral item at the same tier.
+	for pair: Array in [[42,29,30],[59,52,57]]:
+		for n: int in r.pool: r.pool[n] = 0
+		for n: int in pair: r.pool[n] = 3
+		r.tier = Run.DATA[pair[0]].tier-1
+		r.pending.append({"type":0,"choices":[pair[0],pair[1]],"left":2})
+		r.refresh_discovery()
+		check(r.pending.front().choices==pair.slice(1) and r.pending.front().left==2,"valid picks survive a discovery refresh")
+		r.pool[pair[2]] = 0
+		r.refresh_discovery()
+		check(r.pending.front().choices==[pair[1]] and r.pending.front().left==1,"exhaustion reduces picks without leaking consumables")
+		r.pool[pair[1]] = 0
+		r.refresh_discovery()
+		check(r.pending.is_empty() and r.pool[pair[0]]==3,"a depleted pool cannot trap the player")
+		r.pending.append({"type":0,"choices":[pair[0]],"left":1})
+		r.choose(0)
+		check(r.pending.is_empty() and r.last_discovery==0 and r.space()==8 and r.pool[pair[0]]==3,"stale picks cannot award consumables")
+
 func star_chart() -> void:
 	var r := build({6:50})
 	r.tier = 2
@@ -244,7 +283,7 @@ func star_chart() -> void:
 	r.buy(0)
 	check(r.pending.size()==1 and r.pending[0].choices==[Run.TRANSFER],"4 can list a single available model")
 	r.choose(0)
-	check(r.offers[0]==Run.TRANSFER and r.offer_tags(0).size()==1 and r.price(0)==3,"4 stocks a discounted transfer with a valid faction")
+	check(r.offers[0]==Run.TRANSFER and r.offer_tags(0).is_empty() and r.badges[0] in r.transfer_pool() and r.price(0)==3,"Star Chart discounts a certificate with a valid grant")
 
 func docking() -> void:
 	var r := build({})
@@ -408,6 +447,7 @@ func clearance() -> void:
 func _ready() -> void:
 	bridges()
 	star_chart()
+	consumable_sources()
 	distribution()
 	pools()
 	no_passive_growth()

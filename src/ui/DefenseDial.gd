@@ -11,6 +11,16 @@ static func timer_ink(ms: int) -> Color:
 	if ms<=10000: return ALERT
 	return Chart.GOLD if ms<=30000 else Chart.MINT
 
+# Use the same twin ramparts in port and in flight, distinct from ship shields.
+static func beacon(c: CanvasItem, hub: Vector2, ink: Color, scale_ := 1.0) -> void:
+	var v := Vector2.DOWN*scale_
+	for side: int in [-1,1]:
+		var dx := Vector2.RIGHT*side*scale_
+		c.draw_polyline(PackedVector2Array([hub+dx*5-v*6,hub+dx*12-v*9,
+			hub+dx*10+v*3,hub+dx*2+v*10]),ink,3*scale_,true)
+	var x := Vector2.RIGHT*scale_*4
+	c.draw_colored_polygon(PackedVector2Array([hub-v*11,hub+x-v*2,hub+v*5,hub-x-v*2]),ink)
+
 # Keep the zeroed clock in place while the reserve takes over the beat.
 static func draw(c: CanvasItem, p: Vector2, left: int, reserve: int, alpha := 1.0, defense := 0, compact := false) -> void:
 	var ms := Rules.regular_ms(left,reserve)
@@ -34,12 +44,7 @@ static func draw(c: CanvasItem, p: Vector2, left: int, reserve: int, alpha := 1.
 		if extra:
 			Chart.glow(c,hub,Vector2(42,35),Color(ink,(0.22+flash*0.18)*alpha))
 			if beat>0: c.draw_arc(hub,18,-PI/2,-PI/2+TAU*beat,40,accent,2.4,true)
-		# Twin ramparts around the central beacon distinguish the line from ship shields.
-		for side: int in [-1,1]:
-			var dx := Vector2.RIGHT*side
-			c.draw_polyline(PackedVector2Array([hub+dx*5+Vector2.UP*6,hub+dx*12+Vector2.UP*9,
-				hub+dx*10+Vector2.DOWN*3,hub+dx*2+Vector2.DOWN*10]),accent,3,true)
-		c.draw_colored_polygon(PackedVector2Array([hub+Vector2(0,-11),hub+Vector2(4,-2),hub+Vector2(0,5),hub+Vector2(-4,-2)]),accent)
+		beacon(c,hub,accent)
 		Chart.label(c,p+Vector2(176,0),str(count),24,accent,45)
 		return
 	if extra:

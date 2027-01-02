@@ -17,6 +17,7 @@ const PORT_WARN_MS := 10000
 const PORT_LOCK_MS := 1000
 const RELAY_MS := 120000
 const APPROACH_MS := 4200
+const DEPARTURE_MS := 3840
 const FORMATION_TICKS := 72
 const TURN_MS := {"module":10000,"bounty":20000}
 const WAVE := Voyage.BOSS

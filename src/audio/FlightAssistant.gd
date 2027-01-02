@@ -225,7 +225,7 @@ func _evading() -> bool:
 
 func _safe_lead() -> bool:
 	var s: Node = lab
-	if not s.sector or s.sector.boss or s.sector.intro or s.sector.voyage.endless: return false
+	if not s.sector or s.sector.boss or s.sector.intro or s.sector.voyage.expedition_offset: return false
 	var left: int = s.sector.outstanding()
 	return left>0 and left<=2 and left*2<=initial_count and s.duel.shield>0 and s.duel.armor>s.duel.pacts.armor*.5 and s.duel.safe_ticks>=75 and timer>=warn_until
 
@@ -312,7 +312,7 @@ func outcome() -> void:
 			var number := variant(name_,2)
 			if not lost:
 				if not warm and run.last_loss==0: number = 1
-				if warm and not auto and (run.wave==15 or run.endless): number = 1
+				if warm and not auto and run.wave==15: number = 1
 			reserve(name_,number,OUTCOME,"result",.52,2.)
 		elif warm and flow.exhausted() and not (run.rush and run.rush.practice):
 			# Only this recording does not refer to a depleted defense line.

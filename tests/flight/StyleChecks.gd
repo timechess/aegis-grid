@@ -111,9 +111,9 @@ func _ready() -> void:
 	lab.flow._start(7,false)
 	for k in 85: lab.flow.school.play(lab)
 	s = lab.duel.style
-	check(s.rank>=4 and s.chain>=2 and s.peak_chain<=5,"mixed chain reaches S")
+	check(s.counts.has("连续弹射") and s.chain>=2 and s.peak_chain<=5,"physical rebounds and training events remain independent of grading")
 	for k in 190: s.begin(lab.ship,Z)
-	check(s.rank==0 and s.peak>=4,"grade decay and peak")
+	check(s.chain==0 and s.peak_chain>=2 and not "points" in s and not "rank" in s,"rebound timer still decays without building combat grades")
 	var sector := Lab.Sector.new()
 	sector.equip(build)
 	var u := Lab.Sector.Unit.new()
@@ -273,11 +273,11 @@ func _ready() -> void:
 	for line: String in lab.flow.school.TIPS+lab.flow.school.NOTES:
 		check(lab.flow.font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x<1840,"caption fits")
 	for line: String in lab.flow.desk.TIPS:
-		var font: Font = lab.flow.desk.font
-		var lines: PackedStringArray = EffectText.effect_lines(line,1728,23)
-		check(830-font.get_ascent(23)+ceili(font.get_height(23))*lines.size()<lab.flow.desk.action(0).position.y,"training description fits")
+		var font: Font = lab.flow.desk.UI.Face.body()
+		var lines: PackedStringArray = EffectText.effect_lines(line,672,23)
+		check(762+34*(lines.size()-1)+font.get_descent(23)<lab.flow.desk.action(0).position.y,"training description fits")
 		for part in lines:
-			check(font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=1728,"training line width")
+			check(font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=688,"training line width")
 	lab.queue_free()
 	await get_tree().process_frame
 	finish_suite()

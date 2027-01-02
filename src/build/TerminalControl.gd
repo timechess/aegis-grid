@@ -53,7 +53,7 @@ func _init(host: Node2D,run: Run) -> void:
 	is_prism = hook==&"prism"
 
 func start() -> void:
-	if not lab.sector or ((r.endless or r.rush) and not r.transition.is_empty()): return
+	if not lab.sector or (r.rush and not r.transition.is_empty()): return
 
 func level(n: int,normal: float,elite: float) -> float:
 	return elite if r.quality(n)==2 else normal

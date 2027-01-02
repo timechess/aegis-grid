@@ -3,6 +3,7 @@ extends RefCounted
 # Only plain Variants enter the save file. Never serialize scene objects,
 # cached owner maps or scripts. Rebuild all derived stats after restoration.
 const Fields := preload("StateFields.gd")
+const Stacks := preload("res://src/campaign/StackReport.gd")
 const Run := preload("res://src/campaign/DockRun.gd")
 const P := preload("res://src/build/Pacts.gd")
 const Plan := preload("res://src/campaign/Voyage.gd")
@@ -44,9 +45,11 @@ static func snapshot(value: Dictionary) -> Dictionary:
 static func capture(run: Run, stop: String) -> Dictionary:
 	if run.rush:
 		assert(not run.rush.practice and stop==("interval" if run.rush.finished else "battle"))
-		return {"ruleset":RULESET,"mode":run.mode,"run_id":run.run_id,"stop":stop,"fleet":seed_of(run.fleet_rng),
+		var trial := {"ruleset":RULESET,"mode":run.mode,"run_id":run.run_id,"stop":stop,"fleet":seed_of(run.fleet_rng),
 			"cleared":run.rush.cleared,"order":run.rush.order.duplicate(),"losses":run.rush.losses.duplicate(),
 			"transition":run.transition.duplicate(true)}
+		if not run.rush.loadout.is_empty(): trial.loadout = run.rush.loadout.duplicate(true)
+		return trial
 	assert(stop in Schema.STOPS)
 	var result := Fields.capture(run,Schema.PORT)
 	# Older readers of ruleset 3 require these retired shelf fields.
@@ -74,8 +77,26 @@ static func capture(run: Run, stop: String) -> Dictionary:
 	result.ledger = Fields.capture(run.ledger,Schema.LOGBOOK)
 	result.berth = snapshot(run.berth)
 	result.before = snapshot(run.before)
+	if not run.last_stacks.is_empty(): result.last_stacks = run.last_stacks.duplicate(true)
 	result.plan = Fields.capture(run.voyage,Schema.FORMATION) if run.voyage else {}
 	return result
+
+# Retain the campaign and expedition checkpoints of this ruleset. A retired
+# post-clear route has no next fight. Its wave-15 loadout lives in records.
+static func upgrade_progress(data: Dictionary) -> Dictionary:
+	if data.get("mode")==Plan.Mode.RUSH: return data
+	if data.get("stop") in ["fitting","overtime"] or is_same(data.get("endless"),true) or is_same(data.get("fitting"),true):
+		return {}
+	var plan: Variant = data.get("plan")
+	if plan is Dictionary and plan.has("endless"):
+		plan.expedition_offset = plan.endless
+		plan.erase("endless")
+	if data.get("burden") is Dictionary:
+		for field: String in ["history","choices"]:
+			if data.burden.get(field) is Array:
+				for entry: Variant in data.burden[field]:
+					if entry is Dictionary: entry.erase("score")
+	return data
 
 # Only call after validation. Keep the original formation, contracts and RNG.
 static func migrate_level(data: Dictionary) -> void:
@@ -86,7 +107,6 @@ static func migrate_level(data: Dictionary) -> void:
 	Fields.restore(plan,data.plan,Schema.FORMATION)
 	plan.difficulty = Plan.HARD
 	plan.hull_scale = Plan.HULL_CURVE[plan.id]
-	if plan.endless: plan.hull_scale *= 1.0+0.18*plan.cleared+0.012*plan.cleared*plan.cleared
 	plan.hit_scale = plan.campaign_damage()
 	plan.total = 0
 	for group in plan.groups: plan.total += plan.strength(group)
@@ -100,7 +120,7 @@ static func restore(saved: Dictionary) -> Run:
 	run.mode = data.get("mode",Plan.Mode.STANDARD)
 	if run.mode==Plan.Mode.RUSH:
 		var rush := Run.BossRush.new()
-		rush.prepare_ship(run)
+		rush.prepare_ship(run,data.get("loadout",{}))
 		run.run_id = data.run_id
 		run.transition = data.transition
 		rewind_rng(run.fleet_rng,data.fleet)
@@ -134,6 +154,10 @@ static func restore(saved: Dictionary) -> Run:
 	# two rollback snapshots in that private copy, including their RNGs.
 	run.berth = data.berth
 	run.before = data.before
+	# A damaged optional receipt must never invalidate a playable save.
+	if data.get("last_stacks") is Dictionary and run.uses_defense():
+		var receipt := Stacks.new(null)
+		if receipt.load_record(data.last_stacks,run.wave): run.last_stacks = receipt.record()
 	if not run.berth.is_empty(): run.berth.p = restore_pacts(run.berth.p)
 	if not run.before.is_empty(): run.before.p = restore_pacts(run.before.p)
 	if data.wave:

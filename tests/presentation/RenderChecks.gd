@@ -188,7 +188,7 @@ func rebound() -> void:
 func routes() -> void:
 	lab.manual = true
 	var bridge := lab.flow.bridge
-	check(Console.path(lab,["launch","solo"]) and bridge.panel.page=="solo","open the orbital chart")
+	check(Console.path(lab,["solo"]) and bridge.panel.page=="solo","open the orbital chart")
 	for i in 5:
 		bridge.panel.choose(i)
 		await measure("route-%d"%i,false)
@@ -366,12 +366,12 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	dock.execute("info")
 	await RenderingServer.frame_post_draw
-	check(dock.dialog.tags==[Lab.Pacts.ETCH],"real issued badge in credential archive")
+	check(dock.dialog.tags.is_empty() and dock.dialog.grant==Lab.Pacts.ETCH,"real issued badge in credential archive")
 	dock.execute("close")
 	dock.execute("offer 0")
 	dock.execute("offer 0")
 	await RenderingServer.frame_post_draw
-	check(not dock.modal_open() and custom.at(8)==Lab.Run.TRANSFER and custom.tags(8)==[Lab.Pacts.ETCH],"issued credential first appears in cargo")
+	check(not dock.modal_open() and custom.at(8)==Lab.Run.TRANSFER and custom.tags(8).is_empty() and custom.slots[8].badge==Lab.Pacts.ETCH,"issued credential first appears in cargo")
 	dock.execute("slot 8")
 	dock.execute("use_token")
 	await RenderingServer.frame_post_draw

@@ -448,7 +448,7 @@ func hangar() -> void:
 	check(run.timed_out and lab.duel.finished and run.last_loss==3 and run.defense==initial-3,"timeout charges all surviving ships")
 	key(KEY_R)
 	check(lab.duel.finished and run.defense==initial-3,"no manual rescue on breach")
-	key(KEY_ESCAPE)
+	lab._process(.01)
 	check(lab.flow.dock.visible and run.wave==2 and run.defense==initial-3,"move to next port")
 	lab.flow.title()
 
@@ -494,7 +494,26 @@ func preferences() -> void:
 	lab.preferences.muted = false
 	page.open()
 	settings_click(0)
+	page.edit.steady = true
+	for i in page.MASTER: key(KEY_DOWN)
+	check(page.focus==page.MASTER and page.selected==page.MASTER,"reduced motion tracks rapid mixer navigation before the next frame")
+	page.edit.steady = false
 	settings_click(page.MASTER,40)
+	var center := page.origin+page.DIAL
+	press(true,center+Vector2.from_angle(page.START+page.SPAN*.25)*193.)
+	check(page.dragging==page.MASTER and page.edit.levels[0]==25,"the gain arc is calibrated to the selected mixer channel")
+	var slide := InputEventMouseMotion.new()
+	slide.position = center+Vector2.from_angle(page.START+page.SPAN*.75)*193.
+	lab._input(slide)
+	check(page.edit.levels[0]==75,"turning the dial updates the live mix")
+	slide.position = center+Vector2.DOWN*194.
+	lab._input(slide)
+	check(page.edit.levels[0]==100,"the meter gap holds the nearer end of the active drag")
+	press(false,slide.position)
+	click(center)
+	check(page.dragging==-1 and page.edit.muted,"the hub toggles mute after release")
+	click(center)
+	check(not page.edit.muted,"a second tap restores the level")
 	settings_click(page.GRAPHICS)
 	check(page.edit.economy and not lab.economy,"preview quality is isolated")
 	key(KEY_ESCAPE)

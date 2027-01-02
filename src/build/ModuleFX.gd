@@ -111,7 +111,6 @@ func _init(host: Node2D, run: Run) -> void:
 		if p.layers[t]>start[t]: track_gain(t,p.layers[t]-start[t])
 
 # The campaign ends at the final refit. Carry timers, never unpaid damage.
-# Checkpoints within endless restore the full flight state separately.
 func carry_over() -> Dictionary:
 	var keeps := {"cool":{},"flight":{},"age":pulse_age}
 	for n: int in cooldown:

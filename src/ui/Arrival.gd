@@ -1,94 +1,157 @@
-extends Control
+extends "res://src/ui/port/Passage.gd"
 
-const Lex := preload("res://src/ui/locale/Catalog.gd")
-const Msg: Dictionary = Lex.ZH.messages
-
-# One ship all the way through the berth, including a skipped arrival and
-# the first departure. Only the backdrop fades. No battle or port state is
-# touched here; in particular the funding transaction has already happened.
 signal latched
-const L := preload("FlightText.gd")
-const Type := preload("bridge/Type.gd")
-const Chart := preload("StarChart.gd")
+signal settled
+signal powered(cue: String)
 const Sortie := preload("SortieArt.gd")
-const Voyage := preload("res://src/campaign/Voyage.gd")
-const CRADLE := preload("DockLight.gd").CENTER
-const BERTH := CRADLE+Vector2(0,8)
-const PARKED := Vector2.ONE*3.16
-const MINT := Color("91d9ff")
 const GOLD := Color("ffd382")
-const DURATION := 1.63
-const FRAME := Vector2(1920,1080)
-const ALIGN := Vector2(960,481)
+const BERTH := Vector2(842,455)
+const PARKED := Vector2.ONE*8.55
+const ATTITUDE := .734
+const DURATION := 6.48
+const COURSE := Vector2(sin(ATTITUDE),-cos(ATTITUDE))
+const Body := preload("port/Projection.gd")
 var duration := DURATION
-var elapsed := 0.0
+var elapsed := 0.
+var clock_origin := 0.
 var funds := 0
 var wave := 0
-var hull: Node2D
-var console := preload("PortConsole.gd").new()
-var approach := 1.0
-var seat := 1.0
+var hull: Body
+var approach := 1.
+var seat := 1.
+var origin := Vector2.ZERO
+var angle := ATTITUDE
+var scale_in := 1.
+var cruise := false
+var first := false
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	console.c = self
+	show_behind_parent = true
+	# Present the glass, callouts and physical ship at the same instant.
+	process_priority = -1
+	setup_wake()
 	resized.connect(place)
 	hide()
 	set_process(false)
 
-func begin(run: RefCounted,motion := true) -> void:
+func begin(run: RefCounted,motion := true,flight := Transform2D.IDENTITY,interval := .0) -> void:
 	wave = run.wave
 	funds = run.p.funds
-	duration = DURATION if wave==1 else 1.21
-	if run.cooperative: duration = 0.92
-	elapsed = 0.0
-	# A reduced-motion transition already fades in the dock itself.
-	# No extra flash or invisible input barrier over the first interaction.
+	first = wave==1 and interval<=0.
+	duration = DURATION if first else RETURN
+	if run.cooperative:
+		duration = interval if interval>0. else (4.38 if first else RETURN)
+	elapsed = 0.
+	cruise = not first and flight!=Transform2D.IDENTITY
+	if cruise:
+		origin = flight.origin-(size-FRAME)*.5
+		angle = flight.get_rotation()
+		scale_in = flight.x.length()
+	else:
+		origin = BERTH-COURSE*922.
+		angle = ATTITUDE
+		scale_in = 3.8
 	if not motion:
 		finish()
 		return
-	modulate.a = 1.0
 	show()
 	set_process(true)
 	_pose()
 
 func finish() -> void:
+	var moving := visible
 	hide()
 	set_process(false)
-	approach = 1.0
-	seat = 1.0
+	approach = 1.
+	seat = 1.
+	coat = 1.
+	drive = 0.
+	speed = 0.
 	place()
+	if moving: settled.emit()
 
 func _process(delta: float) -> void:
 	if not visible: return
-	var before := elapsed
+	var before := elapsed/duration
 	elapsed += delta
 	if elapsed>=duration:
 		finish()
 		return
-	if before<duration*0.52 and elapsed>=duration*0.52:
-		latched.emit()
+	var progress := elapsed/duration
+	var ignition := .09/DURATION if first else .164
+	var pass_by := 2.41/DURATION if first else .414
+	if before<ignition and progress>=ignition: powered.emit("thrust")
+	if before<pass_by and progress>=pass_by: powered.emit("pass")
+	var start_scan := .674 if first else .603
+	if before<start_scan and progress>=start_scan: powered.emit("link")
+	if before<.872 and progress>=.872: latched.emit()
 	_pose()
 
 func _pose() -> void:
-	var u := elapsed/duration
-	approach = smoothstep(0.02,0.48,u)
-	seat = smoothstep(0.53,0.87,u)
-	modulate.a = 1.0-smoothstep(0.69,1.0,u)
+	approach = elapsed/duration
+	age = approach*(DURATION if first else RETURN)
+	u = age-IGNITION
+	seat = smoothstep(.871,1.,approach)
+	if first: _launch()
+	else: _return()
 	place()
 	queue_redraw()
 
+func _launch() -> void:
+	# Keep the bridge flyby exactly through ignition. The camera lets the
+	# ship get out ahead, then gains on it during the projection sweep.
+	const CROSSING := .301
+	var dt := maxf(0.,u-CROSSING)
+	location = centerline(minf(u,CROSSING))
+	size_factor = scale_at(minf(u,CROSSING))
+	if dt>0.:
+		var rate := (centerline(CROSSING)-centerline(CROSSING-.001))*1000.
+		var capture := rate/5.78
+		var lead := COURSE*184.
+		location += capture*(1.-exp(-5.78*dt))+(BERTH+lead-location-capture)*smoothstep(.14,1.67,dt)-lead*smoothstep(1.54,3.04,dt)
+		size_factor = 4.48+(size_factor-4.48)*exp(-4.18*dt)+(PARKED.x-4.48)*smoothstep(1.31,3.04,dt)
+	rotation_flight = lerp_angle(1.017-.068*smoothstep(.18,.9,u),ATTITUDE,smoothstep(.38,1.43,u))
+	var fold := smoothstep(.14,.65,u)*(1.-smoothstep(1.85,3.08,u))*.86
+	hull.bank(fold,age,1.-smoothstep(.22,.498,u))
+	follow = smoothstep(.42,.935,u)
+	_advance_field((u-.249)/3.18)
+	drive = smoothstep(.04,.27,u)*(1.-smoothstep(2.63,3.37,u))
+	drive *= 1.-.25*sin(PI*smoothstep(.27,1.82,u))
+	coat = smoothstep(1.86,3.18,u)
+
+func _return() -> void:
+	# Centre the pursuit camera once. As the engines light, hull motion,
+	# the receding battlefield and the trails take the same heading.
+	var p := approach
+	var aligned := smoothstep(.0,.204,p)
+	var run_up := smoothstep(.167,.76,p)
+	location = origin.lerp(BERTH-COURSE*548.,aligned)+COURSE*548.*run_up
+	rotation_flight = lerp_angle(angle,ATTITUDE,aligned)
+	size_factor = lerpf(scale_in,2.18,aligned)+1.79*smoothstep(.18,.52,p)+(PARKED.x-3.97)*smoothstep(.52,.876,p)
+	_advance_field((p-.135)/.735)
+	drive = smoothstep(.13,.239,p)*(.44+.56*speed)*(1.-smoothstep(.712,.88,p))
+	coat = smoothstep(.561,.866,p)
+	hull.bank(.79*smoothstep(.149,.357,p)*(1.-smoothstep(.611,.857,p)),age,0.)
+
 func place() -> void:
 	if not hull: return
-	var origin := (size-FRAME)*0.5
-	var track := ALIGN.lerp(BERTH,seat)
-	var travel := 1.0-approach
-	# A new ship is lifted in along its rails. A returning pilot banks
-	# into the same carriage from the flight line before the jaws close.
-	var entry := Vector2(0,378) if wave==1 else Vector2(-398*travel,435)
-	hull.position = origin+track+entry*travel
-	hull.rotation = 0.0 if wave==1 else atan2(796*travel,435)*travel
-	hull.scale = PARKED*lerpf(0.78 if wave==1 else 0.38,1.0,approach)
+	var offset := (size-FRAME)*.5
+	if approach>=1.:
+		hull.position = offset+BERTH
+		hull.rotation = ATTITUDE
+		hull.scale = PARKED
+		hull.bank(0.,age,0.)
+	else:
+		direction = Vector2.UP.rotated(rotation_flight)
+		hull.position = offset+location
+		hull.rotation = rotation_flight
+		hull.scale = Vector2.ONE*size_factor
+		var reach := (245.+1730.*speed)*smoothstep(.15,.295,approach)
+		if first:
+			reach = lerpf(2140.,1250.,follow)*smoothstep(.05,.65,u)
+		engines(hull.position,reach,u if first else elapsed)
+	hull.expose(clock_origin+elapsed,coat,-1,0.,Vector2.ZERO)
 
 func handle(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
@@ -96,102 +159,15 @@ func handle(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]:
 		finish()
 
-func _rails(p: Vector2,lock: float,r: float) -> void:
-	# Carriage guides end on the inner edge of the circular cradle.
-	var reach := r-37
-	for i in range(-5,6):
-		var h := i*reach/6
-		var span := sqrt(reach*reach-h*h)
-		var hue := Color(console.SCALE,0.18 if i==0 else 0.09)
-		console.edge(p+Vector2(-span,h),p+Vector2(span,h),hue,1.2)
-		console.edge(p+Vector2(h,-span),p+Vector2(h,span),hue,1.2)
-	for side: int in [-1,1]:
-		var u := Vector2(side,0)
-		var axis := p+u*lerpf(266,114,lock)
-		var h := Vector2(0,170)
-		var pad := u*13
-		for j: int in [-1,1]:
-			var at := p+Vector2(0,j*86)
-			var anchor := at+u*sqrt((r-7)*(r-7)-86*86)
-			var foot := axis+Vector2(0,j*86)
-			console.rib(foot,anchor,21,console.EDGE,console.BLACK)
-			console.edge(foot,anchor,console.BLACK,8)
-			console.edge(foot,anchor,MINT if lock>0.95 else console.SCALE,1.8)
-			console.screw(anchor,5.4)
-		console.rib(axis-h,axis+h,31,console.EDGE,console.BLACK)
-		console.edge(axis-h,axis+h,console.BLACK,11)
-		console.edge(axis-h+pad,axis+h+pad,console.SCALE,1.6)
-		for j in 12:
-			var nose := axis+Vector2(0,151-j*28)
-			var lit := (j<lock*12)
-			var ink := MINT if lit else console.EDGE
-			console.edge(nose-Vector2(0,7),nose+Vector2(0,7),ink,3.2)
-			if lit: console.halo(nose,23,Color(MINT,0.37))
-		for s: int in [-1,1]:
-			var v := Vector2(0,s)
-			var anchor := axis+v*81+u*45
-			var jaw := axis+v*47-u*15
-			console.rib(anchor,jaw,39,console.EDGE,console.BLACK)
-			console.edge(anchor,jaw,console.BLACK,8)
-			console.edge(anchor,jaw,MINT if lock>0.92 else console.EDGE,2)
-			console.lamp(jaw-v*14,jaw+v*14,MINT,2.9)
-			console.screw(anchor,5.5)
-
-func _readouts(fade: float,route: float) -> void:
-	# Display the credited balance rather than a second, simulated payout.
-	var ink := Color(MINT,fade)
-	var money := Color(GOLD,fade)
-	console.stamp_id(Vector2(230,418),Lex.legend("tag_03_initial_berth") if wave==1 else Lex.legend("rtn_docking"),23,ink)
-	L.draw(self,Type.display(),Vector2(227,505),Msg.port_view_port,HORIZONTAL_ALIGNMENT_LEFT,352,66,Color(console.FROST,fade))
-	var text := L.msg("squad_art_wave")%wave
-	L.draw(self,Type.body(),Vector2(230,572),text,HORIZONTAL_ALIGNMENT_LEFT,332,30,ink)
-	console.stamp_id(Vector2(1370,418),Lex.legend("credit_balance"),23,ink)
-	L.draw(self,Type.body(),Vector2(1370,572),Msg.arrival_credits,HORIZONTAL_ALIGNMENT_LEFT,315,30,ink)
-	Chart.coin(self,Vector2(1388,479),money)
-	console.stamp_id(Vector2(1420,507),"%02d"%funds,78,money)
-	if route<=0.0: return
-	var base := Vector2(960,872)
-	for j in 15:
-		var p := base+Vector2((j-7)*36,0)
-		var tone := Color(MINT if j<wave else console.EDGE,route)
-		if j+1 in Voyage.BOSS: console.tick(p,7,11,tone)
-		else: console.edge(p-Vector2(8,0),p+Vector2(8,0),tone,3)
-		if j==wave-1:
-			console.halo(p,42,Color(MINT,0.69*route))
-			console.tick(p,6,11,Color(console.FROST,route))
-	for side: int in [-1,1]:
-		var u := Vector2.RIGHT*side
-		console.edge(base+u*310,base+u*543,Color(console.EDGE,route),1.6)
-	console.flush()
-
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),console.BLACK)
-	draw_set_transform((size-FRAME)*0.5)
-	var p := ALIGN.lerp(CRADLE,seat)
-	var u := elapsed/duration
-	var lock := smoothstep(0.28,0.54,u)
-	# Clear the text before revealing the underlying labels, and let the
-	# ship cross the lower instrument line before illuminating the route.
-	var fade := 1.0-smoothstep(0.53,0.69,u)
-	var route := fade*smoothstep(0.19,0.32,u)
-	var r := lerpf(318,153,seat)
-	var angle := (1.0-approach)*(0.7 if wave==1 else -0.96)
-	console.halo(p,752,Color("103960c2"),1.68)
-	console.collar(p,r,MINT,angle,120)
-	for side: int in [-1,1]:
-		var a := p+Vector2(side*(r+24),0)
-		var b := Vector2(960+side*738,527)
-		var elbow := Vector2(960+side*381,527)
-		var line := Color(console.EDGE,fade)
-		console.edge(b,elbow,line,1.4)
-		console.edge(elbow,a,line,1.4)
-		console.tick(a,6.2,10.1,Color(MINT,fade))
-		console.halo(a,37,Color(MINT,0.5*fade))
-		console.arc(p,r+31,Color(console.EDGE,0.61),1.6,side*PI/2-0.69,side*PI/2+0.69)
-		console.arc(p,r-42,Color(MINT,0.41),2.2,side*PI/2-0.52+angle,side*PI/2+0.52+angle)
-	_rails(p,lock,r)
-	console.flush()
-	if fade>0.0: _readouts(fade,route)
+	if not visible: return
+	draw_set_transform((size-FRAME)*.5)
+	if first:
+		aperture_flash()
+		if u<.98: flyby_stars()
+	if drive<=.001: return
+	var passing := drive*(follow if first else 1.)
+	streaks(COURSE,passing)
 
 static func dial(canvas: Control,time: float,motion: bool,ink: Color) -> float:
 	var t := smoothstep(0,0.44,time) if motion else 1.0

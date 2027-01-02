@@ -152,8 +152,10 @@ static func dispatch_status(r: Run,n: int) -> String:
 	if n==73 and not r.p.active(r.config[n]): return target+"    ·    "+L.msg("training_desk_inactive")
 	return target
 
-static func roll_hint(r: Run) -> String:
-	var parts := [L.msg("dock_forecast_free_reroll")+" ×%d"%r.p.free if r.p.free else L.msg("dock_forecast_roll_costs")]
+static func roll_hint(r: Run,include_price := true) -> String:
+	var parts := []
+	if include_price:
+		parts.append(L.msg("dock_forecast_free_reroll")+" ×%d"%r.p.free if r.p.free else L.msg("dock_forecast_roll_costs"))
 	if r.events.get("supply_roll",false): parts.append(L.msg("dock_forecast_expires_on_departure"))
 	if not r.p.free and r.config.has(73) and r.eligible_economy(73):
 		var q := preview(r)

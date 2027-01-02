@@ -10,6 +10,7 @@ const Modules := preload("res://src/build/Modules.gd")
 const Marks := preload("ModuleMarks.gd")
 const Colors := preload("EffectText.gd").ACCENT
 const Chart := preload("StarChart.gd")
+const T := preload("AegisTokens.gd")
 const Port := preload("PortConsole.gd")
 const Type := Port.Type
 const L := Chart.L
@@ -84,10 +85,18 @@ static func total_dial(c: Control,b: Rect2,data: Stacks,tint: Color,forfeit := f
 	var p := b.position+Vector2(95,b.size.y/2) if inline_labels else b.get_center()
 	var r := 56.0 if inline_labels else clampf((b.size.y-114)*0.5,46,88)
 	meter.c = c
-	meter.collar(p,r,tint,0,40)
-	meter.flush()
+	# Each full revolution covers the next power-of-ten range.
+	var capacity := 10
+	while capacity<data.combat: capacity *= 10
+	T.dial(c,p,r,40,0,tint)
+	if data.combat>0:
+		var sweep := TAU*data.combat/capacity
+		c.draw_arc(p,r-5,-PI/2,sweep-PI/2,96,T.ACCENT_BRASS_GOLD,4,true)
+		c.draw_circle(p+Vector2.from_angle(sweep-PI/2)*(r-5),4,T.TEXT_WARM_PRIMARY)
+	if not inline_labels:
+		meter.stamp_id(p+Vector2(-r,r*0.58),"/ %d"%capacity,16,T.TEXT_MUTED_META,2*r,CENTER)
 	var value := "+%d"%data.combat
-	var pt := L.fitted(Type.tech(),value,r*1.51,mini(72,roundi(r)))
+	var pt := L.fitted(Type.tech(),value,r*1.51,mini(62,roundi(r)))
 	meter.stamp_id(p+Vector2(-r,pt*0.33),value,pt,tint,2*r,CENTER)
 	var x := b.position.x+(184 if inline_labels else 10)
 	var w := b.end.x-x-10

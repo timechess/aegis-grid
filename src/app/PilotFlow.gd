@@ -11,7 +11,7 @@ const DuelEffects := preload("res://src/render/DuelEffects.gd")
 const LessonPanel := preload("res://src/ui/LessonPanel.gd")
 var panel := LessonPanel.new()
 const Chart := preload("res://src/ui/StarChart.gd")
-const Report := preload("res://src/ui/SortieReport.gd")
+const Stacks := preload("res://src/campaign/StackReport.gd")
 var builds := preload("res://src/ui/BuildPanel.gd").new()
 const Bridge := preload("res://src/ui/bridge/Bridge.gd")
 const Duel := preload("res://src/combat/Duel.gd")
@@ -61,9 +61,11 @@ var lab: Node2D
 var bridge := Bridge.new()
 var gate := preload("res://src/ui/VoyageGate.gd").new()
 var wave_cue := preload("res://src/ui/WaveCue.gd").new()
-var last_report: Report.Stacks
+var last_report: Stacks
+var clearance := preload("res://src/ui/ClearBuildPanel.gd").new()
 const Port := preload("res://src/ui/PortConsole.gd")
 var button_face := Port.new()
+var flight_keys := preload("res://src/ui/port/Glass.gd").new()
 var font := Port.Type.body()
 var frame := 0
 var complete := false
@@ -76,6 +78,7 @@ var last_mouse := Vector2.INF
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button_face.c = self
+	flight_keys.c = self
 	session.flow = self
 	bridge.flow = self
 	add_child(bridge.shade)
@@ -91,6 +94,10 @@ func _ready() -> void:
 	for overlay: Control in [wave_cue,gate]:
 		add_child(overlay)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gate.launched.connect(_handoff)
+	clearance.flow = self
+	add_child(clearance)
+	clearance.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(assistant)
 	assistant.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	assistant.attach(self)
@@ -104,7 +111,6 @@ func begin_voyage(kind: int = Mode.STANDARD,level := -1) -> void:
 	session.start(lab.campaign)
 	bans.open(lab.campaign)
 	bridge.cover()
-	dissolve(0.22)
 	lab.audio.notify("ui_chart")
 	queue_redraw()
 
@@ -116,9 +122,12 @@ func begin_survival(level: int,inaugural := false) -> void:
 	session.start(run)
 	launch(run.voyage,false,inaugural)
 
-func begin_rush(opponent := "",wins := 0,inaugural := false) -> void:
+func begin_rush(fit: Dictionary,opponent := "",wins := 0,inaugural := false) -> void:
 	var run := Run.new()
-	Run.BossRush.new().start(run,opponent,wins)
+	if not Run.BossRush.new().start(run,fit,opponent,wins):
+		title()
+		session.ask_sortie(false,Mode.RUSH)
+		return
 	lab.campaign = run
 	session.start(run)
 	launch(run.voyage,false,inaugural)
@@ -132,58 +141,70 @@ func after_challenge() -> void:
 	else:
 		modes.interval(run)
 
-func rest() -> void:
+# Only a non-terminal sortie enters the port. The finish event has already
+# paid out, adjusted the line and written its checkpoint before this test.
+func bound_for_port() -> bool:
+	var r: Run = lab.campaign
+	if not r or lab.menu or not lab.duel.finished or r.cooperative or not r.uses_defense(): return false
+	if lab.duel.armor<=0: return r.defense>0
+	return r.wave<15
+
+func land() -> void:
+	if not bound_for_port(): return
+	if lab.duel.armor>0: post_battle()
+	else: after_breach()
+
+func _last_bearing() -> Transform2D:
+	if lab.menu or not lab.sector or lab.duel.armor<=0 or not lab.hull.visible: return Transform2D.IDENTITY
+	if not lab.steady: dock.sky.take_field(lab.sky)
+	return lab.hull.get_global_transform_with_canvas()
+
+func rest(moored := false) -> void:
+	var flight := Transform2D.IDENTITY if moored else _last_bearing()
 	_start(-1,false)
 	var run: Run = lab.campaign
-	var final := run.wave==14 and run.uses_defense() and not run.cooperative
-	dock.open(run)
-	if final and run.wave==15: approach.solo(run.voyage.boss_key,run.defense)
-	dissolve()
+	dock.open(run,false,flight,false,moored)
+	if lab.manual and dock.arrival.visible and dock.arrival.first:
+		gate.undock()
+	else:
+		dissolve(.13 if not moored else .18)
 
 func exhausted() -> bool:
 	if not lab.campaign or not lab.duel.finished or lab.duel.armor>0: return false
 	if lab.campaign.uses_defense(): return lab.campaign.defense<=0
-	return lab.campaign.endless or lab.campaign.rescues==0
+	return lab.campaign.rescues==0
 
 func after_breach() -> void:
 	var r: Run = lab.campaign
 	if not r or r.cooperative or not r.uses_defense() or r.defense<=0: return
-	if r.endless:
-		r.replace_hull()
-		launch(r.voyage)
-	elif r.wave==15:
+	if r.wave==15:
 		# There is no sixteenth port. Return to the same shop without
 		# issuing another allowance, challenge draft or clear receipt.
-		if r.regroup(): show_ordeal(r)
+		if r.regroup(): show_ordeal(r,not lab.menu)
 	else: rest()
 
 func voyage_complete() -> bool:
-	return lab.campaign!=null and lab.duel.finished and lab.duel.armor>0 and lab.stage_id==15 and not lab.campaign.endless
+	return lab.campaign!=null and lab.campaign.uses_defense() and not lab.campaign.cooperative and lab.duel.finished and lab.duel.armor>0 and lab.stage_id==15
 
 func post_battle() -> void:
 	var run: RefCounted = lab.campaign
-	if not run or run.endless or not lab.duel.finished or lab.duel.armor<=0: return
-	if run.wave==15:
-		if not run.final_fit(lab.ship,lab.duel): return
-	elif run.burden.required(run.wave):
-		if not run.burden.offer(run): return
+	if not run or not bound_for_port() or lab.duel.armor<=0: return
+	if run.burden.required(run.wave):
+		if run.burden.offer(run): show_ordeal(run,true)
 	else:
 		rest()
-		return
-	_start(-1,false)
-	dock.open(run,true)
-	dissolve()
 
 # Campaign losses are resolved by their own result panels. R may restart
 # practice and lessons, never a settled voyage or a pending expedition.
 func _retry_practice() -> void:
 	if not lab.campaign: _start(lab.lesson,false,drift_demo)
 
-func show_ordeal(run: RefCounted) -> void:
+func show_ordeal(run: RefCounted,approaching := false) -> void:
 	if lab.campaign!=run: return
+	var flight := _last_bearing() if approaching else Transform2D.IDENTITY
 	_start(-1,false)
-	dock.open(run,true)
-	dissolve()
+	dock.open(run,true,flight,approaching)
+	dissolve(.13 if approaching else .23)
 
 # Actions originate on the cockpit instruments. Every action that advances
 # a run is dispatched to the existing session, port or room state machine.
@@ -199,8 +220,8 @@ func route(action: String) -> void:
 			if not OS.has_feature("web") and kind in [Mode.STANDARD,Mode.AUTO]:
 				session.ask_sortie(true,kind)
 		"engage":
-			if session.prompt=="difficulty":
-				session.decide(console.category)
+			if session.prompt in ["difficulty","build"]:
+				session.decide(session.selection)
 		"first","second":
 			if session.prompt in ["new","lesson","rescue"]:
 				session.decide(int(action=="second"))
@@ -234,6 +255,10 @@ func title() -> void:
 	session.before_exit()
 	session.prompt = ""
 	session.requested = Mode.STANDARD
+	session.trial_builds.clear()
+	session.trial_lock = ""
+	session.incoming_trial = {}
+	clearance.hide()
 	modes.hide()
 	records.hide()
 	bans.hide()
@@ -317,17 +342,31 @@ func _focus_primary() -> void:
 	option_focus = -1
 	last_mouse = get_local_mouse_position()
 
+# The last impact belongs to the battle. Once the finale is over, settle
+# this pilot's build before opening exit or crew commands.
+func clear_pending() -> bool:
+	if clearance.visible: return true
+	if session.incoming_trial.is_empty(): return false
+	if coop.visible:
+		if coop.defeating or coop.state.get("stage")!="end" or not coop.state.get("win",false): return false
+	elif lab.menu or lab.feedback.finish_delay>0 or not voyage_complete(): return false
+	clearance.present()
+	return true
+
 func _process(dt: float) -> void:
 	if bridge.visible: bridge.advance(dt)
 	elif coop.visible and coop.console.visible and not lab.steady: bridge.advance_sky(dt)
 	assistant.advance(dt)
+	if clear_pending():
+		clearance.advance(dt)
+		return
 	if settings.visible or coop.visible or builds.visible: return
 	if not lab.steady: clock += dt
 	if modes.visible:
 		modes.advance(clock)
 		return
 	if records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
-	if lab.menu or bridge.departing: return
+	if lab.menu or bridge.departing or gate.departing(): return
 	if lab.halted or complete or lab.duel.finished:
 		var mouse := get_local_mouse_position()
 		if lab.duel.finished and lab.feedback.finish_delay>0:
@@ -340,25 +379,28 @@ func _process(dt: float) -> void:
 					selected = i
 					option_focus = -1
 					queue_redraw()
-		if not _wave_report(): queue_redraw()
+		queue_redraw()
 
 func combat_finished() -> void:
 	assistant.outcome()
 	if lab.manual: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if lab.campaign and lab.sector:
 		if not lab.sector.relay: capture_stacks()
-		if lab.manual and not lab.campaign.cooperative and lab.duel.armor>0:
+		if bound_for_port():
+			# Keep the physical impact and, on a boss kill, the collapse.
+			# Nothing waits for a result-menu click.
+			lab.feedback.finish_delay = maxf(lab.feedback.finish_delay,.24)
+		elif lab.manual and not lab.campaign.cooperative and lab.duel.armor>0:
 			var boss_clear: bool = lab.sector.boss!=null
 			var label := Msg.pilot_flow_boss_defeated if boss_clear else Msg.pilot_flow_wave_clear
 			if wave_cue.finale(lab.sector.voyage): label = Msg.pilot_flow_voyage_complete
 			lab.feedback.finish_delay = wave_cue.clear_field(label,boss_clear,lab.steady,lab.sector.voyage)
 	_focus_primary()
-	if _wave_report(): lab.instruments.report.data = last_report
 
 func halt_changed() -> void:
 	if lab.halted:
 		_focus_primary()
-		if not lab.menu and not desk.visible and not complete and not (lab.campaign and lab.campaign.rush):
+		if not lab.menu and not desk.visible and not complete:
 			builds.open()
 	else:
 		builds.close()
@@ -366,18 +408,10 @@ func halt_changed() -> void:
 
 func _button_rect(i: int) -> Rect2:
 	if builds.visible: return builds.button(i)
-	if _wave_report(): return Report.button(size,i==_right_action())
 	if complete:
 		# The primary label includes the next course's full name.
 		return Rect2(size*0.5+Vector2(-380 if i==0 else 120,105),Vector2(476 if i==0 else 260,76))
 	return Rect2(size*0.5+Vector2(-380+392*i,105),Vector2(368,76))
-
-func _wave_report() -> bool:
-	return lab.duel.finished and Report.shown(lab.campaign,lab.duel.armor>0)
-
-# Keep the action IDs stable for Enter, Escape, retry and save restoration.
-func _right_action() -> int:
-	return 1 if exhausted() else 0
 
 func _option_rect() -> Rect2:
 	return Rect2(size/2+Vector2(-380,1),Vector2(760,60))
@@ -413,8 +447,11 @@ func _options_input(event: InputEvent,key: int) -> bool:
 
 func _choose(i: int) -> void:
 	if voyage_complete():
-		if i==0: post_battle()
-		else: title()
+		var kind: int = Mode.RUSH if lab.campaign.difficulty==Run.Voyage.HARD else lab.campaign.mode
+		title()
+		if i==1:
+			if session.profile(kind).progress.is_empty(): session.ask_sortie(false,kind)
+			else: bridge.request("profile",kind)
 	elif exhausted():
 		var kind: int = lab.campaign.mode
 		title()
@@ -450,6 +487,12 @@ func handle(event: InputEvent) -> bool:
 		press.keycode = code
 		press.pressed = true
 		event = press
+	if clear_pending():
+		clearance.handle(event)
+		return true
+	if gate.departing():
+		gate.handle(event)
+		return true
 	if bridge.visible and (bridge.cold or bridge.closing or bridge.departing or bridge.panel.page=="settings"):
 		bridge.handle(event)
 		return true
@@ -474,12 +517,11 @@ func _local_shortcut(key: Key) -> bool:
 # controller can pass an input through to the ship.
 func _panel_input(event: InputEvent) -> bool:
 	if coop.visible and (coop.port_locked() or comms.handle(event)): return true
-	if approach.visible: approach.handle(event)
+	if approach.visible: return true
 	elif builds.visible: builds.handle(event)
 	elif coop.visible: return coop.handle(event)
 	elif modes.visible: modes.handle(event)
 	elif lab.campaign and lab.duel.finished and (lab.campaign.survival or lab.campaign.rush): return true
-	elif lab.campaign and lab.campaign.endless and lab.duel.finished and lab.duel.armor>0 and not dock.visible: return true
 	elif records.visible: records.handle(event)
 	elif bans.visible: bans.handle(event)
 	elif book.visible: book.handle(event)
@@ -528,6 +570,7 @@ func _practice_shortcut(key: Key) -> bool:
 func _escape() -> void:
 	# Keep the last combat tick and the delayed result together.
 	if lab.campaign and lab.duel.finished and lab.feedback.finish_delay>0: return
+	if bound_for_port(): return
 	if lab.duel.finished and lab.campaign: _choose(0)
 	elif lab.duel.finished or complete: title()
 	elif lab.halted: _choose(0)
@@ -535,10 +578,7 @@ func _escape() -> void:
 
 func _result_input(event: InputEvent, key: Key) -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-	if lab.duel.finished and lab.feedback.finish_delay>0: return
-	if _wave_report() and lab.instruments.report.switch_view(lab.instruments,event,key):
-		lab.audio.notify("ui_detent")
-		return
+	if bound_for_port() or (lab.duel.finished and lab.feedback.finish_delay>0): return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in 2:
 			if _button_rect(i).has_point(event.position):
@@ -546,9 +586,7 @@ func _result_input(event: InputEvent, key: Key) -> void:
 				return
 	if key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
 		var step := -1 if key in [KEY_UP,KEY_LEFT] else 1
-		if _wave_report() and key in [KEY_LEFT,KEY_RIGHT]:
-			selected = _right_action() if key==KEY_RIGHT else 1-_right_action()
-		else: selected = posmod(selected+step,2)
+		selected = posmod(selected+step,2)
 		queue_redraw()
 	elif key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]: _choose(selected)
 	elif key==KEY_R and (complete or lab.duel.finished): _retry_practice()
@@ -684,6 +722,14 @@ func _next_lesson() -> String:
 
 func _button(i: int, text: String) -> void:
 	var focused := i==selected and option_focus<0
+	if (lab.campaign or lab.training) and lab.duel.finished:
+		var b := _button_rect(i)
+		var ink := flight_keys.ICE if focused else flight_keys.SOFT
+		flight_keys.channel(b,ink,focused,false)
+		var middle := b.get_center()
+		flight_keys.title(middle+Vector2(-128,12),text,33,256.,WHITE if focused else flight_keys.PALE,flight_keys.MID)
+		if focused: flight_keys.arrow(middle+Vector2(-139 if i==0 else 139,0),ink,-1. if i==0 else 1.,.79)
+		return
 	button_face.command(_button_rect(i),L.t(text),i==0,focused,Port.SCALE,28 if i==0 else 26)
 
 func _caption() -> String:
@@ -829,12 +875,25 @@ func capture_stacks() -> void:
 	if not run or run.before.is_empty(): return
 	# A downed pilot may still win with the crew. Wait for the room's
 	# outcome before dropping that pilot's last-wave data.
-	if not run.cooperative and not Report.shown(run,lab.duel.armor>0):
+	if not run.cooperative and not run.uses_defense():
 		last_report = null
 		return
-	last_report = Report.Stacks.new(run)
+	last_report = Stacks.new(run)
 	if not run.cooperative and lab.duel.armor<=0:
-		last_report.discarded = not run.uses_defense() or run.defense<=0
+		last_report.discarded = run.wave==15 or run.defense<=0
+	if not run.cooperative: run.last_stacks = last_report.record()
+
+func restore_stacks(run: Run,stop: String) -> void:
+	last_report = null
+	if not run.uses_defense(): return
+	if stop in ["won","breach"] and not run.before.is_empty():
+		last_report = Stacks.new(run)
+		last_report.discarded = stop=="breach" and run.wave==15
+		run.last_stacks = last_report.record()
+	elif not run.last_stacks.is_empty():
+		var previous := Stacks.new(null)
+		if previous.load_record(run.last_stacks,run.wave): last_report = previous
+		else: run.last_stacks.clear()
 
 func dissolve(seconds := 0.26) -> void:
 	if lab.manual: gate.dissolve(0.16 if lab.steady else seconds)
@@ -843,19 +902,38 @@ func announce_launch(plan: Sector.Voyage, from_port := false) -> void:
 	last_report = null
 	if not lab.manual: return
 	gate.release(lab,dock.ship if from_port else null)
-	wave_cue.enter(plan,lab.steady)
+	if gate.departing():
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		return
+	_announce(plan,from_port)
+
+func _handoff() -> void:
+	if lab.menu or not lab.current_plan: return
+	lab.block_click = Input.is_action_pressed("fire")
+	lab.block_thrust = Input.is_action_pressed("move_up")
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW if lab.pilot else Input.CURSOR_CROSS)
+	_announce(lab.current_plan,true)
+
+func _announce(plan: Sector.Voyage,from_port: bool) -> void:
+	# The flight HUD already identifies an ordinary wave. Keep the takeoff
+	# clear of the splash dial, including in a cooperative lane.
+	if from_port and plan.boss_key=="":
+		wave_cue.finish()
+	else:
+		wave_cue.enter(plan,lab.steady,from_port)
 
 func launch(plan: Sector.Voyage, from_port := false, inaugural := false) -> void:
 	# The exact equipment, RNG and checkpoint are committed before any animation.
 	session.depart()
 	lab.current_plan = plan
 	_start(0,false)
-	var first := inaugural or (from_port and plan.id==1 and not plan.endless)
+	var first := inaugural or (from_port and plan.id==1)
 	assistant.launch(plan,first)
-	if first and not plan.cooperative and not lab.steady and lab.manual:
+	# A strategy run already flew the physical hull into its projection.
+	# Only routes that skip the port still need the bridge flyby here.
+	if inaugural and not from_port and not plan.cooperative and not lab.steady and lab.manual:
 		last_report = null
-		bridge.depart(from_port)
-		if from_port: gate.undock()
+		bridge.depart(false)
 		return
 	lab.audio.notify("ui_launch")
 	announce_launch(plan,from_port)
@@ -958,60 +1036,30 @@ func _style() -> void:
 			draw_colored_polygon(PackedVector2Array([crest,wing,root]),Color(INK,0.94))
 			draw_line(wing,crest,BLUE,5.5,true)
 			draw_line(wing.lerp(crest,0.26),crest,WHITE,2.6,true)
-	if s.streak==0: return
-	_streak(s)
-
-# Keep the combat grade against the instruments. Only the lettering casts a
-# shadow, so a laser crossing the timer stays visible all the way to its source.
-func _streak(s: Variant) -> void:
-	var right := size.x-48.0
-	var baseline := 93.0 if not lab.lesson else (139.0 if lab.demo else 181.0)
-	var fade: float = lab.instruments.visibility_for(Rect2(right-420,baseline-32,420,47),true)
-	var accent := Color(GOLD if s.rank>=4 else GREEN,fade)
-	var grade: String = s.GRADES[s.rank]
-	var score := "%04d"%s.points
-	var chain := "× %d"%s.streak
-	var grade_pos := Vector2(right-178,baseline+1)
-	_grade_text(grade_pos,grade,32,accent)
-	_grade_text(Vector2(right-93,baseline),score,21,Color(WHITE,fade))
-	_grade_text(Vector2(right,baseline),chain,22,accent)
-	var p := Vector2(right,baseline+11)
-	var time := clampf(1.0-(s.now-s.last)/180.0,0.0,1.0)
-	draw_line(p-R*215,p,Color(MUTED,0.24*fade),2,true)
-	if time>0:
-		draw_line(p-R*(215*time),p,accent,2.5,true)
-		var marker := p-R*(215*time)
-		draw_line(marker+Vector2(-2,4),marker+Vector2(2,-4),Color(WHITE,fade),2.5,true)
-
-func _grade_text(end: Vector2,msg: String,pt: int,ink: Color) -> void:
-	msg = L.t(msg)
-	var at := end-R*font.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
-	draw_string_outline(font,at,msg,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,5,Color(INK,ink.a))
-	_label(at,msg,pt,ink)
 
 func _draw() -> void:
-	if settings.visible or coop.visible or modes.visible or builds.visible: return
+	if clearance.visible or settings.visible or coop.visible or modes.visible or builds.visible: return
 	if records.visible or desk.visible or dock.visible or book.visible or bans.visible: return
 	if lab.menu: return
 	if lab.duel_mode and lab.lesson!=3: _style()
 	if lab.lesson and not complete and not lab.halted: _training()
 	if lab.duel.finished:
-		if lab.campaign and (lab.campaign.survival or lab.campaign.rush): return
+		if bound_for_port() or (lab.campaign and (lab.campaign.survival or lab.campaign.rush)): return
 		if lab.feedback.finish_delay<=0:
 			var primary := Msg.pilot_flow_retry_2
 			if lab.campaign and lab.duel.armor>0: primary = Msg.pilot_flow_returning_to_port
 			if voyage_complete():
-				_button(0,Msg.pilot_flow_endless_prep)
-				_button(1,Msg.pilot_flow_save_exit_to_title)
+				_button(0,Msg.ban_panel_bridge)
+				_button(1,Msg.voyage_ace_trial if lab.campaign.difficulty==Run.Voyage.HARD else Msg.pilot_flow_new_run)
 				return
 			if lab.campaign and lab.duel.armor>0 and lab.campaign.burden.required(lab.campaign.wave):
 				primary = Msg.pilot_flow_pick_an_ordeal
 			if exhausted():
-				_button(0,Msg.pilot_flow_return)
+				_button(0,Msg.ban_panel_bridge)
 				_button(1,Msg.pilot_flow_new_run)
 				return
 			if lab.campaign and lab.campaign.uses_defense() and lab.duel.armor<=0:
-				primary = Msg.pilot_flow_continue_endless if lab.campaign.endless else Msg.pilot_flow_returning_to_port
+				primary = Msg.pilot_flow_returning_to_port
 			_button(0,primary)
 			if lab.training and lab.sector: _button(1,Msg.pilot_flow_change_target)
 			else: _button(1,Msg.pilot_flow_save_exit_to_title if lab.campaign else Msg.pilot_flow_return)

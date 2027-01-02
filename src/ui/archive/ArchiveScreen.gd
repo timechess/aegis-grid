@@ -1,43 +1,37 @@
 extends Control
 
-const Lex := preload("res://src/ui/locale/Catalog.gd")
-const Msg: Dictionary = Lex.ZH.messages
-
-const L := preload("res://src/ui/FlightText.gd")
-
-const Chart := preload("res://src/ui/StarChart.gd")
-const EffectText := preload("res://src/ui/EffectText.gd")
-
-# The two read-only title screens share focus, hit testing and text metrics.
-const Port := preload("res://src/ui/PortConsole.gd")
-var keys := Port.new()
-const BG := Color("0a1016")
-const SURFACE := Color("0c1c2d")
-const FRAME := Port.EDGE
-const MINT := Port.ACTIVE
-const GOLD := Color("ffcc78")
-const WHITE := Color("edf7ff")
-const DIM := Color("a2b5bf")
-const COOL := Color("78c3f6")
-const BACK := Rect2(1640,32,213,60)
-const VIEW := Vector2(1920,1080)
+const L := preload("../FlightText.gd")
+const Msg: Dictionary = L.Lex.ZH.messages
+const EffectText := preload("../EffectText.gd")
+const UI := preload("../port/OpticalDesk.gd")
+const MINT := UI.MINT
+const GOLD := UI.GOLD
+const WHITE := UI.WHITE
+const DIM := UI.DIM
+const COOL := UI.ICE
+const BACK := Rect2(1664,35,190,75)
+var glass := UI.new()
 var flow: Control
-var offset := Vector2.ZERO
+var offset: Vector2:
+	get: return (size-UI.SIZE)*.5
 var pointer := Vector2.INF
 var hits := {}
-var content_bottom := 0.0
-var registers := preload("res://src/ui/IndexArt.gd").new()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glass.mount(self)
 	hide()
 
 func open() -> void:
 	flow.bridge.cover()
+	glass.begin(flow.bridge,flow.lab.steady,flow.lab.economy)
 	pointer = Vector2.INF
 	hits.clear()
 	show()
 	queue_redraw()
+
+func _process(delta: float) -> void:
+	if visible: glass.advance(delta)
 
 func close() -> void:
 	hide()
@@ -46,49 +40,20 @@ func close() -> void:
 	flow.last_mouse = flow.get_local_mouse_position()
 	flow.queue_redraw()
 
-func text(x: float, y: float, value: String, sz := 23, ink := WHITE, w := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	L.draw(self,Port.Type.display() if sz>=27 else Port.Type.body(),Vector2(x,y),value,align,w,sz,ink)
-
-func mid(box: Rect2, value: String, sz := 22, ink := WHITE) -> void:
-	text(box.position.x,box.get_center().y+sz*0.36,value,sz,ink,box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-
-func panel(box: Rect2, surface := SURFACE, border := FRAME) -> void:
-	Chart.plate(self,box,surface,border,14 if box.size.y>110 else 10,1.6)
-
 func hot(box: Rect2, key: String) -> bool:
 	hits[key] = box
 	return box.has_point(pointer)
 
-func tab(box: Rect2, key: String, caption: String, on := false, ink := MINT) -> void:
-	var over := hot(box,key)
-	if key.get_slice(" ",0) in ["panel","section","mode","tactics"] or key.begins_with("page ") and box.size.x>=200:
-		Chart.tab(self,box,ink,on,over)
-	else: keys.key(box,ink,on,over)
-	mid(box,caption,22,ink if on or over else WHITE)
-
-func background(title: String, sub: String,scope: RefCounted = null) -> void:
+func background(title: String) -> void:
 	hits.clear()
-	offset = (size-VIEW)*0.5
-	draw_set_transform(offset)
-	registers.c = self
-	keys.c = self
-	if scope:
-		scope.c = self
-		scope.console_base(Rect2(-offset,size))
-	else:
-		draw_rect(Rect2(-offset,size),BG)
-	keys.header(Rect2(-offset,size),-1,1.0)
-	text(119,78,title,42,WHITE,218)
-	text(362,76,sub,23,DIM,BACK.position.x-392)
-	tab(BACK,"back",Msg.relay_console_back)
+	glass.screen()
+	glass.title(Vector2(97,89),title,49,531.)
+	glass.return_link(BACK,hot(BACK,"back"))
 
-func paragraph(x: float,y: float,w: float,body: String,sz := 22,ink := WHITE) -> float:
-	var lines: PackedStringArray = EffectText.effect_lines(body,w,sz)
-	for line in lines:
-		text(x,y,line,sz,ink)
-		y += sz+11
-	content_bottom = maxf(content_bottom,y-15.0)
-	return y
+func page_arrow(at: Vector2,action: String,side: int) -> void:
+	var over := hot(Rect2(at-Vector2(47,35),Vector2(94,70)),action)
+	if over: glass.halo(at,60,45,Color(COOL,.18))
+	glass.arrow(at+Vector2(side*3. if over else 0.,0.),WHITE if over else COOL,side)
 
 func handle(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:

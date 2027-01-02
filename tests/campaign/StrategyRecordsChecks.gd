@@ -16,20 +16,24 @@ func _ready() -> void:
 	for j in 5:
 		var run := Run.new()
 		run.mode = Run.Mode.AUTO if j%2 else Run.Mode.STANDARD
-		run.difficulty = j%3
 		var book := game.profile(run.mode)
 		check(run.choose_strategy(24),"plan available")
 		run.tactics.frame = S.frame(game.strategy_clears()[24])
 		run.run_id = str(j)
 		run.wave = 15
-		book.record_clear(run)
-		check(game.strategy_clears()[24]==j,"not a win without the last wave")
-		run.ledger.award(Run.Voyage.new(15,run.fleet_rng))
-		book.record_clear(run)
-		book.record_clear(run)
-		run.endless = true
-		book.record_clear(run)
-		check(game.strategy_clears()[24]==j+1 and book.records[0].strategy==24,"one win across modes and difficulties")
+		run.voyage = Run.Voyage.new(15,run.fleet_rng)
+		var result := {"voyage":run.voyage,"finished":false,"armor":50.0}
+		check(not book.record_clear(run,result) and game.strategy_clears()[24]==j,"not a win before wave 15 finishes")
+		result.finished = true
+		for level: int in [Run.Voyage.EASY,Run.Voyage.NORMAL]:
+			run.difficulty = level
+			check(not book.record_clear(run,result) and game.strategy_clears()[24]==j,"only hard clears advance medals")
+		run.difficulty = Run.Voyage.HARD
+		run.voyage.difficulty = Run.Voyage.NORMAL
+		check(not book.record_clear(run,result),"the final encounter must also have been Hard")
+		run.voyage.difficulty = Run.Voyage.HARD
+		check(book.record_clear(run,result) and not book.record_clear(run,result),"one report per clear")
+		check(game.strategy_clears()[24]==j+1 and book.records[0].strategy==24,"hard victories across both modes")
 		check(book.records[0].frame==[0,1,1,2,2][j],"frozen rating")
 		check(book.flush(),"write history")
 	var reloaded := Session.new()
@@ -37,7 +41,7 @@ func _ready() -> void:
 		reloaded.profile(mode).version = stamp
 		reloaded.profile(mode).open("user://",mode)
 	var wins := reloaded.strategy_clears()
-	check(wins[24]==5 and wins[0]==0 and S.frame(wins[24])==3,"all difficulties in one tally")
+	check(wins[24]==5 and wins[0]==0 and S.frame(wins[24])==3,"both modes in one tally")
 	for i: int in S.candidates([]):
 		wins[i] = [0,1,3,5][(i-1)%4]
 		for tier in 4:
@@ -85,9 +89,14 @@ func _ready() -> void:
 	plan.run_id = stamp
 	plan.roll_bans()
 	reloaded.archive.remember(plan,"opening")
-	check(not reloaded.archive.record_team(run,room.s,first),"loss has no victory record")
+	check(not reloaded.record_team(run,room.s,first) and reloaded.incoming_trial.is_empty(),"loss has no victory record")
 	room._resolve("boss_won")
-	check(reloaded.archive.record_team(run,room.s,first) and not reloaded.archive.record_team(run,room.s,first),"one team victory per room")
+	for level: int in [Run.Voyage.EASY,Run.Voyage.NORMAL]:
+		var lower := room.s.duplicate(true)
+		lower.difficulty = level
+		check(not reloaded.record_team(run,lower,first),"team rooms must qualify on Hard")
+	check(reloaded.record_team(run,room.s,first) and not reloaded.record_team(run,room.s,first),"one team victory per room")
+	check(reloaded.archive.records[0].run_id in reloaded.profile(Run.Mode.RUSH).trial_slots,"crew delivery identifies the exact report for the shared library")
 	check(reloaded.strategy_clears()[24]==6 and reloaded.archive.records[0].team[first-1].frame==3,"victory retains the chosen border")
 	var previous := room.s.duplicate(true)
 	previous.report.erase("roster")

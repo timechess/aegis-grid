@@ -226,8 +226,7 @@ func run_path(iteration: int) -> void:
 		row.append_array([reward.get("id",0),int(reward.get("id",0)==Run.TRANSFER),r.voyage.Stats.BOSSES.find(r.voyage.boss_key)])
 		var mask := 0
 		for banned: int in r.bans: mask |= 1<<banned
-		var points := r.ledger.award(r.voyage)
-		row.append_array([mask,r.income.get(Run.Msg.dock_run_ordeal,0),r.voyage.score_rate,points,r.ledger.score])
+		row.append_array([mask,r.income.get(Run.Msg.dock_run_ordeal,0)])
 		if not output.store_csv_line(PackedStringArray(row)):
 			failure = "cannot write curve data"
 			return
@@ -284,7 +283,7 @@ func _initialize() -> void:
 	var header := "sample,route,wave,tier,pieces,active,advanced,opening,depart,layers,minor_total,minor_online,minor_count,focus_minor,producers,combat,cores,swaps,available,fitted,buys,sells,rolls,triples,transfers,frozen,balance,spend,unspent,dividend,profit,refunds,actions,initial,final,single,lane,primary,stream,dot,ram,zero_minor,origins,equipment"
 	for t in 18: header += ",t%d"%t
 	for t in 18: header += ",active%d"%t
-	header += ",burden_hp,burden_dmg,burden_recv,armor,shield,regen,bodies,elites,use18,use22,use29,use66,use83,use113,offered,matched,badge_shown,prize_kind,prize_grade,prize_pct,prize,prize_badge,boss,bans,stipend,score_rate,points,score"
+	header += ",burden_hp,burden_dmg,burden_recv,armor,shield,regen,bodies,elites,use18,use22,use29,use66,use83,use113,offered,matched,badge_shown,prize_kind,prize_grade,prize_pct,prize,prize_badge,boss,bans,stipend"
 	if not output.store_line(header):
 		printerr("Cannot write curve header")
 		quit(2)

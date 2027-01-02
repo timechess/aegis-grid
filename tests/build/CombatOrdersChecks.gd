@@ -227,15 +227,6 @@ func flip() -> void:
 		if (j+1)%8==0: paid += roundi(p.attached)
 		check(a.hp==3000-paid and d.shield==2+4*((j+1)/8),"eight-hit cadence %d"%(j+1))
 	check(d.shield==14 and fx.terminal.shots[-S.PRISM]==3,"prism repeats instead of expiring after eight hits")
-	run.endless = true
-	fx.terminal.frost = 34.0
-	fx.terminal.reserve = 18.5
-	run.capture_resources(s,d)
-	fx.terminal.frost = 0.0
-	fx.terminal.reserve = 0.0
-	fx.terminal.shield_hits = 0
-	lab.restore_endless(run.transition)
-	check(fx.terminal.frost==34 and fx.terminal.reserve==18.5 and fx.terminal.shield_hits==24,"endless restores resources and cadence")
 
 func _ready() -> void:
 	start_lab()

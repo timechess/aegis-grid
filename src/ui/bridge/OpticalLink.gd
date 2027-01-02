@@ -11,6 +11,8 @@ class Bridge extends Control:
 	const TEAL := Color("62f4d4")
 	const PAPER := Color("e3f5ff")
 	var mono:=Art.latin(Art.MONOSPACE,500)
+	var display:=Faces.caption(2)
+	var mode_label:=Faces.caption(3)
 	var t := 0.0
 	var origin := Vector2.ZERO
 	var zoom := 1.0
@@ -19,24 +21,27 @@ class Bridge extends Control:
 	var tilt := 0.
 
 	func hint_alpha() -> float:
-		if launching or tilt>=.12 or t<3.94: return 0.
+		if launching or tilt>=.32 or t<3.94: return 0.
 		var fade := 1.-smoothstep(9.,11.,t-hint_since)
-		return (.70+.30*cos((t-4.4)*4.2))*smoothstep(3.94,4.48,t)*(1.-smoothstep(.0,.12,tilt))*fade
+		return (.86+.14*cos((t-4.4)*3.19))*smoothstep(3.94,4.38,t)*(1.-smoothstep(0.,.32,tilt))*fade
 
 	func _draw() -> void:
-		var pulse := hint_alpha()
-		if pulse>0.:
-			var w:=30.
-			for i in 2:
-				var ink:=Color(PAPER if i else Color("01050e"),pulse)
-				var msg:=Lex.line("boot_connect",L.english)
-				var face:Font=mono if L.english else Faces.display()
-				draw_string(face,Vector2(858,932.+2-i*2),msg,HORIZONTAL_ALIGNMENT_CENTER,204,int(w)+3,ink)
-			for s:int in [-1,1]:
-				var p:=Vector2(960+s*108,922)
-				var width:=7.+3.*pulse
-				draw_line(p,p+Vector2(s*width,-6.),Color(PAPER,pulse*.83),1.8,true)
-				draw_line(p,p+Vector2(s*width,6.),Color(PAPER,pulse*.83),1.8,true)
+		var pulse:=hint_alpha()
+		if pulse<=0.:return
+		var at:=Vector2(960.,921.)
+		var text_:=Lex.line("bridge_standby",L.english)
+		var font:Font=display if L.english else Faces.legend(text_)
+		if L.english:text_=text_.to_upper()
+		Art.glow_draw.glow(self,at,Vector2(479.,132.),Color("020915",.95*pulse))
+		Art.glow_draw.glow(self,at,Vector2(322.,109.),Color("000510",.83*pulse))
+		draw_string(mode_label,at+Vector2(-256.,-31.),"BRIDGE TERMINAL   /   STANDBY",HORIZONTAL_ALIGNMENT_CENTER,512.,21,Color("acdbef",pulse))
+		var width:=font.get_string_size(text_,0,-1,47).x
+		draw_string(font,at+Vector2(-width*.5,30.),text_,HORIZONTAL_ALIGNMENT_LEFT,-1,47,Color(PAPER,pulse))
+		var reach:=width*.5+39.-12.*pulse
+		for side:int in [-1,1]:
+			var p:=at+Vector2(side*reach,16.)
+			draw_line(p,p+Vector2(side*44.,0.),Color(PAPER,pulse*.49),1.39,true)
+			draw_line(p,p+Vector2(side*10.,0.),Color("8cdfff",pulse),2.95,true)
 
 class Boot extends Control:
 

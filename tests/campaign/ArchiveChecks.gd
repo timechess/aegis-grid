@@ -33,7 +33,7 @@ func roundtrip(r: Run, stop: String) -> Run:
 	check(copy.bans==r.bans and copy.schedule==r.schedule and copy.offers==r.offers and copy.pool==r.pool,"shop + stock")
 	check(copy.slots==r.slots and copy.p.layers==r.p.layers and copy.p.pieces==r.p.pieces,"loadout and layers")
 	check(copy.fleet_rng.state==r.fleet_rng.state and copy.stock_rng.state==r.stock_rng.state and copy.p.rng.state==r.p.rng.state,"all RNG positions")
-	check(copy.ledger.score==r.ledger.score and copy.ledger.awards==r.ledger.awards and copy.burden.history==r.burden.history,"immutable points")
+	check(copy.ledger.dealt==r.ledger.dealt and copy.burden.history==r.burden.history,"battle history round trip")
 	if r.voyage: check(copy.voyage.groups==r.voyage.groups and copy.voyage.total==r.voyage.total and copy.voyage.boss_key==r.voyage.boss_key,"same opponents")
 	return copy
 
@@ -231,27 +231,26 @@ func invalid_snapshots() -> void:
 	bad.p = {}
 	check(not Snapshot.valid(bad),"check the pact container before accessing its layers")
 	bad = saved.duplicate(true)
-	bad.ledger.awards.append({})
-	check(not Snapshot.valid(bad),"incomplete receipts cannot be scored twice")
-	r.ledger.award(r.voyage)
-	var scored := Snapshot.capture(r,"battle")
-	check(Snapshot.valid(scored),"accept a recorded score with a boss and multipliers")
-	for field: String in ["base","rate","boss"]:
-		bad = scored.duplicate(true)
-		bad.ledger.awards[0].erase(field)
-		check(not Snapshot.valid(bad),"a receipt needs its "+field+" for the report")
-	for invalid: Dictionary in [{"wave":0},{"wave":V.NAMES.size()},{"endless":-1},{"boss":"?"},{"base":NAN},{"rate":INF}]:
-		bad = scored.duplicate(true)
-		bad.ledger.awards[0].merge(invalid,true)
-		check(not Snapshot.valid(bad),"reject an unreadable receipt "+str(invalid))
+	bad.plan.expedition_offset = 1
+	check(not Snapshot.valid(bad),"the campaign cannot extend beyond wave 15")
+	for stop: String in ["fitting","overtime"]:
+		bad = saved.duplicate(true)
+		bad.stop = stop
+		check(not Snapshot.valid(bad) and Snapshot.upgrade_progress(bad).is_empty(),"retire obsolete stop "+stop)
+	bad = saved.duplicate(true)
+	bad.plan.endless = 0
+	bad.plan.erase("expedition_offset")
+	bad.burden.score_rate = 1.1
+	bad.ledger.awards = []
+	bad.ledger.score = 100
+	var converted := Snapshot.restore(Snapshot.upgrade_progress(bad))
+	check(converted and Snapshot.capture(converted,saved.stop)==saved,"a score-era battle retains the wave and drops receipts")
 	bad = saved.duplicate(true)
 	bad.burden.history.append({})
 	check(not Snapshot.valid(bad),"incomplete contracts cannot be checked for repeats")
 
-func score_checks() -> void:
+func victory_checks() -> void:
 	var r := fresh()
-	var expected := 0
-	var factor := 1.0
 	var count_contracts := 0
 	var next_cash := 0
 	for w in range(1,16):
@@ -262,11 +261,8 @@ func score_checks() -> void:
 		r.leave()
 		r.reset_battle()
 		check(r.p.funds==0,"unspent funds expire")
-		var value := roundi(100.0*V.HULL_CURVE[w]*V.HIT_CURVE[w]*factor)
-		check(r.ledger.award(r.voyage)==value and r.ledger.award(r.voyage)==0,"no duplicate points "+str(w))
-		expected += value
-		check(r.ledger.score==expected and r.ledger.campaign_score==expected,"score sum")
-		if w==1: check(r.ledger.score==100,"opening 100")
+		var checkpoint := Snapshot.capture(r,"won")
+		check(not checkpoint.ledger.has("score") and not checkpoint.ledger.has("awards") and not checkpoint.burden.has("score_rate") and not checkpoint.plan.has("score_rate"),"no score data in wave %d"%w)
 		if w in [4,8,14]:
 			check(r.burden.offer(r),"draft offered")
 			var options := r.burden.choices.duplicate(true)
@@ -280,57 +276,28 @@ func score_checks() -> void:
 			var pick := -1
 			for i in 3:
 				var card := r.burden.choices[i]
-				check(card.funds==card.grade+1 and card.score==card.funds*5,"all grades tied to allowances and points")
+				check(card.funds==card.grade+1 and not card.has("score"),"grades grant credits without points")
 				if card.grade==count_contracts: pick = i
 			check(r.burden.accept(r,pick),"draft awarded")
 			count_contracts += 1
 			next_cash = count_contracts
-			factor *= 1+count_contracts*0.05
-			check(r.ledger.score==expected and is_equal_approx(r.burden.score_rate,factor),"not retroactive")
+			check(not r.burden.history[-1].has("score"),"no multiplier on contract")
 			check(not r.burden.accept(r,pick),"no repeat")
 		elif w<15: r = roundtrip(r,"won")
-	profile.record_clear(r)
-	profile.record_clear(r)
+	var result := {"finished":true,"armor":83.0,"voyage":r.voyage}
+	check(profile.record_clear(r,result) and not profile.record_clear(r,result),"deduplicate final victory")
 	check(profile.records.size()==1,"deduplicate final victory")
 	var saved: Dictionary = profile.records[0].duplicate(true)
-	var duel := preload("res://src/combat/Duel.gd").new()
-	duel.finished = true
-	duel.armor = 83
-	check(r.final_fit(duel.Model.new(),duel),"enter fitting from a completed battle")
-	var partial := Snapshot.capture(r,"fitting")
-	partial.transition.erase("energy")
-	check(not Snapshot.valid(partial),"a refit must retain the heat fraction")
-	r = roundtrip(r,"fitting")
-	for i in 4: r.slots[i] = r.card([1,19,68,85][i])
-	r.rebuild()
-	check(r.seal(),"seal")
-	r = roundtrip(r,"battle")
-	check(r.ledger.award(r.voyage)==0 and r.ledger.score==expected,"ordinary endless waves are worth zero")
-	for i in 3:
-		r.voyage = V.new(15,r.fleet_rng,"",r.burden,4*(i+1),i)
-		var old_power := r.burden.power
-		var prize := roundi(100*r.voyage.hull_scale*r.voyage.hit_scale*factor)
-		check(r.ledger.award(r.voyage)==prize and r.ledger.award(r.voyage)==0,"unique endless points")
-		expected += prize
-		r.ledger.record_boss(true)
-		check(r.burden.offer_endless(r),"extra contract")
-		r = roundtrip(r,"overtime")
-		var layers := r.p.layers.duplicate()
-		var old_funds := r.p.funds
-		check(r.next_challenge(i) and not r.next_challenge(i),"choice commits once")
-		factor *= 1+0.05*(i+1)
-		check(r.voyage.endless==4*(i+1)+1 and is_equal_approx(r.voyage.score_rate,factor) and is_equal_approx(r.voyage.bonus_damage,old_power*(1+r.burden.SIZE[1][i]/100.0)),"next wave receives increased damage and multiplier")
-		for t in 18:
-			var add := 5*(i+1) if r.p.active(t) and t not in [P.SOLO,P.SEAT] else 0
-			check(r.p.layers[t]==layers[t]+add,"only active stackable factions get direct rewards")
-		check(r.p.lock_layers and r.p.funds==old_funds and r.ledger.score==expected,"no cash or other points")
-		r = roundtrip(r,"battle")
+	check(not saved.has("score") and not saved.has("endless") and not saved.has("awards"),"clear stores victory equipment without points")
+	for level: int in [V.EASY,V.NORMAL]:
+		var lower := saved.duplicate(true)
+		lower.difficulty = level
+		profile.records.append(lower)
+		check(profile.trial_build(lower).is_empty() and profile.reports()==[saved],"lower difficulties stay out of trials and history")
+		profile.records.pop_back()
 	profile.retire(r)
-	profile = reload_data()
-	var result := profile.records[0]
-	check(result.build==saved.build and result.history==saved.history and result.score==saved.score,"clear snapshots never mutate")
-	check(result.endless.ended and result.endless.score==expected and result.endless.bosses==3 and result.endless.history.size()==3,"one linked history")
-	check(profile.progress.is_empty(),"dead run cannot resume")
+	var restored := reload_data()
+	check(restored.progress.is_empty() and restored.records==[saved],"a finished voyage has no follow-up checkpoint")
 
 func allowance_checks() -> void:
 	var r := fresh()
@@ -582,7 +549,140 @@ func report_checks() -> void:
 	check(Reports.report_card(101,true).tags==[0,10] and Reports.report_card(114,true).tags==[1,11,15],"report badges from the original catalogue")
 	check(Reports.report_card(28,true).tier==2 and Reports.report_card(28,false).tier==4 and P.SEAT not in Run.DATA[114].tags,"historical tiers and tags do not alter live cards")
 
+func trial_library() -> void:
+	const Session := preload("res://src/app/CampaignSession.gd")
+	const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
+	const Mode := Run.Mode
+	var dir := ProjectSettings.globalize_path("user://"+stamp+"-library")
+	if DirAccess.make_dir_absolute(dir)!=OK:
+		check(false,"cannot isolate trial library")
+		return
+	var s := Session.new()
+	s.open(dir)
+	var store := s.profile(Mode.RUSH)
+	var auto := s.profile(Mode.AUTO)
+	for i in Archive.TRIAL_CAPACITY:
+		var kind := Mode.AUTO if i%2 else Mode.STANDARD
+		var row := Fixture.victory(i%6,kind)
+		row.run_id = "clear-"+str(i)
+		row.date = Time.get_datetime_string_from_unix_time(1666290000+i,true)
+		if i==5: row.endless = {"wave":21}
+		s.profile(kind).records.push_front(row)
+	s.archive.dirty = true
+	auto.dirty = true
+	check(s.flush(),"write a legacy mixed history with no slot decisions")
+	s.open(dir)
+	check(s.trial_builds.size()==19 and s.incoming_trial.is_empty() and store.trial_slots[0]=="clear-18","opening a full library is silent")
+	var newest := Fixture.victory(1,Mode.AUTO)
+	newest.run_id = "clear-19"
+	newest.date = Time.get_datetime_string_from_unix_time(1666290019,true)
+	newest.team = []
+	auto.records.push_front(newest)
+	auto.dirty = true
+	check(s.flush(),"persist the new report separately")
+	s.collect_trial_builds("clear-19")
+	check(s.incoming_trial.get("source")=="clear-19" and s.incoming_trial.team,"crew victories use the same settlement")
+	var checkpoint := Run.new()
+	var slot := 13
+	var keep: Dictionary = s.trial_builds[slot]
+	Run.BossRush.new().start(checkpoint,keep)
+	s.start(checkpoint)
+	var original := store.progress.duplicate(true)
+	var career := auto.records.duplicate(true)
+	var wins := s.strategy_clears()
+	var prefix := store.prefix
+	check(not s.store_clear("unknown"),"only a real stored identity can be removed")
+	var source_prefix := auto.prefix
+	auto.prefix = auto.path(auto.revision%2).path_join("blocked")
+	auto.dirty = true
+	check(not s.store_clear(keep.source) and auto.warning!="" and store.trial_slots[slot]==keep.source and not store.retired_trials.has(keep.source),"a failed victory archive write cannot retire the old build")
+	auto.prefix = source_prefix
+	check(auto.flush(),"make the winning report durable before retry")
+	store.prefix = store.path(store.revision%2).path_join("blocked")
+	check(not s.store_clear(keep.source) and store.warning!="" and store.trial_slots[slot]==keep.source and "clear-19" not in store.trial_slots,"write failure cancels both sides of the swap")
+	store.prefix = prefix
+	check(s.flush() and store.progress==original,"an unrelated flush cannot publish a failed deletion")
+	s.open(dir)
+	check(s.trial_builds[slot].source==keep.source and s.incoming_trial.is_empty(),"no prompt at startup after a failed replacement")
+	s.collect_trial_builds("clear-19")
+	check(s.store_clear(keep.source) and s.trial_builds[slot].source=="clear-19","replace just the selected identity on a retry")
+	s.open(dir)
+	var restored := store.resume()
+	check(restored and restored.rush.loadout.source==keep.source and store.progress==original,"a running trial stays resumable even after its source slot is deleted")
+	check(store.retired_trials.has(keep.source) and store.trial_slots[slot]=="clear-19" and s.trial_builds[slot].source=="clear-19" and s.trial_builds.size()==19 and s.incoming_trial.is_empty(),"replacement keeps its position after a restart")
+	check(auto.records==career and s.strategy_clears()==wins,"endless details, reports and strategy victories survive slot deletion")
+	var late := Fixture.victory(0)
+	late.run_id = "late"
+	late.date = "1999-01-01"
+	s.archive.records.push_front(late)
+	s.archive.dirty = true
+	s.flush()
+	s.open(dir)
+	check(s.incoming_trial.is_empty() and s.trial_builds.size()==19 and "late" not in store.trial_slots,"a dormant report cannot open a prompt")
+	s.collect_trial_builds("late")
+	check(s.incoming_trial.get("source")=="late","a clock rollback cannot evict a stored fit")
+	store.prefix = store.path(store.revision%2).path_join("blocked")
+	check(s.store_clear("") and store.dirty and store.warning!="" and s.incoming_trial.is_empty(),"failed opt-out leaves a retry without blocking the victory")
+	store.prefix = prefix
+	check(s.flush(),"retry a declined build")
+	s.open(dir)
+	s.collect_trial_builds("late")
+	check(s.incoming_trial.is_empty() and s.trial_builds.size()==19 and s.archive.records[0]==late,"decline stays declined without losing the report")
+	var legacy := Session.new()
+	legacy.archive.records = s.archive.records.duplicate()
+	legacy.profile(Mode.AUTO).records = auto.records.duplicate()
+	legacy.collect_trial_builds()
+	check(legacy.incoming_trial.is_empty() and legacy.trial_builds.size()==19 and legacy.trial_builds[0].source=="clear-19" and legacy.trial_builds[-1].source=="clear-1","migration keeps the most recent nineteen, without a deferred decision")
+	for file: String in DirAccess.get_files_at(dir): DirAccess.remove_absolute(dir.path_join(file))
+	DirAccess.remove_absolute(dir)
+
+func trial_eligibility() -> void:
+	const Session := preload("res://src/app/CampaignSession.gd")
+	const Fixture := preload("res://tests/fixtures/BuildFixture.gd")
+	var dir := ProjectSettings.globalize_path("user://"+stamp+"-difficulty")
+	if DirAccess.make_dir_absolute(dir)!=OK:
+		check(false,"cannot isolate trial difficulty checks")
+		return
+	var s := Session.new()
+	s.open(dir)
+	var store := s.profile(Run.Mode.RUSH)
+	var hard := Fixture.victory(2)
+	hard.run_id = "verified"
+	var checkpoint := Run.new()
+	Run.BossRush.new().start(checkpoint,s.archive.trial_build(hard))
+	checkpoint.run_id = "old-trial"
+	var prior := Snapshot.capture(checkpoint,"battle")
+	prior.loadout.erase("difficulty")
+	for level: int in [V.EASY,V.NORMAL,-1]:
+		var row := hard.duplicate(true)
+		row.run_id = "old-%d"%level
+		if level<0: row.erase("difficulty")
+		else: row.difficulty = level
+		s.archive.records.append(row)
+		store.trial_slots.append(row.run_id)
+	s.archive.records.append(hard)
+	s.archive.dirty = true
+	store.trial_slots.append(hard.run_id)
+	store.progress = prior.duplicate(true)
+	store.progress.loadout.source = "old-%d"%V.NORMAL
+	store.dirty = true
+	check(s.flush(),"save a mixed library and an older trial without difficulty metadata")
+	s.open(dir)
+	check(s.archive.records.size()==4 and s.archive.reports()==[hard],"old reports are preserved but lower and unknown difficulties do not count")
+	check(store.trial_slots==PackedStringArray(["verified"]) and s.trial_builds.size()==1 and s.trial_builds[0].source=="verified","unqualified builds occupy no slots")
+	check(store.progress.is_empty(),"old normal trial cannot resume")
+	store.progress = prior
+	store.dirty = true
+	check(s.flush(),"save a pre-metadata trial linked to a hard source")
+	s.open(dir)
+	var resumed := store.resume()
+	check(resumed and resumed.rush.loadout.get("difficulty")==V.HARD and resumed.voyage.difficulty==V.NORMAL,"verified source resumes at the intended boss strength")
+	for file: String in DirAccess.get_files_at(dir): DirAccess.remove_absolute(dir.path_join(file))
+	DirAccess.remove_absolute(dir)
+
 func _ready() -> void:
+	trial_eligibility()
+	trial_library()
 	report_checks()
 	catalogue_checks()
 	patch_save()
@@ -590,7 +690,7 @@ func _ready() -> void:
 	independent_restores()
 	invalid_snapshots()
 	disk_checks()
-	score_checks()
+	victory_checks()
 	for index in 2:
 		var name := profile.path(index)
 		if FileAccess.file_exists(name) and name.contains(stamp): DirAccess.remove_absolute(ProjectSettings.globalize_path(name))

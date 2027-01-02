@@ -18,21 +18,20 @@ const Stats := Run.Voyage.Stats
 const Supply := preload("SupplyArt.gd")
 const Art := preload("RouteArt.gd")
 const VIEW := Vector2(1920,1080)
-const SETTLE_SECONDS := 0.65
+const SETTLE_SECONDS := 0.23
 const WHITE := Chart.WHITE
 const MINT := Chart.MINT
 const GOLD := Chart.GOLD
 const DIM := Chart.DIM
 const ACCENTS := [MINT,Color("75eed5"),Color("94caff"),GOLD]
 const HEADINGS := Run.Voyage.ROUTES
-const COPY := ["",Msg.mode_panel_pick_one_of_three_drops_after,Msg.mode_panel_outfit_your_ship_in_port_it,Msg.mode_panel_stock_ship_seven_bosses_no_armor]
+const COPY := ["",Msg.mode_panel_pick_one_of_three_drops_after,Msg.mode_panel_outfit_your_ship_in_port_it,Msg.bridge_ace_body]
 const COMMANDS := {
 	&"new":Msg.mode_panel_start_expedition,
 	&"skip":Msg.mode_panel_skip, &"retire":Msg.mode_panel_end_expedition, &"retry":Msg.pilot_flow_retry_3, &"again":Msg.mode_panel_practice_again,
 	&"next":Msg.mode_panel_next_boss, &"rush":Msg.mode_panel_new_rush, &"practice":Msg.mode_panel_practice_this_boss, &"title":Msg.pilot_flow_return, &"save":Msg.pilot_flow_save_exit_to_title
 }
-const Port := preload("PortConsole.gd")
-var panel := Port.new()
+var deck := Supply.new()
 const RETURN := Rect2(1475,74,301,62)
 const FACTIONS := Rect2(1191,74,262,62)
 enum { REWARD, SWAP, RESULT, INTERVAL }
@@ -44,7 +43,6 @@ var pending := -1
 var actions: Array[StringName] = []
 var pointer := Vector2.INF
 var highlights := preload("HoverRegions.gd").new()
-var art := preload("ModuleArt.gd").new()
 var scene := Art.new()
 var run: Run
 var victory := false
@@ -58,6 +56,7 @@ var warning := ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deck.c = self
 	scene.show_behind_parent = true
 	add_child(scene)
 	resized.connect(_layout)
@@ -194,14 +193,14 @@ func choose(i: int) -> void:
 				&"retry":
 					if r.redeem(): flow.launch(r.voyage)
 				&"new": flow.begin_survival(r.difficulty)
-				&"rush": flow.begin_rush()
-				&"practice",&"again": flow.begin_rush(r.voyage.boss_key,r.rush.cleared)
+				&"rush": flow.begin_rush(r.rush.loadout)
+				&"practice",&"again": flow.begin_rush(r.rush.loadout,r.voyage.boss_key,r.rush.cleared)
 				_: flow.title()
 
 func box(i: int) -> Rect2:
 	match page:
 		REWARD:
-			if i<3: return Rect2(139+i*560,216,522,556)
+			if i<3: return Rect2(139+i*560,173,522,442)
 			return Rect2(1801-(actions.size()-i)*292,900,272,68)
 		SWAP: return Rect2(137+(i%4)*418,523+(i/4)*222,389,188)
 		INTERVAL: return Rect2(137,554+i*110,704,88)
@@ -247,7 +246,7 @@ func handle(event: InputEvent) -> void:
 			_focus(posmod(selected+step,actions.size()))
 
 func _text(x: float,y: float,s: String,pt := 24,ink := WHITE,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var face := Port.Type.display() if pt>=27 else Port.Type.body()
+	var face := Supply.Face.display() if pt>=27 else Supply.Face.body()
 	L.draw(self,face,Vector2(x,y),s,align,w,pt,ink)
 
 func _body(p: Vector2,width: int,body: String,ink: Color,max_lines := 6,pt := 24) -> void:
@@ -258,11 +257,6 @@ func _body(p: Vector2,width: int,body: String,ink: Color,max_lines := 6,pt := 24
 	for line in lines:
 		_text(p.x,p.y,line,pt,ink,width)
 		p.y += pt+9
-
-func _bar(rect: Rect2,caption: String,lit: bool,ink := MINT) -> void:
-	panel.key(rect,ink,lit,highlights.over(rect))
-	var width := Port.caption_width(rect.size.x,false)
-	_text(rect.get_center().x-width*0.5,rect.get_center().y+8,caption,25,ink if lit else WHITE,width,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _masthead(title: String,section: String,ink: Color) -> void:
 	var origin := Vector2(158,129)
@@ -283,8 +277,7 @@ static func progress(saved: Dictionary) -> String:
 	if saved.get("mode")==Mode.RUSH:
 		return L.msg("mode_panel_streak")%saved.cleared if saved.cleared else L.msg("instruments_round")%1
 	if saved.wave==0: return L.msg("mode_panel_review_pool")
-	var n: int = saved.wave+saved.plan.get("endless",0)
-	if saved.endless: return L.msg("build_panel_endless")%(saved.plan.endless+int(saved.stop=="breach"))
+	var n: int = saved.wave+saved.plan.get("expedition_offset",0)
 	if saved.stop=="breach": n = mini(15,n+1)
 	return L.msg("port_view_wave")%n
 
@@ -294,13 +287,13 @@ func _buttons() -> void:
 		var b := box(i)
 		var p := b.position
 		var lit := selected==i
-		panel.key(b,Port.ACTIVE,lit,highlights.over(b))
-		var tint := Port.FROST if lit else Port.SCALE
+		deck.channel(b,deck.ICE,lit,highlights.over(b))
+		var tint := WHITE if lit else deck.PALE
 		var caption: String = COMMANDS[command]
-		_text(p.x+38,p.y+54,caption,31,tint,230 if command==&"next" else b.size.x-141)
+		deck.title(p+Vector2(38,55),caption,34,230. if command==&"next" else b.size.x-141.,tint)
 		if command==&"next":
-			_text(p.x+283,p.y+55,Stats.caption(run.voyage.boss_key),27,tint if lit else GOLD,318,HORIZONTAL_ALIGNMENT_RIGHT)
-		if lit: Chart.chevron(self,b.end-Vector2(63,43),11,tint,3.8)
+			deck.module_title(p+Vector2(283,54),Stats.caption(run.voyage.boss_key),27,318.,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+		if lit: deck.arrow(b.end-Vector2(63,43),deck.ICE)
 
 func _interval() -> void:
 	var wins := run.rush.cleared
@@ -323,8 +316,8 @@ func _interval() -> void:
 	for i in 3:
 		var x := 143.0+241.0*i
 		var amount: float = [state.armor,state.shield,maxf(0,state.fuel)][i]
-		var cap := 50.0 if i==1 else 100.0
-		var tint: Color = [Color("ff9d71") if amount<30 else WHITE,MINT,Color("98caff")][i]
+		var cap: float = [run.p.armor,run.p.shield,run.p.fuel][i]
+		var tint: Color = [Color("ff9d71") if amount<cap*.3 else WHITE,MINT,Color("98caff")][i]
 		_text(x,435,[Msg.training_desk_armor,Msg.pilot_flow_shields,Msg.pilot_flow_fuel][i],24,DIM,98)
 		_text(x+100,436,"%.1f"%amount,31,tint,106,HORIZONTAL_ALIGNMENT_RIGHT)
 		var bar := Rect2(x,458,206,6)
@@ -423,55 +416,30 @@ static func description(r: Run,choice: Dictionary) -> String:
 	return "\n".join(lines)
 
 func _supply_heading() -> void:
-	Supply.deck(self,(size-VIEW)*0.5)
 	var swapping := page==SWAP
-	var ink: Color = ACCENTS[kind]
-	_text(138,134,Msg.mode_panel_replace_module if swapping else Msg.mode_panel_supply_drop,54,WHITE,417)
+	deck.backdrop((size-VIEW)*.5,swapping)
+	deck.title(Vector2(139.,125.),Msg.mode_panel_replace_module if swapping else Msg.mode_panel_supply_drop,52,414.)
 	if not swapping:
 		var number := S.wave(run)+1
 		var next := L.msg("mode_panel_next_wave")%number
+		var tint := MINT
 		if number in Run.Voyage.BOSS:
 			next += "     /     "+L.t(Stats.caption(run.schedule[Run.Voyage.BOSS.find(number)]))
-			ink = GOLD
-		var at := 563 if L.english else 399
-		Chart.chevron(self,Vector2(at,117),12,ink,3.3)
-		Chart.chevron(self,Vector2(at+15,117),12,ink,3.3)
-		_text(at+44,128,next,30,ink,1122-at)
-		_bar(FACTIONS,Msg.build_panel_ship_loadout,false)
-	_bar(RETURN,Msg.relay_console_back if swapping else Msg.pilot_flow_save_exit_to_title,false)
-	draw_line(Vector2(139,171),Vector2(1781,171),Chart.LINE,1.8,true)
-	draw_line(Vector2(139,171),Vector2(235,171),MINT,3.0,true)
+			tint = GOLD
+		var at := 584. if L.english else 398.
+		deck.arrow(Vector2(at,109.),tint)
+		deck.write(Vector2(at+42.,118.),next,28,1110.-at,tint)
+		deck.action(FACTIONS,Msg.build_panel_ship_loadout,false,deck.ICE)
+	deck.action(RETURN,Msg.relay_console_back if swapping else Msg.pilot_flow_save_exit_to_title,false,deck.ICE,true)
 
 func _reward() -> void:
 	_supply_heading()
+	var settle := 1.0 if steady else smoothstep(0.,SETTLE_SECONDS,flow.clock-focused_at)
 	for i in 3:
-		var option := run.survival.choices[i]
-		var id: int = option.id
-		var module: bool = option.kind==S.FIT
-		var ink := Color(art.Marks.TRIM[Run.DATA[id].tier]) if module else Color(Text.ACCENT[id])
-		var rect := box(i)
-		var pos := rect.position
-		var center := pos+Vector2(rect.size.x*0.5,Supply.DIAL_Y)
-		var category := Msg.mode_panel_combat_module if module else Msg.mode_panel_activate_faction
-		var title: String = Run.DATA[id].name if module else P.NAMES[id]
-		var settle := 1.0 if steady or selected!=i else smoothstep(0.0,SETTLE_SECONDS,flow.clock-focused_at)
-		Supply.offer(self,rect,ink,selected==i,module,settle)
-		if option.kind==S.PROMOTE: category = Msg.mode_panel_promote_faction
-		var grow: bool = option.kind==S.GROW
-		if grow:
-			category = Msg.modules_strengthen_faction
-			_text(pos.x+334,pos.y+351,L.msg("dock_stacks")%S.amount(option),30,ink,150,HORIZONTAL_ALIGNMENT_RIGHT)
-		_text(pos.x+36,pos.y+42,"0%d"%(i+1),24,ink,47)
-		_text(pos.x+93,pos.y+42,category,23,ink,288)
-		if module:
-			art.Marks.rank(self,Run.DATA[id].tier,pos+Vector2(459,34),28)
-			art.paint(self,(size-VIEW)*0.5,id,center,189,[])
-		else:
-			draw_texture_rect(Icons[id],Rect2(center-Vector2.ONE*88,Vector2.ONE*176),false,ink)
-		_text(pos.x+36,pos.y+351,title,39,WHITE,298 if grow else 447)
-		_body(pos+Vector2(37,399),449,descriptions[i],Color("cee0e9"),5,25)
+		var hue := deck.offer(box(i),run.survival.choices[i],selected==i,settle)
+		if selected==i: deck.readout(descriptions[i],hue,box(i).get_center().x)
 	_loadout()
-	for i in range(3,actions.size()): _bar(box(i),COMMANDS[actions[i]],selected==i,GOLD)
+	for i in range(3,actions.size()): deck.action(box(i),COMMANDS[actions[i]],selected==i,GOLD)
 
 func _loadout() -> void:
 	var x := 139.0
@@ -481,8 +449,7 @@ func _loadout() -> void:
 		var rect := Rect2(139+98*i+21*(i/2),905,83,83)
 		var over := n>0 and highlights.over(rect)
 		if over: hover = n
-		Supply.mount(self,rect,n>0,over)
-		if n>0: art.paint(self,(size-VIEW)*0.5,n,rect.get_center(),73,[])
+		deck.mount(rect,n,over)
 	if hover:
 		_text(x,863,Run.DATA[hover].name,26,GOLD,259)
 		_body(Vector2(x+283,860),1328,L.effect(hover),WHITE,2,23)
@@ -503,28 +470,24 @@ func _swap() -> void:
 		var color := GOLD if i==0 else MINT
 		var rect := Rect2(139+i*875,221,767,244)
 		var p := rect.position
-		Chart.plate(self,rect,Color("101e2a"),Color(color,0.62),19)
-		draw_line(p+Vector2(20,0),p+Vector2(137,0),color,4.5,true)
-		Chart.glow(self,p+Vector2(109,122),Vector2(124,129),Color(color,0.22))
-		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(109,122),151,[])
+		deck._project(p+Vector2(109,115),color,165.,.7,i*1.5,85.)
+		deck.Marks.paint(self,n,p+Vector2(109,115),157.)
 		_text(p.x+215,p.y+67,L.t(Msg.mode_panel_replace if i==0 else Msg.mode_panel_install)%L.t(Run.DATA[n].name),32,color,516)
 		_body(p+Vector2(215,115),511,L.effect(n),WHITE,4,23)
-	Chart.chevron(self,Vector2(953,342),22,Chart.LINE,6)
-	Chart.chevron(self,Vector2(976,342),22,MINT,6)
+	deck.arrow(Vector2(963,342),MINT,1.,1.48)
 	for i in 8:
 		var b := box(i)
 		var p := b.position
 		var n := run.at(i)
-		var ink := Port.ACTIVE if selected==i else DIM
-		panel.key(b,Port.ACTIVE,selected==i,highlights.over(b))
-		_text(p.x+39,p.y+43,"%02d   /   "%(i+1)+L.t(Run.PART[i/2]),22,ink,314)
-		art.paint(self,(size-VIEW)*0.5,n,p+Vector2(81,112),87,[])
-		_text(p.x+140,p.y+121,Run.DATA[n].name,29,WHITE,217)
+		var ink := deck.ICE if selected==i else DIM
+		deck.channel(b,ink,selected==i,highlights.over(b))
+		deck.write(p+Vector2(39,51),Run.PART[i/2],23,314.,ink)
+		deck.Marks.paint(self,n,p+Vector2(81,112),94.)
+		deck.module_title(p+Vector2(140,121),Run.DATA[n].name,29,219.)
 
 func _draw() -> void:
 	if not visible: return
 	highlights.begin(pointer)
-	panel.c = self
 	draw_set_transform((size-VIEW)*0.5)
 	match page:
 		INTERVAL: _interval()

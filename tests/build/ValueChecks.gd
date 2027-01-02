@@ -152,7 +152,7 @@ func market_items(elite: bool) -> void:
 	var copies: int = r.pool[80]
 	var before_trade := r.stock_rng.state
 	r.pool[80] = 0
-	desk.execute("config 59")
+	desk.execute("configure 8")
 	desk.execute("trade 9")
 	check(desk.dialog.options.is_empty() and r.pending.is_empty() and r.has(59) and r.stock_rng.state==before_trade,"59 omits out-of-stock targets without consuming or rolling")
 	r.pool[80] = copies
@@ -482,9 +482,9 @@ func transfers() -> void:
 	for j in 240:
 		list_offer(r,0,Run.TRANSFER)
 		r.label_offer(0)
-		var tags := r.offer_tags(0)
-		if tags.size()!=1 or tags[0] not in eligible: check(false,"121 must have exactly one eligible badge")
-		seen[tags[0]] = true
+		var issued: int = r.badges.get(0,-1)
+		check(r.offer_tags(0).is_empty() and issued in eligible,"121 holds a grant without joining its protocol")
+		seen[issued] = true
 	check(seen.size()==eligible.size() and inventory(r),"each eligible major or minor is reachable")
 	var tag: int = r.badges[0]
 	r.frozen = true

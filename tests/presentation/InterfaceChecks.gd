@@ -104,17 +104,8 @@ func play_through() -> void:
 	f.title()
 	await paint("title")
 	lab.manual = true
-	check(Console.path(lab,["log"]),"log route")
-	await paint("notes")
-	const Notes := preload("res://src/ui/ReleaseNotes.gd")
-	check(f.bridge.panel.page=="log" and Notes.VERSION==ProjectSettings.get_setting("application/config/version"),"current release")
-	var bilingual := true
-	for item: Array in Notes.RELEASES:
-		bilingual = bilingual and Lab.L.EN.has(item[1]) and Lab.L.EN.has(item[2])
-	check(bilingual,"all archived gameplay changes have English copy")
-	Console.key(lab,KEY_ESCAPE)
-	Console.settle(lab)
-	check(f.bridge.visible and f.bridge.panel.page=="home","dismiss log")
+	Console.wake(lab)
+	check(not Console.choose(lab,"log") and f.bridge.panel.page=="home","no revision entry on the bridge")
 	check(Console.path(lab,["db","enemies"]),"open cockpit database")
 	var files := f.bridge.panel
 	await paint("locked")
@@ -181,11 +172,15 @@ func play_through() -> void:
 	await paint("port")
 	var contacts := 0
 	for group: String in r.voyage.groups: contacts += group.length()
-	check(dock.radar.visible and dock.radar.used==contacts,"one preview per scheduled ship")
-	dock.pointer = Vector2(dock.radar.LEFT+65,540)
+	check(not dock.radar.visible and not dock.modal_open(),"incoming fleet stays off the work surface")
+	tap("intel")
+	await paint("wave-fleet")
+	check(dock.radar.visible and dock.radar.anchors.size()==contacts,"one preview per scheduled ship")
+	dock.pointer = dock.radar.anchors[0]
 	await paint("intel")
 	check(dock.radar.used==contacts+1 and dock.radar.contacts[contacts].preview==r.voyage.groups[0][0],"hover exposes only the selected target")
 	dock.pointer = Vector2.ZERO
+	tap("close")
 	dock.selected = 3
 	await paint("receivers")
 	check(not dock.radar.visible,"hide enemy art while inspecting gear")
@@ -195,7 +190,9 @@ func play_through() -> void:
 	check(r.wave==14 and not dock.visible,"wave 14 launch")
 	lab.waiting = false
 	lab.duel.finished = true
-	f._choose(0)
+	lab._process(lab.feedback.finish_delay+.01)
+	check(dock.arrival.visible or lab.steady,"the same docking passage leads to the boss rewards")
+	dock.arrival.finish()
 	for i in 80:
 		if r.burden.choices.any(func(c: Dictionary) -> bool: return c.id==Run.TRANSFER): break
 		r.burden.choices.clear()
@@ -214,7 +211,7 @@ func play_through() -> void:
 	dock.execute("close")
 	await paint("")
 	var badge: int = r.burden.choices[index].tag
-	var claim := Vector2(dock.choice_hit(index,3).get_center().x,865)+dock.offset
+	var claim := dock.award.claim(index).get_center()+dock.offset
 	mouse_button(claim,true)
 	check(dock.pressed=="claim %d"%index,"hold a real reward button")
 	strategy_key(KEY_ESCAPE)
@@ -223,9 +220,7 @@ func play_through() -> void:
 	if not dock.drafting: return
 	tap("claim %d"%index)
 	check(not dock.modal_open() and r.slots.slice(8).any(func(item: Dictionary) -> bool: return item.get("badge")==badge),"credential stored without a target prompt")
-	dock.arrival.finish()
-	check(f.approach.visible,"manual final approach shows reserve")
-	f.approach.finish()
+	check(not dock.arrival.visible and not f.approach.visible and dock.shop_open,"no repeated arrival after choosing the last reward")
 	await paint("lastport")
 	check(r.burden.history.size()==3 and not dock.drafting and r.wave==15,"start last port")
 	tap("launch")
@@ -236,99 +231,45 @@ func play_through() -> void:
 	lab.ship.fuel = 34.7
 	r.ledger.bosses = 4
 	r.run_id = "test-e2e"
-	for wave in range(1,16):
-		var plan := V.new(wave,r.fleet_rng)
-		plan.score_rate = (1.0 if wave<5 else (1.05 if wave<9 else (1.155 if wave<15 else r.burden.score_rate)))
-		r.ledger.award(plan)
 	f.session.finish(r,lab.duel,lab.ship)
 	lab.feedback.finish_delay = 0
 	await paint("victory")
 	f._choose(0)
-	await paint("fit")
-	check(r.fitting and dock.visible and dock.ship.visible,"last fit")
-	for zone: Array in dock.zones:
-		var key: String = zone[1].get_slice(" ",0)
-		check(key not in ["offer","up","lock","roll","sell","dispatch","ledger"],"market action in fit "+zone[1])
-	click(dock.slot_rect(0).get_center()+dock.offset,MOUSE_BUTTON_RIGHT)
-	await paint("")
-	check(dock.dialog.kind==dock.Kind.MODULE,"inspect installed gear during final fitting")
-	await toggle_terms()
-	dock.execute("close")
-	await paint("")
-	tap("slot 0")
-	await paint("fitpreview")
-	tap("launch")
-	check(r.endless and not dock.visible and r.rescues==0,"seal")
-	lab.waiting = false
-	lab.sector.intro = 0
-	for i in 38: lab.advance(Z,Vector2.RIGHT,false,Z)
-	await paint("onslaught")
-	var d := lab.sector
-	for i in 3:
-		Fixture.land_batch(d,lab.ship)
-		for u: S.Unit in d.units.duplicate(): d.kill(u)
-		d.intro = 0
-		lab.advance(Z,Vector2.RIGHT,false,Z)
-	check(d.boss!=null and r.voyage.endless==4,"fourth wave boss")
-	for tick in 292:
-		d.protected_ticks = 83
-		lab.advance(Z,Vector2.RIGHT,false,Z)
-		if tick==156: await paint("reinforcement")
-	check(d.units.size()>2,"adds on screen")
-	await paint("mixed")
-	d.ledger.damage(9876543,true)
-	d.kill(d.boss.core)
-	lab.advance(Z,Vector2.RIGHT,false,Z)
-	check(d.finished and d.escorts()==0 and d.voyage.endless==4,"all escorts depart with the boss")
-	await paint("overtime-finale")
-	check(not dock.visible and lab.feedback.finish_delay>0,"endless finale renders without the picker")
-	lab._process(lab.feedback.finish_delay)
-	await paint("overtime")
-	check(dock.visible and dock.drafting and r.burden.choices.size()==3,"three score, damage and stack options")
-	tap("claim 2")
-	d = lab.sector
-	lab.waiting = false
-	d.intro = 0
-	check(d.voyage.endless==5 and r.burden.history.size()==4,"choice enters endless wave five")
-	r.defense = 1
-	d.ledger.loss(2322.28,true)
-	d.armor = 0.0
-	lab.advance(Z,Vector2.RIGHT,false,Z)
-	check(d.finished and lab.threat_layer.layer==0,"final damage lowers the enemy projectile layer")
-	lab.feedback.finish_delay = 0
-	await paint("result")
-	check(f.exhausted() and f._right_action()==1,"end instead of rescue")
-	f.title()
+	check(f.bridge.visible and not dock.visible and f.session.archive.progress.is_empty(),"the final sortie returns to the bridge")
 	f.records.open()
 	var records := f.records
 	await paint("clears")
-	check(records.list().size()==1 and records.current().score==r.ledger.campaign_score,"clear archived before refit")
+	check(records.list().size()==1 and not records.current().has("score") and records.current().has("build"),"clear archives the build")
+	check(records.vessel and records.vessel.visible,"the saved loadout uses the port projection")
+	var recorded: Dictionary = records.current().build.duplicate(true)
+	var emblem := records._sigil(0,records.current())
+	var tally := 0
+	var active := records.report_pacts(recorded,false)
+	for id in Run.P.NAMES.size():
+		if active.active(id): tally += recorded.layers[id]
+	check(emblem.total==tally,"the archive and the ace trial count only active stacks")
 	var shown_bosses := []
 	for portrait in records.route:
 		if portrait.visible: shown_bosses.append(portrait.preview)
 	check(shown_bosses==r.schedule,"visible boss portraits match the saved schedule in order")
 	await record_portraits()
 	check(not records.hits.has("select 0") and not records.hits.has("page 1"),"single clear has no false navigation")
-	for j in range(1,4):
+	for j in range(1,3):
 		click(records.offset+records.hits["panel %d"%j].get_center())
 		await paint("review"+str(j))
 		check(records.section==j,"read record panel %d"%j)
-	click(records.offset+records.hits["page 1"].get_center())
-	await paint("review15")
-	check(records.page==1 and not records.hits.has("page 1") and records.hits.has("page -1"),"last seven waves")
-	records.key_pressed(KEY_DOWN)
-	records.key_pressed(KEY_PAGEDOWN)
-	records.choose("panel 3")
-	records.choose("mode 0")
-	check(records.section==3 and records.page==1,"same record and repeated actions retain the last page")
-	click(records.offset+records.hits["mode 1"].get_center())
-	await paint("review_endless")
-	check(records.extra and records.current().score==r.ledger.score and records.current().ended,"separate final endless record")
+		check(not records.vessel.visible,"no ship behind a different record section")
+	records.key_pressed(KEY_RIGHT)
+	records.key_pressed(KEY_RIGHT)
+	records.key_pressed(KEY_LEFT)
+	await paint("")
+	check(records.section==0 and records.vessel.visible,"rapid tab changes restore only the chosen projection")
+	check(records.current().build==recorded,"browsing the projection leaves the archived loadout untouched")
+	check(not records.hits.has("panel 3") and not records.hits.has("mode 1"),"only loadout, protocols and choices are available")
 	records.close()
 	for i in 7:
 		var snapshot: Dictionary = f.session.archive.records[0].duplicate(true)
 		snapshot.run_id = "independent-%d"%i
-		snapshot.endless = {}
 		snapshot.bosses = ["K","A","R","Y"]
 		f.session.archive.records.append(snapshot)
 	f.records.open()
@@ -341,7 +282,7 @@ func play_through() -> void:
 	records.choose("panel 3")
 	records.key_pressed(KEY_PAGEDOWN)
 	records.key_pressed(KEY_TAB)
-	check(records.page==1 and not records.extra,"no endless record cannot reset the current page")
+	check(records.page==0 and records.section==0,"no extra score page")
 	records.close()
 	f.begin_voyage()
 	f.bans.close(true)
@@ -605,42 +546,32 @@ func passage() -> void:
 	gate.set_process(false)
 	cue.set_process(false)
 	var bridge := f.bridge
-	check(bridge.departing and gate.mode==gate.RELEASE and gate.previous,"leave the first port through the real bridge")
-	Console.settle(lab,15)
-	gate._process(1.13)
-	check(not gate.previous and not cue.visible and lab.tick==0,"window clears before the crest or control")
+	check(not bridge.departing and gate.mode==gate.LAUNCH and gate.previous and gate.hull==lab.hull,"the first dock launches directly into the combat view")
+	gate._process(1.26)
+	check(not gate.previous and gate.vessel.visible and lab.tick==0,"projection clears before handing over the combat ship")
 	await paint("orbital-window")
-	Console.settle(lab,38)
-	cue.set_process(false)
-	check(not bridge.visible and cue.visible and cue.age<0 and not cue.clearing,"handover to the combat crest")
-	cue._process(0.38)
-	check(cue.modulate.a>0.9,"crest is legible after handover")
-	await paint("opening-crest")
-	cue._process(0.38)
-	check(not gate.visible and lab.hull.modulate.a==1 and cue.visible,"restore combat hull independently")
-	var remaining := cue.duration-cue.age
-	cue._process(remaining+0.001)
-	check(not cue.visible and cue.duration+0.21<lab.sector.intro/60.0,"crest clears before first action")
+	gate._process(gate.flight.RETURN-gate.time+.01)
+	check(not bridge.visible and not cue.visible and not gate.visible,"first wave is unobscured at handover")
+	check(lab.hull.modulate.a==1 and not gate.surface.visible and gate.surface.texture==null,"release the flight hull and the shared projection")
 	r.apply_layers(1,{0:3})
 	r.uses[1] = 2
 	lab.duel.finished = true
 	lab._finish_combat()
 	cue.set_process(false)
-	check(cue.clearing and cue.visible and lab.feedback.finish_delay>0 and f.last_report.combat==3,"victory captures a local receipt")
+	check(not cue.visible and lab.feedback.finish_delay>0 and f.last_report.combat==3,"captures stacks without a separate victory screen")
 	strategy_key(KEY_ESCAPE)
-	check(not dock.visible and lab.duel.finished,"Escape cannot skip the unseen receipt")
-	cue._process(0.5)
-	await paint("victory-crest")
-	cue._process(0.63)
-	lab._process(lab.feedback.finish_delay+0.01)
-	check(not cue.visible and gate.mode==gate.BLEND and lab.instruments.report.data==f.last_report,"crossfade into original solo receipt")
+	check(not dock.visible and lab.duel.finished,"input during combat tail cannot open a menu")
+	var bearing := lab.hull.get_global_transform_with_canvas()
+	lab._process(lab.feedback.finish_delay+.01)
+	check(not cue.visible and gate.mode==gate.BLEND and dock.arrival.visible,"auto return from the finished battle")
+	check(dock.arrival.cruise and dock.ship.position.distance_to(bearing.origin)<.01,"launch the projection at the last visible hull position")
 	gate.finish()
-	await paint("solo-receipt")
-	strategy_key(KEY_TAB)
-	await paint("solo-sources")
-	strategy_key(KEY_ENTER)
+	dock.arrival._process(1.54)
+	check(dock.arrival.speed>.4 and dock.arrival.drive>.5 and dock.arrival.coat==0.,"build thrust with a physical hull first")
+	dock.arrival._process(.87)
+	await paint("port-mid-sweep")
+	check(dock.arrival.coat>0. and dock.arrival.coat<1. and not dock.modal_open(),"sweep over moving hull, no mandatory settlement")
 	dock.arrival.finish()
-	gate.finish()
 	await paint("dock-review")
 	tap("receipt")
 	await paint("previous-sources")
@@ -653,28 +584,23 @@ func passage() -> void:
 	cue.set_process(false)
 	check(not bridge.departing and gate.mode==gate.LAUNCH and gate.previous and gate.hull==lab.hull,"later launches follow the live hull without another flyby")
 	await RenderingServer.frame_post_draw
-	gate._process(0.38)
+	gate._process(1.36)
 	await paint("mid-flight")
-	check(not gate.previous and gate.vessel.visible,"short departure drops the captured berth once")
-	var screen_size := gate.vessel.get_screen_transform().x.length()
-	check(is_equal_approx(gate.vessel.ink.pixel,1.0/maxf(1.0,screen_size)),"launch seams follow the shrinking model")
-	gate._process(0.45)
-	check(not gate.visible and lab.hull.modulate.a==1,"short departure returns control")
+	check(not gate.previous and gate.vessel.visible and gate.flight.coat>0. and gate.flight.coat<1.,"departure drops the berth before the coating finishes")
+	var projected_size := gate.vessel.scale.x
+	check(is_equal_approx(gate.coating.get_shader_parameter("optics"),projected_size),"launch seams follow the shrinking model")
+	gate._process(1.08)
+	check(gate.flight.coat==0. and gate.vessel.scale.x<projected_size and gate.flight.distance>3100.,"the camera releases the material hull into the arena")
+	strategy_key(KEY_SPACE)
+	check(not gate.visible and lab.hull.modulate.a==1 and lab.tick==0 and not lab.tap,"a skip hands off without firing")
 	f.title()
 	check(not f.last_report and not cue.visible,"no previous-run receipt or crest")
-	for mode: int in [Run.Mode.STANDARD,Run.Mode.AUTO]:
-		r.mode = mode
-		r.wave = 14
-		check(f.Report.shown(r,false),"earlier boss defeat still reports combat stacks")
-		r.wave = 15
-		check(f.Report.shown(r,true) and not f.Report.shown(r,false),"only the final defeat omits the stack breakdown")
-	var extra := V.new(15,r.fleet_rng,"",null,2)
-	cue.enter(extra,false,true)
-	check(cue.compact and cue.label=="本波肃清" and cue.duration<52.0/60 and cue.detail.contains("02"),"continuous endless combines the clear and the next wave")
+	check(not dock.has_receipt(),"no stale port shortcut after closing the run")
+	var extra := V.new(15,r.fleet_rng,"",null,2,0,{},V.NORMAL,V.Mode.SURVIVAL)
 	cue.enter(extra,true)
-	check(cue.steady and cue.duration-cue.age<52.0/60,"resumed endless reveal fits a short formation")
+	check(cue.steady and cue.duration-cue.age<52.0/60 and cue.detail.contains("17"),"resumed expedition reveal fits a short formation")
 	cue.enter(V.new(15,r.fleet_rng,"",null,4,0,{},V.NORMAL,V.Mode.SURVIVAL),false)
-	check(cue.detail.begins_with("第 19 波") and cue.tint==cue.Chart.GOLD,"expedition continues numbering through endless bosses")
+	check(cue.detail.begins_with("第 19 波") and cue.tint==cue.Chart.GOLD,"expedition continues numbering past the first fifteen waves")
 	cue.enter(V.new(4,r.fleet_rng,"D",null,0,0,{},V.NORMAL,V.Mode.RUSH),false)
 	check(cue.label=="首领战" and cue.detail=="衔尾天龙","practice names the target instead of the campaign wave")
 	Lab.L.english = true
@@ -793,6 +719,9 @@ func crew_panel_updates() -> void:
 	var ui := lab.flow.coop
 	var room := ui.party.room
 	var dock := lab.flow.dock
+	# Isolate network invalidation from the always-moving optical layer.
+	var processing := dock.is_processing()
+	dock.set_process(false)
 	room.now = room.due-15500
 	ui._refresh_panel()
 	await RenderingServer.frame_post_draw
@@ -813,6 +742,7 @@ func crew_panel_updates() -> void:
 	check(draws[0]==2,"a clock update alone repaints the countdown")
 	room.apply(2,room.s.seq,room.s.pilots[2].ack+1,"ready",[false])
 	dock.draw.disconnect(count)
+	dock.set_process(processing)
 	var comms := lab.flow.comms
 	comms._process(0.0)
 	await RenderingServer.frame_post_draw
@@ -829,22 +759,82 @@ func crew_panel_updates() -> void:
 	await RenderingServer.frame_post_draw
 	check(draws[0]==3,"clear the last message before the radio rests")
 	comms.draw.disconnect(count)
-	dock.show_all = true
 	dock.queue_redraw()
 	await RenderingServer.frame_post_draw
 	var chat := comms.button()
-	var hint := dock.hangar.CREW_HINT
-	check(chat==dock.hangar.CREW_CHAT and not chat.intersects(hint),"port instructions have their own row above the crew")
+	var hint := dock.Layout.CREW_TIME
+	check(chat==dock.Layout.CREW_CHAT and not chat.intersects(hint),"timer and ready count stay outside the radio target")
 	check(dock.zones.all(func(zone: Array) -> bool: return not chat.intersects(zone[0])),
-			"the expanded faction list and market controls stay clear of chat")
+			"the protocol header and market controls stay clear of chat")
 	var previous := Rect2()
 	for i in comms.Routes.CAPACITY:
 		var b := comms.market_cell(i)
-		check(not b.intersects(previous) and not b.intersects(hint) and dock.hangar.CREW_SIGNALS.encloses(b),
-				"each transmission clears the instructions and adjacent call signs")
+		check(not b.intersects(previous) and not b.intersects(hint) and dock.Layout.CREW_SIGNALS.encloses(b),
+				"each transmission clears the crew clock and adjacent call signs")
 		previous = b
-	dock.show_all = false
 	dock.queue_redraw()
+
+func inspect_wing() -> void:
+	var ui := lab.flow.coop
+	var dock := lab.flow.dock
+	var room := ui.party.room
+	var run := lab.campaign
+	var home := ui.PortView.snapshot(run)
+	var mate := Run.new()
+	mate.cooperative = true
+	mate.set_bans(room.s.bans)
+	mate.choose_strategy(room.s.pilots[2].strategy)
+	mate.wave = run.wave
+	mate.slots[0] = mate.card(46,true)
+	mate.slots[1] = mate.card(107)
+	mate.slots[5] = mate.card(6)
+	mate.slots[7] = mate.card(72)
+	mate.p.layers[0] = 73
+	mate.rebuild()
+	ui.queue_redraw()
+	await paint("")
+	if not ui.zones.has("wing 2"):
+		check(false,"team portrait available on the normal shop")
+		return
+	var icon: Rect2 = ui.zones["wing 2"]
+	check(dock.zones.all(func(zone: Array) -> bool: return not icon.intersects(zone[0])),"crew inspection is distinct from shopping, launch and cargo")
+	click(ui.offset+icon.get_center())
+	await paint("")
+	check(dock.wing.seat==2 and dock.ship.visible and dock.key_at(dock.Layout.STORE.get_center())=="","portrait opens a read-only projection while waiting on data")
+	ui.party._message(2,["fittings",room.s.id,room.s.seq,ui.party.Brief.capture(mate)])
+	ui.queue_redraw()
+	await paint("crew-fittings")
+	check(ui.party.fitting_of(2)[0].size()==8 and ui.party.fitting_of(2)[1][0][1]==73,"preview uses the active pilot's layers and full layout")
+	tap("wing_slot 0")
+	await paint("crew-fittings-detail")
+	check(dock.wing.pinned==0,"inspecting a mounted module never puts it in local inventory")
+	strategy_key(KEY_R)
+	strategy_key(KEY_ENTER)
+	click(dock.Layout.LAUNCH.get_center()+dock.offset)
+	check(dock.wing.seat==2 and not room.s.pilots[1].ready and ui.PortView.snapshot(run)==home,"inspecting cannot ready, reroll or exchange")
+	mate.slots[0] = {}
+	mate.rebuild()
+	ui.party._message(2,["fittings",room.s.id,room.s.seq,ui.party.Brief.capture(mate)])
+	await paint("")
+	check(not dock.zones.any(func(z: Array) -> bool: return z[1]=="wing_slot 0"),"unequipping the peer's item removes its hot zone")
+	strategy_key(KEY_ESCAPE)
+	await paint("")
+	check(dock.wing.seat==0 and dock.shop_open and not dock.ship.visible and ui.PortView.snapshot(run)==home,"back restores the original shelf")
+	ui.toggle_ready()
+	ui._refresh_panel()
+	ui.queue_redraw()
+	await paint("")
+	check(dock.ship.visible and dock.zones.is_empty() and ui.zones.has("ready") and ui.zones.has("wing 2"),"ready roster offers inspection without a hidden shop")
+	if ui.zones.has("wing 2"): click(ui.offset+ui.zones["wing 2"].get_center())
+	await paint("")
+	check(dock.wing.seat==2 and room.s.pilots[1].ready and not ui.zones.has("ready"),"inspection preserves readiness and covers cancel")
+	click(ui.offset+Vector2(910,925),MOUSE_BUTTON_RIGHT)
+	await paint("")
+	if ui.zones.has("ready"): click(ui.offset+ui.zones.ready.get_center())
+	ui._refresh_panel()
+	ui.queue_redraw()
+	await paint("")
+	check(not room.s.pilots[1].ready and not dock.ship.visible and dock.wing.seat==0,"resume trading from the ready list")
 
 func crew_controls() -> void:
 	var f := lab.flow
@@ -910,6 +900,16 @@ func crew_controls() -> void:
 	check(f.gate.mode==f.gate.PORT and not ui.port_locked(),"warning still permits shopping")
 	ui.queue_redraw()
 	await paint("warning")
+	check(not dock.ship.visible and dock.key_at(dock.Layout.STORE.get_center())=="shop","sales remain live behind the ten-second warning")
+	strategy_key(KEY_ESCAPE)
+	check(f.builds.visible and not lab.halted,"the crew can inspect the loadout without stopping the port")
+	room.step(room.now+250)
+	check(room.remaining()==9750 and not ui.party.paused,"the port timer advances behind the loadout")
+	strategy_key(KEY_ESCAPE)
+	check(not f.builds.visible and dock.visible,"Escape returns to the same shared port")
+	await inspect_wing()
+	dock.execute("shop")
+	await paint("")
 	var press := InputEventMouseButton.new()
 	press.position = dock.offset+dock.slot_rect(0).get_center()
 	press.pressed = true
@@ -956,6 +956,7 @@ func crew_controls() -> void:
 	ui._port_clock()
 	ui.queue_redraw()
 	await paint("shop-closed")
+	check(dock.ship.visible and dock.zones.is_empty() and f.gate.port_ms==235,"only the sealed projection remains on the last tick")
 	room.step(room.due)
 	ui._transition()
 	ui._port_clock()

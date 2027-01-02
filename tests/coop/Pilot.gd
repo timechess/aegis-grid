@@ -47,7 +47,12 @@ var attrition := false
 var automatic := false
 var final_loss := false
 var port_step := 0
+var quick := false
+var quick_done := false
+var menu_battle := -1
+var menu_left := 0
 var checked_lock := false
+var wing_since := 0
 var checked_spine := false
 var purchase := 0
 var departed := false
@@ -63,6 +68,7 @@ func _ready() -> void:
 	count = args[2].to_int()
 	visual = "visual" in args
 	online = "online" in args
+	quick = "quick" in args
 	attrition = "attrition" in args
 	automatic = "autopilot" in args
 	final_loss = "final-loss" in args
@@ -229,6 +235,11 @@ func play_dock() -> void:
 	lab.flow.dock.queue_redraw()
 
 func enter(now: int) -> void:
+	if quick_done:
+		for seat in range(1,count+1):
+			if not FileAccess.file_exists(dir.path_join("launched-%d"%seat)): return
+		end(true,"port and drafts")
+		return
 	if not lab or departed or not ui.visible or not ui.party:
 		_connect_pilot()
 		return
@@ -262,7 +273,7 @@ func _connect_pilot() -> void:
 		if not ui.visible: end(true,"departed")
 		return
 	if not ui.visible:
-		var entered := Console.path(lab,["launch","multi","m2" if automatic else "m0"])
+		var entered := Console.path(lab,["multi","m2" if automatic else "m0"])
 		if not entered or not ui.visible or ui.automatic!=automatic:
 			end(false,"title input")
 			return
@@ -314,9 +325,15 @@ func _enter_stage(s: Dictionary, now: int) -> void:
 	if lab.campaign and lab.campaign.p.lock_layers!=(stage in ["relay_intro","relay"]):
 		end(false,"joint defense growth lock did not follow phase")
 		return
+	if quick and stage=="module" and lab.campaign.wave==1:
+		lab.flow.dock.hide()
+		lab.campaign.wave = 4
 	match stage:
 		"dock":
 			if s.pilots[index].life>0: _check_port(s,now)
+			if quick and s.wave==5 and index==1:
+				ui.party.room.due = now+3900
+				ui.party.room._commit()
 		"boss","battle": _check_launch(s)
 		"relay_intro":
 			# Side rounds left by the last kill must not seed a relay hit.
@@ -326,7 +343,6 @@ func _enter_stage(s: Dictionary, now: int) -> void:
 	if done: return
 	if stage in ["end","report"] and not attrition and s.report.get("result")=="boss_won":
 		_check_credit(s)
-	if lab.campaign and lab.campaign.ledger.score!=0: end(false,"score leaked")
 	if lab.flow.session.archive.progress!=initial: end(false,"save leaked")
 
 func _check_port(s: Dictionary, now: int) -> void:
@@ -429,6 +445,9 @@ func _play_stage(s: Dictionary, age: int, now: int) -> void:
 	var p: Dictionary = s.pilots[index]
 	_observe(s,p,age)
 	if done: return
+	if quick and stage not in ["lobby","strategy"]:
+		_quick_turn(s,p,age,now)
+		return
 	# In the lobby every seat has zero defense until strategies are chosen.
 	if attrition and index==1 and s.wave>0 and p.life==0 and stage not in ["report","end"]:
 		_watch_after_elimination(s,age)
@@ -503,6 +522,104 @@ func _watch_after_elimination(s: Dictionary, age: int) -> void:
 			return
 		departed = control("exit")
 
+func _view_crew(age: int,now: int) -> bool:
+	if wing_since<0: return true
+	var peer := index%count+1
+	var dock := lab.flow.dock
+	if age>13000: end(false,"wing fittings timed out")
+	elif dock.arrival.visible: dock.arrival.finish()
+	elif wing_since==0:
+		var brief := ui.party.fitting_of(peer)
+		if not brief.is_empty() and (not quick or not brief[0][0].is_empty()) and control("wing %d"%peer):
+			wing_since = now
+	elif dock.wing.seat!=peer or ui.party.watching or not ui.party.dock_inbox.is_empty():
+		end(false,"crew inspection changed the spectator feed")
+	elif not visual or now-wing_since>440:
+		if visual and not shot_names.has("fittings"): snap("fittings")
+		else:
+			press(KEY_ESCAPE)
+			if dock.wing.seat or ui.state.pilots[index].ready: end(false,"crew inspection did not restore the market")
+			wing_since = -1
+	return false
+
+# Keep the loadout over a live wave briefly on both the captain and peers.
+# A moving clock alone would not detect a frozen local sector (or vice versa).
+func _quick_flight(now: int) -> void:
+	var room := ui.party.room
+	var field := lab.sector
+	if menu_battle<0:
+		snap("launch")
+		if field.battle<2: return
+		menu_battle = field.battle
+		menu_left = room.remaining()
+		last_action = now
+		press(KEY_ESCAPE)
+	if not lab.flow.builds.visible or lab.halted or lab.waiting or not room.playing(index):
+		end(false,"Escape interrupted live flight")
+		return
+	if now-last_action<450: return
+	var steps := field.battle-menu_battle
+	var elapsed := menu_left-room.remaining()
+	if steps<=0 or elapsed<=0:
+		end(false,"loadout stalled the sector or room clock")
+		return
+	print("ESC ",index," battle ticks +",steps," room ms -",elapsed)
+	press(KEY_ESCAPE)
+	if lab.flow.builds.visible or ui.hands_off() or lab.halted:
+		end(false,"Escape did not return control to the same flight")
+		return
+	save("launched-%d"%index,"ok")
+	quick_done = true
+
+# Fixture only. Join real peers, then skip the combat simulation between
+# the first outfitting and a boss reward. Both drafts and the launch use
+# ordinary room transitions and the same input paths as the full run.
+func _quick_turn(s: Dictionary,p: Dictionary,age: int,now: int) -> void:
+	if stage in Session.Room.PICKS:
+		_take_pick(s,age,now)
+		return
+	if stage=="battle":
+		if not checked_lock or controls!=2 or s.wave!=5: end(false,"missed quick port transition")
+		elif not lab.flow.gate.departing() and ui.party.room.playing(index):
+			_quick_flight(now)
+		return
+	if stage!="dock":
+		end(false,"unexpected quick phase "+stage)
+		return
+	if s.wave==5:
+		_check_lock(p)
+		return
+	if not port_step:
+		lab.flow.dock.arrival.finish()
+		var r := lab.campaign
+		var choices := Session.Routes.modules(3,r.bans)+Session.Routes.modules(2,r.bans)
+		for i in mini(8,choices.size()):
+			r.slots[i] = r.card(choices[i],i==index-1)
+		r.rebuild()
+		for t in r.p.NAMES.size():
+			if r.p.active(t): r.p.layers[t] = 4+index*2+t
+		lab.flow.dock.checkpoint()
+		lab.flow.dock.queue_redraw()
+		port_step = 1
+		return
+	if not _view_crew(age,now): return
+	if index!=1:
+		if not p.ready and ui.party.pending.is_empty(): ui.toggle_ready()
+		return
+	for id: int in s.order:
+		if id!=index and not s.pilots[id].ready: return
+	s.wave = 3
+	var room := ui.party.room
+	room._port()
+	room._launch()
+	for phase in 4:
+		if not s.core.hp: break
+		room._damage(s.order[phase%count],s.core.cap)
+	room._resolve("boss_won")
+	room._draft("module")
+	room._commit()
+	if not room.readable(s,index): end(false,"unreadable draft fixture")
+
 func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:
 	if lab.flow.approach.visible or ui.party.room.approach_left()>0: return
 	if attrition and s.wave==2 and not FileAccess.file_exists(dir.path_join("seen-6")):
@@ -516,6 +633,7 @@ func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:
 	if visual and s.wave in [1,5,6]:
 		snap("port-%d"%s.wave)
 		if age<2400: return
+	if visual and not attrition and s.wave==6 and not _view_crew(age,now): return
 	if visual and s.wave==1:
 		var panel := lab.flow.bans
 		if not shot_names.has("factions"):
@@ -535,7 +653,7 @@ func _take_dock_turn(s: Dictionary, p: Dictionary, age: int, now: int) -> void:
 			if dock.arrival.visible:
 				click_at(dock.size/2)
 				return
-			var target: Vector2 = dock.PortFX.ACTION.get_center()
+			var target: Vector2 = dock.Layout.LAUNCH.get_center()
 			if dock.key_at(target)!="launch": return
 			if (index+s.wave)%2: press(KEY_ENTER)
 			else: click_at(dock.offset+target)
@@ -604,7 +722,7 @@ func _check_ending(s: Dictionary, p: Dictionary, age: int) -> void:
 	if ui.defeating and age>210 and age<760: snap("zero")
 	if age>Session.Room.BREAK_MS+850: snap("ending")
 	if age<Session.Room.BREAK_MS+1140: return
-	var pass_all: bool = s.win and waves==15 and controls==5 and s.core.hp==0 and lab.duel.style.points==0 and (index!=1 or frames>=4)
+	var pass_all: bool = s.win and waves==15 and controls==5 and s.core.hp==0 and not "points" in lab.duel.style and (index!=1 or frames>=4)
 	if attrition: pass_all = pass_all and s.host==2 and not s.pilots.has(1) and not s.pilots.has(3)
 	elif count==4: pass_all = pass_all and handed_over
 	end(pass_all,"full voyage")

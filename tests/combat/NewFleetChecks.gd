@@ -152,7 +152,8 @@ func wing() -> void:
 
 func crossfire() -> void:
 	boot("A")
-	d.voyage.endless = 4
+	d.voyage.mode = d.voyage.Mode.SURVIVAL
+	d.voyage.expedition_offset = 4
 	fly(1)
 	var caster: S.Unit = d.deploy("r",Vector2(795,-280),1)
 	var other := d.deploy("s",Vector2(922,-301),2)

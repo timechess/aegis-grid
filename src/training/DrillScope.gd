@@ -50,7 +50,7 @@ func _init() -> void:
 		stock.append(idle)
 
 func sample(index: int,at: int,reduced: bool) -> void:
-	# The two formation cards are static until the lead flight changes.
+	# The formation contacts are static until the lead flight changes.
 	var same_pose := tick==at or (index==FORMATION and (tick<CHANGEOVER)==(at<CHANGEOVER))
 	if id==index and steady==reduced and same_pose and _english==L.english \
 			and _scale==get_screen_transform().x.length_squared():
@@ -192,16 +192,18 @@ func _formation() -> void:
 	for i in 2:
 		var selected := m==i
 		var base := size*Vector2(0.25+0.50*i,0.53)
-		var box := Rect2(base-Vector2(123,117),Vector2(246,235))
-		var tint := CYAN if selected else STEEL
-		draw_rect(box,Color(tint,0.069))
-		draw_rect(box,tint,false,2.8 if selected else 1.2)
-		L.draw(self,Type.body(),base-Vector2(120,75),Msg.drill_scope_flight if i==0 else Msg.drill_scope_flight_2,HORIZONTAL_ALIGNMENT_CENTER,240,23,tint if selected else Color("abbcd0"))
+		var tint := CYAN if selected else Color("7398b3")
+		var at := base+Vector2(-92,-15)
 		for j in 2:
-			var index := Book.ROSTER.find(Book.ROSTER[5][i*2+j])
-			var q := base+Vector2(-66,-24+j*80)
-			hull(self,index,q,0.70,-0.3,-1)
-			L.draw(self,Type.body(),q+Vector2(48,9),Book.NAMES[index],HORIZONTAL_ALIGNMENT_LEFT,125,22,Color("e6f2fc"))
+			var slot := at+Vector2(0,84.*j)
+			var key := Book.ROSTER.find(Book.ROSTER[5][i*2+j])
+			hull(self,key,slot,.7,-.3,-1)
+			draw_arc(slot,39.,-.86,4.58,50,Color(tint,.68 if selected else .27),1.5,true)
+			L.draw(self,Type.body(),slot+Vector2(57,9),Book.NAMES[key],HORIZONTAL_ALIGNMENT_LEFT,166,22,Color("e6f2fc") if selected else tint)
+		if selected:
+			var tip := base-Vector2(0.,60.)
+			draw_line(tip-X*27.,tip+X*27.,CYAN,1.7,true)
+		L.draw(self,Type.body(),base-Vector2(120,75),Msg.drill_scope_flight if i==0 else Msg.drill_scope_flight_2,HORIZONTAL_ALIGNMENT_CENTER,240,23,tint if selected else Color("abbcd0"))
 	ink.arrow(size*0.5+X*9,X,CYAN,18)
 	ink.flush()
 

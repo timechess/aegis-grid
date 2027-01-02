@@ -74,10 +74,6 @@ func difficulty_checks() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 9823
 		var plan := Voyage.new(1,rng,"",null,0,0,{},level)
-		var ledger := Lab.Run.new().ledger
-		var expected: int = [64,81,100][level]
-		var score_scale := expected/100.0
-		check(ledger.award(plan)==expected,"difficulty multiplier matches first wave receipt")
 		plan.groups = PackedStringArray(["S"])
 		plan.total = plan.hp("S")
 		var d := Sector.new()
@@ -96,15 +92,10 @@ func difficulty_checks() -> void:
 		for wave in range(1,16):
 			var sample := Voyage.new(wave,rng,"",null,0,0,{},level)
 			var factor := Voyage.wave_strength(level,wave)
-			var base: float = 100.0*Voyage.HULL_CURVE[wave]*Voyage.HIT_CURVE[wave]
-			check(Lab.Run.new().ledger.award(sample)==roundi(base*score_scale),"wave score independent of threat ramp")
 			var damage := Voyage.wave_damage(level,wave)
 			check(is_equal_approx(sample.hull_scale,Voyage.HULL_CURVE[wave]*factor) and is_equal_approx(sample.hit_scale,Voyage.HIT_CURVE[wave]*damage),"separate hull and damage ramps")
 		check(is_equal_approx(Voyage.wave_strength(level,8),scale) and is_equal_approx(Voyage.wave_strength(level,15),Voyage.STRENGTH[level]),"midpoint and final strength")
 		check(is_equal_approx(Voyage.wave_damage(level,8),scale),"midpoint damage")
-		finale.score_rate = 1.15
-		var standard: float = 100.0*Voyage.HULL_CURVE[15]*Voyage.HIT_CURVE[15]
-		check(ledger.award(finale)==roundi(standard*score_scale*1.15),"score multiplier stacks with an ordeal exactly once")
 		d = Sector.new()
 		d.equip(p)
 		d.setup(finale)
@@ -207,16 +198,9 @@ func _ready() -> void:
 			dock.execute("claim %d"%j)
 			while r.pending.size(): dock.execute("choice 0")
 			check(r.wave==id+1 and not dock.drafting,"one rest after prize")
-	check(r.fitting and lab.flow.dock.visible and roster.size()==4,"one final refit")
+	check(lab.menu and not lab.flow.dock.visible and roster.size()==4,"the final wave exits to the bridge")
 	check(r.burden.history.size()==3 and r.ledger.bosses==4,"victories recorded once")
-	lab.flow.dock.execute("launch")
-	check(r.endless and lab.sector.voyage.endless==1 and r.rescues==0,"endless departure")
-	lab.duel.armor = 0
-	lab.duel.finished = true
-	r.defense = 1
-	r.breach(lab.duel)
-	lab.flow._choose(0)
-	check(lab.campaign==null and lab.menu,"endless debrief closes the voyage")
+	check(lab.campaign==null,"no follow-up campaign battle")
 	lab.queue_free()
 	await get_tree().process_frame
 	finish_suite()

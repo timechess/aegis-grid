@@ -7,43 +7,44 @@ const Msg: Dictionary = Lex.ZH.messages
 # The bridge owns the faction, module and glossary indexes.
 const L := preload("res://src/ui/FlightText.gd")
 const EffectText := preload("EffectText.gd")
-const Type := preload("bridge/Type.gd")
-const Frame := preload("PortConsole.gd")
-const TEXT := Color("e7f7ff")
-const DIM := Color("9ab9d2")
-const MINT := Frame.ACTIVE
-const COLORS := [MINT,Color("ffd08c"),Color("83e8d8")]
+const Glass := preload("port/Glass.gd")
+const Layout := Glass.Layout
+const COLORS := [Glass.ICE,Glass.AMBER,Glass.MINT]
 const Run := preload("res://src/campaign/DockRun.gd")
 const Dock := preload("Dock.gd")
 enum { OPEN, BUY, FIT, FULL, FROZEN, ORDERS }
 var preview: SubViewport
 var sample: Dock
 var last_view := -1
+const LEFT := Vector2.LEFT
+const RIGHT := Vector2.RIGHT
+const UP := Vector2.UP
+const DOWN := Vector2.DOWN
 const LESSONS := [
 	[Msg.handbook_briefing,OPEN,[
-		[Rect2(355,10,810,72),Msg.handbook_waves_and_strategy,Msg.handbook_check_enemy_groups_select_the_flag],
-		[Rect2(1073,622,111,62),Msg.arrival_credits,Msg.handbook_buy_modules_reroll_or_upgrade_some],
-		[Rect2(1496,536,374,275),Msg.handbook_incoming,Msg.handbook_the_right_panel_shows_enemies_in]]],
+		[Layout.STRATEGY,DOWN,Msg.handbook_waves_and_strategy,Msg.handbook_strategy],
+		[Layout.LEDGER,UP,Msg.arrival_credits,Msg.handbook_buy_modules_reroll_or_upgrade_some],
+		[Layout.INTEL,DOWN,Msg.handbook_incoming,Msg.handbook_fleet]]],
 	[Msg.handbook_buying,BUY,[
-		[Rect2(360,687,269,304),Msg.handbook_pick_an_offer,Msg.handbook_hover_for_effects_click_to_select],
-		[Rect2(1490,115,392,484),Msg.handbook_read_the_rules,Msg.handbook_check_the_right_panel_for_effects],
-		[Rect2(1501,782,365,64),Msg.dock_details,Msg.handbook_right_click_to_compare_grades_or]]],
+		["offer",UP,Msg.handbook_pick_an_offer,Msg.handbook_hover_for_effects_click_to_select],
+		["effect",LEFT,Msg.handbook_read_the_rules,Msg.handbook_effect],
+		[Layout.STORE,LEFT,Msg.port_shop,Msg.handbook_minimize]]],
 	[Msg.handbook_market,FROZEN,[
-		[Rect2(580,619,188,68),Msg.handbook_shop_tier,Msg.handbook_upgrade_once_per_dock_to_unlock],
-		[Rect2(1182,619,118,68),Msg.handbook_freeze_freeze,Msg.handbook_freeze_the_shelf_for_the_next],
-		[Rect2(1300,619,164,68),Msg.handbook_reroll_roll,Msg.handbook_costs_credit_free_rerolls_are_used]]],
+		[Layout.LEVEL,LEFT,Msg.handbook_shop_tier,Msg.handbook_upgrade_once_per_dock_to_unlock],
+		[Layout.ICE,LEFT,Msg.handbook_freeze,Msg.handbook_freeze_the_shelf_for_the_next],
+		[Layout.ROLL,UP,Msg.handbook_reroll,Msg.handbook_costs_credit_free_rerolls_are_used]]],
 	[Msg.dock_loadout,FIT,[
-		[Rect2(358,446,1105,156),Msg.dock_run_cargo,Msg.handbook_drag_onto_the_ship_to_fit],
-		[Rect2(1064,149,140,35),Msg.handbook_partners,Msg.handbook_fit_any_module_in_any_of],
-		[Rect2(1500,778,366,71),Msg.handbook_sell_or_store,Msg.handbook_select_a_module_to_see_its]]],
+		["cargo",UP,Msg.dock_run_cargo,Msg.handbook_drag_onto_the_ship_to_fit],
+		["pair",LEFT,Msg.handbook_partners,Msg.handbook_fit_any_module_in_any_of],
+		["sell",UP,Msg.handbook_sell_or_store,Msg.handbook_select_a_module_to_see_its]]],
 	[Msg.dock_factions,FULL,[
-		[Rect2(31,105,300,314),Msg.handbook_thresholds,Msg.handbook_collect_distinct_models_to_activate_a],
-		[Rect2(35,424,294,344),Msg.handbook_inactive_factions,Msg.handbook_bank_stacks_early_they_take_effect],
-		[Rect2(354,160,407,276),Msg.handbook_growth,Msg.handbook_swapping_modules_keeps_your_stacks_press]]],
+		["active",RIGHT,Msg.handbook_thresholds,Msg.handbook_collect_distinct_models_to_activate_a],
+		["inactive",RIGHT,Msg.handbook_inactive_factions,Msg.handbook_bank_stacks_early_they_take_effect],
+		[Layout.STATS,DOWN,Msg.handbook_growth,Msg.handbook_growth_report]]],
 	[Msg.handbook_orders_launch,ORDERS,[
-		[Rect2(354,478,121,135),Msg.handbook_orders,Msg.handbook_transfer_certificates_and_recast_orders_stay],
-		[Rect2(1688,784,180,62),Msg.dock_pick_target,Msg.handbook_select_a_token_in_cargo_press],
-		[Rect2(1480,866,413,116),Msg.handbook_launch,Msg.handbook_defend_for_up_to_minutes_per]]]
+		["cargo",UP,Msg.handbook_orders,Msg.handbook_transfer_certificates_and_recast_orders_stay],
+		["use",LEFT,Msg.dock_pick_target,Msg.handbook_select_a_token_in_cargo_press],
+		[Layout.LAUNCH,LEFT,Msg.handbook_launch,Msg.handbook_defend_for_up_to_minutes_per]]]
 ]
 
 var flow: Control
@@ -51,11 +52,11 @@ var page := 0
 var zones: Array[Array] = []
 var pointer := Vector2.ZERO
 var offset := Vector2.ZERO
-var frame := Frame.new()
+var surface := Glass.new()
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	frame.c = self
+	surface.c = self
 	hide()
 
 func open() -> void:
@@ -103,19 +104,35 @@ func handle(event: InputEvent) -> void:
 					_: flip(int(key.get_slice(" ",1))-page)
 				return
 
-func label(x: float,y: float,s: String,sz := 24,c := TEXT,w := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var face := Type.display() if sz>=28 else Type.body()
-	L.draw(self,face,Vector2(x,y),s,align,w,sz,c)
-
-func button(rect: Rect2,title: String,key: String) -> void:
+func zone(rect: Rect2,key: String) -> bool:
 	zones.append([rect,key])
-	var hot := rect.has_point(pointer)
-	frame.command(rect,L.t(title),key=="next",hot,TEXT,25 if key=="next" else 22)
+	return rect.has_point(pointer)
 
-func number(at: Vector2,n: int,c: Color) -> void:
-	draw_circle(at,23,Frame.BLACK,true,-1,true)
-	draw_circle(at,19,c,true,-1,true)
-	frame.stamp_id(at+Vector2(-19,9),str(n+1),27,Frame.BLACK,38,HORIZONTAL_ALIGNMENT_CENTER)
+func number(at: Vector2,n: int,ink: Color) -> void:
+	surface.dot(at,22,Glass.DEEP)
+	surface.arc(at,20.,-.23,TAU-.46,ink,1.9)
+	surface.num(at+Vector2(-18,8),str(n+1),26,36.,ink,Glass.MID)
+
+# Project the same optical coordinates as the live page. Text wrapping,
+# offer count, protocol thresholds and lens position change the outlines.
+func _subject(target: Variant) -> Rect2:
+	if target is Rect2: return target
+	match target:
+		"offer": return sample.market_rect(0)
+		"effect": return sample.readout.offer_box(0).grow(5.)
+		"cargo": return sample.slot_rect(8)
+		"use": return sample.readout.action_rect(sample.readout.cargo_box(8))
+		"pair": return sample.slot_rect(2).merge(sample.slot_rect(3)).grow(8.)
+		"sell": return sample.lens.sale()
+		"active","inactive":
+			var tags := sample.faction_order()
+			var rect := Rect2()
+			for k in tags.size():
+				if sample.r.p.active(tags[k])!=(target=="active"): continue
+				var item := Layout.protocol(k,tags.size())
+				rect = rect.merge(item) if rect.has_area() else item
+			return rect
+	return Rect2()
 
 func show_example(state: int) -> void:
 	if state==last_view: return
@@ -162,7 +179,12 @@ func show_example(state: int) -> void:
 	if state==BUY:
 		sample.offer = 0
 		sample.armed_id = r.offers[0]
-	if state==FIT: sample.selected = 2
+		sample.pointer = sample.market_rect(0).get_center()
+	if state==FIT:
+		sample.lens.focus(1)
+		sample.selected = 2
+		sample.drag_from = 8
+		sample.pointer = Vector2(1069.,786.)
 	if state==ORDERS: sample.selected = 8
 	preview.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not RenderingServer.frame_post_draw.is_connected(park_example):
@@ -173,69 +195,71 @@ func park_example() -> void:
 
 func _draw() -> void:
 	if not visible: return
-	offset = (size-Vector2(1920,1080))*0.5
+	offset = ((size-Layout.FRAME)*.5).round()
 	draw_set_transform(offset)
 	zones.clear()
-	var view := Rect2(-offset,size)
 	var data: Array = LESSONS[page]
-	frame.bed(view)
-	frame.header(view,-1,1.0)
-	label(114,75,Msg.handbook_dock_tutorial,37,TEXT,322)
-	frame.stamp_id(Vector2(474,69),Lex.legend("port_02d")%[page+1],21,MINT)
-	label(684,74,data[0],31,TEXT,703)
-	button(Rect2(1640,32,213,60),Msg.pilot_flow_return,"exit")
+	draw_rect(Rect2(-offset,size),Color("020b15"))
+	surface.halo(Vector2(1625.,476.),1380.,1850.,Color(Glass.BLUE,.11))
+	surface.title(Vector2(64.,104.),Msg.handbook_dock_tutorial,40,340.)
+	surface.num(Vector2(466.,102.),"%02d"%(page+1),36,53.,Glass.AMBER)
+	surface.line(Vector2(531.,110.),Vector2(547.,69.),Glass.SOFT)
+	surface.title(Vector2(576.,105.),data[0],38,746.)
+	surface.button(Layout.BACK,"exit",Msg.ban_panel_bridge,"exit",Glass.PALE,23)
 	_guide(data[2])
 	_controls()
 
 func _guide(notes: Array) -> void:
-	var base := Vector2(65,186)
-	var scale_factor := 0.68
-	var image := Rect2(base,Vector2(1920,1080)*scale_factor)
-	label(66,160,Msg.handbook_example,22,DIM,360)
-	frame.frame_light(Vector2(65,173),Vector2(1371,173),Frame.EDGE)
-	frame.frame_light(Vector2(65,934),Vector2(1371,934),Frame.EDGE)
-	frame.flush()
+	var base := Vector2(63,169)
+	var ratio := .676
+	var image := Rect2(base,Layout.FRAME*ratio)
 	if preview: draw_texture_rect(preview.get_texture(),image,false)
-	draw_rect(image,Frame.EDGE,false,2)
+	for y: float in [image.position.y,image.end.y]:
+		surface.beam(Vector2(62.,y),Vector2(1362.,y),1.7,Color(Glass.ICE,.65),Color(Glass.ICE,.05))
 	for i in notes.size():
 		var note: Array = notes[i]
-		var rect: Rect2 = note[0]
-		rect = Rect2(base+rect.position*scale_factor,rect.size*scale_factor)
+		var rect := _subject(note[0])
 		var ink: Color = COLORS[i]
-		_callout(rect,i,ink)
-		var y := 222+i*244
-		frame.rule(1415,y-51,432,Color(ink,0.59))
-		frame.flush()
-		number(Vector2(1435,y-8),i,ink)
-		label(1476,y,note[1],28,ink,371)
-		var lines := EffectText.effect_lines(note[2],432,23)
-		var pitch := mini(34,128/maxi(1,lines.size()-1))
+		_callout(Rect2(base+rect.position*ratio,rect.size*ratio),note[1],i,ink)
+		var y := 213.+i*248.
+		number(Vector2(1427.,y-9.),i,ink)
+		surface.title(Vector2(1474.,y),note[2],31,383.,ink)
+		surface.beam(Vector2(1408.,y+26.),Vector2(1861.,y+26.),1.5,Color(ink,.4),Color(ink,0.))
+		var lines := EffectText.effect_lines(note[3],440,23)
+		var pitch := minf(36.,137./maxi(1,lines.size()-1))
 		for j in lines.size():
-			label(1415,y+55+j*pitch,lines[j],23,TEXT,432)
+			surface.write(Vector2(1410.,y+68.+pitch*j),lines[j],23,440.,Glass.PALE)
 
-func _callout(rect: Rect2,i: int,ink: Color) -> void:
-	draw_rect(rect,Color(ink,0.06))
-	draw_rect(rect,ink,false,3)
-	var direction := Vector2.DOWN if rect.get_center().y<550 else Vector2.UP
-	if rect.size.x<320: direction = Vector2.RIGHT if rect.get_center().x<760 else Vector2.LEFT
-	if page==2 and i>0 or page==4 and i==1: direction = Vector2.DOWN
-	var tip := rect.get_center()+direction*(rect.size*0.5+Vector2.ONE*5)
-	var dot := tip+direction*68
-	draw_line(dot,tip,Frame.BLACK,5,true)
-	draw_line(dot,tip,ink,2.5,true)
-	draw_colored_polygon(PackedVector2Array([tip,tip+direction*16+direction.orthogonal()*8,tip+direction*16-direction.orthogonal()*8]),ink)
+func _callout(rect: Rect2,direction: Vector2,i: int,ink: Color) -> void:
+	draw_rect(rect,Color(ink,.059))
+	draw_rect(rect,Color(ink,.55),false,1.4)
+	for x: float in [-1.,1.]:
+		for y: float in [-1.,1.]:
+			var at := rect.get_center()+rect.size*Vector2(x,y)*.5
+			surface.line(at,at-Vector2(14.*x,0),ink,2.6)
+			surface.line(at,at-Vector2(0,10.*y),ink,2.6)
+	var tip := rect.get_center()+direction*rect.size*.5
+	var dot := tip+direction*64.
+	if page==2 and i==1: dot.x -= 83.
+	if page==0 and i==1: dot.x -= 56.
+	if page==0 and i==2: dot.x -= 43.
+	if page==1 and i==0: dot.x -= 86.
+	surface.line(dot,tip,Glass.DEEP,4.)
+	surface.line(dot,tip,ink,1.7)
+	surface.dot(tip,3.4,ink)
 	number(dot,i,ink)
 
 func _controls() -> void:
 	for i in LESSONS.size():
-		var box := Rect2(66+57*i,970,48,50)
-		zones.append([box,"slide "+str(i)])
-		var ink := TEXT if page==i else (MINT if box.has_point(pointer) else DIM)
-		frame.stamp_id(box.position+Vector2(0,24),"%02d"%(i+1),20,ink,48,HORIZONTAL_ALIGNMENT_CENTER)
-		var p := box.position+Vector2(0,36)
-		frame.edge(p,p+Vector2(46,0),MINT if i==page else Frame.EDGE,4)
-		if i==page: frame.halo(p+Vector2(23,0),26,Color(MINT,0.39),2.3)
-	frame.flush()
-	frame.stamp_id(Vector2(473,1003),"%02d  /  %02d"%[page+1,LESSONS.size()],22,DIM)
-	if page>0: button(Rect2(1235,959,206,70),Msg.dock_strategy_previous,"prev")
-	button(Rect2(1465,955,388,78),Msg.handbook_finish if page==LESSONS.size()-1 else Msg.dock_strategy_next,"next")
+		var box := Rect2(57.+76.*i,944.,69.,69.)
+		var over := zone(box,"slide "+str(i))
+		var ink := Glass.AMBER if page==i else (Glass.WHITE if over else Glass.DIM)
+		var p := box.get_center()
+		surface.num(p+Vector2(-26.,9.),"%02d"%(i+1),27,52.,ink,Glass.MID)
+		if page==i: surface.line(p+Vector2(-19,21),p+Vector2(19,21),ink,2.2)
+	if page>0: surface.button(Rect2(1350,935,186,80),"prev",Msg.dock_strategy_previous,"exit",Glass.PALE,24)
+	var hot := zone(Rect2(1562.,934.,291.,86.),"next")
+	var hue := Glass.AMBER if hot else Glass.WHITE
+	surface.title(Vector2(1559.,987.),Msg.handbook_finish if page==LESSONS.size()-1 else Msg.dock_strategy_next,34,199.,hue,Glass.RIGHT)
+	surface.arrow(Vector2(1810.,973.),hue,1.,1.25)
+	surface.arc(Vector2(1810.,973.),35.,.37,TAU-.63,Glass.AMBER,2. if hot else 1.35)

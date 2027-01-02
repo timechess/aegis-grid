@@ -91,7 +91,7 @@ func collect() -> void:
 		var old: float = lab.duel.shield+lab.duel.armor
 		lab.duel.pay(owed)
 		if lab.duel.shield+lab.duel.armor<old: lab.fx.accent("receipt_due")
-		if lab.sector: lab.sector.ledger.loss(old-lab.duel.shield-lab.duel.armor,r.endless)
+		if lab.sector: lab.sector.ledger.loss(old-lab.duel.shield-lab.duel.armor)
 		lab.fx.glow(ship.pos,ship.pos,"ff8d87",92,20,119)
 		lab.fx.rays.back().weak = true
 		lab.fx.rays.back().slots = receipts
@@ -121,7 +121,7 @@ func unspool() -> void:
 	d.armor = maxf(0,armor-maxf(0,amount-before))
 	if amount>0:
 		d.safe_ticks = 0
-		if lab.sector: lab.sector.ledger.loss(before+armor-d.shield-d.armor,r.endless)
+		if lab.sector: lab.sector.ledger.loss(before+armor-d.shield-d.armor)
 		lab.fx.hurt(before,d.shield,null,false,Vector2.ZERO)
 	lab.fx.glow(ship.pos-Vector2(80,0),ship.pos,"ff927d" if amount>0 else "94e4f1",amount,24,76)
 

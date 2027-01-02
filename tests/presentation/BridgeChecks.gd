@@ -55,6 +55,113 @@ func pointer(id: String,drag_away := false) -> void:
 		return
 	check(false,"missing live hit area "+id)
 
+func orbit_controls() -> void:
+	var bridge := flow.bridge
+	var panel := bridge.panel
+	await frame()
+	var small := panel.nav_box(2,panel.menu().size())
+	var motion := InputEventMouseMotion.new()
+	motion.position=bridge.position+small.get_center()
+	lab._input(motion)
+	Driver.settle(lab,3)
+	await frame()
+	var wide := panel.nav_box(2,panel.menu().size())
+	check(panel.chosen==2 and wide.size.x>small.size.x and wide.has_point(small.get_center()),
+			"hover unfolds a key in place without losing the pointer")
+	var button := InputEventMouseButton.new()
+	button.button_index=MOUSE_BUTTON_LEFT
+	button.position=bridge.position+wide.position+Vector2(3.,wide.size.y*.5)
+	button.pressed=true
+	lab._input(button)
+	Driver.settle(lab,2)
+	await frame()
+	check(panel.armed=="db" and panel.nav_box(2,panel.menu().size())==wide,"press keeps a stable hit target through parallax")
+	button.position=bridge.position+Vector2(380,80)
+	button.pressed=false
+	lab._input(button)
+	check(panel.requested.is_empty(),"dragging off the moving key cancels navigation")
+	button.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	button.pressed=true
+	lab._input(button)
+	Driver.settle(lab,2)
+	var station:=panel.nav_box(0,panel.menu().size()).get_center()
+	check(panel.chosen==3 and absf(angle_difference(panel.focus_angle,panel.HOME_STOPS.settings))>.003,
+			"wheel moves the relay toward the selected station")
+	Driver.settle(lab,5)
+	check(absf(angle_difference(panel.focus_angle,panel.HOME_STOPS.settings))<.003,"relay catches up")
+	var settled:=panel.nav_box(0,panel.menu().size())
+	check(settled.has_point(station) and station.distance_to(settled.get_center())<settled.size.y*.075
+			and station.x<600. and station.y>280. and station.y<440.,"the moving primary bearing retains its hit area")
+	Driver.settle(lab,4)
+	check(settled.get_center().distance_to(panel.nav_box(0,panel.menu().size()).get_center())<2.,"orbit stops drifting after landing")
+	check(panel.nav_box(0,panel.menu().size()).get_area()>panel.nav_box(2,panel.menu().size()).get_area()*1.24 and panel.nav_box(5,panel.menu().size()).position.x>panel.nav_box(4,panel.menu().size()).end.x,
+			"launch dominates and the power switch is separate")
+	key(KEY_UP)
+	Driver.settle(lab,2)
+	key(KEY_UP)
+	key(KEY_UP)
+	Driver.settle(lab)
+	await frame()
+	check(panel.chosen==0 and panel.point(panel.nav_box(0,panel.menu().size()).get_center())=="solo","keys return to the primary contact")
+	var globe:=panel.hub
+	check(panel.point(globe)=="globe" and not panel.ships[0].visible and bridge.glass.visible,
+			"the projected globe remains interactive")
+	button.button_index=MOUSE_BUTTON_LEFT
+	button.position=bridge.position+globe
+	button.pressed=true
+	lab._input(button)
+	motion.position=bridge.position+panel.nav_box(2,panel.menu().size()).get_center()
+	lab._input(motion)
+	Driver.settle(lab,5)
+	check(panel.armed=="globe" and panel.chosen==0 and panel.longitude>1.,"a leftward globe drag does not change the button selection")
+	check(panel.roll_tilt>.02 and is_equal_approx(bridge.glass.material.get_shader_parameter("azimuth"),panel.longitude),
+			"only the projected surface and track respond to the two drag axes")
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	check(panel.chosen==0 and panel.requested.is_empty(),"a map drag cannot start a flight")
+	await frame()
+	button.position=motion.position
+	button.pressed=false
+	lab._input(button)
+	Driver.settle(lab,8)
+	check(panel.armed=="" and panel.page=="home" and panel.requested=="",
+			"releasing over a contact returns to idle without opening it")
+	button.position=bridge.position+panel.hub
+	button.pressed=true
+	lab._input(button)
+	bridge.release_pointer()
+	check(panel.armed.is_empty(),"leaving the window releases the globe")
+	lab.preferences.steady=true
+	Driver.settle(lab,2)
+	var frame_at_rest:=panel.world_frame()
+	Driver.settle(lab,3)
+	check(panel.point(panel.hub)!="globe" and panel.world_frame()==frame_at_rest and panel.anim==0.,
+			"reduced motion freezes the world")
+	lab.preferences.steady=false
+	Driver.settle(lab)
+	for destination:String in ["solo","multi","db","settings"]:
+		# Return to the bearing that was selected, which has its own sky pose.
+		for i in panel.menu().size():
+			if panel.menu()[i][2]==destination:panel.choose(i)
+		Driver.settle(lab,5)
+		var before:=panel.hub
+		var close_radius:=panel.radius
+		panel.act(destination)
+		bridge.advance(.1)
+		check(panel.page=="home" and panel.hub.distance_to(before)>.5,"camera reacts before the page changes for "+destination)
+		Driver.settle(lab,2)
+		check(panel.page==destination and panel.camera_travel<.8 and panel.camera_travel>.1,
+				"the shared orbit crosses the menu handoff for "+destination)
+		Driver.settle(lab,5)
+		if destination in ["solo","multi"]:
+			check(panel.radius>close_radius and panel.chart_mode==0 and panel.hub.y>1100.
+					and panel.history==[["home",0 if destination=="solo" else 1]],"single step from the bridge to its briefing")
+		if destination=="db":
+			check(panel.hub.distance_to(panel.LOUPE)<26. and panel.contact(1).x<minf(panel.contact(0).x,panel.contact(2).x),"archive controls curve around one magnified sample")
+		key(KEY_ESCAPE)
+		Driver.settle(lab,8)
+		check(panel.page=="home" and panel.hub.distance_to(before)<2.,"reverse camera path restores home for "+destination)
+
 func star_fields() -> void:
 	var count := Skies.PHASES.size()
 	check(count==40 and count==Skies.SHADERS.size()*Skies.PER_SHADER,"all forty fields are addressable")
@@ -154,26 +261,64 @@ func boot() -> void:
 	check(bridge.cold and bridge.ui.hint_alpha()>0.,"pointer restores the prompt without opening the console")
 	key(KEY_M)
 	check(not lab.audio.muted and not lab.preferences.muted,"wake key does not toggle audio")
-	# A 100 ms step skips the first two frames of the tilt at 60 Hz.
+	# A single horizontal exposure passes over the live sky and seats the glass.
+	var glass: ShaderMaterial = bridge.glass.material
+	var coverage := 0.
+	bridge.advance(.022)
 	for i in range(1,4):
 		bridge.advance(1./60.)
 		await frame()
-		check(bridge.glass.visible==bridge.panel.visible,"console shell and instruments enter together on frame %d"%i)
-		if bridge.glass.visible:
-			var offset: Vector2 = bridge.glass.material.get_shader_parameter("deck_offset")
-			check(offset.y>bridge.size.y,"console starts below the window on frame %d"%i)
+		check(bridge.glass.visible and glass.get_shader_parameter("sweeping") and not bridge.panel.visible,"scan before the instruments on frame %d"%i)
+		var next: float = glass.get_shader_parameter("cover_amount")
+		check(next>coverage and glass.get_shader_parameter("link")==0.,"coverage precedes exposure on frame %d"%i)
+		var y:float=glass.get_shader_parameter("scan_y")
+		check(is_equal_approx(y,bridge.stage.material.get_shader_parameter("scan_y")),"the window and near glass share the same focal boundary")
+		coverage = next
+	bridge.advance(.1)
+	bridge.advance(.05)
+	check(glass.get_shader_parameter("scan_y")>540. and bridge.stage.visible,"the focus plane advances down the field")
+	check(glass.get_shader_parameter("cover_amount")>.5 and bridge.stage.material.get_shader_parameter("polarize")>.1,
+			"the horizon is falling out of focus behind the sweep")
+	bridge.advance(.1)
+	bridge.advance(.055)
+	check(not glass.get_shader_parameter("sweeping") and glass.get_shader_parameter("cover_amount")==1.
+			and bridge.stage.material.get_shader_parameter("polarize")==1.,"a single pass clears the bright limb")
+	if gpu:
+		await frame()
+		var sky := root.get_texture().get_image()
+		sky.resize(32,18,Image.INTERPOLATE_LANCZOS)
+		var lit := 0
+		for y in 18:
+			for x in 32:
+				if sky.get_pixel(x,y).v>.05: lit+=1
+		check(lit>72,"the window stays lit at scan completion")
+	check(bridge.panel.scale==Vector2.ONE and glass.get_shader_parameter("link")>0. and bridge.panel.home_ink(0)==0.,
+			"the globe resolves in place before the keys appear")
+	bridge.advance(.1)
+	bridge.advance(.035)
+	check(bridge.panel.home_ink(0)>bridge.panel.home_ink(1) and bridge.panel.home_ink(1)>bridge.panel.home_ink(2)
+			and bridge.panel.home_ink(3)==0.,"contacts arrive in order, one label and symbol at a time")
 	Driver.settle(lab,20)
 	var panel := bridge.panel
-	check(panel.page=="home" and panel.phase>0.98 and panel.visible,"instrument settles at the five route keys")
+	check(panel.page=="home" and panel.phase>0.98 and panel.visible,"instrument settles on the orbital table")
+	check(not glass.get_shader_parameter("sweeping") and bridge.stage.visible and bridge.glass.material.get_shader_parameter("link")==1.,
+			"scan stops drawing after the sky has gone out of focus")
+	var settled_origin:=bridge.ui.origin
+	Driver.settle(lab,4)
+	check(bridge.ui.origin==settled_origin and settled_origin.distance_to(anchored)<33. and bridge.ui.zoom>1. and bridge.ui.zoom<1.06,
+			"the optical push stops once the menu seats")
 	check(not bridge.boot.visible,"release the self-test after the optical handoff")
-	check(panel.menu().size()==5 and panel.chosen==0,"home selection")
+	check(panel.menu().size()==6 and panel.chosen==0 and panel.menu()[0][2]=="solo" and panel.menu()[1][2]=="multi","both deployments are on the first menu")
+	check(panel.INDEX_CODES.m0==Game.L.Lex.EN.messages.game_name,"the first exercise carries its localized English name")
+	check(bridge.stage.material.get_shader_parameter("polarize")==1.,"a single star chart owns the field")
 	if gpu:
+		await orbit_controls()
 		check(not panel.sfx.pool.is_empty() and panel.sfx.pool[0].bus==&"Effects","console buttons share one effects bus with gameplay")
 		var cursor := panel.sfx.cursor
-		await pointer("launch",true)
+		await pointer("solo",true)
 		check(panel.page=="home" and panel.armed.is_empty(),"release outside cancels the physical key")
-		await pointer("launch")
-		check(panel.page=="launch" and panel.chosen==0,"one click causes exactly one page change")
+		await pointer("solo")
+		check(panel.page=="solo" and panel.chosen==0,"one click causes exactly one page change")
 		check(panel.sfx.cursor!=cursor and panel.sfx.recent.has("down") and panel.sfx.recent.has("seat"),"physical key press and landing have feedback")
 		back()
 	key(KEY_ESCAPE)
@@ -188,6 +333,12 @@ func boot() -> void:
 	var still: float = bridge.stage.material.get_shader_parameter("time_s")
 	Driver.settle(lab,8)
 	check(bridge.ui.origin==origin and still==bridge.stage.material.get_shader_parameter("time_s"),"reduce motion freezes sky and globe")
+	key(KEY_ENTER)
+	bridge.advance(.09)
+	check(not glass.get_shader_parameter("sweeping") and bridge.panel.scale==Vector2.ONE and bridge.ui.zoom==1.,"reduce motion omits scan and zoom")
+	Driver.settle(lab,2)
+	back()
+	check(bridge.cold and not glass.get_shader_parameter("sweeping"),"reduce motion also omits the reverse wave")
 	lab.preferences.steady = false
 	bridge.advance(.05)
 	check(is_equal_approx(bridge.sky_time,before_pause+.05),"resuming motion skips the paused duration")
@@ -283,7 +434,7 @@ func boot() -> void:
 		button_press(button)
 		match button:
 			JOY_BUTTON_DPAD_DOWN: check(panel.chosen==1,"one gamepad detent per press after startup")
-			JOY_BUTTON_A: check(panel.page=="db","gamepad opens the highlighted database")
+			JOY_BUTTON_A: check(panel.page=="multi","gamepad opens the highlighted crew chart")
 			JOY_BUTTON_B: check(panel.page=="home" and panel.chosen==1,"gamepad returns to the previous row")
 	check(not lab.preferences.use_ash and not flow.assistant.ash,"a new pilot has Ann")
 	check(Driver.choose(lab,"settings"),"settings opens from the bridge")
@@ -340,9 +491,116 @@ func boot() -> void:
 	check(not flow.assistant.ash and not flow.assistant.warm,"switch back to Ann without changing personality")
 	flow.title()
 
+func verify_copy(body: String) -> void:
+	var p := flow.bridge.panel
+	var text := p.localize(body)
+	var rows := p.brief_lines(text)
+	check(rows.size()<=6 and p.brief_size>=22 and "".join(rows).replace(" ","")==text.replace(" ",""),"the full brief fits above sector advice")
+	for line in rows:
+		check(p.F.get_string_size(line,0,-1,p.brief_size).x<=p.BRIEF_WIDTH+1.,"no clipping in "+line)
+
+func chart_motion() -> void:
+	var b := flow.bridge
+	var p := b.panel
+	var horizon:=b.ui.origin
+	key(KEY_F1)
+	Driver.settle(lab,2)
+	await frame()
+	check(p.guides_open and p.page=="home","both procedures open as one local menu")
+	if gpu:check(p.point(p.contact(0))=="dismiss","opened procedures suppress underlying hit areas")
+	key(KEY_DOWN)
+	check(p.guide_index==1 and p.chosen==0,"procedures own arrow navigation")
+	back()
+	check(not p.guides_open and p.page=="home","back closes the overlay first")
+	Driver.path(lab,["solo"])
+	Driver.settle(lab,3)
+	var start:=p.world_frame()
+	check(p.contact(2).x<minf(p.contact(0).x,p.contact(4).x)-100.,"five stops follow an inclined orbit")
+	key(KEY_DOWN)
+	b.advance(.073)
+	var partial:=p.world_frame()
+	check(start.distance_to(partial)>15. and partial.distance_to(p.VISTAS[1])>15.,"the planet retains depth between exercises")
+	key(KEY_DOWN)
+	b.advance(.001)
+	check(partial.distance_to(p.world_frame())<2.,"a second input continues from the in-between view")
+	for i in 5:
+		p.choose(i)
+		for sample in 15:b.advance(1./60.)
+		await frame()
+		check(p.chart_mode==i and p.brief_entry()==p.BRIEFS[i] and p.brief_clock>.99,"a single current exercise is visible "+str(i))
+		check(b.ui.origin==horizon and b.glass.visible and p.orrery.visible,"a continuous window behind the briefing "+str(i))
+		check(p.brief_entry()[0]==p.menu()[i][0],"briefing title and mode name match "+str(i))
+		verify_copy(p.brief_entry()[1])
+		check(p.contact(i).distance_to(p.orrery.at(p.angle_at("solo",i)))<13.,"control and orbital track share a mount")
+		if gpu: check(p.point(p.nav_box(i,5).get_center())=="m"+str(i),"live mode target "+str(i))
+	for idx:int in [3,1,4,3,0,3,1]:
+		p.choose(idx)
+		b.advance(1./60.)
+		await frame()
+		check(p.chart_mode==idx and p.brief_entry()==p.BRIEFS[idx],"no stale briefing after interruption %d"%idx)
+		if gpu:check(not p.fleet.visible and not p.projection.visible,"no target remains after a route interruption")
+		b.advance(.070)
+		if gpu:
+			await frame()
+			var record_area:=false
+			for hit:Array in p.buttons:
+				if hit[1]=="records":record_area=hit[0].position.y<160.
+			check(record_area==(idx!=4),"records have a fixed header position and training cannot activate them")
+	if gpu:
+		# Confirm the new route while the previous curve is still moving.
+		var seen := lab.preferences.tutorial_seen
+		lab.preferences.tutorial_seen = true
+		var button := b.position+p.nav_box(1,5).get_center()
+		mouse_at(button,true)
+		b.advance(.031)
+		await frame()
+		mouse_at(button,false)
+		Driver.settle(lab)
+		check(p.page=="mission" and p.mode==Mode.SURVIVAL and flow.session.requested==Mode.SURVIVAL,
+				"clicking during a reversal commits the highlighted expedition")
+		back()
+		await frame()
+		check(p.page=="solo" and p.chosen==1 and p.chart_mode==Mode.SURVIVAL and p.brief_entry()==p.BRIEFS[1],
+				"leaving difficulty restores the interrupted chart")
+		lab.preferences.tutorial_seen = seen
+	Driver.settle(lab,3)
+	var distant:=p.world_frame()
+	key(KEY_ESCAPE)
+	b.advance(.087)
+	check(p.phase<.025 and p.world_frame().is_equal_approx(distant),"return clears the old inscriptions before the camera pans")
+	Driver.settle(lab,5)
+	check(p.page=="home" and p.chosen==0,"direct return from the selected chart")
+	Driver.choose(lab,"solo")
+	p.choose(Mode.AUTO)
+	Driver.settle(lab)
+	Driver.confirm(lab)
+	await frame()
+	check(p.page=="mission" and p.preflight>.99 and p.chart_mode==Mode.AUTO and p.brief_entry()==p.BRIEFS[Mode.AUTO],
+			"preflight inherits the selected autopilot briefing")
+	var midpoint:=p.difficulty_stop(1)
+	check(p.difficulty_stop(0).y<midpoint.y and midpoint.y<p.difficulty_stop(2).y and
+			midpoint.x<minf(p.difficulty_stop(0).x,p.difficulty_stop(2).x),"ordered stops follow the selector arc")
+	check(p.orrery.discharge_path()[0]==midpoint,"the highlighted sector owns the departure path")
+	if gpu:
+		for hit:Array in p.buttons: check(hit[1]!="engage","no extra launch button")
+		var cursor := InputEventMouseMotion.new()
+		cursor.position=b.position+p.difficulty_stop(0)
+		lab._input(cursor)
+		check(p.category==0 and flow.session.selection==0 and not lab.campaign,"hover previews the real sector without departure")
+		var grab := b.position+p.difficulty_stop(0)-Vector2(0.,41.)
+		mouse_at(grab,true)
+		var finish := b.position+p.difficulty_stop(2)
+		drag_to(finish)
+		mouse_at(finish,false)
+		check(p.category==2 and flow.session.selection==2 and not lab.campaign,"rail drag selects without launching")
+	back()
+	Driver.settle(lab,2)
+	check(p.page=="solo" and p.chosen==Mode.AUTO and p.preflight<.001,"reversing restores the selected orbit")
+	flow.title()
+
 func training_pad() -> void:
 	var desk := flow.desk
-	Driver.path(lab,["launch","solo"])
+	Driver.path(lab,["solo"])
 	for i in 4: button_press(JOY_BUTTON_DPAD_DOWN)
 	button_press(JOY_BUTTON_A)
 	check(desk.visible and not flow.bridge.visible,"gamepad opens training from the solo menu")
@@ -596,25 +854,10 @@ func settings() -> void:
 	check(p.pad_focus=="apply","keyboard reaches apply")
 	Driver.confirm(lab)
 	check(lab.preferences.keys[0]==KEY_K and lab.preferences.english and Game.L.english,"settings applied to live profile")
-	Driver.choose(lab,"log")
-	const Notes := preload("res://src/ui/ReleaseNotes.gd")
-	for entry: Array in Notes.RELEASES:
-		for english: bool in [false,true]:
-			var title:=Game.L.translate(entry[1],english)
-			check(Type.display().get_string_size(title,0,-1,40).x<=Notes.WIDTH,"log title fits "+title)
-			var sections:=Game.L.translate(entry[2],english).split("\n\n",false)
-			check(sections.size() in [2,3],"log sections "+title)
-			for section in sections:
-				var lines:=section.split("\n",false)
-				check(lines.size()==2,"log headline and sentence "+section)
-				for j in lines.size():
-					var width:=Type.body().get_string_size(lines[j],0,-1,28 if j==0 else 24).x
-					check(width<=Notes.WIDTH,"log line fits "+lines[j])
-	for i in p.RELEASES.size():
-		check(p.item==i,"revision "+str(i))
-		key(KEY_DOWN)
-	check(p.item==0,"service log wraps")
-	back()
+	check(not Driver.choose(lab,"log") and p.page=="home","no service log button")
+	key(KEY_U)
+	check(p.page=="home" and p.requested=="","retired shortcut cannot open a hidden page")
+	for entry:Array in p.BRIEFS+p.FLEET_BRIEFS: verify_copy(entry[1])
 	Driver.choose(lab,"settings")
 	p.act("default")
 	p.act("opt0")
@@ -625,12 +868,12 @@ func settings() -> void:
 func first_flight() -> void:
 	var b := flow.bridge
 	if gpu:
-		for id: String in ["launch","solo","m0"]: await pointer(id)
+		for id: String in ["solo","m0"]: await pointer(id)
 	else: Driver.solo(lab)
 	check(flow.session.prompt=="lesson" and not lab.campaign,"first-run safety prompt")
 	Driver.choose(lab,"second")
 	check(b.panel.page=="mission" and flow.session.prompt=="difficulty","choose the manual flight difficulty")
-	if gpu: await pointer("engage")
+	if gpu: await pointer("level1")
 	else: Driver.confirm(lab)
 	if not lab.campaign:
 		check(false,"preflight must create a run")
@@ -641,29 +884,29 @@ func first_flight() -> void:
 	var bans := run.bans.duplicate()
 	key(KEY_ENTER)
 	check(flow.bans.selecting and not run.strategy and run.bans==bans,"show strategies for the same pool")
-	key(KEY_RIGHT)
+	key(KEY_DOWN) # The second strategy is below the first on the active track.
 	key(KEY_ENTER)
 	check(run.strategy==2 and run.wave==1 and flow.dock.visible and flow.dock.arrival.visible,"confirm enters first berth")
 	flow.dock.arrival.finish()
 	var plan := run.voyage
 	await frame()
 	flow.dock.execute("launch")
-	if not b.departing:
-		check(false,"first port starts a flyby")
-		return
-	check(lab.current_plan==plan and lab.sector.voyage==plan and not flow.wave_cue.visible,"flight and next wave use the committed plan")
-	check(is_equal_approx(b.flight.ring.shield_ratio,clampf(lab.duel.shield/lab.ship.pacts.shield,0,1)) and b.flight.fighter.bare==(lab.duel.shield<=0),"takeoff shows the committed shield state")
+	check(not b.departing and not b.visible and not flow.wave_cue.visible,"no second bridge flyby or centre dial on leaving the first port")
+	check(lab.current_plan==plan and lab.sector.voyage==plan and lab.tick==0,"flight and next wave use the committed plan")
+	var gate := flow.gate
+	check(gate.mode==gate.LAUNCH and gate.hull==lab.hull and gate.start.is_equal_approx(flow.dock.ship.position),"dock camera release starts at the projected ship")
 	var intro := lab.sector.intro
-	var clock := run.clock_origin
 	var before := run.fleet_rng.state
-	for i in 46:
-		b.advance(.1)
-		lab._physics_process(1./60)
-		if i in [4,18,32,43]: await frame()
-	check(b.departing and lab.tick==0 and lab.sector.intro==intro and clock==run.clock_origin and before==run.fleet_rng.state,"flyby spends no ticks or RNG")
-	check(b.flight.location.distance_to(b.flight.landing)<1.0,"handover matches the pilot")
-	Driver.settle(lab,3)
-	check(not b.visible and not b.shade.visible and not b.departing and flow.wave_cue.visible,"handover releases the overlay")
+	gate._process(.55)
+	lab._physics_process(1./60.)
+	check(gate.departing() and gate.dispersion.visible and gate.flight.coat==1. and lab.tick==0 and lab.sector.intro==intro,"port glass disperses over the held flight clock")
+	gate._process(1.64)
+	lab._physics_process(1./60.)
+	check(not gate.dispersion.visible and gate.flight.coat==0. and gate.flight.drive>.7 and lab.tick==0 and lab.sector.intro==intro,"fully physical under thrust before the first clock tick")
+	gate._process(gate.flight.RETURN-gate.time-.065)
+	check(gate.vessel.position.distance_to(lab.hull.get_global_transform_with_canvas().origin)<1.0,"handover matches the pilot")
+	gate._process(.13)
+	check(not gate.visible and lab.hull.modulate.a==1. and run.fleet_rng.state==before,"ship released without touching combat RNG")
 	lab._physics_process(1./60)
 	check(lab.tick==1 and lab.sector.intro==intro-1,"first live tick")
 	flow.title()
@@ -698,28 +941,337 @@ func confirm_chain() -> void:
 	flow.session.archive = previous
 	flow.title()
 
+func procedure_routes() -> void:
+	flow.title()
+	var p:=flow.bridge.panel
+	Driver.choose(lab,"multi")
+	for i in 2:
+		p.choose(i)
+		Driver.settle(lab,3)
+		check(p.multi and p.brief_entry()==p.FLEET_BRIEFS[i] and p.chart_mode==2*i,
+				"fleet briefing follows the matching manual or automatic route")
+	if gpu:
+		await pointer("procedures")
+		await pointer("book")
+	else:
+		key(KEY_F1)
+		key(KEY_DOWN)
+		key(KEY_ENTER)
+	check(flow.book.visible and not flow.bridge.visible and not p.guides_open,"procedures open the port handbook")
+	back()
+	check(flow.bridge.visible and not flow.book.visible,"the handbook returns to the live terminal")
+	Driver.choose(lab,"db")
+	key(KEY_F1)
+	key(KEY_ENTER)
+	check(lab.demo and lab.lesson==1 and not flow.bridge.visible,"the same procedures menu launches flight instruction")
+	flow.title()
+
 func steady_trial() -> void:
 	if not gpu: return
 	flow.title()
 	var panel := flow.bridge.panel
 	lab.preferences.steady = true
-	Driver.path(lab,["launch","solo"])
+	Driver.path(lab,["solo"])
 	panel.choose(Mode.RUSH)
 	Driver.settle(lab)
 	for page: String in ["solo","mission"]:
 		if page=="mission": Driver.confirm(lab)
 		await frame()
-		check(panel.page==page and panel.fleet.visible and panel.fleet.material.get_shader_parameter("opacity")>0.9,
-				"steady mode keeps the trial target lit in "+page)
+		check(panel.page==page and not panel.fleet.visible and panel.brief_entry()==panel.BRIEFS[Mode.RUSH] and panel.brief_clock==1.,
+				"steady mode always shows the trial briefing without a moving portrait in "+page)
 	lab.preferences.steady = false
 	flow.title()
 
+func trial_emblems() -> void:
+	const Grid := preload("res://src/ui/bridge/TrialFormation.gd")
+	const P := Game.Run.P
+	var stats := P.new()
+	var fit := {"pieces":stats.pieces,"layers":stats.layers,"honor_mask":0}
+	fit.layers[P.TIME] = 999
+	var emblem := Grid.Emblem.new(fit)
+	check(emblem.lead==-1 and emblem.total==0 and emblem.protocols.is_empty(),"no emblem for unactivated stacks")
+	fit.pieces[P.AIM] = 2
+	emblem = Grid.Emblem.new(fit)
+	check(emblem.lead==P.AIM and emblem.total==0,"an active zero-stack protocol still has its own emblem")
+	fit.pieces[P.HEAT] = 2
+	fit.pieces[P.SEAT] = 1
+	fit.pieces[P.SOLO] = 2
+	fit.layers[P.HEAT] = 315
+	fit.layers[P.SOLO] = 900
+	fit.layers[P.AIM] = 83
+	emblem = Grid.Emblem.new(fit)
+	check(emblem.lead==P.AIM and emblem.total==83,"honor mask, Solo count and inactive stacks all follow the flight rules")
+	fit.honor_mask = 1<<P.HEAT
+	fit.pieces[P.REPAIR] = 2
+	fit.pieces[P.COOL] = 2
+	fit.layers[P.REPAIR] = 97
+	fit.layers[P.COOL] = 28
+	emblem = Grid.Emblem.new(fit)
+	check(emblem.lead==P.HEAT and emblem.total==523 and emblem.protocols==[P.HEAT,P.REPAIR,P.AIM,P.COOL,P.SEAT],"badge uses the highest active stack and its caption adds up all active stacks")
+	fit.layers[P.AIM] = 315
+	emblem = Grid.Emblem.new(fit)
+	check(emblem.lead==P.HEAT and emblem.total==755,"a tie uses stable protocol order without dropping either stack")
+	fit.layers[P.AIM] = 486
+	emblem = Grid.Emblem.new(fit)
+	check(emblem.lead==P.AIM and emblem.total==926,"a secondary protocol can be the highest")
+	check(Grid.CAPACITY==Grid.ROWS.size()-1,"every occupied slot count has a layout")
+	var grid := Grid.new()
+	var records := []
+	for n in range(1,Grid.CAPACITY+1):
+		records.append(fit)
+		grid.arrange(records)
+		check(grid.centers.size()==n and grid.emblems.size()==n,"show all %d fits with no empty sockets"%n)
+		var clear := true
+		for i in n:
+			var cell := grid.centers[i]
+			var bounds := Rect2(cell-Vector2.ONE*grid.radius,Vector2.ONE*grid.radius*2.)
+			clear = clear and Rect2(540,178,840,634).encloses(bounds)
+			for j in i:
+				var distance := (cell-grid.centers[j]).abs()
+				clear = clear and distance.x+distance.y>=2.*grid.radius-1.
+		check(clear,"diamond contacts stay separate between the two readouts for %d fits"%n)
+
+func trial_picker() -> void:
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	const Session := preload("res://src/app/CampaignSession.gd")
+	flow.title()
+	var original:=flow.session
+	flow.session=Session.new()
+	flow.session.flow=flow
+	var p:=flow.bridge.panel
+	Driver.solo(lab,Mode.RUSH)
+	await frame()
+	check(p.page=="mission" and p.trial_count()==0 and not lab.campaign,"the trial has no launch target without a clear")
+	Driver.confirm(lab)
+	check(not lab.campaign and flow.session.prompt=="build","empty trial refuses keyboard confirmation")
+	back()
+	var page_size:=p.Formation.CAPACITY
+	var count:=page_size
+	for i in count:
+		var kind:=Mode.AUTO if i%2 else Mode.STANDARD
+		var record:=Build.victory(i%6,kind)
+		record.run_id="source-%d"%i
+		record.date=Time.get_datetime_string_from_unix_time(1767033711-i*120,true)
+		flow.session.profile(kind).records.push_front(record)
+	var rejected:=Build.victory(5)
+	rejected.build.slots[3].id=-19
+	flow.session.archive.records.append(rejected)
+	flow.session.profile(Mode.SURVIVAL).records.append(Build.victory(5))
+	Driver.confirm(lab)
+	await frame()
+	check(p.page=="mission" and p.trial_count()==page_size and flow.session.trial_builds.size()==count,"combine both cleared routes and omit incompatible reports")
+	for i in count:
+		var fit:Dictionary=flow.session.trial_builds[i]
+		check(fit.source=="source-%d"%i,"keep archive identity even when the icon and stack sum match")
+	button_press(JOY_BUTTON_DPAD_DOWN)
+	check(flow.session.selection==3,"pad moves into the staggered row below")
+	button_press(JOY_BUTTON_DPAD_RIGHT)
+	check(flow.session.selection==4,"pad right moves to the next emblem")
+	var wheel:=InputEventMouseButton.new()
+	wheel.pressed=true
+	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+	lab._input(wheel)
+	check(flow.session.selection==3 and not lab.campaign,"wheel previews without starting a trial")
+	key(KEY_UP)
+	check(flow.session.selection==0,"up returns to the closest contact in the preceding row")
+	key(KEY_RIGHT)
+	key(KEY_RIGHT)
+	key(KEY_DOWN)
+	key(KEY_UP)
+	check(flow.session.selection==2,"a vertical round trip preserves the column on staggered rows")
+	key(KEY_LEFT)
+	key(KEY_LEFT)
+	if gpu:
+		await frame()
+		for hit:Array in p.buttons:
+			check(not str(hit[1]).begins_with("level") and hit[1]!="engage","trial only exposes saved fits")
+		for i in page_size:
+			check(p.point(p.trial_pin(i))=="fit"+str(i),"each emblem has its own contact")
+		var from:=p.trial_pin(0)
+		var to:=p.trial_pin(3)
+		var click:=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.position=flow.bridge.position+p.position+from*p.scale
+		click.pressed=true
+		lab._input(click)
+		click.position=flow.bridge.position+p.position+from.lerp(to,.74)*p.scale
+		click.pressed=false
+		lab._input(click)
+		check(not lab.campaign,"releasing inside the adjacent diamond cancels even within the original rectangular bounds")
+	key(KEY_PAGEDOWN)
+	check(flow.session.selection==count-1 and not lab.campaign,"the last visible record is the final storage slot")
+	key(KEY_DOWN)
+	check(flow.session.selection==0,"record navigation wraps after the final entry")
+	key(KEY_UP)
+	check(flow.session.selection==count-1,"record navigation wraps before the first entry")
+	Driver.settle(lab)
+	Driver.confirm(lab)
+	check(p.trial_latched() and not lab.campaign,"first confirmation only aligns the craft")
+	var echo:=InputEventKey.new()
+	echo.pressed=true
+	echo.echo=true
+	echo.keycode=KEY_ENTER
+	lab._input(echo)
+	check(not lab.campaign and p.trial_latched(),"keyboard repeat cannot launch")
+	button_press(JOY_BUTTON_DPAD_LEFT)
+	check(not p.trial_latched(),"changing preview drops launch authorization")
+	button_press(JOY_BUTTON_A)
+	back()
+	check(p.page=="mission" and not p.trial_latched(),"escape disarms before leaving the formation")
+	button_press(JOY_BUTTON_A)
+	p._focus_lost()
+	check(not p.trial_latched(),"returning from another window cannot reuse a lock")
+	if gpu:
+		await pointer("fit7",true)
+		check(not lab.campaign and not p.trial_latched(),"cancel a record click by releasing outside")
+		await pointer("fit7")
+		check(p.trial_latched() and not lab.campaign,"first click seats the emblem without sailing")
+		await pointer("fit7")
+	else:
+		p.select_trial(7)
+		button_press(JOY_BUTTON_A)
+		button_press(JOY_BUTTON_A)
+	var run:=lab.campaign
+	check(run and run.rush and run.rush.loadout.source=="source-7" and not lab.pilot,"second activation deploys an autopilot fit under hand control")
+	check(flow.session.profile(Mode.RUSH).progress.loadout.source==run.rush.loadout.source,"the selected record is locked before the departure begins")
+	flow.title()
+	flow.session=original
+
+func _clear_click(at: Vector2,drag_away := false) -> void:
+	var btn := InputEventMouseButton.new()
+	btn.position = at
+	btn.button_index = MOUSE_BUTTON_LEFT
+	btn.pressed = true
+	lab._input(btn)
+	if drag_away: btn.position = Vector2.ZERO
+	btn.pressed = false
+	lab._input(btn)
+
+func _clear_wave(kind: int,id: String,level:=Game.Run.Voyage.HARD) -> void:
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	var winner := Build.loadout(0,2,3)
+	winner.mode = kind
+	winner.difficulty = level
+	winner.voyage.difficulty = level
+	winner.run_id = id
+	winner.strategy = Game.Run.Strategy.CROSS
+	lab.campaign = winner
+	flow.launch(winner.voyage)
+	var d := lab.sector
+	d.intro = 0
+	d.boss.phase = d.boss.thresholds.size()+1
+	for u: Game.Sector.Unit in d.units.duplicate():
+		if d._main(u) and u.hp>0: d.kill(u)
+	lab.advance(Vector2.ZERO,Vector2.RIGHT,false,Vector2.ZERO)
+	check(flow.voyage_complete() and lab.feedback.finish_delay>0,"wave fifteen has a victory cue")
+	key(KEY_ENTER)
+	check(not flow.clear_pending() and not flow.dock.visible,"the last hit cannot also select a build")
+	flow.wave_cue._process(lab.feedback.finish_delay+.01)
+	lab._process(lab.feedback.finish_delay+.01)
+	flow._process(.01)
+
+func trial_exchange() -> void:
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	const Session := preload("res://src/app/CampaignSession.gd")
+	var original := flow.session
+	flow.session = Session.new()
+	flow.session.flow = flow
+	var s := flow.session
+	var p := flow.bridge.panel
+	var panel := flow.clearance
+	var music := lab.audio.music_enabled
+	lab.audio.music_enabled = false
+	var store := s.profile(Mode.RUSH)
+	for i in p.Formation.CAPACITY:
+		var row := Build.victory(i%6)
+		row.run_id = "old-"+str(i)
+		s.archive.records.append(row)
+	s.collect_trial_builds()
+	var expected := store.trial_slots.duplicate()
+	for kind: int in [Mode.STANDARD,Mode.AUTO]:
+		for level: int in [Game.Run.Voyage.EASY,Game.Run.Voyage.NORMAL]:
+			var profile := s.profile(kind)
+			var count := profile.records.size()
+			_clear_wave(kind,"lower-%d-%d"%[kind,level],level)
+			check(not panel.visible and s.incoming_trial.is_empty() and store.trial_slots==expected,"lower difficulties never prompt for replacement")
+			check(profile.records.size()==count and profile.progress.is_empty(),"lower victories close without writing records")
+			flow._choose(0)
+			check(flow.bridge.visible and not flow.dock.visible,"return to bridge without an extra port")
+	_clear_wave(Mode.AUTO,"new-clear")
+	await frame()
+	check(s.incoming_trial.get("source")=="new-clear" and s.prompt=="" and s.profile(Mode.AUTO).progress.stop=="won","a full archive waits on the actual victory with the pending decision intact")
+	check(panel.visible and not flow.bridge.visible and not flow.dock.visible,"the settlement owns its own screen before voyage actions")
+	if not panel.visible: return
+	var removed := expected[5]
+	var center := panel.origin+panel.grid.centers[5]+panel.OFFSET
+	_clear_click(center,true)
+	check(panel.marked.is_empty(),"dragging away cannot mark a build")
+	_clear_click(center)
+	_clear_click(center)
+	var move := InputEventMouseMotion.new()
+	move.position = panel.origin+panel.grid.centers[1]+panel.OFFSET
+	lab._input(move)
+	check(panel.marked==removed and panel.selected==5 and store.trial_slots==expected,"double-clicks and pointer transit cannot delete or change the target")
+	key(KEY_ESCAPE)
+	check(panel.visible and panel.marked.is_empty() and s.trial_builds[5].source==removed,"undo the mark on the result")
+	_clear_click(center)
+	var commit := panel.origin+panel.REPLACE_RECT.get_center()
+	_clear_click(commit,true)
+	check(panel.visible and store.trial_slots==expected,"release outside to cancel a replacement")
+	_clear_click(commit)
+	for i in 4: flow._process(.1)
+	expected[5] = "new-clear"
+	check(not panel.visible and s.incoming_trial.is_empty() and flow.voyage_complete() and not lab.menu and not flow.bridge.visible,"after replacement the same victory resumes")
+	check(store.trial_slots==expected and store.retired_trials.has(removed) and s.trial_builds.size()==19,"only the marked slot is replaced")
+	key(KEY_ENTER)
+	check(flow.bridge.visible and not flow.dock.visible and s.profile(Mode.AUTO).progress.is_empty(),"closing the victory releases the checkpoint")
+	flow.title()
+	_clear_wave(Mode.STANDARD,"other")
+	check(panel.visible and s.incoming_trial.get("source")=="other","a new standard clear also offers the exchange immediately")
+	key(KEY_RIGHT)
+	button_press(JOY_BUTTON_A)
+	check(panel.marked==expected[1],"gamepad marks the pilot's choice")
+	key(KEY_ESCAPE)
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	check(not panel.visible and s.incoming_trial.is_empty() and store.trial_slots==expected and store.retired_trials.has("other"),"declining on the victory screen loses no previous build")
+	flow._choose(1)
+	Driver.settle(lab)
+	check(p.page=="mission" and s.prompt=="build" and not p.trial_latched(),"the victory shortcut requires choosing a trial build")
+	flow.title()
+	check(not flow.clear_pending() and p.page=="home","no deferred management at the title")
+	var extra := Build.victory(4)
+	extra.run_id = "unassigned"
+	s.archive.records.push_front(extra)
+	Driver.solo(lab,Mode.RUSH)
+	await frame()
+	check(p.page=="mission" and s.prompt=="build" and not panel.visible and s.incoming_trial.is_empty() and not p.trial_latched() and s.trial_builds.size()==19,"an over-capacity history opens directly on the launch grid")
+	p.select_trial(5)
+	Driver.confirm(lab)
+	check(p.trial_latched() and s.trial_lock=="new-clear" and not lab.campaign and store.trial_slots==expected,"the replaced slot arms the incoming build without a flight")
+	Driver.confirm(lab)
+	var actual := lab.campaign.rush.loadout
+	var recorded: Dictionary = s.profile(Mode.AUTO).records[0].build
+	check(actual.source=="new-clear" and actual.layers==recorded.layers and actual.slots==recorded.slots and actual.cargo==recorded.cargo,"the second click flies the exact victory build, without another save step")
+	flow.title()
+	lab.audio.music_enabled = music
+	flow.session = original
+
 func other_routes() -> void:
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	flow.session.archive.records.append(Build.victory())
 	for mode: int in [Mode.SURVIVAL,Mode.RUSH]:
 		flow.title()
 		Driver.solo(lab,mode)
-		Driver.confirm(lab)
+		if mode==Mode.RUSH:Driver.confirm(lab)
+		if gpu and mode==Mode.RUSH: await pointer("fit0")
+		else: Driver.confirm(lab)
 		check(flow.bridge.departing and lab.campaign and lab.campaign.mode==mode,"first challenge departs directly without fabricating a market")
+		Driver.settle(lab,4)
+		var bridge:=flow.bridge
+		var transmission:float=bridge.stage.material.get_shader_parameter("polarize")
+		check(bridge.glass.visible and not bridge.panel.visible and transmission>0. and transmission<1. and
+				bridge.glass.material.get_shader_parameter("link")==0.,"the real horizon returns only after the projection clears")
 		lab._lost_focus()
 		check(not flow.bridge.departing and lab.halted and lab.tick==0,"focus loss hands off to a paused battle")
 	flow.title()
@@ -735,6 +1287,7 @@ func other_routes() -> void:
 	await frame()
 	Driver.choose(lab,"second")
 	Driver.confirm(lab)
+	Driver.confirm(lab)
 	check(flow.bridge.departing,"restarting a trial enters the first flyby")
 	flow.title()
 	check(not flow.bridge.departing and not flow.bridge.panel.locked and not flow.wave_cue.visible,"discarded departure releases the pilot without announcing a wave")
@@ -746,7 +1299,9 @@ func other_routes() -> void:
 	key(KEY_ENTER)
 	check(flow.dock.visible and not flow.dock.arrival.visible,"reduced motion still passes through the real opening and dock")
 	flow.dock.execute("launch")
-	check(lab.pilot and not flow.bridge.departing and flow.wave_cue.steady,"reduced motion hands off without flyby")
+	check(lab.pilot and not flow.bridge.departing and not flow.wave_cue.visible
+		and not flow.gate.surface.visible and not flow.gate.vessel.visible and lab.instruments.modulate.a==1.,
+		"reduced motion hands directly to the flight HUD without a second flyby or crest")
 	flow.title()
 	flow.bridge.panel.act("quit")
 	flow.bridge.advance(.19)
@@ -764,14 +1319,25 @@ func play() -> void:
 	check(lab.preferences.file.is_empty(),"isolated profile")
 	for ch in "星轨协议借时者局前策略限池休整港插件筛选返航":
 		check(Type.BOLD.has_char(ch.unicode_at(0)) and Type.MEDIUM.has_char(ch.unicode_at(0)),"console glyph "+ch)
+	for ch in "单舰行动编队协同舰载档案星轨协议深空远征自律航程王牌试炼战术演训场通关构筑航程完成":
+		check(Type.DECK.has_char(ch.unicode_at(0)),"display face covers "+ch)
+	var figures := Type.caption(0,true)
+	var w := figures.get_string_size("0",0,-1,36).x
+	for ch in "123456789":
+		check(figures.get_string_size(ch,0,-1,36).x==w,"fixed-width navigation numerals "+ch)
 	star_fields()
 	await boot()
+	await chart_motion()
 	training_pad()
 	settings_gestures()
 	in_flight_bindings()
 	settings()
 	await first_flight()
+	await procedure_routes()
 	await steady_trial()
+	trial_emblems()
+	await trial_picker()
+	await trial_exchange()
 	await other_routes()
 	await lab.audio.shutdown()
 	lab.queue_free()

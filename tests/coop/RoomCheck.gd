@@ -397,6 +397,16 @@ func relay() -> void:
 	check(room.s.stage=="end" and not room.s.win,"hard loss")
 
 func bounty() -> void:
+	var draft := preload("res://src/coop/FormationDraft.gd")
+	for wave: int in [5,9]:
+		for level in R.Voyage.LEVELS.size():
+			start(2,false,level)
+			room.s.wave = wave-1
+			room._port()
+			var plan := R.Voyage.new(wave,room.rng,"",null,0,0,room.s.lanes[1])
+			for id: String in R.Stats.NORMAL+R.Stats.ELITE:
+				var stats := draft.attributes(id,wave-1,level)
+				check(int(stats.x)==plan.hp(id) and is_equal_approx(stats.y,plan.damage(id)),"bounty preview uses the actual next lane for "+id)
 	start()
 	room.s.contracts = {1:{"ships":"gN","amount":3,"taken":1},2:{"ships":"C","amount":1,"taken":2}}
 	battle(5)
@@ -1508,7 +1518,23 @@ func difficulty_checks() -> void:
 					var multiple: float = [0,1,2.5,4,8][pilots] if wave==15 else pilots
 					check(R.boss_hp(boss,wave,pilots,level)==roundi(solo.hp(boss)*multiple),"shared boss HP by launch roster")
 
+func departure_clock() -> void:
+	for wave: int in [1,4,15]:
+		start()
+		battle(wave)
+		var duration := R.DEPARTURE_MS if wave!=15 else 0
+		check(room.departure_left()==duration,"the support dial launches without a second dock flight")
+		if not duration: continue
+		room.step(room.now+1300)
+		var peer := Room.new()
+		peer.restore(room.s.duplicate(true),room.remaining(),505)
+		check(peer.departure_left()==duration-1300,"late joiners follow the same launch camera, not a new countdown")
+		peer.step(peer.now+peer.departure_left())
+		var budget := R.BATTLE_MS if peer.s.stage=="battle" else R.BOSS_MS
+		check(peer.departure_left()==0 and peer.remaining()==budget+Room.START_MS,"neither formation nor live defense loses time to the flight")
+
 func _initialize() -> void:
+	departure_clock()
 	lobby_votes()
 	difficulty_checks()
 	sealed_port()

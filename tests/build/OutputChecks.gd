@@ -39,15 +39,15 @@ func supply_mix() -> void:
 		else: pure += 1
 	check(finishers==[6,6,6,7,6,5],"combat-only supply after retirement")
 	check(single_minors.size()>=6,"single-badge designs span multiple minor pacts")
-	check(widths==[1,78,66,3] and Run.DATA[19].tags==[P.HEAT,P.COOL,P.REPAIR]
+	check(widths==[6,75,64,3] and Run.DATA[19].tags==[P.HEAT,P.COOL,P.REPAIR]
 			and Run.DATA[90].tags==[P.ETCH,P.ASH,P.VOLLEY] and Run.DATA[92].tags==[P.HEAT,P.FUEL,P.REPAIR],
 			"only Melt Pact, Mark and Frost Clip carry three printed badges")
 	check(Run.DATA[87].tags==[P.FUEL,P.ASH],"ring scales with fuel and its trail can earn Ash")
 	# Tiers 1–3: dial +3, rangefinder -4. Tiers 4–6: trail overlap +4, resonator -4.
-	check(pure==69 and early==11 and gain==[112,204],"supply curve")
-	var supply := [[2,2,3,2,2,2],[2,2,3,2,2,2],[2,2,2,2,2,2],[2,2,3,3,2,2],[2,3,2,2,2,2],[2,4,1,2,2,2]]
+	check(pure==65 and early==11 and gain==[112,204],"supply curve")
+	var supply := [[2,2,3,2,2,2],[2,2,3,2,2,2],[2,2,2,2,2,2],[2,2,3,2,2,2],[2,3,2,2,2,2],[2,4,1,2,2,2]]
 	for i in matrix.size():
-		check(matrix[i]==supply[i/6][i%6],"faction distribution includes the tier-four Recast")
+		check(matrix[i]==supply[i/6][i%6],"printed faction distribution excludes consumables")
 
 func boss_rows() -> Array:
 	var rows := []
@@ -223,7 +223,7 @@ func specialist_ledger() -> void:
 		"only successful sales enter the ledger")
 
 	r = stocked([14],8)
-	r.fitting = true
+	r.burden.choices.append({"id":1})
 	buyer = Specialist.new(r,P.HEAT)
 	check(not buyer.liquidate(8) and not buyer.restock() and not buyer.actions and r.at(8)==14,
 		"a locked port never records a sale or refresh")

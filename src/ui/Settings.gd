@@ -2,13 +2,15 @@ extends Control
 
 const Lex := preload("res://src/ui/locale/Catalog.gd")
 
-const UI := preload("StarChart.gd")
+const UI := preload("port/OpticalDesk.gd")
 const Prefs := preload("res://src/app/Preferences.gd")
-const MINT := UI.MINT
 const GOLD := UI.GOLD
 const DIM := UI.DIM
 const WHITE := UI.WHITE
-const ICE := Color("8bcfe5")
+const ICE := UI.ICE
+const DIAL := Vector2(960,503)
+const START := .74*PI
+const SPAN := 1.52*PI
 const ACTIONS := [
 	"settings_thrust","settings_dash_boost","practice_readout_fire","effect_text_overdrive",
 	"settings_reroll_shop","settings_freeze_shop","settings_mute_all_audio","settings_mute_music_only",
@@ -28,11 +30,24 @@ const BIND := ASSISTANT+1
 const RESET := BIND+8
 const CANCEL := RESET+1
 const APPLY := RESET+2
-const Port := preload("PortConsole.gd")
-var shell := Port.new()
+var glass := UI.new()
+var model := preload("res://src/render/Starfighter.gd").new()
+var rotary_drag := false
+var needle := 0.
+var selected := 0
+var pulse := 0.
 var flow: Control
 var edit: Prefs
-var focus := 0
+var focus := 0:
+	set(next):
+		if focus==next: return
+		focus = next
+		# Input may run after _process. Keep the instrument on the same
+		# field even when reduced motion suppresses the next redraw.
+		if next>=0 and next<RESET:
+			selected = next
+			pulse = 1. if edit and edit.steady else 0.
+		queue_redraw()
 var capture := KeyCapture.new()
 var dragging := -1
 var error := ""
@@ -43,6 +58,15 @@ var origin: Vector2:
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	glass.mount(self)
+	model.showroom = true
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("bridge/hull.gdshader")
+	surface.set_shader_parameter("schematic",.85)
+	model.material = surface
+	add_child(model)
+	model.set_process(false)
+	model.hide()
 	hide()
 
 # The rotary console and the in-flight panel edit one preference model.
@@ -115,11 +139,15 @@ func open() -> void:
 	edit = snapshot(flow.lab,get_window())
 	if not web: limit = Prefs.max_index(Prefs.usable(get_window()).size)
 	focus = 0
+	needle = 0. if edit.muted else edit.levels[0]*.01
+	pulse = 1. if edit.steady else 0.
+	rotary_drag = false
 	capture.action = -1
 	dragging = -1
 	error = ""
 	flow.gate.finish()
 	flow.bridge.cover()
+	glass.begin(flow.bridge,edit.steady,edit.economy)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	show()
 	flow.lab.audio.notify("ui_page")
@@ -143,12 +171,30 @@ func finish(commit: bool) -> void:
 	flow.builds.queue_redraw()
 	flow.queue_redraw()
 
+func _process(delta: float) -> void:
+	if not visible or not edit: return
+	glass.steady = edit.steady
+	glass.advance(delta)
+	if edit.steady: return
+	pulse = minf(1.,pulse+delta*5.)
+	if selected>=MASTER and selected<=VOICE:
+		needle = lerpf(needle,_gain(selected),1.-exp(-delta*27.))
+
+func _gain(i: int) -> float:
+	return 0. if silent(i) else float(edit.levels[i-MASTER])*.01
+
 func rect(i: int) -> Rect2:
-	if web and i<MASTER: return Rect2(282,295+62*(i if i<2 else i-1),622,54)
-	if i<MASTER: return Rect2(282,292+50*i,622,47)
-	if i<BIND: return Rect2(282,586+43*(i-MASTER),622,41)
-	if i<RESET: return Rect2(1024,302+66*(i-BIND),612,59)
-	return Rect2([282,1122,1360][i-RESET],882,[235,215,276][i-RESET],66)
+	if i<MASTER:
+		var j := i-1 if web and i>2 else i
+		var y := 182.+j*(77. if web else 60.)
+		return Rect2(72.+pow((y-401.)/32.,2.),y,622.,57.)
+	if i<BIND:
+		var y := 542.+60.*(i-MASTER)
+		return Rect2(72.+pow((y-521.)/47.,2.),y,622.,57.)
+	if i<RESET:
+		var y := 210.+83.*(i-BIND)
+		return Rect2(1230.-pow((y-498.)/42.,2.),y,614.,72.)
+	return Rect2([102,1250,1500][i-RESET],924,[255,216,298][i-RESET],83)
 
 func hit(p: Vector2) -> int:
 	for i in APPLY+1:
@@ -165,7 +211,19 @@ func volume(i: int,amount: int) -> void:
 	flow.lab.preview_mix(edit)
 	queue_redraw()
 
+func is_dial(p: Vector2) -> bool:
+	return focus>=MASTER and focus<=VOICE and p.distance_to(DIAL)<=222.
+
+func silent(i: int) -> bool:
+	return edit.muted or (i==MUSIC and edit.music_off)
+
 func drag(p: Vector2) -> void:
+	if rotary_drag:
+		var pos := fposmod((p-DIAL).angle()-START,TAU)
+		# The gap below the arc is not a jump from full volume to mute.
+		if pos>SPAN: pos = SPAN if edit.levels[dragging-MASTER]>50 else 0.
+		volume(dragging,roundi(pos*100./SPAN))
+		return
 	var track := knob(dragging)
 	volume(dragging,roundi(100*(p.x-track.position.x)/track.size.x))
 
@@ -229,9 +287,7 @@ func handle(event: InputEvent) -> void:
 		if dragging>=0: drag(p)
 		else:
 			var over := hit(p)
-			if over>=0 and focus!=over:
-				focus = over
-				queue_redraw()
+			if over>=0: focus = over
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton): return
 	if not event.is_pressed():
@@ -259,6 +315,17 @@ func handle(event: InputEvent) -> void:
 		queue_redraw()
 		return
 	var point: Vector2 = event.position-origin
+	if is_dial(point):
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			if point.distance_to(DIAL)<138.:
+				if focus in [MASTER,MUSIC]: choose(focus)
+				return
+			rotary_drag = true
+			dragging = focus
+			drag(point)
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			adjust(focus,1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)
+		return
 	var i := hit(point)
 	if i<0: return
 	focus = i
@@ -266,9 +333,10 @@ func handle(event: InputEvent) -> void:
 		if i<BIND: adjust(i,1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event.button_index==MOUSE_BUTTON_LEFT:
 		if i>=MASTER and i<=VOICE and point.x>=knob(i).position.x-14:
+			rotary_drag = false
 			dragging = i
 			drag(point)
-		elif i<MASTER: adjust(i,-1 if point.x<rect(i).position.x+314 else 1)
+		elif i<MASTER or i in [CAPTIONS,ASSISTANT]: adjust(i,-1 if point.x<rect(i).position.x+312 else 1)
 		else: choose(i)
 	queue_redraw()
 
@@ -279,94 +347,197 @@ func _notification(what: int) -> void:
 		error = ""
 		queue_redraw()
 
-func label(p: Vector2,s: String,pt: int,ink: Color,w := -1.0,a := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var face := Port.Type.display() if pt>=27 else Port.Type.body()
-	draw_string(face,p,s,a,w,UI.L.fitted(face,s,w,pt) if w>0 else pt,ink)
+# The draft may be in a different language from the current flight.
+# Use its catalogue directly until Apply commits the locale.
+func wording(id: String) -> String:
+	return Lex.line(id,edit.english)
 
-func section(at: Vector2,s: String,end: float,tone: Color) -> void:
-	UI.flare(self,at-Vector2(0,9),10,tone)
-	label(at+Vector2(26,0),s,25,tone)
-	var start := at+Vector2(Port.Type.body().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+48,-9)
-	draw_line(start,Vector2(end,start.y),Color(tone,0.28),1.5,true)
-	for j in 3:
-		var p := Vector2(end-j*8,start.y)
-		draw_line(p+Vector2(-3,6),p+Vector2(3,-6),Color(tone,0.7-j*0.17),2,true)
+func label(p: Vector2,s: String,pt: int,ink: Color,w: float,a := UI.LEFT,heading := false) -> void:
+	var face := UI.Face.body()
+	if heading: face = glass.english if edit.english else UI.Face.legend(s)
+	elif pt>=27: face = UI.Face.display()
+	if heading and edit.english: s = s.to_upper()
+	draw_string(face,p.round(),s,a,w,UI.L.fitted(face,s,w,pt),glass.fade(ink))
+
+func field(i: int) -> String:
+	return wording(FIELDS[i] if i<BIND else ACTIONS[i-BIND])
+
+func reading(i: int) -> String:
+	match i:
+		0: return wording("settings_english")
+		1: return wording("settings_fullscreen" if edit.fullscreen else ("settings_in_page" if web else "settings_windowed"))
+		2:
+			var res: Vector2i = Prefs.SIZES[edit.resolution]
+			return wording("settings_native") if edit.native_resolution(web) else "%d × %d"%[res.x,res.y]
+		3: return wording("settings_reduced" if edit.steady else "settings_full")
+		GRAPHICS: return wording("settings_performance" if edit.economy else "settings_full_detail")
+		CAPTIONS,ASSISTANT: return audio_option(i,edit)
+	if i>=BIND:
+		return wording("settings_press_a_key") if capture.action==i-BIND else Prefs.caption(edit.keys[i-BIND],edit.english)
+	return wording("settings_off") if silent(i) else "%d%%"%edit.levels[i-MASTER]
 
 func _draw() -> void:
 	if not edit: return
-	shell.c = self
-	UI.sky(self,size)
-	draw_set_transform(origin)
-	var panel := Rect2(210,96,1500,900)
-	UI.console(self,panel,126,GOLD)
-	var emblem := Vector2(317,173)
-	draw_arc(emblem,36,0.42,TAU-0.42,48,ICE,1.6,true)
-	for j in 12:
-		var d := Vector2.from_angle(j*TAU/12)
-		draw_line(emblem+38*d,emblem+(46 if j%3==0 else 42)*d,Color(ICE,0.65),2,true)
-	UI.sliders(self,emblem,MINT)
-	label(Vector2(390,191),Lex.line("menu_settings",edit.english),52,WHITE)
-	label(Vector2(1196,183),Lex.legend("logotype"),22,DIM,440,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(960,262),Vector2(960,821),UI.LINE,1.6)
-	UI.flare(self,Vector2(960,540),9,ICE)
-	section(Vector2(295,277),Lex.line("settings_display",edit.english),900,ICE)
-	section(Vector2(295,575),Lex.line("settings_audio",edit.english),900,ICE)
-	section(Vector2(1036,277),Lex.line("settings_controls",edit.english),1634,GOLD)
-	var res: Vector2i = Prefs.SIZES[edit.resolution]
-	var values := [Lex.line("settings_english",edit.english),Lex.line("settings_fullscreen",edit.english) if edit.fullscreen else Lex.line("settings_windowed",edit.english),
-		Lex.line("settings_native",edit.english) if edit.fullscreen else "%d × %d"%[res.x,res.y],Lex.line("settings_reduced",edit.english) if edit.steady else Lex.line("settings_full",edit.english),
-		Lex.line("settings_performance",edit.english) if edit.economy else Lex.line("settings_full_detail",edit.english)]
-	if web and not edit.fullscreen: values[1] = Lex.line("settings_in_page",edit.english)
+	glass.screen()
+	label(Vector2(103,103),wording("menu_settings"),53,WHITE,568.,UI.LEFT,true)
+	for i: int in [0,MASTER,BIND]:
+		var p := rect(i).position+Vector2(17.,-15.)
+		var id := "settings_display" if i==0 else ("settings_audio" if i==MASTER else "settings_controls")
+		label(p,wording(id),29,ICE,310.,UI.LEFT,true)
+		for n in 2:
+			var tip := p+Vector2(-25.+7.*n,1.)
+			glass.line(tip,tip+Vector2(6,-18),Color(ICE,.55+.4*n),2.1)
+	glass.alpha = glass.reveal(.045)
+	_instrument()
 	for i in RESET:
 		if web and i==2: continue
-		var b := rect(i)
-		var p := b.position
-		var lit := focus==i
-		var active := i>=BIND and capture.action==i-BIND
-		var tone := GOLD if active else MINT
-		UI.row(self,b,tone,active,lit)
-		var disabled := i==2 and edit.fullscreen
-		var name := Lex.line(FIELDS[i] if i<BIND else ACTIONS[i-BIND],edit.english)
-		var mid_y := b.size.y*.5
-		label(p+Vector2(18,mid_y+8),name,23,Color("607b91") if disabled else (WHITE if lit else DIM),163 if i>=MASTER and i<=VOICE else 270)
-		if i<MASTER or i in [CAPTIONS,ASSISTANT]:
-			if not disabled:
-				for side: int in [-1,1]:
-					var mid := p+Vector2(438+side*152,mid_y)
-					draw_polyline(PackedVector2Array([mid+Vector2(-side*7,-8),mid,mid+Vector2(-side*7,8)]),MINT if lit else DIM,2.2,true)
-			var value: String = values[i] if i<MASTER else audio_option(i,edit)
-			label(p+Vector2(312,mid_y+8),value,24,Color("607b91") if disabled else (MINT if lit else WHITE),252,HORIZONTAL_ALIGNMENT_CENTER)
-		elif i<BIND:
-			var muted := (i==MASTER and edit.muted) or (i==MUSIC and edit.music_off)
-			var ink := GOLD if muted else (DIM if edit.muted else MINT)
-			var amount: int = edit.levels[i-MASTER]
-			var track := knob(i)
-			var a := track.position+Vector2(0,mid_y)
-			var f := a+Vector2(track.size.x*amount/100,0)
-			draw_line(a,a+Vector2(track.size.x,0),Color("354961"),5,true)
-			draw_line(a,f,Color(ink,0.8),4,true)
-			for j in 11:
-				var tick := a+Vector2(j*track.size.x/10,0)
-				draw_line(tick-Vector2(0,7),tick+Vector2(0,7),Color(ink,0.46 if tick.x<=f.x else 0.16),1.4,true)
-			UI.glow(self,f,Vector2(23,23),Color(ink,0.46))
-			UI.flare(self,f,12,ink)
-			label(p+Vector2(522,mid_y+8),Lex.line("settings_off",edit.english) if muted else "%d%%"%amount,22,ink,84,HORIZONTAL_ALIGNMENT_RIGHT)
-		else:
-			var cap := Rect2(p+Vector2(374,8),Vector2(222,43))
-			shell.key(cap,tone,active,lit)
-			var caption := Lex.line("settings_press_a_key",edit.english) if active else Prefs.caption(edit.keys[i-BIND],edit.english)
-			label(cap.position+Vector2(33,28),caption,22,tone if lit else WHITE,cap.size.x-53,HORIZONTAL_ALIGNMENT_CENTER)
-	draw_line(Vector2(282,852),Vector2(1636,852),UI.LINE,1.5)
+		glass.alpha = glass.reveal(.009*(i if i<BIND else i-BIND))
+		_control(i)
+	glass.alpha = glass.reveal(.09)
 	for i in range(RESET,APPLY+1):
 		var b := rect(i)
-		var name: String = [Lex.line("settings_defaults",edit.english),Lex.line("relay_console_cancel",edit.english),Lex.line("settings_apply",edit.english)][i-RESET]
-		shell.command(b,name,i==APPLY,focus==i,DIM)
-	var hint := error
-	if hint=="" and capture.action>=0:
-		hint = Lex.line("settings_listening",edit.english)
-	if hint=="" and focus==GRAPHICS: hint = Lex.line("settings_lighter_scenery_and_effects_all_warnings",edit.english)
-	if hint=="" and focus in [VOICE,CAPTIONS]: hint = Lex.line("settings_voice_hint",edit.english)
-	if hint=="" and focus==MASTER: hint = Lex.line("settings_click_master_to_mute_or_restore",edit.english)
-	if hint=="" and focus==MUSIC: hint = Lex.line("settings_click_music_to_toggle_the_score",edit.english)
-	label(Vector2(549,923),hint,20,GOLD if error!="" else DIM,550,HORIZONTAL_ALIGNMENT_CENTER)
+		var lit := focus==i
+		var p := b.get_center()
+		var msg := wording(["settings_defaults","relay_console_cancel","settings_apply"][i-RESET])
+		if i==APPLY:
+			var tip := p+Vector2(94.,0.)
+			glass.arrow(tip,WHITE if lit else ICE)
+			glass.arc(tip,32.,-.9,3.95,ICE if lit else Color(ICE,.66),1.8)
+			glass.spark(tip+Vector2.from_angle(3.95)*32.,ICE,.85)
+			if lit: glass.halo(tip,69,69,Color(ICE,.25))
+			label(p+Vector2(-143.,12.),msg,35,WHITE,182.,UI.RIGHT,true)
+		else:
+			var tip := p-Vector2(b.size.x*.5-21.,0.)
+			if i==CANCEL:
+				glass.arrow(tip,ICE if lit else DIM,-1.)
+			else:
+				glass.arc(tip,13.,-1.4,3.81,DIM if not lit else ICE,2.)
+				glass.trace(tip,[Vector2(-11,-1),Vector2(-10,-9),Vector2(-2,-9)],ICE,2.)
+			label(tip+Vector2(35.,9.),msg,26,WHITE if lit else UI.PALE,b.size.x-57.)
+			if lit: glass.beam(tip+Vector2(32,25),b.end-Vector2(0,16),1.7,ICE,Color(ICE,0.))
+	if not error.is_empty(): label(Vector2(362,974),error,22,GOLD,872.,UI.MID)
+	glass.alpha = 1.
 	draw_set_transform(Vector2.ZERO)
+
+func _control(i: int) -> void:
+	var b := rect(i)
+	var base := b.position+Vector2(0.,b.size.y*.5)
+	var lit := focus==i
+	var off := i==2 and edit.native_resolution(web)
+	var active := i>=BIND and capture.action==i-BIND
+	var tone := GOLD if active else ICE
+	var c := Color(UI.SOFT,.55) if off else (WHITE if lit else UI.PALE)
+	var marker := base+Vector2(b.size.x-12. if i<BIND else 13.,0.)
+	if lit:
+		var direction := Vector2.LEFT if i<BIND else Vector2.RIGHT
+		glass.beam(marker,marker+direction*560.,b.size.y*.87,Color(tone,.123),Color(tone,0.))
+		glass.beam(marker+Vector2(0.,22.),marker+Vector2(0.,22.)+direction*529.,1.45,Color(tone,.76),Color(tone,0.))
+		glass.spark(marker,tone,.91)
+		var ray := (marker-DIAL).normalized()
+		glass.beam(marker-11.*direction,DIAL+ray*235.,1.5,Color(tone,.72),Color(tone,.04))
+	elif i>=BIND:
+		glass.arc(marker,4.4,0.,TAU,Color(ICE,.67))
+	if i>=BIND:
+		label(base+Vector2(42,9),field(i),26,c,316.)
+		label(base+Vector2(364,9),reading(i),26,tone if lit else WHITE,229.,UI.RIGHT)
+		return
+	var gain := i>=MASTER and i<=VOICE
+	label(base+Vector2(16,9),field(i),25,c,166. if gain else 262.)
+	if not gain:
+		if not off:
+			for side: int in [-1,1]:
+				var pivot := base+Vector2(429+side*139,0)
+				glass.trace(pivot,[Vector2(-side*6,-7),Vector2.ZERO,Vector2(-side*6,7)],ICE if lit else UI.SOFT,2.)
+		label(base+Vector2(305.,9.),reading(i),25,tone if lit else c,248.,UI.MID)
+		return
+	var muted := (i==MASTER and edit.muted) or (i==MUSIC and edit.music_off)
+	var ink := GOLD if muted else (UI.SOFT if edit.muted else ICE)
+	var amount: int = edit.levels[i-MASTER]
+	var track := knob(i)
+	var a := track.get_center()-Vector2(track.size.x*.5,0.)
+	for k in 40:
+		var p := a+Vector2(k*track.size.x/40.,7.)
+		glass.line(p,p+Vector2(2.,-14.),ink if k*2.5<amount and not muted else Color(ICE,.19),3.4)
+	if lit: glass.spark(a+Vector2(track.size.x*amount*.01,0.),ink,.74)
+	label(base+Vector2(512.,8.),wording("settings_off") if muted else "%d%%"%amount,23,ink,72.,UI.RIGHT)
+
+func _instrument() -> void:
+	var i := selected
+	var listening := capture.action>=0
+	var tone := GOLD if listening else ICE
+	var gain := i>=MASTER and i<=VOICE
+	var p := DIAL
+	var rot := -.63+.068*glass.time+.17*(1.-pulse)
+	glass.sight(p,226.,tone,rot)
+	var show_ship := i>=BIND or i in [3,GRAPHICS,ASSISTANT]
+	model.visible = show_ship
+	if show_ship:
+		var bank := .68 if i==BIND+1 else (.31 if i in [BIND,BIND+2] else 0.)
+		var fold := .77 if i==BIND+1 else .14
+		model.position = origin+p-Vector2(0,36.)
+		model.scale = Vector2.ONE*2.57
+		model.rotation = bank if edit.steady else bank+.086*sin(glass.time*.8)-.28*(1.-pulse)
+		model.modulate = Color(WHITE,glass.alpha)
+		model.overdrive = i==BIND+3
+		model.material.set_shader_parameter("focus",.41+.59*pulse)
+		model.set_preview(glass.time,fold+.11*sin(glass.time*1.4))
+	if gain:
+		_volume_lens(i)
+	else:
+		if i==0:
+			var globe := p-Vector2(0,40)
+			glass.arc(globe,103,0.,TAU,ICE,1.7)
+			for j in 8:
+				var angle := fposmod(glass.time*.18+j*PI*.125,PI)
+				var path := PackedVector2Array()
+				for k in 51:
+					var a := k*PI/50.
+					path.append(globe+Vector2(cos(angle)*sin(a),cos(a)).rotated(.33)*103.)
+				draw_polyline(path,glass.fade(ICE,.32),1.45,true)
+			for j in range(-2,3):
+				var half := Vector2.RIGHT.rotated(.33)*sqrt(10609.-j*j*900.)
+				var center := globe+Vector2.DOWN.rotated(.33)*j*30.
+				glass.line(center-half,center+half,Color(ICE,.38))
+		elif i in [1,2,CAPTIONS]:
+			for x: int in [-1,1]:
+				for y: int in [-1,1]:
+					var corner := p+Vector2(x*140,y*78-39)
+					glass.trace(corner,[Vector2(-x*43,0),Vector2.ZERO,Vector2(0,-y*25)],ICE,2.3)
+			if i==CAPTIONS:
+				glass.seal(p-Vector2(0,40),"receipt",WHITE)
+			else:
+				var resolution := Vector2i(get_window().size) if edit.native_resolution(web) else Prefs.SIZES[edit.resolution] as Vector2i
+				glass.num(p-Vector2(125,25),"%d × %d"%[resolution.x,resolution.y],38,250.,WHITE,UI.MID)
+		var value := wording("settings_listening") if listening else reading(i)
+		label(p+Vector2(-174,139),value,33,GOLD if listening else WHITE,348.,UI.MID)
+	label(p+Vector2(-279,316),field(i),35,WHITE,558.,UI.MID,true)
+
+func _volume_lens(i: int) -> void:
+	var reading_now := _gain(i) if edit.steady else needle
+	var v := START+SPAN*reading_now
+	var muted := silent(i)
+	var hue := GOLD if muted else ICE
+	glass.arc(DIAL,192.,START,START+SPAN,Color(hue,.2),5.)
+	glass.arc(DIAL,192.,START,v,hue,3.7)
+	glass.arc(DIAL,184.,maxf(START,v-.42),v,Color(hue,.23),8.)
+	for j in 101:
+		var n := Vector2.from_angle(START+j*SPAN/100.)
+		glass.line(DIAL+n*201.,DIAL+n*(215. if j%10==0 else 207.),WHITE if j*.01<=reading_now else Color(hue,.34))
+	var tip := DIAL+Vector2.from_angle(v)*192.
+	glass.spark(tip,WHITE,1.3)
+	if muted:
+		label(DIAL+Vector2(-154,2),wording("settings_off"),52,GOLD,308.,UI.MID,true)
+	else:
+		glass.num(DIAL+Vector2(-136,2),str(edit.levels[i-MASTER]),104,272.,WHITE,UI.MID)
+		glass.num(DIAL+Vector2(94,1),"%",29,45.,ICE)
+	var phase := glass.time*2.6
+	for lane in 3:
+		var wave := PackedVector2Array()
+		for j in 145:
+			var k := j/144.
+			var a := phase+.26*lane
+			var h := sin(k*PI)*reading_now*(20.*sin(24.*k+a)+13.*cos(39.*k-a)+6.*sin(58.*k+2.*a))
+			wave.append(DIAL+Vector2((k-.5)*294.,63.+h))
+		draw_polyline(wave,glass.fade(hue,.93-lane*.34),1.5,true)
+	var bus := Lex.legend(["master","music","effects","voice"][i-MASTER])
+	glass.num(DIAL+Vector2(-91.,169.),bus,19,182.,UI.PALE,UI.MID)

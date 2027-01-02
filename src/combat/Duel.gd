@@ -100,7 +100,7 @@ func ignition(load_state: HeatLoad, at: Vector2, axis: Vector2) -> bool:
 	if not load_state.feed(style.now):
 		style.effect.emit("heat%d"%load_state.times.size(),at,axis)
 		return false
-	style.add(Msg.pilot_flow_trail_burst,220)
+	style.record(Msg.pilot_flow_trail_burst)
 	style.effect.emit("nova",at,axis)
 	return true
 
@@ -672,7 +672,7 @@ func _graze(ship: Model, start: Vector2, motion: Vector2) -> void:
 		near.grazed = true
 		style.last_graze = style.now
 		style.grazes += 1
-		style.add(Msg.duel_graze,65)
+		style.record(Msg.duel_graze)
 		style.effect.emit("graze",graze_pos,near.velocity.normalized())
 		ship.refuel(3)
 		power(2)

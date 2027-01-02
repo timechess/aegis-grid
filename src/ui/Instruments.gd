@@ -9,8 +9,6 @@ const L := preload("res://src/ui/FlightText.gd")
 
 const Chart := preload("StarChart.gd")
 const Sortie := preload("SortieArt.gd")
-const Report := preload("SortieReport.gd")
-var report := Report.new()
 const Type := preload("bridge/Type.gd")
 const Dial := preload("DefenseDial.gd")
 const Model := preload("res://src/flight/FlightModel.gd")
@@ -27,6 +25,7 @@ const AQUA := Color("60f1d0")
 const SOFT := Color("95b5d0")
 const INK := Color("0a1526")
 var rail := preload("FlightRail.gd").new()
+var projection := preload("port/Glass.gd").new()
 var practice := preload("res://src/training/PracticeReadout.gd").new()
 var lab: Node2D
 var cutout := ShaderMaterial.new()
@@ -34,6 +33,7 @@ var seal := preload("res://src/render/bosses/Heraldry.gd").new()
 
 func _ready() -> void:
 	rail.c = self
+	projection.c = self
 	font.base_font = preload("res://assets/fonts/Dock.otf")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cutout.shader = preload("res://assets/shaders/HudClearance.gdshader")
@@ -89,7 +89,7 @@ func _draw() -> void:
 	if lab.menu or lab.demo or lab.lesson>=3 or lab.halted: return
 	if lab.duel_mode and lab.duel.finished:
 		if lab.campaign and (lab.campaign.cooperative or lab.campaign.survival or lab.campaign.rush): return
-		if lab.feedback.finish_delay<=0: _debrief(lab.duel)
+		if lab.feedback.finish_delay<=0 and not (lab.flow and (lab.flow.clearance.visible or lab.flow.bound_for_port())): _debrief(lab.duel)
 		return
 	if lab.sector and lab.sector.boss and lab.sector.boss.transition>0 and lab.sector.boss.phase_field:
 		_phase_matte(lab.sector.boss)
@@ -102,10 +102,6 @@ func _draw() -> void:
 	rail.drive(size.x,speed,s.tune.speed/s.tune.boost_speed,s.reversing,s.burst>0,fade)
 	rail.flush()
 	_engraved(Vector2(size.x-337,46),"%d"%roundi(s.vel.length()),30,jet,73,HORIZONTAL_ALIGNMENT_RIGHT)
-	if lab.training:
-		var hints := Msg.instruments_t_loadout_targets_r_retry if lab.sector else Msg.instruments_t_loadout_c_clear_stats_r
-		var zone := Rect2(35,size.y-78,381,75)
-		_text(Vector2(48,size.y-42),hints,19,Color(SOFT,visibility_for(zone,true)),359)
 
 const BADGES := preload("res://src/render/FactionBadges.gd").BADGES
 const COLORS := preload("EffectText.gd").ACCENT
@@ -179,8 +175,7 @@ func _boss(d: Duel) -> void:
 	if lab.campaign and lab.campaign.rush:
 		var rush: Variant = lab.campaign.rush
 		mode = L.msg("instruments_practice") if rush.practice else L.msg("instruments_round")%rush.circuit()+"  %d/7"%(rush.position()+1)
-	elif lab.campaign and lab.campaign.survival: mode = L.msg("instruments_expedition")%(plan.id+plan.endless)
-	elif plan.endless: mode = L.msg("build_panel_endless")%plan.endless
+	elif lab.campaign and lab.campaign.survival: mode = L.msg("instruments_expedition")%(plan.id+plan.expedition_offset)
 	elif plan.enhanced: mode = Msg.instruments_finale
 	# Keep labels at one fixed baseline. Only dim the hardware when the
 	# boss flies behind it, without moving the playfield or the reticle.
@@ -255,14 +250,11 @@ func _phase_passage(boss: DuelSector.Boss) -> void:
 	var midnight := boss is ClockBoss and last
 	var tint := VIOLET if midnight else boss.color
 	var arc_count := 12 if midnight else (6 if last else 4)
-	var warning := boss.next_warning(lab.sector.zones)
-	var time_left := maxf(0.0,(warning.windup-warning.age)/60.0)
 	var title := ("Ⅲ    " if last else "Ⅱ    ")+L.t(boss.title())
 	var mark := Color(tint,a)
 	var rise := 0.0 if lab.steady else 16.0*(1-smoothstep(0,24,z.age))
 	_engraved(Vector2(x-188,46-rise),title,39,Color(WHITE,a),376,HORIZONTAL_ALIGNMENT_CENTER)
-	# Tick from right to left when the clock reverses. The label clears
-	# before the next skill and stays outside the navigable centre.
+	# Tick from right to left when the clock reverses.
 	var step := 120.0/arc_count
 	for sign_: int in [-1,1]:
 		var side := Vector2.RIGHT*sign_
@@ -276,14 +268,6 @@ func _phase_passage(boss: DuelSector.Boss) -> void:
 			var h := Vector2.DOWN*(4+7*lit)
 			draw_line(q-h,q+h,Color(tint,a*(0.23+0.77*lit)),2.7,true)
 		Chart.flare(self,end,8,mark)
-	var hint := L.t(boss.phase_hint)
-	if z.age>=z.windup:
-		hint = L.t(boss.phase_call)
-	elif time_left>0:
-		hint += "     %.1f s"%(ceilf(time_left*10)/10.0)
-	var safe := boss.clear_of(warning,lab.sector.zones,lab.ship.pos)
-	var ink := AQUA if safe else GOLD
-	_engraved(Vector2(x-338,80),hint,23,Color(ink,a),676,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _arrival(key: String,title: String,hue: Color,f: float,enhanced: bool) -> void:
 	var a := smoothstep(0.0,0.13,f)*(1-smoothstep(0.75,1.0,f))
@@ -318,9 +302,79 @@ func _drill_label() -> String:
 	var i: int = Hints.Drills.ROSTER.find("".join(lab.sector.waves))
 	return L.fmt(Msg.instruments_drill,[Hints.Drills.NAMES[i]])
 
+# Only the last stand or the end of the voyage reaches this display.
+# The small nodes and four annuli follow the actual campaign itinerary.
+func _terminus(won: bool) -> void:
+	var p := size*.5
+	var tone := projection.GOLD if won else projection.RED
+	var caption := Msg.pilot_flow_voyage_complete if won else Msg.instruments_defense_breached
+	var notice := ""
+	if won:
+		notice = lab.flow.session.warning()
+		if lab.campaign.difficulty!=CampaignText.Voyage.HARD: notice = Msg.trial_hard_only
+	elif not lab.campaign.uses_defense():
+		caption = Msg.instruments_no_rescues_left
+	# Keep the arena at the horizon, outside the route's reading plane.
+	draw_rect(Rect2(Vector2.ZERO,size),Color("020a14",.54))
+	var shade := Color("030f1c",.94)
+	var clear := Color(shade,0.)
+	projection.beam(p-Vector2(0,421),p-Vector2(0,102),size.x,clear,shade)
+	projection.beam(p-Vector2(0,102),p+Vector2(0,101),size.x,shade,shade)
+	projection.beam(p+Vector2(0,101),p+Vector2(0,388),size.x,shade,clear)
+	projection.halo(p-Vector2(0,135),1117,574,Color("14436b",.44))
+	var crest := p-Vector2(0,267)
+	projection.halo(crest,835.,289.,Color(tone,.105))
+	Sortie.insignia(self,crest,tone,not won)
+	projection.title(p+Vector2(-650,-102),caption,78,1300.,WHITE,projection.MID)
+	var mission := L.fmt(Msg.instruments_wave,[lab.stage_id,CampaignText.title(lab.sector.voyage)])
+	projection.write(p+Vector2(-550,-43),mission,27,1100.,projection.PALE,projection.MID)
+	var last: int = CampaignText.Voyage.BOSS[-1]
+	var prev := Vector2.ZERO
+	for wave in range(1,last+1):
+		var x := 2.*(wave-1)/(last-1)-1.
+		var at := p+Vector2(418.*x,21.-23.*x*x)
+		var current: bool = wave==lab.stage_id
+		var reached: bool = wave<=lab.stage_id
+		var boss := wave in CampaignText.Voyage.BOSS
+		var ink := tone if won or current else projection.ICE
+		if not reached: ink = Color(SOFT,.32)
+		if wave>1:
+			var u := prev.direction_to(at)*13.
+			projection.line(prev+u,at-u,Color(ink,.57 if reached else .19),1.55)
+		if boss or current: projection.arc(at,10.,0.,TAU,ink,1.8)
+		if current:
+			projection.arc(at,15.,0.,TAU,Color(ink,.38),1.55)
+			projection.spark(at,ink,1.95)
+		else: projection.dot(at,4.2 if reached else 3.,ink)
+		prev = at
+	if notice: projection.write(p+Vector2(-560,76),notice,23,1120.,tone,projection.MID)
+
+func _drill_result(d: Duel) -> void:
+	var p := size*.5
+	var won := d.armor>0
+	var tone := projection.ICE if won else projection.RED
+	var caption := Msg.instruments_drill_complete if won else Msg.instruments_ship_lost
+	var exercise := _drill_label() if lab.sector else Msg.drill_book_pulse_target
+	draw_rect(Rect2(Vector2.ZERO,size),Color("020713b8"))
+	projection.halo(p,1032.,591.,Color("051428f4"))
+	projection.write(p-Vector2(331,209),exercise,27,662.,tone,projection.MID)
+	projection.title(p-Vector2(478,98),caption,72,956.,WHITE,projection.MID)
+	var line := p-Vector2(0,54)
+	for side: int in [-1,1]:
+		projection.beam(line,line+Vector2(side*503.,0),1.7,tone,Color(tone,0.))
+	projection.spark(line,tone,1.15)
+	projection.num(p+Vector2(-117,32),"%.1f s"%(lab.tick/60.),42,234.,WHITE,projection.MID)
+	var hits := L.msg("practice_readout_hits_hits_taken")%[lab.hits,d.taken]
+	var turns := L.msg("instruments_grazes_drifts")%[d.style.grazes,lab.ship.drift_count]
+	projection.write(p+Vector2(-541,27),hits,23,404.,projection.PALE,projection.RIGHT)
+	projection.write(p+Vector2(137,27),turns,23,404.,projection.PALE)
+
 func _debrief(d: Duel) -> void:
-	if lab.campaign and lab.campaign.endless and (not lab.campaign.uses_defense() or not lab.campaign.defense):
-		_scoreboard(lab.campaign.ledger)
+	if lab.training:
+		_drill_result(d)
+		return
+	if lab.campaign:
+		_terminus(d.armor>0)
 		return
 	var status := L.msg("practice_readout_hits_hits_taken")%[lab.hits,d.taken]
 	var b: DuelSector.Boss = lab.sector.boss if lab.sector else null
@@ -328,61 +382,30 @@ func _debrief(d: Duel) -> void:
 	var cx := size.x/2
 	var cy := size.y/2
 	var x := cx-487
-	var cleared: bool = won and lab.campaign!=null and lab.stage_id==15
-	var tint := (Sortie.GOLD if cleared else Sortie.TEAL) if won else Sortie.RED
-	var grade := L.fmt(Msg.instruments_best_rank,[d.style.GRADES[d.style.peak],d.style.best])
+	var tint := Sortie.TEAL if won else Sortie.RED
 	var title := Msg.instruments_target_down
 	if lab.sector: title = Msg.pilot_flow_boss_defeated if b else Msg.pilot_flow_wave_clear
-	if lab.campaign and lab.stage_id==15: title = Msg.pilot_flow_voyage_complete
-	if lab.training and lab.sector: title = Msg.instruments_drill_complete
-	var defending: bool = lab.campaign!=null and lab.campaign.uses_defense()
-	if not won:
-		title = Msg.instruments_no_rescues_left if lab.campaign and not lab.campaign.rescues else Msg.instruments_ship_lost
-		if defending:
-			title = Msg.instruments_time_expired if lab.campaign.timed_out else Msg.instruments_ship_lost
-			if not lab.campaign.defense: title = Msg.instruments_defense_breached
+	if not won: title = Msg.instruments_ship_lost
 	var mission := Msg.instruments_duel
 	if lab.sector: mission = L.fmt(Msg.instruments_wave,[lab.stage_id,CampaignText.title(lab.sector.voyage)])
-	if lab.campaign and lab.campaign.endless: mission = L.msg("instruments_endless_wave")%lab.sector.voyage.endless
-	if lab.training and lab.sector: mission = _drill_label()
 	if b: mission += L.fmt(Msg.instruments_phase,[b.phase,b.title()])
 	var summary := L.msg("instruments_wave_s")%(lab.tick/60.0)
 	if b: summary = L.msg("instruments_boss_s")%(b.time/60.0)
-	var growth := Report.shown(lab.campaign,won)
-	var header := cy-96 if growth else cy
-	Sortie.report(self,tint,-364 if growth else -268,not won,358 if growth else 258)
-	_text(Vector2(x,header-153),mission,24,b.color.lerp(WHITE,0.28) if b else SOFT,655)
-	_text(Vector2(x+665,header-153),grade,23,Chart.GOLD,309,HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(x,header-72),title,54,tint,422)
-	if lab.campaign:
-		var logbook: DuelSector.Journal = lab.campaign.ledger
-		if won: summary = L.fmt(Msg.instruments_wave_pts,[logbook.last_award(),Msg.instruments_clear if lab.stage_id==15 else Msg.effect_text_total,logbook.score])
-		else: summary = L.msg("instruments_total_pts")%logbook.score
-	_text(Vector2(x+431,header-72),summary,31,WHITE,543,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(x,header-47),Vector2(x+974,header-47),Color(SOFT,0.28),1.5)
-	draw_line(Vector2(x,header-47),Vector2(x+128,header-47),tint,2.5,true)
-	if growth:
-		var reset: bool = not won and (not defending or lab.campaign.defense==0)
-		report.paint(self,lab.campaign,reset)
-		cy += 122
+	Sortie.report(self,tint,-268,not won,258)
+	_text(Vector2(x,cy-153),mission,24,b.color.lerp(WHITE,0.28) if b else SOFT,655)
+	_text(Vector2(x,cy-72),title,54,tint,422)
+	_text(Vector2(x+431,cy-72),summary,31,WHITE,543,HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(x,cy-47),Vector2(x+974,cy-47),Color(SOFT,0.28),1.5)
+	draw_line(Vector2(x,cy-47),Vector2(x+128,cy-47),tint,2.5,true)
 	_text(Vector2(x,cy+1),status,22,WHITE)
 	var detail := L.msg("instruments_grazes_drifts")%[d.style.grazes,lab.ship.drift_count]
 	if b: detail = L.msg("instruments_interrupts")%b.breaks+detail
 	_text(Vector2(x+360,cy+1),detail,22,SOFT,614,HORIZONTAL_ALIGNMENT_RIGHT)
 	var message := ""
 	if not won:
-		if defending and lab.campaign.last_loss==0:
-			message = CampaignText.reserve(lab.campaign)
-		elif defending:
-			message = L.msg("instruments_defense")%[lab.campaign.defense+lab.campaign.last_loss,lab.campaign.last_loss,lab.campaign.defense]
-		elif b and not b.call.is_empty(): message = L.t(b.call)+"    /    "+Hints.boss_hint(b)
+		if b and not b.call.is_empty(): message = L.t(b.call)+"    /    "+Hints.boss_hint(b)
 		elif lab.sector: message = Hints.describe(lab.sector)
 		else: message = Msg.instruments_dash_through_a_sharp_turn_to
-	elif lab.campaign:
-		if lab.stage_id==15: message = Msg.instruments_endless_keep_current_armor_and_shields
-		elif lab.campaign.burden.required(lab.stage_id):
-			message = L.msg("instruments_burden_reward_tier_module_and_credits")%L.ROMAN[lab.campaign.burden.TIER[lab.stage_id]]
-		else: message = L.msg("instruments_next")+L.t(CampaignText.stage_name(lab.campaign,lab.stage_id+1))
 	else: message = L.msg("instruments_armor_shields")%[ceilf(d.armor),ceilf(d.shield)]
 	if message.is_empty(): return
 	var pt := 23
@@ -450,9 +473,8 @@ func _duel(d: Duel) -> void:
 		_boss(d)
 	elif lab.sector:
 		var title := _drill_label() if lab.training else L.fmt("%02d    %s",[lab.stage_id,CampaignText.title(lab.sector.voyage)])
-		var n: int = lab.sector.voyage.endless
+		var n: int = lab.sector.voyage.expedition_offset
 		if lab.campaign and lab.campaign.survival: title = L.msg("instruments_expedition")%(lab.stage_id+n)
-		elif n>0: title = L.msg("instruments_endless")%n
 		var batches: int = lab.sector.waves.size()
 		var alpha := visibility_for(Rect2(cx-253,0,506,74),true)
 		rail.wave(cx,lab.sector.objective_ratio(),batches,lab.sector.wave,alpha)
@@ -515,24 +537,3 @@ func _duel(d: Duel) -> void:
 			if lab.sector.battle<300:
 				draw_line(origin+Vector2(0,13),origin+Vector2(48*(1.0-lab.sector.battle/300.0),13),Color(VIOLET,power_alpha),1.6,true)
 	else: _center(clock_y-9,Msg.instruments_overdrive_off,22,Color(SOFT,power_alpha))
-
-
-func _scoreboard(logbook: DuelSector.Journal) -> void:
-	var pos := size/2-Vector2(540,332)
-	Sortie.report(self,Sortie.GOLD,-366)
-	_text(pos+Vector2(48,70),L.msg("instruments_endless_wave")%logbook.extra_wave,26,GOLD)
-	_text(pos+Vector2(48,139),Msg.instruments_run_over,54,WHITE)
-	_text(pos+Vector2(48,136),L.msg("instruments_total_endless")%[logbook.score,logbook.score-logbook.campaign_score],29,GOLD,981,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(pos+Vector2(48,175),pos+Vector2(1030,175),Color(SOFT,0.36),2)
-	var fields := [
-		[Msg.instruments_bosses,"%d"%logbook.bosses,"%d"%logbook.extra_bosses],
-		[Msg.instruments_damage_dealt,"%d"%logbook.dealt,"%d"%logbook.extra_dealt],
-		[Msg.instruments_damage_taken,"%.1f"%logbook.taken,"%.1f"%logbook.extra_taken]]
-	for i in 3:
-		var x := pos+Vector2(48+334*i,0)
-		draw_line(x+Vector2(0,175),x+Vector2(78,175),Sortie.GOLD,2.4,true)
-		if i>0: draw_line(x+Vector2(-31,209),x+Vector2(-31,355),Color(SOFT,0.20),1.5,true)
-		_text(x+Vector2(0,226),fields[i][0],24,SOFT)
-		var pt := 45 if fields[i][1].length()<=10 else 34
-		_text(x+Vector2(0,295),fields[i][1],pt,WHITE,292)
-		_text(x+Vector2(0,349),L.msg("instruments_endless_2")+fields[i][2],22,Sortie.TEAL,292)

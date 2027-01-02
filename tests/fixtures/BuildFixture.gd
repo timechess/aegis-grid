@@ -43,6 +43,25 @@ static func loadout(index: int, faction: int, setting := -1) -> Run:
 	run.leave()
 	return run
 
+# Use the same wave-15 receipt and archive codec as a real victory.
+const Archive := preload("res://src/persistence/VoyageArchive.gd")
+
+static func victory(faction := 1, kind := Run.Mode.STANDARD) -> Dictionary:
+	var run := loadout(0,faction,3)
+	run.run_id = "clear-%d-%d"%[kind,faction]
+	run.mode = kind
+	run.strategy = Run.Strategy.CROSS
+	run.slots[8] = run.card(7,true)
+	run.slots[10] = run.card(29,false)
+	run.rebuild()
+	var saved := Archive.new()
+	saved.mode = kind
+	saved.record_clear(run,{"finished":true,"armor":run.p.armor,"voyage":run.voyage})
+	return saved.records[0]
+
+static func trial_fit() -> Dictionary:
+	return Archive.new().trial_build(victory())
+
 # Tests that start directly in port skip the opening strategy screen.
 static func first_port(lab: Node) -> void:
 	var run := Run.new()

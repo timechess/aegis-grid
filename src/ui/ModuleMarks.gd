@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Shared by the dock, the handbook and the tactical displays. Shapes are
-# authored on a 100-unit square. Empty space is transparent at every scale.
+# Shared by the dock, the handbook and the tactical displays. The drawing
+# routines get the intended physical size before rasterization.
 const Glyphs := preload("ModuleGlyphs.gd")
 const SIZES := [32,40,48,56,64,80,96,112,144,176,224,288,384]
 const ARCHIVE_SIZES := [144,176,224,288,384]
@@ -99,22 +99,27 @@ static func load_archive_icon(n: int, size: int) -> Image:
 
 static func raster(n: int, size: int, frame := false) -> Image:
 	var img := Image.new()
-	var faceted := not frame and Glyphs.FIGURES[n] is Dictionary
-	var source := bezel(n) if frame else svg(n,size<=64)
-	var units := Glyphs.Plates.SIZE if faceted else 100.0
-	var samples := 4.0 if faceted and size<=96 else 2.0
+	var drawing := not frame and Glyphs.FIGURES[n] is Callable
+	var source := bezel(n) if frame else svg(n,size)
+	var units := Glyphs.Plates.SIZE if drawing else 100.0
+	var samples := 4.0 if drawing and size<=96 else 2.0
 	var err := img.load_svg_from_string(source,size*samples/units)
 	assert(err==OK,"Invalid mark for module %d"%n)
 	img.fix_alpha_edges()
-	img.resize(size,size,Image.INTERPOLATE_LANCZOS)
+	# Avoid ringing in the transparent gap between the metal and the tier trim.
+	var compact := not frame and size<=64
+	img.resize(size,size,Image.INTERPOLATE_TRILINEAR if drawing or compact else Image.INTERPOLATE_LANCZOS)
 	return img
 
 static func ramp(id: String, a: String, b: String) -> String:
 	var highlight := '<stop offset="0.37" stop-color="#e3eff6"/><stop offset="0.43" stop-color="#c9dce8"/>' if id=="silver" else ""
 	return '<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="38" y1="8" x2="62" y2="92"><stop offset="0" stop-color="#%s"/>%s<stop offset="1" stop-color="#%s"/></linearGradient>'%[id,a,highlight,b]
 
-static func svg(n: int, small := false) -> String:
-	if Glyphs.FIGURES[n] is Dictionary: return Glyphs.Plates.svg(Glyphs.FIGURES[n],small)
+static func svg(n: int, size := 128) -> String:
+	if Glyphs.FIGURES[n] is Callable:
+		var pen := Glyphs.Plates.Pen.new(size)
+		Glyphs.FIGURES[n].call(pen)
+		return pen.svg()
 	var inks: Array = Glyphs.FIGURES[n][0]
 	var defs := ramp("silver","f5fbff","a3bbcb")+ramp("steel","abc6d7","617f94")
 	defs += ramp("signal",inks[0],inks[1])
@@ -125,11 +130,4 @@ static func cut(d: String, finish := "silver") -> String:
 
 static func symbol(n: int) -> String:
 	var g: Array = Glyphs.FIGURES[n]
-	if n==1:
-		# Six paired teeth. One pair records the most recent salvo.
-		var ring := ""
-		for i in 6:
-			var ink := "signal" if i==0 else ("steel" if i in [2,3] else "silver")
-			ring += '<g transform="rotate(%d 50 50)">'%(i*60)+cut(g[1],ink)+'</g>'
-		return ring+cut(g[3],"signal")
 	return cut(g[1])+cut(g[2],"steel")+cut(g[3],"signal")

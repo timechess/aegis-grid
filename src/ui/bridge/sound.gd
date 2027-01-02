@@ -21,7 +21,8 @@ func _ready() -> void:
 func play(key:String,volume:=0.,pitch:=1.) -> void:
 	if muted or pool.is_empty():return
 	var cooldown:float={"step":.071,"down":.057,"tune":.069,"slide":.165,"scan":.12,"lock":.081,"iris":.18}.get(key,.035)
-	if clock-float(recent.get(key,-100))<cooldown:return
+	var gap:=clock-float(recent.get(key,-100))
+	if gap>=0. and gap<cooldown:return
 	recent[key]=clock
 	if key in ["step","tune","scan","down"]:
 		pitch*=[1.0,1.032,.974,1.013,.982][serial%5]

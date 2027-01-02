@@ -9,7 +9,8 @@ const INFO := Files.SKILLS
 const LABELS := ["enemy_class_regular","elite","boss"]
 const SECTIONS := [Stats.NORMAL,Stats.ELITE,"KJDOARY"]
 const COUNTER := Files.COUNTER
-# Opaque footprint in portrait space, including the orbiting parts over
+# Portraits are measured after ROTATE. Apply only the additional drift
+# to the centre. These bounds include the orbiting parts over
 # one idle cycle. Frame the artwork independently of its collision radius.
 const FOOTPRINT := {
 	"S":Rect2(-44,-48,95,104), "C":Rect2(-63,-37,126,105), "B":Rect2(-57,-65,117,121),

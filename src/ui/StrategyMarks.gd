@@ -3,9 +3,9 @@ extends RefCounted
 # Command pennants have a bar, a dovetail and a flat two-ink stencil.
 # Tier rails belong to modules, bare silhouettes to faction badges.
 const S := preload("res://src/build/Strategies.gd")
-const INK := ["84ebe0","ffce80","c7b6ff"]
-const CLOTH := ["155761","784626","453778"]
-const SHADOW := ["0d303d","402522","271f4a"]
+const INK := ["6be6f5","dcb767","b2c4d6"]
+const CLOTH := ["2b3647","2b3647","2b3647"]
+const SHADOW := ["121721","121721","121721"]
 const FIGURES := [
 	[],
 	# Additional practice, rotation, repeat departure, inspection
@@ -21,21 +21,21 @@ const FIGURES := [
 	# Joint fire, focal point, requisition, substitution
 	["M43 64 V32 L50 20 57 32 V64 Z M24 62 L16 37 21 26 30 34 37 62 Z M63 62 L70 34 79 26 84 37 76 62 Z","M27 67 H39 L40 74 H30 Z M43 68 H57 V76 H43 Z M61 67 H73 L70 74 H60 Z"],
 	["M18 25 H40 V33 H26 V44 H18 Z M82 25 V44 H74 V33 H60 V25 Z M18 71 V52 H26 V63 H40 V71 Z M82 71 H60 V63 H74 V52 H82 Z","M50 25 L56 41 72 48 56 54 50 71 44 54 28 48 44 41 Z"],
-	["M16 26 H29 L35 48 H68 L76 34 H83 L73 57 H38 L40 61 H73 V67 H32 L23 33 H16 Z M40 68 A5 5 0 1 1 39.9 68 Z M64 68 A5 5 0 1 1 63.9 68 Z","M47 19 H57 V31 H67 L52 45 37 31 H47 Z"],
+	["M16 28 L24 20 H37 V28 H27 L24 31 V50 L32 58 V66 L16 54 Z M84 28 L76 20 H63 V28 H73 L76 31 V50 L68 58 V66 L84 54 Z M32 58 H68 V77 H32 Z M40 64 V71 H60 V64 Z","M45 18 H55 V37 H67 L50 54 33 37 H45 Z"],
 	["M18 28 H47 V22 L62 33 47 45 V38 H18 Z M82 69 H53 V76 L38 64 53 53 V59 H82 Z","M72 25 L82 39 72 53 62 39 Z M28 45 L38 59 28 73 18 59 Z"],
 	# Remote cable, listening, graduation, copies
 	["M17 28 H27 V20 H34 V28 H41 V20 H48 V28 H51 V40 Q51 52 39 53 V59 Q39 66 47 66 H58 Q65 66 65 59 V53 H74 V61 Q74 75 58 75 H46 Q30 75 30 61 V53 Q17 51 17 40 Z","M57 25 H82 V44 L76 50 H63 L57 44 Z M62 31 V38 H67 V31 Z M72 31 V38 H77 V31 Z"],
-	["M54 21 Q79 21 79 44 Q79 56 67 61 Q61 64 60 69 Q57 78 46 76 Q35 74 34 64 L42 60 Q44 69 48 68 Q52 68 53 62 Q55 57 62 53 Q70 49 70 42 Q70 29 55 29 Q42 29 42 43 H33 Q33 21 54 21 Z","M48 45 Q48 35 57 35 Q66 36 64 44 Q63 48 51 54 L47 49 56 43 Z M24 28 L29 33 Q19 41 28 49 L23 55 Q8 41 24 28 Z"],
-	["M14 38 L50 22 86 38 50 54 Z M29 50 L50 59 71 50 V64 Q50 79 29 64 Z","M77 44 L83 41 V60 L86 69 H74 L77 60 Z M45 38 L50 35 55 38 50 41 Z"],
+	["M19 33 L29 25 42 41 36 47 Z M81 33 L71 25 58 41 64 47 Z M36 57 H64 L70 67 H30 Z M45 33 H55 V61 H45 Z","M38 20 H62 V27 H38 Z M31 72 H69 V78 H31 Z M21 45 H31 V54 H21 Z M69 45 H79 V54 H69 Z"],
+	["M20 25 H34 V32 H27 V66 H34 V73 H20 Z M80 25 H66 V32 H73 V66 H66 V73 H80 Z M32 31 L50 20 68 31 V40 L50 29 32 40 Z M32 59 L50 70 68 59 V68 L50 79 32 68 Z","M30 49 L37 43 46 52 62 36 69 43 46 66 Z"],
 	["M18 23 H56 L62 29 H25 V61 H18 Z M31 34 H67 L79 46 V75 H31 Z M39 42 V67 H71 V49 H64 V42 Z","M43 48 H61 V54 H43 Z M43 58 H66 V63 H43 Z"],
 	# Turret, screen
 	["M22 67 H79 V75 H22 Z M28 62 V50 Q29 34 45 34 L60 45 Q67 50 67 62 Z M51 34 L72 20 81 31 62 43 Z","M35 52 A7 7 0 1 0 49 52 A7 7 0 1 0 35 52 Z M68 47 L81 43 V51 L70 54 Z"],
-	["M46 21 H54 V27 Q78 30 83 53 Q72 47 62 53 Q50 47 38 53 Q28 47 17 53 Q22 30 46 27 Z M27 42 Q34 34 43 33 L37 42 Z","M46 55 H54 V67 Q53 78 41 76 Q31 75 31 64 H39 Q39 70 43 69 Q46 69 46 65 Z M66 54 L69 60 76 63 69 66 66 73 63 66 56 63 63 60 Z"],
+	["M18 31 L50 19 82 31 V47 L69 65 50 79 31 65 18 47 Z M26 37 V44 L36 60 50 70 64 60 74 44 V37 L50 28 Z","M46 36 H54 V45 H65 V53 H54 V63 H46 V53 H35 V45 H46 Z"],
 	# Furnace, salvage, delivery, analysis, forecast, prism
 	["M15 49 H85 L78 58 H73 L65 75 H35 L27 58 H22 Z M35 58 L40 68 H60 L65 58 Z","M29 44 Q23 33 37 26 Q35 35 42 36 Q41 25 52 17 Q54 30 62 32 L66 24 Q78 38 69 44 Z"],
 	["M28 22 H57 V32 H47 V41 L38 51 31 44 37 37 V32 H28 Z M17 53 H27 Q27 64 38 64 Q50 64 50 53 H60 Q60 74 38 74 Q17 74 17 53 Z","M63 28 A15 15 0 1 0 63 58 A15 15 0 1 0 63 28 Z M63 34 L69 43 63 52 57 43 Z"],
 	["M32 23 H68 L79 36 H45 L40 40 H21 Z M23 41 H40 V68 H23 Z M45 41 H55 Q42 55 55 68 H45 Z","M67 39 A18 18 0 1 0 67 75 A18 18 0 1 0 67 39 Z M64 45 V59 L73 65 77 60 70 56 V45 Z"],
-	["M27 21 H63 V29 H56 V40 L74 64 Q80 75 67 75 H23 Q11 75 17 64 L35 40 V29 H27 Z M42 29 V43 L25 67 H66 L49 43 V29 Z","M32 63 L40 51 47 54 53 51 60 63 Z M68 27 A6 6 0 1 0 68 39 A6 6 0 1 0 68 27 Z M76 45 A4 4 0 1 0 76 53 A4 4 0 1 0 76 45 Z"],
+	["M20 24 H36 V31 H27 V65 H36 V72 H20 Z M80 24 H64 V31 H73 V65 H64 V72 H80 Z M36 20 H64 V28 H36 Z M36 68 H64 V76 H36 Z M35 35 H42 V61 H35 Z M58 35 H65 V61 H58 Z","M50 29 L58 48 50 67 42 48 Z M10 44 H31 V52 H10 Z M69 44 H90 V52 H69 Z"],
 	["M61 17 L68 30 84 33 73 44 75 60 61 53 47 60 49 44 38 33 54 30 Z","M14 54 L40 39 45 46 19 62 Z M20 69 L43 53 41 63 28 76 Z M37 75 L61 58 70 62 51 75 Z"],
 	["M50 20 L70 56 60 52 50 36 35 63 H56 L69 71 H20 Z","M11 44 H37 L33 52 H11 Z M45 49 L56 42 83 28 V37 L61 47 H84 V55 H60 L83 64 V73 L56 60 Z"]
 ]
@@ -116,3 +116,21 @@ static func paint(canvas: Control, id: int, center: Vector2, side: float, tint :
 	var key := Vector3i(id,step,clampi(frame,0,3))
 	if not cache.has(key): cache[key] = ImageTexture.create_from_image(raster(id,step,key.z))
 	canvas.draw_texture_rect(cache[key],Rect2(center-Vector2.ONE*side/2.0,Vector2.ONE*side),false,tint)
+
+# The bridge projects only the two original strokes from the command mark.
+# Keep these separate from the draped pennants used in port.
+static var stencils := {}
+
+static func seal(id: int) -> Texture2D:
+	if not stencils.has(id):
+		var paths: Array = FIGURES[id]
+		var vector := ('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">'
+			+'<path d="%s" fill="#ffffff" fill-rule="evenodd"/>'%paths[0]
+			+'<path d="%s" fill="#%s" fill-rule="evenodd"/></svg>'%[paths[1],INK[family(id)]])
+		var img := Image.new()
+		var res := img.load_svg_from_string(vector,2.56)
+		assert(res==OK)
+		img.fix_alpha_edges()
+		img.generate_mipmaps()
+		stencils[id] = ImageTexture.create_from_image(img)
+	return stencils[id]

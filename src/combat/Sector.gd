@@ -122,16 +122,15 @@ func wing_salvos() -> bool:
 
 static func arena_scale(plan: Voyage) -> float:
 	if not plan: return 1.
-	# Endless waves share stage 15. Enlarge only on a fresh launch after
+	# Later expedition waves share stage 15. Enlarge only on a fresh launch after
 	# a boss, not between live batches. Cap the zoom for bullet visibility.
-	if plan.endless>0: return 1.40+.05*mini(plan.cleared,2)
+	if plan.expedition_offset>0: return 1.40+.05*mini(plan.cleared,2)
 	return float(ZOOM.get(plan.id,1.))
 
 func setup(plan: Voyage, campaign := false) -> void:
 	# Standalone encounters and drills supply their own starting positions.
 	formations = campaign
 	voyage = plan
-	style.scoring = not plan.cooperative
 	single_hull = false
 	level = plan.id
 	_install_wave()
@@ -143,7 +142,6 @@ func _install_wave() -> void:
 	health = total_hull
 	left = health
 	wave = -1
-	if voyage.endless: ledger.extra_wave = voyage.endless
 	_next()
 
 # Spawned parts always inherit the actual caster, even if another
@@ -207,7 +205,7 @@ func deploy(k: String, pos: Vector2, index: int) -> Unit:
 func _next() -> void:
 	wave += 1
 	batch_id += 1
-	intro = 52 if voyage.endless and voyage.boss_key=="" else 72
+	intro = 52 if voyage.expedition_offset and voyage.boss_key=="" else 72
 	battle = 0
 	boss = null
 	mirror = false
@@ -257,20 +255,6 @@ func _next() -> void:
 	old_sentry = sentry
 	shot = units[0].attack
 
-# Each endless wave is a fresh composition in the same running duel. Never
-# reset player resources, timers, cooldowns or the accumulated combat record.
-func next_endless() -> void:
-	var next := Voyage.new(15,fleet_rng,"",null,voyage.endless+1,ledger.extra_bosses,{},voyage.difficulty,voyage.mode)
-	next.bonus_hull = voyage.bonus_hull
-	next.bonus_damage = voyage.bonus_damage
-	next.received = voyage.received
-	next.score_rate = voyage.score_rate
-	next.total = 0
-	for group in next.groups: next.total += next.strength(group)
-	voyage = next
-	if mods: mods.r.voyage = voyage
-	_install_wave()
-
 # Wave groups contain the actual ship roster, not detachable parts or
 # summoned hazards. Include squads that have not yet entered the field.
 func outstanding() -> int:
@@ -287,7 +271,7 @@ func escorts() -> int:
 	return count
 
 func reinforce(ship: Model) -> void:
-	if not voyage.endless or not boss or boss.core.hp<=0: return
+	if not voyage.expedition_offset or not boss or boss.core.hp<=0: return
 	if boss.transition>0: return
 	reinforcement -= 1
 	if reinforcement==60:
@@ -669,7 +653,7 @@ func disrupt(u: Unit, ticks: int) -> void:
 	u.exposed = ticks
 	u.disruption = ticks
 	u.ray = 0
-	style.add(Msg.sector_interrupt,80)
+	style.record(Msg.sector_interrupt)
 	style.effect.emit("sever",u.p,u.face)
 	power(4)
 
@@ -933,7 +917,7 @@ func hurt(amount: float, kind: int, direction: Vector2) -> bool:
 	var old := shield
 	var old_armor := armor
 	var success := super.hurt(amount,kind,direction)
-	if success: ledger.loss(old+old_armor-shield-armor,voyage!=null and voyage.endless>0)
+	if success: ledger.loss(old+old_armor-shield-armor)
 	if audit and success:
 		audit.row.enemy_shield += maxf(0,old-shield)
 		audit.row.enemy_armor += maxf(0,old_armor-armor)
@@ -988,16 +972,15 @@ func _destroy(u: Unit,derived: bool) -> void:
 		if weaver.load>=2: disrupt(weaver,110)
 	if boss and u.owner==boss.core: boss.destroyed(self,u)
 	if boss and u==boss.core:
-		ledger.record_boss(voyage!=null and voyage.endless>0)
+		ledger.bosses += 1
 		incoming.clear()
 		mirror = false
 		zones.clear()
 		active.clear()
 		sentry = u.p
-		# Snapshot the living joints before endless withdrawal clears them.
+		# Snapshot the living joints before escort withdrawal clears them.
 		style.effect.emit("collapse",u.p,u.face)
-		if voyage and voyage.endless:
-			if voyage.mode!=Voyage.Mode.SURVIVAL: ledger.award(voyage)
+		if voyage and voyage.expedition_offset:
 			# Escorts withdraw. No kills, damage credit or death triggers.
 			for escort in units:
 				if escort!=u:
@@ -1040,7 +1023,7 @@ func apply_damage(u: Unit, amount: int, derived := false, source := -1) -> void:
 		u.hp -= actual
 		lead.hp -= actual
 		if source>=0:
-			ledger.damage(actual,false)
+			ledger.damage(actual)
 			dealt[source] += actual
 		if u.hp<=0: kill(u,derived)
 		if lead.hp<=0: kill(lead,derived)
@@ -1052,7 +1035,7 @@ func apply_damage(u: Unit, amount: int, derived := false, source := -1) -> void:
 		secondary_break = previous
 	else:
 		u.hp -= amount
-		if source>=0: ledger.damage(mini(start,amount),voyage!=null and voyage.endless>0)
+		if source>=0: ledger.damage(mini(start,amount))
 		if u.hp<=0: kill(u,derived)
 	if source>=0:
 		var actual := clampi(start-u.hp+shared_damage+(boss.part_total if boss else 0)-pending,0,amount)
@@ -1350,15 +1333,11 @@ func resolve(ship: Model, start: Vector2, trail_contact := Callable()) -> void:
 		_retire_destroyed()
 		if health==left and armor>0 and not finished and not relay and not relief and (not stream or stream.remaining()==0):
 			if left>0: _next()
-			elif voyage and not boss:
-				if voyage.endless and voyage.mode!=Voyage.Mode.SURVIVAL: next_endless()
-				# A living solo pilot cancels fire on the last batch just as on transfer.
-				elif not voyage.cooperative: active.clear()
+			elif voyage and not boss and not voyage.cooperative:
+				active.clear()
 	# Parent resolves projectiles, shields and final result. Fleet hulls are handled above.
 	if audit: audit.start = start
 	super.resolve(ship,start,trail_contact)
-	if voyage and not voyage.cooperative and not voyage.endless and finished and armor>0 and voyage.mode in [Voyage.Mode.STANDARD,Voyage.Mode.AUTO]:
-		ledger.award(voyage)
 
 func _apply_contact(amount: float, source: int, normal: Vector2, victim: Threat) -> void:
 	var before := taken

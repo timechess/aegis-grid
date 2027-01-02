@@ -25,9 +25,9 @@ func vouchers() -> void:
 	check(not r.transfer(8,1) and r.at(8)==121,"invalid target keeps the certificate")
 	r.leave()
 	r.enter()
-	check(r.tags(8)==[P.ETCH] and r.transfer_targets(8)==[0],"badge survives the next port")
+	check(r.tags(8).is_empty() and r.slots[8].badge==P.ETCH and r.transfer_targets(8)==[0],"badge survives the next port")
 	r = Save.restore(Save.capture(r,"dock"))
-	check(r and r.transfer_targets(8)==[0] and r.tags(8)==[P.ETCH],"badge survives a checkpoint")
+	check(r and r.transfer_targets(8)==[0] and r.tags(8).is_empty() and r.slots[8].badge==P.ETCH,"badge survives a checkpoint")
 	check(r.transfer(8,0) and r.belongs(0,P.ETCH) and not r.at(8),"spend the selected certificate")
 	r.replace_offer(1,28)
 	r.buy(1)
@@ -60,11 +60,29 @@ func vouchers() -> void:
 	r.enter()
 	check(r.waiting.size()==2 and not r.expiring_rewards(),"tokens survive departure while queued")
 	r.exchange(8,1)
-	check(r.at(8)==121 and r.tags(8)==[badge],"queued badge retained")
+	check(r.at(8)==121 and r.tags(8).is_empty() and r.slots[8].badge==badge,"queued badge retained")
 	r.exchange(8,2)
 	check(r.at(8)==121 and not r.at(2),"tokens cannot be equipped")
 	r.sell(9)
 	check(r.at(9)==28 and r.waiting.is_empty(),"queued recast enters the next free slot")
+
+func neutral_hold() -> void:
+	var r := dock([42,59,1,0,0,0,0,0,42,59,28])
+	var baseline := dock([0,0,1])
+	check(r.p.pieces==baseline.p.pieces and r.has(42) and r.has(59),"neither fitting nor storing a consumable contributes pieces")
+	r.reward(121,false,P.ETCH)
+	check(r.transfer_targets(11)==[2] and not r.add_badge(0,P.ETCH) and not r.transfer(11,1),"a grant cannot affiliate consumables")
+	check(r.at(11)==121 and r.transfer(11,2) and P.ETCH in r.tags(2),"the certificate is only spent on a real target")
+	check(not r.trade_input(8) and not r.trade_input(9),"a cradle needs a printed protocol on its source")
+	# Pending rewards inside an existing voyage also obey the new rules.
+	r = dock()
+	r.tier = 2
+	r.pending.append({"type":0,"choices":[42],"left":1})
+	var resumed := Save.restore(Save.capture(r,"dock"))
+	check(resumed!=null and resumed.pending.size()==1 and resumed.pending.front().choices.size()==3,"refresh a saved discovery")
+	if resumed and not resumed.pending.is_empty():
+		for id: int in resumed.pending.front().choices:
+			check(not Run.DATA[id].tags.is_empty() and Run.DATA[id].tier==3,"resume only offers affiliated modules")
 
 func consumables() -> void:
 	var ids := []
@@ -302,6 +320,7 @@ func _ready() -> void:
 	start_lab()
 	vouchers()
 	consumables()
+	neutral_hold()
 	revised_growth()
 	revised_strategies()
 	frozen_trade()

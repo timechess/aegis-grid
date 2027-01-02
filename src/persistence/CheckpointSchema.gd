@@ -7,16 +7,13 @@ const Plan := preload("res://src/campaign/Voyage.gd")
 # Save archives keep their versioned histories. Only in-progress voyages
 # created under the current module and strategy rules can be continued.
 const RULESET := 3
-const STOPS := ["opening","dock","battle","won","rescue","draft","fitting","overtime","reward","breach"]
+const STOPS := ["opening","dock","battle","won","rescue","draft","reward","breach"]
 const PORT := Run.PORT_STATE
 const FACTIONS := ["pieces","layers","lock_layers","promoted","honor_mask","funds","free","pay_this_wave"] + P.MODIFIERS
-const CONTRACT := ["choices","history","hull","power","received","score_rate","next_funds"]
-const LOGBOOK := ["bosses","dealt","taken","extra_bosses","extra_dealt","extra_taken",
-	"extra_wave","awards","score","campaign_score"]
-const RECEIPT := {"wave":TYPE_INT,"endless":TYPE_INT,"boss":TYPE_STRING,
-	"base":TYPE_FLOAT,"rate":TYPE_FLOAT,"points":TYPE_INT}
+const CONTRACT := ["choices","history","hull","power","received","next_funds"]
+const LOGBOOK := ["bosses","dealt","taken"]
 const FORMATION := ["groups","hull_scale","hit_scale","bonus_hull","bonus_damage","received",
-	"score_rate","total","id","boss_key","enhanced","endless","cleared","elite_chance"]
+	"total","id","boss_key","enhanced","expedition_offset","cleared","elite_chance"]
 
 # Derive the expected types from the same fields that the codec restores.
 # Build this once, without touching any running voyage or its RNG.
@@ -36,6 +33,32 @@ static func _init_types() -> void:
 static func _valid_rng(pair: Variant) -> bool:
 	return pair is Array and pair.size()==2 and pair[0] is int and pair[1] is int
 
+# Both the picker and the independent trial save pass through this gate.
+# Historical reports can still be read even if a retired module cannot fly.
+static func valid_trial_build(fit: Dictionary) -> bool:
+	if fit.has("difficulty") and not is_same(fit.difficulty,Plan.HARD): return false
+	if fit.get("source") is not String or fit.source.is_empty(): return false
+	if fit.get("mode") not in [Plan.Mode.STANDARD,Plan.Mode.AUTO]: return false
+	if fit.get("date") is not String or fit.get("team") is not bool: return false
+	if fit.get("slots") is not Array or fit.slots.size()!=8: return false
+	if fit.get("cargo") is not Array or fit.cargo.size()!=10: return false
+	if not _valid_slots(fit.slots+fit.cargo): return false
+	if fit.get("strategy") is not int or (fit.strategy!=Run.Strategy.NONE and not Run.Strategy.valid(fit.strategy)): return false
+	if fit.get("frame") is not int or fit.frame<0 or fit.frame>3: return false
+	if fit.get("flipped") is not bool or fit.get("temporary") is not Array: return false
+	for socket: Variant in fit.temporary:
+		if socket is not int or socket<0 or socket>=8 or fit.slots[socket].is_empty(): return false
+	if fit.get("bans") is not Array: return false
+	for tag: Variant in fit.bans:
+		if not _valid_badge(tag): return false
+	if fit.get("honor_mask") is not int or fit.honor_mask<0 or fit.honor_mask>0x3f: return false
+	for key: String in ["layers","pieces"]:
+		if fit.get(key) is not PackedInt32Array or fit[key].size()!=P.NAMES.size(): return false
+		var cap := P.LAYER_CAP if key=="layers" else 18
+		for count: int in fit[key]:
+			if count<0 or count>cap: return false
+	return true
+
 # The opener is saved after the shuffle. Later checkpoints are taken on a
 # kill, before the next draw, including the shuffle at a round boundary.
 static func _rush_valid(d: Dictionary) -> bool:
@@ -47,14 +70,23 @@ static func _rush_valid(d: Dictionary) -> bool:
 	for key: String in bosses:
 		if not d.order.has(key): return false
 	if d.losses.size()!=(0 if d.cleared==0 else 1+(d.cleared-1)%bosses.size()): return false
+	var armor := P.ARMOR
+	var shield := P.SHIELD
+	if d.has("loadout"):
+		if d.loadout is not Dictionary or not valid_trial_build(d.loadout): return false
+		var model := Run.new()
+		Run.BossRush.new().prepare_ship(model,d.loadout)
+		armor = model.p.armor
+		shield = model.p.shield
 	for loss: Variant in d.losses:
-		if loss is not float or not is_finite(loss) or loss<0 or loss>100: return false
+		if loss is not float or not is_finite(loss) or loss<0 or loss>armor: return false
 	if not _valid_rng(d.get("fleet")): return false
 	if d.get("transition") is not Dictionary: return false
 	var state: Dictionary = d.transition
 	if d.cleared==0: return state.is_empty()
-	if state.has("motion") or state.has("effects") or state.get("protection") is not int: return false
-	return _valid_resources(state) and state.armor>0 and state.armor<=P.ARMOR and state.shield>=0 and state.shield<=P.SHIELD
+	if state.is_empty() or state.has("motion") or state.get("protection") is not int: return false
+	if state.has("effects") and not d.has("loadout"): return false
+	return _valid_transition(state) and state.armor>0 and state.armor<=armor and state.shield>=0 and state.shield<=shield
 
 static func _valid_resources(state: Dictionary) -> bool:
 	for flag: String in ["locked","sustaining"]:
@@ -134,13 +166,6 @@ static func _valid_snapshot(data: Variant, berth: bool) -> bool:
 	if data.get("free") is not int or not _valid_pool(data.get("pool")) or data.get("progress") is not Dictionary: return false
 	return not data.has("slots") or _valid_slots(data.slots)
 
-const CONTROLS := {
-	"guns":preload("res://src/build/FireControl.gd").SAVE,
-	"heat":preload("res://src/build/HeatDrive.gd").SAVE,
-	"hull":preload("res://src/build/HullControl.gd").SAVE,
-	"terminal":preload("res://src/build/TerminalControl.gd").SAVE
-}
-
 static func _valid_transition(state: Variant) -> bool:
 	if state is not Dictionary: return false
 	if state.is_empty(): return true
@@ -148,18 +173,7 @@ static func _valid_transition(state: Variant) -> bool:
 	if state.has("effects"):
 		var effects: Variant = state.effects
 		if effects is not Dictionary or effects.get("cool") is not Dictionary or effects.get("flight") is not Dictionary or effects.get("age") is not int: return false
-	if not state.has("motion"): return true
-	if state.motion is not Dictionary or not state.motion.has_all(Run.MOTION) or state.get("protection") is not int: return false
-	if state.get("style") is not Dictionary or not state.style.has_all(Run.STYLE): return false
-	if not state.has("mods"): return true
-	if state.mods is not Dictionary or not state.mods.has_all(Run.EFFECTS): return false
-	if state.get("flight") is not Dictionary: return false
-	for key: String in Run.TRIGGERS:
-		if key!="deferred" and not state.flight.has(key): return false
-	for key: String in CONTROLS:
-		if key=="terminal" and not state.has(key): continue
-		if state.get(key) is not Dictionary or not state[key].has_all(CONTROLS[key]): return false
-	return true
+	return not state.has("motion")
 
 static func _valid_plan(plan: Variant, wave: int) -> bool:
 	if plan is not Dictionary: return false
@@ -187,7 +201,7 @@ static func _valid_mode(d: Dictionary, survival: bool) -> bool:
 		if d.stop=="rescue" or d.rescues!=0: return false
 	if d.stop=="breach" and (survival or not d.has("defense")): return false
 	# A loss in the last campaign battle must restore the very same shop.
-	if not survival and not d.endless and d.wave==15 and d.stop in ["battle","breach"] and d.berth.is_empty(): return false
+	if not survival and d.wave==15 and d.stop in ["battle","breach"] and d.berth.is_empty(): return false
 	# Standard saves from the former five-level menu are converted on load.
 	var ceiling := 4 if not auto and not survival else Plan.max_level(d.mode)
 	if d.get("difficulty") is not int or d.difficulty<Plan.EASY or d.difficulty>ceiling: return false
@@ -228,28 +242,21 @@ static func _valid_market(d: Dictionary) -> bool:
 
 static func _valid_contract(entry: Variant) -> bool:
 	if entry is not Dictionary: return false
-	for key: String in ["id","wave","kind","grade","percent","funds","score","tag"]:
+	for key: String in ["id","wave","kind","grade","percent","funds","tag"]:
 		if entry.get(key) is not int: return false
 	if entry.kind not in [0,1,2] or entry.grade not in [0,1,2]: return false
-	if entry.has("endless"):
-		return entry.endless is int and entry.endless>0 and entry.wave==15 and entry.get("layers") is int
+	if entry.has("endless"): return false
 	if entry.wave not in Plan.Ordeals.TIER or not Run.DATA.has(entry.id): return false
 	return entry.id!=Run.TRANSFER or _valid_badge(entry.tag)
 
 static func _valid_history(d: Dictionary) -> bool:
 	if not Fields.matches(d.get("burden"),_types.burden) or not Fields.matches(d.get("ledger"),_types.ledger): return false
-	for award: Variant in d.ledger.awards:
-		if not Fields.matches(award,RECEIPT): return false
-		if award.wave<1 or award.wave>=Plan.NAMES.size() or award.endless<0: return false
-		if award.boss!="" and award.boss not in Plan.Stats.BOSSES: return false
-		if award.base<=0 or award.rate<=0 or award.points<=0: return false
 	for entry: Variant in d.burden.history:
 		if not _valid_contract(entry): return false
 	if d.burden.choices.is_empty(): return true
 	if d.wave==0 or d.burden.choices.size()!=3: return false
 	for entry: Variant in d.burden.choices:
-		if not _valid_contract(entry) or entry.wave!=d.wave or entry.has("endless")!=d.endless: return false
-		if d.endless and entry.endless!=d.plan.endless: return false
+		if not _valid_contract(entry) or entry.wave!=d.wave: return false
 	return true
 
 static func valid(d: Dictionary) -> bool:
@@ -262,16 +269,14 @@ static func valid(d: Dictionary) -> bool:
 	if not _valid_rng(d.get("fleet")) or not _valid_rng(d.get("stock")): return false
 	if not _valid_pacts(d.get("p")) or not _valid_slots(d.slots) or not _valid_plan(d.get("plan"),d.wave): return false
 	if not _valid_snapshot(d.get("before"),false) or not _valid_snapshot(d.get("berth"),true): return false
-	if not _valid_transition(d.transition) or not _valid_history(d): return false
+	if d.get("endless",false) or d.get("fitting",false) or not _valid_history(d): return false
 	var survival: bool = d.get("mode",Plan.Mode.STANDARD)==Plan.Mode.SURVIVAL
 	if not _valid_mode(d,survival) or not _valid_market(d): return false
 	if d.stop=="opening": return d.wave==0
 	if d.wave==0 or d.schedule.size()!=Plan.BOSS.size(): return false
 	for key: Variant in d.schedule:
 		if key not in Plan.Stats.BOSSES: return false
-	if d.stop in ["battle","rescue"] and not d.endless and d.before.is_empty(): return false
+	if d.stop in ["battle","rescue"] and d.before.is_empty(): return false
 	if d.stop=="rescue" and (not d.rescues or (not survival and d.berth.is_empty())): return false
-	if (d.stop in ["fitting","overtime"] or (d.stop=="won" and d.wave==15)) and d.transition.is_empty(): return false
-	if d.stop=="overtime" and (not d.endless or d.burden.choices.size()!=3): return false
-	if d.endless and d.stop not in ["battle","breach","overtime"]: return false
+	if not survival and d.plan.expedition_offset!=0: return false
 	return true

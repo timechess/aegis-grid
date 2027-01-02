@@ -112,7 +112,7 @@ func open_run() -> void:
 	lab.campaign.fleet_rng.seed = 94650
 	key(KEY_ENTER)
 	check(f.bans.selecting and not lab.campaign.strategy and not f.dock.visible,"strategy precedes the first dock")
-	key(KEY_RIGHT)
+	key(KEY_DOWN) # The second strategy is below the first on the active track.
 	key(KEY_ENTER)
 	check(lab.campaign.strategy==2 and f.dock.visible,"choosing a strategy opens the first dock")
 	var dock := f.dock
@@ -135,7 +135,7 @@ func open_run() -> void:
 	run = lab.campaign
 	check(run.strategy==2 and run.frozen and run.slots==gear and run.p.funds==funds and run.offers==shelf,"no duplicate purchases, reroll or income")
 	dock.execute("launch")
-	check(f.bridge.departing,"the first launch still plays after resuming at the port")
+	check(not f.bridge.departing and lab.sector and not dock.visible,"resuming at port launches directly into the saved plan")
 	Console.key(lab,KEY_SPACE)
 	var stage := lab.sector
 	var group := stage.voyage.groups[0]
@@ -155,7 +155,7 @@ func open_run() -> void:
 	for name: String in V.Stats.BOSSES: check(not profile.seen.has(name),"boss draw is not a sighting")
 	stage.armor = 1
 	stage.shield = 0
-	run.ledger.damage(24680,false)
+	run.ledger.damage(24680)
 	run.p.layers[0] = 777
 	stage.kill(stage.units[0])
 	await close_checks()
@@ -164,7 +164,6 @@ func open_run() -> void:
 
 func clear_sector() -> void:
 	var d := lab.sector
-	var v := d.voyage
 	for i in d.waves.size():
 		preload("res://tests/fixtures/BuildFixture.gd").land_batch(d,lab.ship)
 		preload("res://tests/fixtures/BuildFixture.gd").clear_stream(d)
@@ -173,7 +172,40 @@ func clear_sector() -> void:
 		for u in d.units:
 			if d._main(u): d.kill(u)
 		lab.advance(Z,X,false,Z)
-		if v.endless>0 and d.voyage!=v: break
+
+# Resume a real saved finale in a second, full library. A pilot who closed
+# during the clear cue must not be asked to resolve it in the trial picker.
+func interrupted_clear() -> void:
+	const Build := preload("res://tests/fixtures/BuildFixture.gd")
+	var f := lab.flow
+	var original := f.session
+	var pending := Archive.Checkpoint.capture(lab.campaign,"won")
+	f.title()
+	var alt := preload("res://src/app/CampaignSession.gd").new()
+	f.session = alt
+	alt.flow = f
+	for i in Archive.TRIAL_CAPACITY:
+		var row := Build.victory(i%6,Run.Mode.AUTO)
+		row.run_id = "prior-"+str(i)
+		alt.profile(Run.Mode.AUTO).records.append(row)
+	alt.collect_trial_builds()
+	var store := alt.profile(Run.Mode.RUSH)
+	var prior := store.trial_slots.duplicate()
+	alt.archive.records = profile.records.duplicate(true)
+	alt.archive.progress = pending.duplicate(true)
+	alt.collect_trial_builds()
+	check(alt.incoming_trial.is_empty() and not f.clearance.visible,"loading a profile does not replay a decision")
+	alt.resume()
+	check(f.clearance.visible and f.clearance.resuming and not f.bridge.visible and not f.dock.visible,"resume the pending wave-15 decision before opening the port")
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	check(not f.clearance.visible and f.bridge.visible and not f.dock.visible and alt.archive.progress.is_empty() and store.trial_slots==prior,"declining closes the voyage and retains the library")
+	f.title()
+	alt.archive.progress = pending.duplicate(true)
+	alt.resume()
+	check(f.bridge.visible and not f.clearance.visible and alt.archive.progress.is_empty(),"a resolved victory cannot open a second decision")
+	f.title()
+	f.session = original
 
 func resume_and_finish() -> void:
 	var f := lab.flow
@@ -190,8 +222,6 @@ func resume_and_finish() -> void:
 	check(lab.stage_id==1 and lab.duel.armor>1 and lab.duel.shield>0 and lab.tick==0,"health and timers restored to wave opening")
 	check(lab.campaign.slots==start.slots and lab.campaign.voyage.groups==start.plan.groups and lab.duel.health==start.plan.total,"identical loadout and fresh hostiles")
 	check(lab.campaign.ledger.dealt==0 and lab.campaign.p.layers[0]!=777,"no partial damage or stack credit")
-	var total := 0
-	var multiplier := 1.0
 	for wave in range(1,16):
 		var dock := f.dock
 		if wave>1:
@@ -200,22 +230,21 @@ func resume_and_finish() -> void:
 			dock.execute("launch")
 		var id := lab.campaign.run_id
 		var d := lab.sector
-		check(is_equal_approx(d.voyage.score_rate,multiplier),"independent score multiplier")
 		clear_sector()
-		total += roundi(100.0*V.HULL_CURVE[wave]*V.HIT_CURVE[wave]*multiplier)
-		check(d.finished and profile.progress.stop=="won" and d.ledger.score==total and d.ledger.awards.size()==wave,"one award per wave %d"%wave)
+		check(d.finished,"cleared wave %d"%wave)
+		if wave==15: break
+		check(profile.progress.stop=="won","recoverable wave victory")
 		restart_at("won")
 		var run := lab.campaign
-		check(run.run_id==id and run.ledger.score==total and run.ledger.awards.size()==wave,"no reward replay after reload")
+		check(run.run_id==id and run.ledger.bosses==d.ledger.bosses,"reload does not duplicate victories")
 		if wave in [4,8,14]:
 			var draft := run.burden.choices.duplicate(true)
 			check(draft.size()==3 and dock.drafting,"open draft after restored victory")
 			restart_at("draft")
 			run = lab.campaign
-			check(run.burden.choices==draft and run.ledger.score==total,"saved choices and receipt")
+			check(run.burden.choices==draft and not profile.progress.ledger.has("score"),"saved choices without point totals")
 			var index := 0 if draft[0].id!=Run.TRANSFER else 1
 			var grant: int = draft[index].funds
-			multiplier *= 1+grant*0.05
 			var revision_before := profile.revision
 			dock.execute("claim %d"%index)
 			check(profile.revision==revision_before+1,"a contract and its resulting port commit once")
@@ -224,108 +253,22 @@ func resume_and_finish() -> void:
 			restart_at("dock")
 			run = lab.campaign
 			check(run.income.get("苦难奖励",0)==grant and run.p.funds==funds and run.burden.next_funds==0,"one-time funds not duplicated")
-	check(lab.campaign.fitting and profile.records.size()==1 and profile.records[0].score==total,"immutable victory snapshot")
+	check(f.voyage_complete() and profile.progress.is_empty() and profile.records.size()==1 and not profile.records[0].has("score"),"hard victory stored, voyage closed")
 	var original := profile.records[0].duplicate(true)
-	restart_at("fitting")
-	var fit := lab.campaign
-	if fit.at(8): fit.exchange(0,8)
-	f.dock.execute("launch")
-	check(lab.campaign.endless and not lab.campaign.rescues,"final refit sealed")
-	for wave in range(1,5):
-		var plan := lab.campaign.voyage
-		check(plan.endless==wave,"correct endless wave")
-		var hp := lab.duel.armor
-		var fuel := lab.ship.fuel
-		var hulls := plan.groups.duplicate()
-		var fire_clock := lab.tick
-		var turns := lab.ship.turns.duplicate()
-		var streak := lab.fx.heat.rail_wait
-		var stored := lab.fx.guns.voices.duplicate()
-		var cooldown: int = lab.fx.cooldown.get(93,0)
-		var bank := lab.duel.style.bank
-		var repair_at := lab.fx.hull.scales_at
-		var pulse_ready: int = lab.fx.flight.cooldown.get(127,0)
-		var shots: float = lab.campaign.progress.get("126:",0.0)
-		lab.duel.armor = 2
-		lab.ship.fuel = 0
-		restart_at("battle")
-		check(lab.duel.armor==hp and lab.ship.fuel==fuel and lab.sector.voyage.groups==hulls,"endless restarts from the wave boundary")
-		check(lab.ship.turns==turns and lab.duel.style.bank==bank,"drift and handling survive restart")
-		check(lab.tick==fire_clock and lab.fx.cooldown.get(93,0)==cooldown,"timers share the preserved clock")
-		check(lab.fx.hull.scales_at==repair_at and lab.fx.flight.cooldown.get(127,0)==pulse_ready,"overshield clock and blackout cooldown survive restart")
-		check(lab.campaign.progress.get("126:",0.0)==shots,"partial rail volley survives restart")
-		check(lab.fx.heat.rail_wait==streak and lab.fx.guns.voices==stored,"preserve partial volleys and sampled firing angles")
-		lab.fx.hull.scales_at = lab.tick
-		lab.fx.hull.scales_life = 360
-		lab.fx.hull.scales_max = 20.0
-		lab.fx.outer = 20.0
-		lab.fx.until = lab.tick+360
-		lab.fx.flight.cooldown[127] = lab.tick+1800
-		lab.campaign.progress["126:"] = 4.0
-		lab.fx.heat.rail_wait = 4
-		lab.fx.cooldown[93] = lab.tick+123
-		lab.fx.guns.voices.assign([Vector2.LEFT])
-		lab.duel.style.bank = lab.duel.style.now+56
-		clear_sector()
-		if wave!=4: check(lab.campaign.ledger.score==total,"no points for endless escorts")
-	var options := lab.campaign.burden.choices.duplicate(true)
-	var win_tick := lab.tick
-	check(profile.progress.stop=="overtime" and options.size()==3,"the next contract is saved on the kill frame")
-	await get_tree().process_frame
-	lab._process(0.6)
-	key(KEY_ENTER)
-	key(KEY_ESCAPE)
-	lab.advance(Z,X,true,X)
-	check(not f.dock.visible and lab.duel.finished and lab.tick==win_tick and lab.feedback.finish_delay>0,"collapse keeps the battlefield, ignores input and freezes combat")
-	lab._process(0.6)
-	check(f.wave_cue.clearing and lab.feedback.finish_delay>0 and not f.dock.visible,"finish the boss crest after the debris")
-	lab._process(lab.feedback.finish_delay+0.01)
-	check(f.dock.visible and f.dock.drafting and lab.campaign.burden.choices==options,"open the saved contract after the finale")
-	restart_at("overtime")
-	check(lab.campaign.burden.choices==options and lab.campaign.ledger.awards.size()==16,"no repeated endless points")
-	key(KEY_RIGHT)
-	key(KEY_ENTER)
-	check(lab.campaign.voyage.endless==5 and lab.campaign.burden.history.size()==4,"single endless choice")
-	check(lab.fx.guns.voices==[Vector2.LEFT] and lab.fx.cooldown[93]>lab.tick,"endless choice preserves sampled angles and cooldown")
-	check(lab.fx.outer==20 and lab.fx.until>lab.tick and lab.fx.hull.scales_max==20,"endless choice retains the timed outer shield")
-	check(lab.fx.flight.cooldown[127]>lab.tick and lab.campaign.progress["126:"]==4,"endless choice preserves blackout and the next fifth shot")
-	var final_score := lab.campaign.ledger.score
-	check(final_score>total and lab.campaign.ledger.campaign_score==total,"separate score totals")
-	restart_at("battle")
-	var remaining := lab.campaign.defense
-	lab.campaign.clock_origin = lab.tick-7200
-	lab.advance(Z,X,false,Z)
-	check(lab.campaign.timed_out and profile.progress.stop=="breach" and lab.campaign.last_loss>0,"manual endless timeout")
-	var after := lab.campaign.defense
-	check(after<remaining and after>0 and profile.progress.defense==after,"penalty saved once")
-	restart_at("breach")
-	check(lab.campaign.defense==after and lab.campaign.voyage.endless==6,"advance exactly once after breach")
-	lab.campaign.defense = 1
-	var final_duel := lab.sector
-	final_duel.intro = 0
-	final_duel.protected_ticks = 0
-	final_duel.hurt(5000,S.Kind.FIELD,X)
-	lab.advance(Z,X,false,Z)
-	check(f.exhausted() and profile.progress.is_empty(),"no revive after endless defeat")
-	key(KEY_ESCAPE)
-	check(lab.sector==final_duel and not lab.menu,"a defeat with no rescues keeps its result until the delay expires")
-	lab.feedback.finish_delay = 0
-	key(KEY_ESCAPE)
-	check(lab.menu,"Escape still returns to the title when defeated without rescues")
-	f.title()
+	interrupted_clear()
 	load_profile()
-	Console.path(lab,["launch","solo"])
+	Console.path(lab,["solo"])
 	f.bridge.panel.act("records")
 	var record := profile.records[0]
 	check(f.records.visible and profile.records.size()==1 and record.history==original.history and record.build==original.build,"one immutable victory build")
-	check(record.endless.ended and record.endless.history.size()==1 and record.endless.score==final_score,"endless totals linked to original record")
+	check(not record.has("awards") and not record.has("endless"),"the build has no receipts or post-game branch")
 	key(KEY_ESCAPE)
 	check(f.bridge.visible and profile.progress.is_empty(),"no dead checkpoint")
 	f.title()
 	Console.solo(lab)
 	check(f.session.prompt=="difficulty" and f.session.selection==2,"remember selected difficulty")
 	key(KEY_ENTER)
-	check(f.bans.visible and lab.campaign.ledger.score==0 and profile.records.size()==1,"new campaign retains history and sightings")
+	check(f.bans.visible and lab.campaign.ledger.bosses==0 and profile.records.size()==1,"new campaign retains history and sightings")
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():

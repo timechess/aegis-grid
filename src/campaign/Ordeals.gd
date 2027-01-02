@@ -8,19 +8,13 @@ const Msg: Dictionary = Lex.ZH.messages
 const TIER := {4:3,8:5,14:6}
 const KINDS := [Msg.ordeals_reforge,Msg.ordeals_frenzy,Msg.ordeals_plating]
 const SIZE := [[6,10,14],[5,9,13],[6,10,14]]
-const SCORE_GAIN := [5,10,15]
-const ENDLESS_LAYERS := [5,10,15]
 
 var choices: Array[Dictionary] = []
 var history: Array[Dictionary] = []
 var hull := 1.0
 var power := 1.0
 var received := 1.0
-var score_rate := 1.0
 var next_funds := 0
-
-static func bonus(grade: int) -> int:
-	return SCORE_GAIN[grade]
 
 func collect_funds() -> int:
 	var value := next_funds
@@ -37,7 +31,7 @@ static func pick(items: Array, rng: RandomNumberGenerator) -> Variant:
 	return items.pop_at(rng.randi_range(0,items.size()-1))
 
 func offer(run: Variant) -> bool:
-	if run.endless or not required(run.wave) or not run.pending.is_empty(): return false
+	if not required(run.wave) or not run.pending.is_empty(): return false
 	if not choices.is_empty(): return true
 	var rank: int = TIER[run.wave]
 	var active := []
@@ -63,11 +57,11 @@ func offer(run: Variant) -> bool:
 		var kind: int = pick(kinds,rng)
 		var grade: int = pick(grades,rng)
 		choices.append({"id":n,"wave":run.wave,"kind":kind,"grade":grade,"percent":SIZE[kind][grade],
-			"tag":badge if n==run.TRANSFER else -1,"funds":grade+1,"score":bonus(grade)})
+			"tag":badge if n==run.TRANSFER else -1,"funds":grade+1})
 	return true
 
 func accept(run: Variant, j: int) -> bool:
-	if j<0 or j>=choices.size() or run.endless or not run.pending.is_empty(): return false
+	if j<0 or j>=choices.size() or not run.pending.is_empty(): return false
 	var choice: Dictionary = choices[j]
 	var n: int = choice.id
 	if choice.wave!=run.wave or not required(choice.wave) or run.pool[n]<=0: return false
@@ -81,41 +75,7 @@ func accept(run: Variant, j: int) -> bool:
 	next_funds = entry.funds
 	# Unlock the port before acquisition so an immediate pickup and a
 	# queued pickup trigger the same receive and merge rules.
-	_commit(entry)
-	run.reward(n,true,choice.tag)
-	return true
-
-func _commit(entry: Dictionary) -> void:
-	entry.score = bonus(entry.grade)
-	score_rate *= 1.0+entry.score/100.0
 	history.append(entry)
 	choices.clear()
-
-# This is the only way to gain layers once the final loadout is sealed.
-# No shop, layer triggers, research procs or dividend income are involved.
-func offer_endless(run: Variant) -> bool:
-	if not run.endless or not run.voyage or run.voyage.boss_key=="": return false
-	var w: int = run.voyage.endless
-	if w<=0 or run.ledger.awards.is_empty() or run.ledger.awards[-1].endless!=w: return false
-	if not history.is_empty() and history[-1].get("endless",0)>=w: return false
-	if not choices.is_empty(): return choices[0].get("endless",0)==w
-	for grade in 3:
-		choices.append({"id":0,"tag":-1,"wave":15,"endless":w,"kind":1,"grade":grade,
-			"percent":SIZE[1][grade],"score":bonus(grade),"layers":ENDLESS_LAYERS[grade],"funds":0})
-	return true
-
-func accept_endless(run: Variant, index: int) -> bool:
-	if not run.endless or not run.p.lock_layers or index<0 or index>=choices.size(): return false
-	var choice := choices[index]
-	if not run.voyage or choice.get("endless",0)!=run.voyage.endless or not offer_endless(run): return false
-	var changed := {}
-	for t: int in run.p.NAMES.size():
-		if t in [run.p.SEAT,run.p.SOLO] or not run.p.active(t): continue
-		var added := mini(choice.layers,run.p.LAYER_CAP-run.p.layers[t])
-		run.p.layers[t] += added
-		if added>0: changed[t] = added
-	run.p.compile_stats()
-	power *= 1.0+choice.percent/100.0
-	choice.gains = changed
-	_commit(choice)
+	run.reward(n,true,choice.tag)
 	return true

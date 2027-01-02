@@ -25,7 +25,7 @@ static func stage_name(r: Run,id: int) -> String:
 	return (L.msg("campaign_text_finale") if id==15 else "")+L.t(Voyage.Stats.ROWS[r.schedule[slot]][Voyage.Stats.NAME])
 
 static func title(plan: Voyage) -> String:
-	if plan.endless: return L.msg("campaign_text_endless")%plan.endless + ("    "+L.t(Voyage.Stats.ROWS[plan.boss_key][Voyage.Stats.NAME]) if plan.boss_key!="" else "")
+	if plan.expedition_offset: return L.msg("instruments_expedition")%(plan.id+plan.expedition_offset)
 	if plan.boss_key!="": return (L.msg("campaign_text_finale") if plan.enhanced else "")+L.t(Voyage.Stats.ROWS[plan.boss_key][Voyage.Stats.NAME])
 	return Voyage.NAMES[plan.id]
 
